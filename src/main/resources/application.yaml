@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: sapargo
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/sapargo}
+    username: ${DB_USERNAME:sapargo}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+
+  liquibase:
+    enabled: false
