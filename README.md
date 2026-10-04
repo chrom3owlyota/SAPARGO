@@ -183,3 +183,29 @@ $env:DB_PASSWORD = Read-Host "Пароль пользователя sapargo"
 Локальные настройки IDE, результаты сборки, логи и файлы с локальными паролями исключаются через `.gitignore`.
 
 README обновляется при изменении стека, параметров подключения, способа запуска и согласованных командных правил. Требования к фронтенду, авторизации и данным первого прототипа описаны в `docs/prototype.md`; порядок совместной работы - в `docs/team-workflow.md`.
+
+Оформление веток в GitHub
+
+<type>/<short-description>
+
+Например:
+
+feature/create-trip
+feature/trip-search
+feature/parcel-request
+feature/transport-order
+bugfix/login-error
+bugfix/incorrect-trip-status
+refactor/trip-service
+docs/api-documentation
+
+Основные типы
+Тип	Когда использовать	Пример
+feature/	Новая функциональность	feature/create-trip
+bugfix/	Исправление бага	bugfix/trip-search-error
+hotfix/	Срочное исправление production	hotfix/payment-error
+refactor/	Изменение кода без изменения поведения	refactor/trip-service
+test/	Добавление/изменение тестов	test/trip-service
+docs/	Документация	docs/api-description
+chore/	Технические изменения	chore/update-dependencies
+
