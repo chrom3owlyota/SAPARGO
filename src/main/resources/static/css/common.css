@@ -1,0 +1,13 @@
+:root {
+    color-scheme: light;
+    font-family: system-ui, sans-serif;
+    color: #18312e;
+    background: #f5f8f7;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.container { width: min(100% - 2rem, 70rem); margin: 2rem auto; }
+button, input, select, textarea { font: inherit; }
+img { max-width: 100%; }
+:focus-visible { outline: 3px solid #197b69; outline-offset: 3px; }

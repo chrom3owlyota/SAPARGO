@@ -1,0 +1,217 @@
+# API первого прототипа
+
+Версия 0.1. [Функции прототипа](prototype.md) · [Структура кода](structure.md) · [Задачи](team-workflow.md)
+
+Это контракт для реализации задач #6–#12. В общем каркасе работают только CSRF, инфраструктура входа/выхода, ошибки и статические ресурсы. Остальные адреса реализуются в своих задачах. Форматы ниже используются и для тестовых данных фронтенда.
+
+## 1. Общие правила
+
+- Базовый путь `/api`; JSON в UTF-8. Вход — единственное исключение: форма `application/x-www-form-urlencoded`.
+- ID — положительное целое в пределах безопасного целого JavaScript; отсутствие объекта — 404 `not_found`.
+- Автор, водитель, владелец автомобиля определяются по сессии. Клиент не передаёт их ID в создающих запросах. Право на конкретный объект проверяется сервисом, а не только SecurityConfig.
+- Неизвестные/недопустимые значения и неправильный JSON — 400. Конфликт с текущим состоянием — 409. Нет входа — 401. Нет права — 403. Для приватной записи постороннему возвращается 404 без её данных.
+- Успешное создание — 201 с объектом; чтение и изменение — 200 с объектом; вход/выход — 204 без тела. В этом прототипе нет физического удаления записей через API.
+- Все списки имеют форму `{"items":[],"page":0,"size":20,"totalElements":0}`. `page` от 0, `size` от 1 до 50, по умолчанию 20. Новые записи «Мои» — `createdAt DESC, id DESC`; поиск — `departureAt ASC, id ASC`. Стабильная сортировка обязательна.
+- Деньги — строки десятичного числа, например `"700.00"`; на сервере `BigDecimal`, в БД `numeric(12,2)`. Валюта KGS. Диапазон 0.00–9999999999.99, не более двух знаков; бесплатная перевозка допустима. Бюджет 0 означает указанный нулевой бюджет, а не отсутствие значения. Цена не округляется молча.
+- Вес и грузоподъёмность — десятичные строки в кг, `numeric(12,3)`, больше 0, максимум 999999999.999. Координаты — JSON-числа, конечные: широта −90..90, долгота −180..180.
+- `departureAt` — ISO 8601 с UTC+6: `2026-10-08T11:00:00+06:00`, в Java `OffsetDateTime`, в БД `timestamptz`. Принимать только смещение +06:00 и время в будущем при создании. Сервер выдаёт даты в зоне `Asia/Bishkek`. Фильтр `date=2026-10-08` означает сутки Бишкека. `createdAt`, `updatedAt` — такой же формат; задаёт сервер.
+- Строки, кроме пароля, обрезаются по краям. Обязательные строки не могут состоять из пробелов. Пользовательский текст выводится через `textContent`, без исполнения HTML.
+- Клиент блокирует повторное нажатие во время отправки. Сервер отдельно защищает уникальность действующих заявок и повторные переходы статусов. Изменяющий запрос после сетевой ошибки автоматически не повторяется.
+
+## 2. Сессия, CSRF, язык
+
+Авторизация сессионная; браузер отправляет cookie своего сервера. JWT и хранение токенов в localStorage не используются. Перед первым POST/PATCH получить `GET /api/csrf`, затем передавать полученный `token` в заголовке с именем `headerName`. CSRF нужен также для входа, регистрации и выхода.
+
+После успешного входа, регистрации с автоматическим входом или выхода получить новый токен перед следующей записью. Общий `api.js` делает это сам. При `csrf_invalid` он сбрасывает кеш, но не повторяет действие за пользователя. Истёкшая сессия требует нового входа; введённые несекретные поля формы сохраняются.
+
+#8 подключает `UserDetailsServiceImpl` к пользователям из БД. Фильтр входа уже настроен в SecurityConfig, отдельный контроллер для `/api/auth/login` не нужен. Регистрация создаёт пользователя/автомобиль одной транзакцией. Автоматический вход после регистрации должен пройти session authentication strategy, сменить ID сессии и сохранить SecurityContext через SecurityContextRepository; одного `SecurityContextHolder.setContext` недостаточно. CSRF не отключать.
+
+Пароль: 8–64 символа и не более 72 байт UTF-8 для BCrypt; без обрезания пробелов. `passwordConfirmation` должен совпадать. В ответах никогда нет пароля или его хеша. Email нормализуется в нижний регистр и уникален. При входе фронт отправляет нормализованный email; серверный поиск также не зависит от регистра.
+
+Язык — `ru`/`ky` (код кыргызского — `ky`, не `kg`). Для гостя по умолчанию `ru`, затем выбор браузера. При регистрации сохраняется текущий выбор; после входа `/api/account` возвращает язык аккаунта. `PATCH /api/account/language` сохраняет смену для следующих входов. По стабильным кодам ошибок фронт выбирает текст RU/KY; текст пользователя автоматически не переводится.
+
+## 3. Входные DTO
+
+Все перечисленные поля обязательны, если явно не указано «необязательно». Поля ответа, ID владельцев и статусы в запросах не принимаются как источник прав или состояния.
+
+| DTO | Поля и ограничения |
+| --- | --- |
+| `LocationRequest` | `label`: 1–255; `latitude`, `longitude`: координаты; `localityKey`: 1–100, стабильный ключ населённого пункта; `localityName`: 1–100, название для отображения. Поля берутся из выбранного результата карты, а не только из набранного текста |
+| `VehicleRequest` | `type`: CAR/MINIVAN/PORTER/GAZELLE/TRUCK; `brand`, `model`, `color`: 1–100; `licensePlate`: 1–20; `passengerCapacity`: целое 0–60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для PORTER/GAZELLE/TRUCK, иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER |
+| `RegisterRequest` | `name`: 1–100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky; `phone`: необязательно для клиента, обязательно при автомобиле; `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
+| `PhoneUpdateRequest` | `phone`: международный формат `+` и 8–15 цифр, первая цифра ненулевая, например `+996700123456`; пробелы/скобки/дефисы фронт убирает перед отправкой |
+| `LanguageUpdateRequest` | `language`: ru/ky |
+| `TripCreateRequest` | `from`, `to`: LocationRequest; `departureAt`; `offeredSeats`: целое 0..passengerCapacity автомобиля; `pricePerPassenger`: деньги, обязательно при offeredSeats > 0, иначе null; `allowsParcels`, `allowsBaggage`: boolean; `comment`: необязательно ≤1000. Есть хотя бы место или allowsParcels=true |
+| `CargoRequestCreateRequest` | `from`, `to`, `departureAt`; `vehicleType`: PORTER/GAZELLE/TRUCK; `cargoType`: 1–200; `weightKg`; `dimensions`: 1–1000, например размеры нескольких предметов в см; `budget`: деньги; `comment`: необязательно ≤1000 |
+| `TripSeatsUpdateRequest` | `offeredSeats`: целое 0..вместимость авто, не ниже числа подтверждённых пассажиров; если offeredSeats > 0, в поездке уже должна быть цена за место |
+| `ParcelCreateRequest` | `description`: 1–1000; подсказка формы просит указать тип, вес и размеры |
+| `PriceRequest` | `price`: деньги, общая стоимость перевозки |
+| `CargoOfferCreateRequest` | `price`: деньги; `comment`: необязательно ≤1000; автомобиль определяется по владельцу |
+
+Для операций без полей тело не нужно. Одно пассажирское участие всегда равно одному месту, поле `seats` в запросе не используется. Телефон обязателен до создания публикации, любой заявки или предложения. Нет телефона — 409 `phone_required`; нет автомобиля для действия водителя — 409 `vehicle_required`.
+
+## 4. Ответы
+
+`LocationResponse` повторяет поля LocationRequest. `VehicleResponse` содержит `id` и все поля VehicleRequest; полный ответ доступен владельцу. `PublicVehicleResponse` содержит `id`, `type`, `brand`, `model`, `color`, `passengerCapacity`, `loadCapacityKg`, `bodyType`, без госномера. `UserSummaryResponse`: только `id`, `name`.
+
+| DTO | Поля |
+| --- | --- |
+| `AccountResponse` | `id`, `name`, `email`, `phone` (null допустим), `roles` (массив CLIENT/DRIVER), `language`, `vehicle` (VehicleResponse или null) |
+| `TripResponse` | `id`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `from`, `to`, `departureAt`, `offeredSeats`, `availableSeats`, `pricePerPassenger`, `allowsParcels`, `allowsBaggage`, `comment`, `status`, `acceptingRequests` (boolean), `createdAt`, `updatedAt` |
+| `CargoRequestResponse` | `id`, `client` (UserSummaryResponse), `from`, `to`, `departureAt`, `vehicleType`, `cargoType`, `weightKg`, `dimensions`, `budget`, `comment`, `status`, `acceptingOffers` (boolean), `createdAt`, `updatedAt` |
+| `PassengerRequestResponse` | `id`, `tripId`, `passenger` (UserSummaryResponse), `status`, `agreedPrice` (null до подтверждения), `createdAt`, `updatedAt` |
+| `ParcelRequestResponse` | `id`, `tripId`, `sender` (UserSummaryResponse), `description`, `price` (null до цены), `status`, `createdAt`, `updatedAt` |
+| `CargoOfferResponse` | `id`, `cargoRequestId`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `price`, `comment`, `status`, `createdAt`, `updatedAt` |
+| `TransportContactsResponse` | `client`: объект id/name/phone; `driver`: объект id/name/phone; `licensePlate`: строка |
+
+Поиск возвращает страницу TripResponse или CargoRequestResponse. «Мои» возвращает те же DTO, включая закрытые записи. Списки заявок возвращают страницу соответствующего Response, не смешанный массив разных типов. Публичные подробности не включают телефоны, email, списки пассажиров или предложения других водителей. Приватные списки загружаются отдельными запросами.
+
+Контакты доступны только двум сторонам подтверждённой или завершённой перевозки. В отменённых, отклонённых и ожидающих записях контакты через API не выдаются; отмена не может удалить уже увиденное человеком. Для груза контакт привязан к принятому предложению и состоянию родительской заявки. Госномер не меняется задним числом у согласованной перевозки.
+
+Пример TripResponse (для примеров ниже `trip` означает полный объект этой формы):
+
+```json
+{"id":12,"driver":{"id":2,"name":"Водитель"},"vehicle":{"id":3,"type":"CAR","brand":"Toyota","model":"Camry","color":"Белый","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
+```
+
+Ключи `example:*` только для примера JSON; не создаются из названий городов. Действительную схему ключей определяет #9 в `docs/maps.md`; #7 хранит её как строку без разбора.
+
+## 5. Операции аккаунта — #8
+
+Все изменяющие операции требуют CSRF. В столбце «Ответ» указаны HTTP-код и точная схема из раздела 4 либо полный короткий пример. Общие ошибки из раздела 9 применимы ко всем адресам.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/csrf` | Все; без полей | 200 `{"headerName":"X-CSRF-TOKEN","token":"..."}` | — |
+| POST `/api/auth/register` | Гость; RegisterRequest | 201 AccountResponse, сразу авторизован | 409 email_taken; 400 validation_failed/password_mismatch |
+| POST `/api/auth/login` | Гость; поля формы email/password | 204 | 401 invalid_credentials |
+| POST `/api/auth/logout` | Текущая сессия, без полей | 204 | 403 csrf_invalid |
+| GET `/api/account` | Вошедший; без полей | 200 AccountResponse | 401 authentication_required |
+| PATCH `/api/account/phone` | Вошедший; PhoneUpdateRequest | 200 AccountResponse | 400 validation_failed |
+| PATCH `/api/account/language` | Вошедший; LanguageUpdateRequest | 200 AccountResponse | 400 validation_failed |
+| GET `/api/account/vehicle` | Вошедший; без полей | 200 VehicleResponse | 404 not_found, если авто нет |
+| POST `/api/account/vehicle` | Вошедший клиент с телефоном; VehicleRequest | 201 VehicleResponse; добавляется DRIVER | 409 vehicle_already_exists/phone_required |
+
+Редактирование существующего автомобиля пока отсутствует: это защищает согласованные условия поездок. Телефон для подтверждённой перевозки берётся из текущего аккаунта; смена телефона обновляет контакт, но не маршрут или цену.
+
+Пример регистрации: `{"name":"Клиент","email":"client@example.com","password":"example123","passwordConfirmation":"example123","language":"ru","phone":null,"vehicle":null}`. Успех: `{"id":1,"name":"Клиент","email":"client@example.com","phone":null,"roles":["CLIENT"],"language":"ru","vehicle":null}`. Эти данные только пример, а не создаваемый аккаунт.
+
+## 6. Публикации и поиск — #10; завершение и места — #12
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/trips` | Все; фильтры ниже | 200 страница TripResponse | 400 invalid_request |
+| GET `/api/trips/{id}` | Все; ID поездки | 200 TripResponse | 404 not_found |
+| POST `/api/trips` | Водитель с телефоном; TripCreateRequest | 201 TripResponse | 409 vehicle_required/phone_required; 400 validation_failed |
+| GET `/api/my/trips` | Вошедший; page/size | 200 страница своих TripResponse | 401 authentication_required |
+| PATCH `/api/trips/{id}/seats` | Только водитель этой поездки; TripSeatsUpdateRequest | 200 TripResponse с новыми offeredSeats/availableSeats | 409 seats_below_confirmed/publication_closed/price_required |
+| POST `/api/trips/{id}/cancel` | Только водитель; без тела | 200 TripResponse, status=CANCELLED | 409 invalid_state |
+| POST `/api/trips/{id}/complete` | Только водитель; без тела | 200 TripResponse, status=COMPLETED | 409 invalid_state |
+| GET `/api/cargo-requests` | Все; фильтры ниже | 200 страница CargoRequestResponse | 400 invalid_request |
+| GET `/api/cargo-requests/{id}` | Все; ID заявки | 200 CargoRequestResponse | 404 not_found |
+| POST `/api/cargo-requests` | Клиент с телефоном; CargoRequestCreateRequest | 201 CargoRequestResponse | 409 phone_required; 400 validation_failed |
+| GET `/api/my/cargo-requests` | Вошедший; page/size | 200 страница своих CargoRequestResponse | 401 authentication_required |
+| POST `/api/cargo-requests/{id}/cancel` | Автор либо выбранный водитель; без тела | 200 CargoRequestResponse, status=CANCELLED | 409 invalid_state |
+| POST `/api/cargo-requests/{id}/complete` | Только выбранный водитель; без тела | 200 CargoRequestResponse, status=COMPLETED | 409 invalid_state |
+
+Фильтры поездок: `mode=passenger|parcel` (по умолчанию passenger), `fromLocalityKey`, `toLocalityKey`, `date`, `page`, `size`. Фильтры груза: `fromLocalityKey`, `toLocalityKey`, `date`, `vehicleType`, `page`, `size`. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи кодируются через URLSearchParams. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
+
+Пример: `GET /api/trips?mode=passenger&fromLocalityKey=example%3Ab%3Ag&toLocalityKey=example%3An%3Ag&date=2026-10-08`. Успех: страница с TripResponse выше; пустой результат — 200 `{"items":[],"page":0,"size":20,"totalElements":0}`.
+
+Активная лента исключает прошедшее время и закрытые публикации. Для passenger нужны availableSeats > 0, для parcel — allowsParcels=true независимо от числа мест. Cargo — только OPEN до departureAt. В деталях старые записи доступны по ссылке, но действия ограничены статусом/временем.
+
+Общее редактирование публикаций не добавляется. Уменьшение/увеличение предлагаемых мест выполняется до отправления в PUBLISHED; менять исходную цену/точки/автомобиль/время нельзя. Повторная отмена уже отменённой записи возвращает её без повторных изменений; отмена завершённой — 409. Повторное завершение завершённой возвращает её; завершение отменённой — 409. Завершение доступно водителю после фактической перевозки; автоматическая отметка по часам не ставится.
+
+## 7. Заявки и предложения
+
+Чтение отдельной заявки и её контактов доступно только её участникам. Водитель поездки видит все её заявки; клиент — только свою через ID или список «Мои». Автор груза видит все предложения; водитель — своё. Посторонним приватная запись возвращает 404.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| POST `/api/trips/{tripId}/passenger-requests` | Клиент с телефоном, не водитель этой поездки; без тела | 201 PassengerRequestResponse, PENDING | 409 duplicate_request/no_seats/publication_closed/phone_required; 403 self_request |
+| GET `/api/trips/{tripId}/passenger-requests` | Водитель поездки; page/size | 200 страница PassengerRequestResponse | 403 forbidden |
+| GET `/api/my/passenger-requests` | Клиент; page/size | 200 страница своих PassengerRequestResponse | 401 authentication_required |
+| GET `/api/passenger-requests/{id}` | Участники; без тела | 200 PassengerRequestResponse | 404 not_found |
+| POST `/api/passenger-requests/{id}/confirm` | Водитель поездки; без тела | 200 PassengerRequestResponse, CONFIRMED и agreedPrice | 409 no_seats/publication_closed/invalid_state |
+| POST `/api/passenger-requests/{id}/reject` | Водитель; без тела | 200 PassengerRequestResponse, REJECTED | 409 invalid_state |
+| POST `/api/passenger-requests/{id}/cancel` | Пассажир или водитель; без тела | 200 PassengerRequestResponse, CANCELLED | 409 invalid_state |
+| GET `/api/passenger-requests/{id}/contacts` | Участники после подтверждения; без тела | 200 TransportContactsResponse | 409 contacts_unavailable |
+| POST `/api/trips/{tripId}/parcel-requests` | Отправитель с телефоном, не водитель; ParcelCreateRequest | 201 ParcelRequestResponse, WAITING_PRICE | 409 parcels_not_allowed/publication_closed/phone_required; 403 self_request |
+| GET `/api/trips/{tripId}/parcel-requests` | Водитель поездки; page/size | 200 страница ParcelRequestResponse | 403 forbidden |
+| GET `/api/my/parcel-requests` | Отправитель; page/size | 200 страница своих ParcelRequestResponse | 401 authentication_required |
+| GET `/api/parcel-requests/{id}` | Участники; без тела | 200 ParcelRequestResponse | 404 not_found |
+| POST `/api/parcel-requests/{id}/quote` | Водитель; PriceRequest | 200 ParcelRequestResponse, PRICE_OFFERED | 409 invalid_state/publication_closed |
+| POST `/api/parcel-requests/{id}/accept` | Отправитель; без тела | 200 ParcelRequestResponse, CONFIRMED | 409 invalid_state/publication_closed |
+| POST `/api/parcel-requests/{id}/reject` | Водитель до цены или отправитель после цены; без тела | 200 ParcelRequestResponse, REJECTED | 409 invalid_state |
+| POST `/api/parcel-requests/{id}/cancel` | Участники; без тела | 200 ParcelRequestResponse, CANCELLED | 409 invalid_state |
+| GET `/api/parcel-requests/{id}/contacts` | Участники после подтверждения; без тела | 200 TransportContactsResponse | 409 contacts_unavailable |
+| POST `/api/cargo-requests/{cargoRequestId}/offers` | Водитель с телефоном/авто, не автор; CargoOfferCreateRequest | 201 CargoOfferResponse, PENDING | 409 duplicate_offer/publication_closed/vehicle_required/phone_required/vehicle_type_mismatch; 403 self_request |
+| GET `/api/cargo-requests/{cargoRequestId}/offers` | Автор заявки; page/size | 200 страница CargoOfferResponse | 403 forbidden |
+| GET `/api/my/cargo-offers` | Водитель; page/size | 200 страница своих CargoOfferResponse | 401 authentication_required |
+| GET `/api/cargo-offers/{id}` | Водитель предложения или автор заявки; без тела | 200 CargoOfferResponse | 404 not_found |
+| POST `/api/cargo-offers/{id}/accept` | Автор заявки; без тела | 200 CargoOfferResponse, ACCEPTED; родитель DRIVER_SELECTED | 409 driver_already_selected/publication_closed/invalid_state |
+| POST `/api/cargo-offers/{id}/withdraw` | Водитель предложения; без тела | 200 CargoOfferResponse, WITHDRAWN | 409 invalid_state |
+| GET `/api/cargo-offers/{id}/contacts` | Участники принятого предложения; без тела | 200 TransportContactsResponse | 409 contacts_unavailable |
+
+Пассажирские операции реализуются в #12, посылки и предложения — #11. После изменения заявки фронт обновляет её и родительскую публикацию: количество мест и статус нельзя вычислять только в браузере.
+
+Примеры коротких ответов (даты одинаковы по форме для создания и изменения):
+
+```json
+{"id":21,"tripId":12,"passenger":{"id":1,"name":"Клиент"},"status":"CONFIRMED","agreedPrice":"700.00","createdAt":"2026-10-04T12:10:00+06:00","updatedAt":"2026-10-04T12:11:00+06:00"}
+```
+
+```json
+{"id":22,"tripId":12,"sender":{"id":1,"name":"Клиент"},"description":"Коробка с одеждой, 3 кг, 40 × 30 × 20 см","price":"300.00","status":"PRICE_OFFERED","createdAt":"2026-10-04T12:10:00+06:00","updatedAt":"2026-10-04T12:11:00+06:00"}
+```
+
+## 8. Статусы и атомарные изменения
+
+| Объект | Значения enum и переходы |
+| --- | --- |
+| Trip | PUBLISHED → COMPLETED или CANCELLED |
+| PassengerRequest | PENDING → CONFIRMED/REJECTED/CANCELLED/CLOSED; CONFIRMED → COMPLETED/CANCELLED |
+| ParcelRequest | WAITING_PRICE → PRICE_OFFERED/REJECTED/CANCELLED/CLOSED; PRICE_OFFERED → CONFIRMED/REJECTED/CANCELLED/CLOSED; CONFIRMED → COMPLETED/CANCELLED |
+| CargoRequest | OPEN → DRIVER_SELECTED/CANCELLED; DRIVER_SELECTED → COMPLETED/CANCELLED |
+| CargoOffer | PENDING → ACCEPTED/NOT_SELECTED/WITHDRAWN; ACCEPTED сохраняется как результат выбора, дальнейшее состояние перевозки читается из CargoRequest |
+
+Коды неизменны между языками. Переводы пользовательских статусов берутся из прототипа.
+
+- Pending не резервирует место. Подтверждение атомарно проверяет поездку/время/места и занимает одно. `availableSeats = offeredSeats − число CONFIRMED` для действующей поездки; отмена подтверждённой заявки не может увеличить offeredSeats. Для завершённой истории учитываются также COMPLETED участия, чтобы не показывать искусственно свободные места.
+- Один клиент не может иметь две PENDING/CONFIRMED заявки на одну поездку. Это проверяется транзакцией и частичным уникальным индексом БД. Повторное подтверждение уже CONFIRMED — 200 без нового списания; другие недопустимые переходы — 409.
+- Повторная отмена CANCELLED — 200 без изменений. REJECTED/CLOSED/COMPLETED не превращаются в CANCELLED. В транзакции отмены поездки PENDING/CONFIRMED и незавершённые посылки отменяются; закрытые ранее сохраняются. При завершении подтверждённые получают COMPLETED, ожидающие — CLOSED.
+- До departureAt разрешены создание и подтверждение. После времени PENDING пассажиры и WAITING_PRICE/PRICE_OFFERED посылки получают CLOSED. Проверка выполняется при каждом действии и чтении; плановая очистка может дополнять её, но не заменяет. Подтверждённые остаются до отмены/завершения.
+- У груза нет дополнительного enum CLOSED: после departureAt `acceptingOffers=false`, ожидающие предложения получают NOT_SELECTED. OPEN может сохраняться как историческое состояние «исполнитель не выбран», но не попадает в активную ленту.
+- Один водитель имеет не более одного PENDING/ACCEPTED предложения на грузовую заявку. При выборе одного предложения атомарно меняются оно, CargoRequest и остальные PENDING → NOT_SELECTED. Одновременный второй выбор — 409 driver_already_selected. Повторный выбор того же принятого предложения — 200 без изменений. Отзыв только PENDING, повтор WITHDRAWN — 200. Для выбранного водителя отмена выполняется через родительскую грузовую заявку.
+- Автомобиль предложения должен совпадать с требуемым типом. Вес/габариты/кузов видны водителю; автоматического расчёта размещения нет.
+- Посылка не меняет пассажирские места. Цену можно предложить один раз в WAITING_PRICE; затем отправитель принимает или отклоняет её. После согласования цена сохраняется неизменной.
+- На уровне сервиса использовать транзакцию и блокировку родительской поездки/грузовой заявки для решений, меняющих места/исполнителя. Блокировки брать в одном порядке: сначала родитель, затем заявка. Решение должно проходить проверки параллельных подтверждений, а не только последовательный тест.
+
+## 9. Ошибки
+
+```json
+{"status":400,"code":"validation_failed","fieldErrors":{"email":"invalid_email","from.label":"required"}}
+```
+
+```json
+{"status":409,"code":"no_seats","fieldErrors":{}}
+```
+
+Все ошибки используют эту форму: `status` соответствует HTTP, `code` — стабильный код, `fieldErrors` всегда объект (может быть пустым). Для бизнес-ошибки сервис выбрасывает `new ApiException(HttpStatus.CONFLICT, "no_seats")`. Проверки полей DTO — Jakarta Validation и `@Valid`; при сложной межполевой проверке возвращается соответствующий код, например password_mismatch. Исключения SQL/Java и стек не отправляются браузеру.
+
+Общие коды: `invalid_request`, `validation_failed`, `authentication_required`, `invalid_credentials`, `csrf_invalid`, `forbidden`, `not_found`, `method_not_allowed`, `unsupported_media_type`, `internal_error`. Коды fieldErrors: `required`, `invalid_email`, `invalid_length`, `out_of_range`, `invalid_precision`, `must_be_future`, `invalid`. Фронт переводит их на RU/KY и имеет общий текст для неизвестного кода. Локальные ошибки JS: `network_error`, `invalid_response`, `request_failed`.
+
+Для каждого адреса проверяются его успешный ответ по схеме, неправильное поле → 400, отсутствие сессии там, где она нужна → 401, чужой объект → 403/404, неверный статус → 409. Запрос без CSRF может получить 403 до проверки сессии; это ожидаемый порядок фильтров.
+
+## 10. Карта — #9
+
+Поставщик ещё не выбран. Контракт приложения отделён от него. `localityKey` должен идентифицировать один населённый пункт одинаково для разных адресов и обоих языков; это не хеш свободного текста. Если поставщик не даёт подходящего ключа, #9 делает небольшой явный справочник соответствий для используемых пунктов и описывает его в `docs/maps.md`. Полная новая географическая платформа не нужна.
+
+| Метод и адрес | Запрос | Успех | Ошибки |
+| --- | --- | --- | --- |
+| GET `/api/maps/places` | Все; `q`: 2–200 символов, `language`: ru/ky (по умолчанию ru) | 200 `{"items":[LocationResponse]}`, максимум 10; пустой список, если нет совпадений | 400 invalid_request; 503 map_unavailable; 429 map_rate_limited |
+| GET `/api/maps/route` | Все; `fromLatitude`, `fromLongitude`, `toLatitude`, `toLongitude`: координаты | 200 `{"geometry":{"type":"LineString","coordinates":[[74.5698,42.8746],[75.9911,41.4287]]},"distanceMeters":310000,"durationSeconds":18000}` | 422 route_not_found; 503 map_unavailable; 429 map_rate_limited |
+
+Пример geometry показывает только формат: реальный ответ содержит все точки автомобильного маршрута поставщика, а не две точки прямой линии. В GeoJSON сначала долгота, затем широта. Distance/duration — неотрицательные числа. Отображение карты и её подложка — отдельная часть map.js; секретные ключи остаются на сервере. Лимиты запросов, таймауты и кеш провайдера фиксируются в docs/maps.md. Произвольные URL поставщика из браузера сервер не принимает.
+
+При сохранении публикации достаточно обеих LocationRequest; геометрию хранить не требуется. При сбое карты в подробностях остаются названия и координаты сохранённых точек, а маршрут помечается как недоступный.
