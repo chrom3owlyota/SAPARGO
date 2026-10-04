@@ -1,0 +1,82 @@
+package kg.attractor.sapargo.exception;
+
+import kg.attractor.sapargo.dto.ApiErrorResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@RestControllerAdvice
+public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ApiErrorResponse> handleApi(ApiException exception) {
+        return ResponseEntity.status(exception.getStatus())
+                .body(ApiErrorResponse.of(exception.getStatus().value(), exception.getCode()));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> handleForbidden(AccessDeniedException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiErrorResponse.of(403, "forbidden"));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException exception, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        exception.getBindingResult().getFieldErrors().forEach(error ->
+                fields.putIfAbsent(error.getField(), validationCode(error.getCode())));
+        return handleExceptionInternal(exception,
+                new ApiErrorResponse(400, "validation_failed", fields), headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception exception, Object body, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        Object response = body instanceof ApiErrorResponse ? body
+                : ApiErrorResponse.of(status.value(), switch (status.value()) {
+                    case 400 -> "invalid_request";
+                    case 404 -> "not_found";
+                    case 405 -> "method_not_allowed";
+                    case 415 -> "unsupported_media_type";
+                    default -> status.is5xxServerError() ? "internal_error" : "invalid_request";
+                });
+        return super.handleExceptionInternal(exception, response, headers, status, request);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception) {
+        log.error("Unhandled request failure", exception);
+        return ResponseEntity.internalServerError().body(ApiErrorResponse.of(500, "internal_error"));
+    }
+
+    private static String validationCode(String constraint) {
+        if (constraint == null) {
+            return "invalid";
+        }
+        return switch (constraint) {
+            case "NotNull", "NotBlank", "NotEmpty" -> "required";
+            case "Email" -> "invalid_email";
+            case "Size", "Length" -> "invalid_length";
+            case "Min", "Max", "DecimalMin", "DecimalMax", "Positive", "PositiveOrZero" -> "out_of_range";
+            case "Digits" -> "invalid_precision";
+            case "Future", "FutureOrPresent" -> "must_be_future";
+            default -> "invalid";
+        };
+    }
+}
