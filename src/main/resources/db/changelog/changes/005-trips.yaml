@@ -1,0 +1,66 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005
+      author: Maks
+      changes:
+        - createTable:
+            tableName: trips
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+
+              - column:
+                  name: driver_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_trips_driver
+                    references: users(id)
+
+              - column:
+                  name: vehicle_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_trips_vehicle
+                    references: vehicles(id)
+
+              - column:
+                  name: from_label
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: to_label
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: departure_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: offered_seats
+                  type: integer
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: price_per_passenger
+                  type: decimal(10,2)
+
+              - column:
+                  name: status
+                  type: varchar(20)
+                  defaultValue: PUBLISHED
+                  constraints:
+                    nullable: false

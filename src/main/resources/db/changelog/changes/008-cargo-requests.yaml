@@ -1,0 +1,96 @@
+databaseChangeLog:
+  - changeSet:
+      id: 008
+      author: Maks
+      changes:
+        - createTable:
+            tableName: cargo_requests
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+
+              - column:
+                  name: client_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_cargo_requests_client
+                    references: users(id)
+
+              - column:
+                  name: from_label
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: to_label
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: departure_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: cargo_type
+                  type: varchar(200)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: weight_kg
+                  type: decimal(10,2)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: dimensions
+                  type: varchar(1000)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: budget
+                  type: decimal(10,2)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: comment
+                  type: varchar(1000)
+
+              - column:
+                  name: status
+                  type: varchar(20)
+                  defaultValue: OPEN
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+
+        - sql:
+            sql: >
+              ALTER TABLE cargo_requests
+              ADD CONSTRAINT ck_cargo_requests_status
+              CHECK (status IN ('OPEN', 'OFFER_SELECTED'))

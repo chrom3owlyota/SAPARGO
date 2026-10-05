@@ -1,0 +1,64 @@
+databaseChangeLog:
+  - changeSet:
+      id: 009
+      author: Maks
+      changes:
+        - createTable:
+            tableName: cargo_offers
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+
+              - column:
+                  name: cargo_request_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_cargo_offers_request
+                    references: cargo_requests(id)
+
+              - column:
+                  name: vehicle_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_cargo_offers_vehicle
+                    references: vehicles(id)
+
+              - column:
+                  name: price
+                  type: decimal(10,2)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: status
+                  type: varchar(20)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+
+        - sql:
+            sql: >
+              ALTER TABLE cargo_offers
+              ADD CONSTRAINT ck_cargo_offers_status
+              CHECK (status IN ('PENDING', 'ACCEPTED', 'REJECTED'))

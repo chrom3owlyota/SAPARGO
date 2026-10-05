@@ -1,0 +1,82 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004
+      author: Maks
+      changes:
+        - createTable:
+            tableName: vehicles
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+
+              - column:
+                  name: owner_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    unique: true
+                    foreignKeyName: fk_vehicles_owner
+                    references: users(id)
+
+              - column:
+                  name: vehicle_type
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: brand
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: model
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: license_plate
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: color
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: passenger_capacity
+                  type: integer
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: load_capacity_kg
+                  type: decimal(10,2)
+
+              - column:
+                  name: body_type
+                  type: varchar(20)
+
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false

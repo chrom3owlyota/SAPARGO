@@ -1,0 +1,44 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006
+      author: Maks
+      changes:
+        - createTable:
+            tableName: passenger_requests
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+
+              - column:
+                  name: trip_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_passenger_requests_trip
+                    references: trips(id)
+
+              - column:
+                  name: passenger_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_passenger_requests_passenger
+                    references: users(id)
+
+              - column:
+                  name: status
+                  type: varchar(20)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+
+        - sql:
+            sql: >
+              ALTER TABLE passenger_requests
+              ADD CONSTRAINT ck_passenger_requests_status
+              CHECK (status IN ('PENDING', 'CONFIRMED', 'REJECTED'))

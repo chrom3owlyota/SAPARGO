@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001
+      author: Maks
+      changes:
+        - createTable:
+            tableName: roles
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: role_name
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+                    unique: true
+        - insert:
+            tableName: roles
+            columns:
+              - column:
+                  name: role_name
+                  value: CLIENT
+        - insert:
+            tableName: roles
+            columns:
+              - column:
+                  name: role_name
+                  value: DRIVER
