@@ -4,11 +4,16 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import kg.attractor.sapargo.models.enums.VehicleType;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import java.time.OffsetDateTime;
 
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -16,18 +21,72 @@ import java.util.List;
 @Entity
 @Table(name = "cargo_requests")
 public class CargoRequest {
+
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "client_id", nullable = false)
     private User client;
 
-    @Column(name = "from_label", nullable = false, length = 255)
-    private String fromLabel;
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(
+                    name = "label",
+                    column = @Column(name = "from_label", nullable = false)
+            ),
+            @AttributeOverride(
+                    name = "latitude",
+                    column = @Column(name = "from_latitude")
+            ),
+            @AttributeOverride(
+                    name = "longitude",
+                    column = @Column(name = "from_longitude")
+            ),
+            @AttributeOverride(
+                    name = "localityKey",
+                    column = @Column(name = "from_locality_key")
+            ),
+            @AttributeOverride(
+                    name = "localityName",
+                    column = @Column(name = "from_locality_name")
+            )
+    })
+    private Location from;
 
-    @Column(name = "to_label", nullable = false, length = 255)
-    private String toLabel;
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(
+                    name = "label",
+                    column = @Column(name = "to_label", nullable = false)
+            ),
+            @AttributeOverride(
+                    name = "latitude",
+                    column = @Column(name = "to_latitude")
+            ),
+            @AttributeOverride(
+                    name = "longitude",
+                    column = @Column(name = "to_longitude")
+            ),
+            @AttributeOverride(
+                    name = "localityKey",
+                    column = @Column(name = "to_locality_key")
+            ),
+            @AttributeOverride(
+                    name = "localityName",
+                    column = @Column(name = "to_locality_name")
+            )
+    })
+    private Location to;
 
     @Column(name = "departure_at", nullable = false, columnDefinition = "timestamp with time zone")
     private OffsetDateTime departureAt;
@@ -35,13 +94,17 @@ public class CargoRequest {
     @Column(name = "cargo_type", nullable = false, length = 200)
     private String cargoType;
 
-    @Column(name = "weight_kg", nullable = false, precision = 10, scale = 2)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vehicle_type", nullable = false, length = 30)
+    private VehicleType vehicleType;
+
+    @Column(name = "weight_kg", nullable = false, precision = 12, scale = 3)
     private BigDecimal weightKg;
 
     @Column(nullable = false, length = 1000)
     private String dimensions;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal budget;
 
     @Column(length = 1000)

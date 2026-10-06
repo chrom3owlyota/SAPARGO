@@ -1,0 +1,506 @@
+databaseChangeLog:
+  - changeSet:
+      id: 011-uuid-migration
+      author: Maks
+      changes:
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE users
+              ADD COLUMN uuid_id UUID DEFAULT gen_random_uuid();
+
+              ALTER TABLE roles
+              ADD COLUMN uuid_id UUID DEFAULT gen_random_uuid();
+
+              ALTER TABLE user_roles
+              ADD COLUMN uuid_id UUID DEFAULT gen_random_uuid();
+
+              ALTER TABLE vehicles
+              ADD COLUMN uuid_id UUID DEFAULT gen_random_uuid();
+
+              ALTER TABLE trips
+              ADD COLUMN uuid_id UUID DEFAULT gen_random_uuid();
+
+              ALTER TABLE passenger_requests
+              ADD COLUMN uuid_id UUID DEFAULT gen_random_uuid();
+
+              ALTER TABLE parcel_requests
+              ADD COLUMN uuid_id UUID DEFAULT gen_random_uuid();
+
+              ALTER TABLE cargo_requests
+              ADD COLUMN uuid_id UUID DEFAULT gen_random_uuid();
+
+              ALTER TABLE cargo_offers
+              ADD COLUMN uuid_id UUID DEFAULT gen_random_uuid();
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE user_roles
+              ADD COLUMN user_uuid UUID;
+
+              ALTER TABLE user_roles
+              ADD COLUMN role_uuid UUID;
+
+              ALTER TABLE vehicles
+              ADD COLUMN owner_uuid UUID;
+
+              ALTER TABLE trips
+              ADD COLUMN driver_uuid UUID;
+
+              ALTER TABLE trips
+              ADD COLUMN vehicle_uuid UUID;
+
+              ALTER TABLE passenger_requests
+              ADD COLUMN trip_uuid UUID;
+
+              ALTER TABLE passenger_requests
+              ADD COLUMN passenger_uuid UUID;
+
+              ALTER TABLE parcel_requests
+              ADD COLUMN trip_uuid UUID;
+
+              ALTER TABLE parcel_requests
+              ADD COLUMN sender_uuid UUID;
+
+              ALTER TABLE cargo_requests
+              ADD COLUMN client_uuid UUID;
+
+              ALTER TABLE cargo_offers
+              ADD COLUMN cargo_request_uuid UUID;
+
+              ALTER TABLE cargo_offers
+              ADD COLUMN vehicle_uuid UUID;
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              UPDATE user_roles ur
+              SET user_uuid = u.uuid_id
+              FROM users u
+              WHERE ur.user_id = u.id;
+
+              UPDATE user_roles ur
+              SET role_uuid = r.uuid_id
+              FROM roles r
+              WHERE ur.role_id = r.id;
+
+              UPDATE vehicles v
+              SET owner_uuid = u.uuid_id
+              FROM users u
+              WHERE v.owner_id = u.id;
+
+              UPDATE trips t
+              SET driver_uuid = u.uuid_id
+              FROM users u
+              WHERE t.driver_id = u.id;
+
+              UPDATE trips t
+              SET vehicle_uuid = v.uuid_id
+              FROM vehicles v
+              WHERE t.vehicle_id = v.id;
+
+              UPDATE passenger_requests pr
+              SET trip_uuid = t.uuid_id
+              FROM trips t
+              WHERE pr.trip_id = t.id;
+
+              UPDATE passenger_requests pr
+              SET passenger_uuid = u.uuid_id
+              FROM users u
+              WHERE pr.passenger_id = u.id;
+
+              UPDATE parcel_requests pr
+              SET trip_uuid = t.uuid_id
+              FROM trips t
+              WHERE pr.trip_id = t.id;
+
+              UPDATE parcel_requests pr
+              SET sender_uuid = u.uuid_id
+              FROM users u
+              WHERE pr.sender_id = u.id;
+
+              UPDATE cargo_requests cr
+              SET client_uuid = u.uuid_id
+              FROM users u
+              WHERE cr.client_id = u.id;
+
+              UPDATE cargo_offers co
+              SET cargo_request_uuid = cr.uuid_id
+              FROM cargo_requests cr
+              WHERE co.cargo_request_id = cr.id;
+
+              UPDATE cargo_offers co
+              SET vehicle_uuid = v.uuid_id
+              FROM vehicles v
+              WHERE co.vehicle_id = v.id;
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              DROP INDEX IF EXISTS uq_passenger_requests_active;
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE user_roles
+              DROP CONSTRAINT fk_user_roles_user;
+
+              ALTER TABLE user_roles
+              DROP CONSTRAINT fk_user_roles_role;
+
+              ALTER TABLE user_roles
+              DROP CONSTRAINT uq_user_roles_user_role;
+
+              ALTER TABLE vehicles
+              DROP CONSTRAINT fk_vehicles_owner;
+
+              ALTER TABLE trips
+              DROP CONSTRAINT fk_trips_driver;
+
+              ALTER TABLE trips
+              DROP CONSTRAINT fk_trips_vehicle;
+
+              ALTER TABLE passenger_requests
+              DROP CONSTRAINT fk_passenger_requests_passenger;
+
+              ALTER TABLE passenger_requests
+              DROP CONSTRAINT fk_passenger_requests_trip;
+
+              ALTER TABLE parcel_requests
+              DROP CONSTRAINT fk_parcel_requests_sender;
+
+              ALTER TABLE parcel_requests
+              DROP CONSTRAINT fk_parcel_requests_trip;
+
+              ALTER TABLE cargo_requests
+              DROP CONSTRAINT fk_cargo_requests_client;
+
+              ALTER TABLE cargo_offers
+              DROP CONSTRAINT fk_cargo_offers_request;
+
+              ALTER TABLE cargo_offers
+              DROP CONSTRAINT fk_cargo_offers_vehicle;
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE users
+              DROP CONSTRAINT users_pkey;
+
+              ALTER TABLE roles
+              DROP CONSTRAINT roles_pkey;
+
+              ALTER TABLE user_roles
+              DROP CONSTRAINT user_roles_pkey;
+
+              ALTER TABLE vehicles
+              DROP CONSTRAINT vehicles_pkey;
+
+              ALTER TABLE trips
+              DROP CONSTRAINT trips_pkey;
+
+              ALTER TABLE passenger_requests
+              DROP CONSTRAINT passenger_requests_pkey;
+
+              ALTER TABLE parcel_requests
+              DROP CONSTRAINT parcel_requests_pkey;
+
+              ALTER TABLE cargo_requests
+              DROP CONSTRAINT cargo_requests_pkey;
+
+              ALTER TABLE cargo_offers
+              DROP CONSTRAINT cargo_offers_pkey;
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE user_roles
+              DROP COLUMN user_id,
+              DROP COLUMN role_id;
+
+              ALTER TABLE vehicles
+              DROP COLUMN owner_id;
+
+              ALTER TABLE trips
+              DROP COLUMN driver_id,
+              DROP COLUMN vehicle_id;
+
+              ALTER TABLE passenger_requests
+              DROP COLUMN trip_id,
+              DROP COLUMN passenger_id;
+
+              ALTER TABLE parcel_requests
+              DROP COLUMN trip_id,
+              DROP COLUMN sender_id;
+
+              ALTER TABLE cargo_requests
+              DROP COLUMN client_id;
+
+              ALTER TABLE cargo_offers
+              DROP COLUMN cargo_request_id,
+              DROP COLUMN vehicle_id;
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE users
+              DROP COLUMN id;
+
+              ALTER TABLE roles
+              DROP COLUMN id;
+
+              ALTER TABLE user_roles
+              DROP COLUMN id;
+
+              ALTER TABLE vehicles
+              DROP COLUMN id;
+
+              ALTER TABLE trips
+              DROP COLUMN id;
+
+              ALTER TABLE passenger_requests
+              DROP COLUMN id;
+
+              ALTER TABLE parcel_requests
+              DROP COLUMN id;
+
+              ALTER TABLE cargo_requests
+              DROP COLUMN id;
+
+              ALTER TABLE cargo_offers
+              DROP COLUMN id;
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE users
+              RENAME COLUMN uuid_id TO id;
+
+              ALTER TABLE roles
+              RENAME COLUMN uuid_id TO id;
+
+              ALTER TABLE user_roles
+              RENAME COLUMN uuid_id TO id;
+
+              ALTER TABLE vehicles
+              RENAME COLUMN uuid_id TO id;
+
+              ALTER TABLE trips
+              RENAME COLUMN uuid_id TO id;
+
+              ALTER TABLE passenger_requests
+              RENAME COLUMN uuid_id TO id;
+
+              ALTER TABLE parcel_requests
+              RENAME COLUMN uuid_id TO id;
+
+              ALTER TABLE cargo_requests
+              RENAME COLUMN uuid_id TO id;
+
+              ALTER TABLE cargo_offers
+              RENAME COLUMN uuid_id TO id;
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE user_roles
+              RENAME COLUMN user_uuid TO user_id;
+
+              ALTER TABLE user_roles
+              RENAME COLUMN role_uuid TO role_id;
+
+              ALTER TABLE vehicles
+              RENAME COLUMN owner_uuid TO owner_id;
+
+              ALTER TABLE trips
+              RENAME COLUMN driver_uuid TO driver_id;
+
+              ALTER TABLE trips
+              RENAME COLUMN vehicle_uuid TO vehicle_id;
+
+              ALTER TABLE passenger_requests
+              RENAME COLUMN trip_uuid TO trip_id;
+
+              ALTER TABLE passenger_requests
+              RENAME COLUMN passenger_uuid TO passenger_id;
+
+              ALTER TABLE parcel_requests
+              RENAME COLUMN trip_uuid TO trip_id;
+
+              ALTER TABLE parcel_requests
+              RENAME COLUMN sender_uuid TO sender_id;
+
+              ALTER TABLE cargo_requests
+              RENAME COLUMN client_uuid TO client_id;
+
+              ALTER TABLE cargo_offers
+              RENAME COLUMN cargo_request_uuid TO cargo_request_id;
+
+              ALTER TABLE cargo_offers
+              RENAME COLUMN vehicle_uuid TO vehicle_id;
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE users
+              ALTER COLUMN id SET NOT NULL;
+
+              ALTER TABLE roles
+              ALTER COLUMN id SET NOT NULL;
+
+              ALTER TABLE user_roles
+              ALTER COLUMN id SET NOT NULL,
+              ALTER COLUMN user_id SET NOT NULL,
+              ALTER COLUMN role_id SET NOT NULL;
+
+              ALTER TABLE vehicles
+              ALTER COLUMN id SET NOT NULL,
+              ALTER COLUMN owner_id SET NOT NULL;
+
+              ALTER TABLE trips
+              ALTER COLUMN id SET NOT NULL,
+              ALTER COLUMN driver_id SET NOT NULL,
+              ALTER COLUMN vehicle_id SET NOT NULL;
+
+              ALTER TABLE passenger_requests
+              ALTER COLUMN id SET NOT NULL,
+              ALTER COLUMN trip_id SET NOT NULL,
+              ALTER COLUMN passenger_id SET NOT NULL;
+
+              ALTER TABLE parcel_requests
+              ALTER COLUMN id SET NOT NULL,
+              ALTER COLUMN trip_id SET NOT NULL,
+              ALTER COLUMN sender_id SET NOT NULL;
+
+              ALTER TABLE cargo_requests
+              ALTER COLUMN id SET NOT NULL,
+              ALTER COLUMN client_id SET NOT NULL;
+
+              ALTER TABLE cargo_offers
+              ALTER COLUMN id SET NOT NULL,
+              ALTER COLUMN cargo_request_id SET NOT NULL,
+              ALTER COLUMN vehicle_id SET NOT NULL;
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE users
+              ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+              ALTER TABLE roles
+              ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+              ALTER TABLE user_roles
+              ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+              ALTER TABLE vehicles
+              ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+              ALTER TABLE trips
+              ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+              ALTER TABLE passenger_requests
+              ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+              ALTER TABLE parcel_requests
+              ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+              ALTER TABLE cargo_requests
+              ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+              ALTER TABLE cargo_offers
+              ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE users
+              ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+
+              ALTER TABLE roles
+              ADD CONSTRAINT roles_pkey PRIMARY KEY (id);
+
+              ALTER TABLE user_roles
+              ADD CONSTRAINT user_roles_pkey PRIMARY KEY (id);
+
+              ALTER TABLE vehicles
+              ADD CONSTRAINT vehicles_pkey PRIMARY KEY (id);
+
+              ALTER TABLE trips
+              ADD CONSTRAINT trips_pkey PRIMARY KEY (id);
+
+              ALTER TABLE passenger_requests
+              ADD CONSTRAINT passenger_requests_pkey PRIMARY KEY (id);
+
+              ALTER TABLE parcel_requests
+              ADD CONSTRAINT parcel_requests_pkey PRIMARY KEY (id);
+
+              ALTER TABLE cargo_requests
+              ADD CONSTRAINT cargo_requests_pkey PRIMARY KEY (id);
+
+              ALTER TABLE cargo_offers
+              ADD CONSTRAINT cargo_offers_pkey PRIMARY KEY (id);
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE user_roles
+              ADD CONSTRAINT fk_user_roles_user
+              FOREIGN KEY (user_id) REFERENCES users(id);
+
+              ALTER TABLE user_roles
+              ADD CONSTRAINT fk_user_roles_role
+              FOREIGN KEY (role_id) REFERENCES roles(id);
+
+              ALTER TABLE user_roles
+              ADD CONSTRAINT uq_user_roles_user_role
+              UNIQUE (user_id, role_id);
+
+              ALTER TABLE vehicles
+              ADD CONSTRAINT fk_vehicles_owner
+              FOREIGN KEY (owner_id) REFERENCES users(id);
+
+              ALTER TABLE trips
+              ADD CONSTRAINT fk_trips_driver
+              FOREIGN KEY (driver_id) REFERENCES users(id);
+
+              ALTER TABLE trips
+              ADD CONSTRAINT fk_trips_vehicle
+              FOREIGN KEY (vehicle_id) REFERENCES vehicles(id);
+
+              ALTER TABLE passenger_requests
+              ADD CONSTRAINT fk_passenger_requests_passenger
+              FOREIGN KEY (passenger_id) REFERENCES users(id);
+
+              ALTER TABLE passenger_requests
+              ADD CONSTRAINT fk_passenger_requests_trip
+              FOREIGN KEY (trip_id) REFERENCES trips(id);
+
+              ALTER TABLE parcel_requests
+              ADD CONSTRAINT fk_parcel_requests_sender
+              FOREIGN KEY (sender_id) REFERENCES users(id);
+
+              ALTER TABLE parcel_requests
+              ADD CONSTRAINT fk_parcel_requests_trip
+              FOREIGN KEY (trip_id) REFERENCES trips(id);
+
+              ALTER TABLE cargo_requests
+              ADD CONSTRAINT fk_cargo_requests_client
+              FOREIGN KEY (client_id) REFERENCES users(id);
+
+              ALTER TABLE cargo_offers
+              ADD CONSTRAINT fk_cargo_offers_request
+              FOREIGN KEY (cargo_request_id) REFERENCES cargo_requests(id);
+
+              ALTER TABLE cargo_offers
+              ADD CONSTRAINT fk_cargo_offers_vehicle
+              FOREIGN KEY (vehicle_id) REFERENCES vehicles(id);
+
+        - sql:
+            dbms: postgresql
+            sql: |
+              CREATE UNIQUE INDEX uq_passenger_requests_active
+              ON passenger_requests (trip_id, passenger_id)
+              WHERE status IN ('PENDING', 'CONFIRMED');

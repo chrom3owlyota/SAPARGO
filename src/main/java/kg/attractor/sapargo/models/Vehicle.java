@@ -4,10 +4,15 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import java.time.OffsetDateTime;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -15,9 +20,19 @@ import java.util.List;
 @Entity
 @Table(name = "vehicles")
 public class Vehicle {
+
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt;
+
     @OneToOne(optional = false)
     @JoinColumn(name = "owner_id", nullable = false, unique = true)
     private User owner;
@@ -40,7 +55,7 @@ public class Vehicle {
     @Column(name = "passenger_capacity", nullable = false)
     private int passengerCapacity;
 
-    @Column(name = "load_capacity_kg", precision = 10, scale = 2)
+    @Column(name = "load_capacity_kg", precision = 12, scale = 3)
     private BigDecimal loadCapacityKg;
 
     @Column(name = "body_type", length = 20)

@@ -4,11 +4,15 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import java.time.OffsetDateTime;
 
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -16,9 +20,19 @@ import java.util.List;
 @Entity
 @Table(name = "trips")
 public class Trip {
+
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "driver_id", nullable = false)
     private User driver;
@@ -27,11 +41,55 @@ public class Trip {
     @JoinColumn(name = "vehicle_id", nullable = false)
     private Vehicle vehicle;
 
-    @Column(name = "from_label", nullable = false, length = 255)
-    private String fromLabel;
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(
+                    name = "label",
+                    column = @Column(name = "from_label")
+            ),
+            @AttributeOverride(
+                    name = "latitude",
+                    column = @Column(name = "from_latitude")
+            ),
+            @AttributeOverride(
+                    name = "longitude",
+                    column = @Column(name = "from_longitude")
+            ),
+            @AttributeOverride(
+                    name = "localityKey",
+                    column = @Column(name = "from_locality_key")
+            ),
+            @AttributeOverride(
+                    name = "localityName",
+                    column = @Column(name = "from_locality_name")
+            )
+    })
+    private Location from;
 
-    @Column(name = "to_label", nullable = false, length = 255)
-    private String toLabel;
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(
+                    name = "label",
+                    column = @Column(name = "to_label")
+            ),
+            @AttributeOverride(
+                    name = "latitude",
+                    column = @Column(name = "to_latitude")
+            ),
+            @AttributeOverride(
+                    name = "longitude",
+                    column = @Column(name = "to_longitude")
+            ),
+            @AttributeOverride(
+                    name = "localityKey",
+                    column = @Column(name = "to_locality_key")
+            ),
+            @AttributeOverride(
+                    name = "localityName",
+                    column = @Column(name = "to_locality_name")
+            )
+    })
+    private Location to;
 
     @Column(name = "departure_at", nullable = false, columnDefinition = "timestamp with time zone")
     private OffsetDateTime departureAt;
@@ -39,7 +97,16 @@ public class Trip {
     @Column(name = "offered_seats", nullable = false)
     private int offeredSeats;
 
-    @Column(name = "price_per_passenger", precision = 10, scale = 2)
+    @Column(name = "allows_parcels", nullable = false)
+    private boolean allowsParcels;
+
+    @Column(name = "allows_baggage", nullable = false)
+    private boolean allowsBaggage;
+
+    @Column(length = 1000)
+    private String comment;
+
+    @Column(name = "price_per_passenger", precision = 12, scale = 2)
     private BigDecimal pricePerPassenger;
 
     @Column(nullable = false, length = 20)

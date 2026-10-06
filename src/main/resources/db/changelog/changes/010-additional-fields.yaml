@@ -1,0 +1,286 @@
+databaseChangeLog:
+  - changeSet:
+      id: 010-trips-fields
+      author: Maks
+      changes:
+
+        - addColumn:
+            tableName: trips
+            columns:
+              - column:
+                  name: from_latitude
+                  type: numeric(10,7)
+
+              - column:
+                  name: from_longitude
+                  type: numeric(10,7)
+
+              - column:
+                  name: from_locality_key
+                  type: varchar(100)
+
+              - column:
+                  name: from_locality_name
+                  type: varchar(255)
+
+              - column:
+                  name: to_latitude
+                  type: numeric(10,7)
+
+              - column:
+                  name: to_longitude
+                  type: numeric(10,7)
+
+              - column:
+                  name: to_locality_key
+                  type: varchar(100)
+
+              - column:
+                  name: to_locality_name
+                  type: varchar(255)
+
+              - column:
+                  name: allows_parcels
+                  type: boolean
+                  defaultValueBoolean: false
+
+              - column:
+                  name: allows_baggage
+                  type: boolean
+                  defaultValueBoolean: false
+
+              - column:
+                  name: comment
+                  type: varchar(1000)
+
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+
+        - modifyDataType:
+            tableName: trips
+            columnName: price_per_passenger
+            newDataType: decimal(12,2)
+
+        - addNotNullConstraint:
+            tableName: trips
+            columnName: allows_parcels
+            columnDataType: boolean
+
+        - addNotNullConstraint:
+            tableName: trips
+            columnName: allows_baggage
+            columnDataType: boolean
+
+        - addColumn:
+            tableName: passenger_requests
+            columns:
+              - column:
+                  name: agreed_price
+                  type: decimal(12,2)
+
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+
+        - sql:
+            sql: >
+              ALTER TABLE passenger_requests
+              DROP CONSTRAINT ck_passenger_requests_status;
+
+        - sql:
+            sql: >
+              ALTER TABLE passenger_requests
+              ADD CONSTRAINT ck_passenger_requests_status
+              CHECK (
+                status IN (
+                  'PENDING',
+                  'CONFIRMED',
+                  'REJECTED',
+                  'CANCELLED',
+                  'CLOSED',
+                  'COMPLETED'
+                )
+              );
+
+        - addColumn:
+            tableName: parcel_requests
+            columns:
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+
+        - modifyDataType:
+            tableName: parcel_requests
+            columnName: price
+            newDataType: decimal(12,2)
+
+        - sql:
+            sql: >
+              ALTER TABLE parcel_requests
+              DROP CONSTRAINT ck_parcel_requests_status;
+
+        - sql:
+            sql: >
+              ALTER TABLE parcel_requests
+              ADD CONSTRAINT ck_parcel_requests_status
+              CHECK (
+                status IN (
+                  'WAITING_PRICE',
+                  'PRICE_OFFERED',
+                  'CONFIRMED',
+                  'REJECTED',
+                  'CANCELLED',
+                  'CLOSED',
+                  'COMPLETED'
+                )
+              );
+
+        - sql:
+            sql: >
+              ALTER TABLE parcel_requests
+              ALTER COLUMN status SET DEFAULT 'WAITING_PRICE';
+
+        - addColumn:
+            tableName: cargo_requests
+            columns:
+              - column:
+                  name: from_latitude
+                  type: numeric(10,7)
+
+              - column:
+                  name: from_longitude
+                  type: numeric(10,7)
+
+              - column:
+                  name: from_locality_key
+                  type: varchar(100)
+
+              - column:
+                  name: from_locality_name
+                  type: varchar(255)
+
+              - column:
+                  name: to_latitude
+                  type: numeric(10,7)
+
+              - column:
+                  name: to_longitude
+                  type: numeric(10,7)
+
+              - column:
+                  name: to_locality_key
+                  type: varchar(100)
+
+              - column:
+                  name: to_locality_name
+                  type: varchar(255)
+
+              - column:
+                  name: vehicle_type
+                  type: varchar(30)
+
+        - modifyDataType:
+            tableName: cargo_requests
+            columnName: weight_kg
+            newDataType: decimal(12,3)
+
+        - modifyDataType:
+            tableName: cargo_requests
+            columnName: budget
+            newDataType: decimal(12,2)
+
+        - addNotNullConstraint:
+            tableName: cargo_requests
+            columnName: vehicle_type
+            columnDataType: varchar(30)
+
+        - sql:
+            sql: >
+              ALTER TABLE cargo_requests
+              DROP CONSTRAINT ck_cargo_requests_status;
+
+        - sql:
+            sql: >
+              UPDATE cargo_requests
+              SET status = 'DRIVER_SELECTED'
+              WHERE status = 'OFFER_SELECTED';
+
+        - sql:
+            sql: >
+              ALTER TABLE cargo_requests
+              ADD CONSTRAINT ck_cargo_requests_status
+              CHECK (
+                status IN (
+                  'OPEN',
+                  'DRIVER_SELECTED',
+                  'CANCELLED',
+                  'COMPLETED'
+                )
+              );
+
+        - addColumn:
+            tableName: cargo_offers
+            columns:
+              - column:
+                  name: comment
+                  type: varchar(1000)
+
+        - modifyDataType:
+            tableName: cargo_offers
+            columnName: price
+            newDataType: decimal(12,2)
+
+        - sql:
+            sql: >
+              ALTER TABLE cargo_offers
+              DROP CONSTRAINT ck_cargo_offers_status;
+
+        - sql:
+            sql: >
+              UPDATE cargo_offers
+              SET status = 'NOT_SELECTED'
+              WHERE status = 'REJECTED';
+
+        - sql:
+            sql: >
+              ALTER TABLE cargo_offers
+              ADD CONSTRAINT ck_cargo_offers_status
+              CHECK (
+                status IN (
+                  'PENDING',
+                  'ACCEPTED',
+                  'NOT_SELECTED',
+                  'WITHDRAWN'
+                )
+              );
+
+        - modifyDataType:
+            tableName: vehicles
+            columnName: load_capacity_kg
+            newDataType: decimal(12,3)
+
+        - sql:
+            dbms: postgresql
+            sql: >
+              CREATE UNIQUE INDEX uq_passenger_requests_active
+              ON passenger_requests (trip_id, passenger_id)
+              WHERE status IN ('PENDING', 'CONFIRMED');
