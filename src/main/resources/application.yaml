@@ -15,3 +15,9 @@ spring:
   liquibase:
     enabled: true
     change-log: classpath:/db/changelog/master.yaml
+
+sapargo:
+  maps:
+    nominatim-url: ${MAP_NOMINATIM_URL:https://nominatim.openstreetmap.org}
+    osrm-url: ${MAP_OSRM_URL:https://router.project-osrm.org}
+    user-agent: ${MAP_USER_AGENT:SAPARGO-prototype/0.1 (+https://github.com/chrom3owlyota/SAPARGO)}
