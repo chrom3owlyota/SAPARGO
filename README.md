@@ -8,6 +8,7 @@
 - [Задачи, ответственные и порядок работы](docs/team-workflow.md)
 - [Адреса API, поля запросов и ответов](docs/api.md)
 - [Структура кода и распределение классов](docs/structure.md)
+- [Карта, поиск адресов и маршруты: сервисы, ограничения, настройка](docs/maps.md)
 - [GitHub Issues](https://github.com/chrom3owlyota/SAPARGO/issues) - постановки, ежедневные записи о работе и результаты проверки
 
 ## Стек
@@ -175,6 +176,10 @@ Remove-Variable dbSecret
 5. Нажать `Apply -> OK` и запустить `SapargoApplication`.
 
 Перед запуском из IDEA остановить экземпляр приложения в терминале, чтобы освободить порт `8080`.
+
+## Карта
+
+Карта, поиск адресов и маршруты работают через бесплатные сервисы OpenStreetMap (Leaflet, Nominatim, OSRM). Ключи и аккаунты не нужны. Перед первым запуском положить Leaflet 1.9.4 в `src/main/resources/static/vendor/leaflet/` по инструкции в [docs/maps.md](docs/maps.md#3-настройка). Необязательные переменные: `MAP_NOMINATIM_URL`, `MAP_OSRM_URL`, `MAP_USER_AGENT`. Проверка: http://localhost:8080/map-demo.html.
 
 ## Авторизация на текущем этапе
 
