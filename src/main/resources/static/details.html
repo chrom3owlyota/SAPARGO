@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SaparGO</title>
+    <link rel="stylesheet" href="/vendor/uikit/uikit.min.css">
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/publication-details.css">
+    <script src="/vendor/uikit/uikit.min.js" defer></script>
+    <script src="/vendor/uikit/uikit-icons.min.js" defer></script>
+    <script type="module" src="/js/publication-details.js"></script>
+</head>
+<body>
+<div id="site-header"></div>
+<main class="sg-page">
+    <div class="sg-container">
+        <nav class="details-crumbs" data-i18n-aria="details.breadcrumbs">
+            <a href="/" data-i18n="footer.feed"></a>
+            <span aria-hidden="true">/</span>
+            <span id="crumb-current"></span>
+        </nav>
+        <div id="details-notice"></div>
+        <div id="details-root" aria-live="polite"></div>
+    </div>
+</main>
+<div id="site-footer"></div>
+
+<div id="phone-modal" uk-modal="bg-close: false">
+    <div class="uk-modal-dialog uk-modal-body details-modal">
+        <button class="uk-modal-close-default" type="button" uk-close data-i18n-aria="common.close"></button>
+        <h2 class="uk-modal-title" data-i18n="phone.title"></h2>
+        <p class="sg-muted" data-i18n="phone.text"></p>
+        <form class="sg-form" id="phone-form" novalidate>
+            <div class="sg-field">
+                <label class="sg-label" for="phone-input" data-i18n="fields.phone"></label>
+                <input class="sg-input" id="phone-input" name="phone" type="tel" autocomplete="tel" inputmode="tel" required data-i18n-placeholder="placeholders.phone">
+            </div>
+            <div class="details-modal__actions">
+                <button type="button" class="sg-btn sg-btn--ghost uk-modal-close" data-i18n="common.cancel"></button>
+                <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="phone.save"></span></button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

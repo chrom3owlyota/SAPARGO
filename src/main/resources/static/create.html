@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SaparGO</title>
+    <link rel="stylesheet" href="/vendor/uikit/uikit.min.css">
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/publication-form.css">
+    <script src="/vendor/uikit/uikit.min.js" defer></script>
+    <script src="/vendor/uikit/uikit-icons.min.js" defer></script>
+    <script type="module" src="/js/publication-form.js"></script>
+</head>
+<body>
+<div id="site-header"></div>
+<main class="sg-page">
+    <div class="sg-container">
+        <div class="sg-page__head">
+            <h1 id="create-title" data-i18n="create.trip.title"></h1>
+            <p class="sg-page__lead" id="create-lead" data-i18n="create.trip.lead"></p>
+        </div>
+
+        <div class="sg-segmented create-switch" role="tablist" data-i18n-aria="create.typeLabel">
+            <button type="button" class="sg-segmented__option" role="tab" data-type="trip" aria-controls="trip-form">
+                <span data-i18n="create.trip.tab"></span>
+            </button>
+            <button type="button" class="sg-segmented__option" role="tab" data-type="cargo" aria-controls="cargo-form">
+                <span data-i18n="create.cargo.tab"></span>
+            </button>
+        </div>
+
+        <div id="create-guard"></div>
+
+        <div class="create-layout" id="create-layout" hidden>
+            <div class="create-forms">
+                <form class="create-form" id="trip-form" novalidate hidden>
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">1</span><span data-i18n="create.sections.route"></span></h2>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="trip-from" data-i18n="search.from"></label>
+                                <input class="sg-input" id="trip-from" name="from" data-field="from.label" type="text" required data-i18n-placeholder="create.placeholders.tripFrom">
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="trip-to" data-i18n="search.to"></label>
+                                <input class="sg-input" id="trip-to" name="to" data-field="to.label" type="text" required data-i18n-placeholder="create.placeholders.tripTo">
+                            </div>
+                        </div>
+                        <div class="sg-map-placeholder create-map" id="trip-map">
+                            <span class="sg-icon" uk-icon="icon: location; ratio: 1.6" aria-hidden="true"></span>
+                            <strong data-i18n="map.title"></strong>
+                            <span data-i18n="map.placeholder"></span>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">2</span><span data-i18n="create.sections.datetime"></span></h2>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="trip-date" data-i18n="fields.date"></label>
+                                <input class="sg-input" id="trip-date" name="date" data-field="departureAt" type="date" required>
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="trip-time" data-i18n="fields.departureTime"></label>
+                                <input class="sg-input" id="trip-time" name="time" type="time" required>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">3</span><span data-i18n="create.sections.vehicleSeats"></span></h2>
+                        <div class="create-vehicle" id="trip-vehicle"></div>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="trip-seats" data-i18n="fields.offeredSeats"></label>
+                                <div class="sg-stepper" id="trip-seats-stepper">
+                                    <button type="button" class="sg-stepper__btn" data-step="-1" data-i18n-aria="common.decrease"><span class="sg-icon" uk-icon="icon: minus" aria-hidden="true"></span></button>
+                                    <input class="sg-stepper__value" id="trip-seats" name="offeredSeats" type="number" inputmode="numeric" min="0" max="4" step="1" value="1">
+                                    <button type="button" class="sg-stepper__btn" data-step="1" data-i18n-aria="common.increase"><span class="sg-icon" uk-icon="icon: plus" aria-hidden="true"></span></button>
+                                </div>
+                                <p class="sg-hint" id="trip-seats-hint"></p>
+                            </div>
+                            <div class="sg-field" id="trip-price-field">
+                                <label class="sg-label" for="trip-price" data-i18n="fields.pricePerPassenger"></label>
+                                <input class="sg-input" id="trip-price" name="pricePerPassenger" type="number" inputmode="decimal" min="0" step="0.01" data-i18n-placeholder="create.placeholders.price">
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">4</span><span data-i18n="create.sections.extras"></span></h2>
+                        <div class="create-checks" data-field="allowsParcels">
+                            <label class="sg-check">
+                                <input type="checkbox" name="allowsParcels" id="trip-parcels">
+                                <span><span data-i18n="fields.allowsParcels"></span><small data-i18n="create.hints.parcels"></small></span>
+                            </label>
+                            <label class="sg-check">
+                                <input type="checkbox" name="allowsBaggage" id="trip-baggage" checked>
+                                <span><span data-i18n="fields.allowsBaggage"></span><small data-i18n="create.hints.baggage"></small></span>
+                            </label>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">5</span><span data-i18n="create.sections.comment"></span></h2>
+                        <div class="sg-field">
+                            <label class="sg-label" for="trip-comment">
+                                <span data-i18n="fields.commentForPassengers"></span>
+                                <span class="sg-label__optional" data-i18n="fields.optional"></span>
+                            </label>
+                            <textarea class="sg-textarea" id="trip-comment" name="comment" maxlength="1000" data-i18n-placeholder="create.placeholders.tripComment"></textarea>
+                            <p class="sg-hint create-counter" data-counter-for="trip-comment"></p>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section" data-phone-section hidden>
+                        <h2 class="create-section__title"><span class="create-section__num"><span class="sg-icon" uk-icon="icon: phone; ratio: 0.8" aria-hidden="true"></span></span><span data-i18n="create.sections.phone"></span></h2>
+                        <div class="sg-field">
+                            <label class="sg-label" for="trip-phone" data-i18n="fields.phone"></label>
+                            <input class="sg-input" id="trip-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" data-i18n-placeholder="placeholders.phone">
+                            <p class="sg-hint" data-i18n="create.hints.phone"></p>
+                        </div>
+                    </section>
+
+                    <div class="create-actions">
+                        <a class="sg-btn sg-btn--ghost" href="/" data-i18n="common.cancel"></a>
+                        <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="create.trip.submit"></span></button>
+                    </div>
+                </form>
+
+                <form class="create-form" id="cargo-form" novalidate hidden>
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">1</span><span data-i18n="create.sections.vehicleType"></span></h2>
+                        <div class="sg-field" data-field="vehicleType">
+                            <div class="sg-pills" role="radiogroup" data-i18n-aria="create.sections.vehicleType">
+                                <input class="sg-pill-input" type="radio" name="vehicleType" id="cargo-type-porter" value="PORTER">
+                                <label class="sg-pill" for="cargo-type-porter" data-i18n="vehicleType.PORTER"></label>
+                                <input class="sg-pill-input" type="radio" name="vehicleType" id="cargo-type-gazelle" value="GAZELLE">
+                                <label class="sg-pill" for="cargo-type-gazelle" data-i18n="vehicleType.GAZELLE"></label>
+                                <input class="sg-pill-input" type="radio" name="vehicleType" id="cargo-type-truck" value="TRUCK">
+                                <label class="sg-pill" for="cargo-type-truck" data-i18n="vehicleType.TRUCK"></label>
+                            </div>
+                            <p class="sg-hint" data-i18n="create.hints.vehicleType"></p>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">2</span><span data-i18n="create.sections.cargoRoute"></span></h2>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="cargo-from" data-i18n="fields.pickup"></label>
+                                <input class="sg-input" id="cargo-from" name="from" data-field="from.label" type="text" required data-i18n-placeholder="create.placeholders.address">
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="cargo-to" data-i18n="fields.dropoff"></label>
+                                <input class="sg-input" id="cargo-to" name="to" data-field="to.label" type="text" required data-i18n-placeholder="create.placeholders.address">
+                            </div>
+                        </div>
+                        <p class="sg-hint" data-i18n="create.hints.cargoAddress"></p>
+                        <div class="sg-map-placeholder create-map" id="cargo-map">
+                            <span class="sg-icon" uk-icon="icon: location; ratio: 1.6" aria-hidden="true"></span>
+                            <strong data-i18n="map.title"></strong>
+                            <span data-i18n="map.placeholder"></span>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">3</span><span data-i18n="create.sections.when"></span></h2>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="cargo-date" data-i18n="fields.date"></label>
+                                <input class="sg-input" id="cargo-date" name="date" data-field="departureAt" type="date" required>
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="cargo-time" data-i18n="fields.time"></label>
+                                <input class="sg-input" id="cargo-time" name="time" type="time" required>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">4</span><span data-i18n="create.sections.cargo"></span></h2>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="cargo-type" data-i18n="fields.cargoType"></label>
+                                <input class="sg-input" id="cargo-type" name="cargoType" type="text" maxlength="200" required data-i18n-placeholder="create.placeholders.cargoType">
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="cargo-weight" data-i18n="fields.weightKg"></label>
+                                <input class="sg-input" id="cargo-weight" name="weightKg" type="number" inputmode="decimal" min="0" step="any" required data-i18n-placeholder="create.placeholders.weight">
+                                <p class="sg-hint" data-i18n="create.hints.weight"></p>
+                            </div>
+                            <div class="sg-field sg-field--wide">
+                                <label class="sg-label" for="cargo-dimensions" data-i18n="fields.dimensions"></label>
+                                <textarea class="sg-textarea" id="cargo-dimensions" name="dimensions" maxlength="1000" required data-i18n-placeholder="create.placeholders.dimensions"></textarea>
+                                <p class="sg-hint" data-i18n="create.hints.dimensions"></p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">5</span><span data-i18n="create.sections.budget"></span></h2>
+                        <div class="sg-field">
+                            <label class="sg-label" for="cargo-budget" data-i18n="fields.budget"></label>
+                            <input class="sg-input" id="cargo-budget" name="budget" type="number" inputmode="decimal" min="0" step="0.01" required data-i18n-placeholder="create.placeholders.budget">
+                            <p class="sg-hint" data-i18n="create.hints.budget"></p>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">6</span><span data-i18n="create.sections.comment"></span></h2>
+                        <div class="sg-field">
+                            <label class="sg-label" for="cargo-comment">
+                                <span data-i18n="fields.comment"></span>
+                                <span class="sg-label__optional" data-i18n="fields.optional"></span>
+                            </label>
+                            <textarea class="sg-textarea" id="cargo-comment" name="comment" maxlength="1000" data-i18n-placeholder="create.placeholders.cargoComment"></textarea>
+                            <p class="sg-hint create-counter" data-counter-for="cargo-comment"></p>
+                        </div>
+                    </section>
+
+                    <section class="sg-card create-section" data-phone-section hidden>
+                        <h2 class="create-section__title"><span class="create-section__num"><span class="sg-icon" uk-icon="icon: phone; ratio: 0.8" aria-hidden="true"></span></span><span data-i18n="create.sections.phone"></span></h2>
+                        <div class="sg-field">
+                            <label class="sg-label" for="cargo-phone" data-i18n="fields.phone"></label>
+                            <input class="sg-input" id="cargo-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" data-i18n-placeholder="placeholders.phone">
+                            <p class="sg-hint" data-i18n="create.hints.phone"></p>
+                        </div>
+                    </section>
+
+                    <div class="create-actions">
+                        <a class="sg-btn sg-btn--ghost" href="/" data-i18n="common.cancel"></a>
+                        <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="create.cargo.submit"></span></button>
+                    </div>
+                </form>
+            </div>
+
+            <aside class="create-aside" data-i18n-aria="create.preview.title">
+                <p class="create-aside__label" data-i18n="create.preview.title"></p>
+                <article class="sg-card create-preview" id="preview" aria-live="polite"></article>
+                <div class="sg-alert">
+                    <span class="sg-icon" uk-icon="icon: info" aria-hidden="true"></span>
+                    <span id="preview-note" data-i18n="create.preview.tripNote"></span>
+                </div>
+            </aside>
+        </div>
+    </div>
+</main>
+<div id="site-footer"></div>
+</body>
+</html>
