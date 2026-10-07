@@ -1,0 +1,16 @@
+package kg.attractor.sapargo.service;
+
+import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.enums.RoleName;
+
+import java.util.UUID;
+
+public interface UserService {
+    User findById(UUID id);
+    User findByEmail(String email);
+    boolean existsByEmail(String email);
+    User create(String name, String email, String passwordHash, String phone, String language, RoleName role);
+    void addRole(User user, RoleName role);
+    User save(User user);
+    User getCurrentUser();
+}
