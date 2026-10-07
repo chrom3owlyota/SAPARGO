@@ -1,11 +1,13 @@
 package kg.attractor.sapargo.models;
 
 import jakarta.persistence.*;
+import kg.attractor.sapargo.models.enums.BodyType;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import kg.attractor.sapargo.models.enums.VehicleType;
 
 import java.time.OffsetDateTime;
 
@@ -37,8 +39,9 @@ public class Vehicle {
     @JoinColumn(name = "owner_id", nullable = false, unique = true)
     private User owner;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "vehicle_type", nullable = false, length = 20)
-    private String type;
+    private VehicleType type;
 
     @Column(nullable = false, length = 100)
     private String brand;
@@ -58,8 +61,9 @@ public class Vehicle {
     @Column(name = "load_capacity_kg", precision = 12, scale = 3)
     private BigDecimal loadCapacityKg;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "body_type", length = 20)
-    private String bodyType;
+    private BodyType bodyType;
 
     @OneToMany(mappedBy = "vehicle")
     private List<Trip> trips = new ArrayList<>();

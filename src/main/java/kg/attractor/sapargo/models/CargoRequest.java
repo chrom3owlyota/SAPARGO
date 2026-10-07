@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.models;
 
 import jakarta.persistence.*;
+import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -110,8 +111,9 @@ public class CargoRequest {
     @Column(length = 1000)
     private String comment;
 
-    @Column(nullable = false, length = 20)
-    private String status = "OPEN";
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private CargoRequestStatus status = CargoRequestStatus.OPEN;
 
     @OneToMany(mappedBy = "cargoRequest")
     private List<CargoOffer> offers = new ArrayList<>();

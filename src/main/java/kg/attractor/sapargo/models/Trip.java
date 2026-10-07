@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.models;
 
 import jakarta.persistence.*;
+import kg.attractor.sapargo.models.enums.TripStatus;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -109,8 +110,9 @@ public class Trip {
     @Column(name = "price_per_passenger", precision = 12, scale = 2)
     private BigDecimal pricePerPassenger;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String status = "PUBLISHED";
+    private TripStatus status = TripStatus.PUBLISHED;
 
     @OneToMany(mappedBy = "trip")
     private List<PassengerRequest> passengerRequests = new ArrayList<>();

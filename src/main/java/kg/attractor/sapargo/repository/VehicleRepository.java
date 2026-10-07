@@ -6,6 +6,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
-    Optional<Vehicle> findByOwner_Id(Long ownerId);
+    Optional<Vehicle> findByOwner_Id(UUID ownerId);
     boolean existsByLicensePlateIgnoreCase(String licensePlate);
 }

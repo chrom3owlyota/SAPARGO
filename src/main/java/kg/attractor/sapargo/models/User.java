@@ -8,6 +8,8 @@ import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import kg.attractor.sapargo.models.converters.LanguageConverter;
+import kg.attractor.sapargo.models.enums.Language;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -44,8 +46,9 @@ public class User {
     @Column(length = 20)
     private String phone;
 
+    @Convert(converter = LanguageConverter.class)
     @Column(nullable = false, length = 2)
-    private String language = "ru";
+    private Language language = Language.RU;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<UserRole> roleAssignments = new ArrayList<>();
