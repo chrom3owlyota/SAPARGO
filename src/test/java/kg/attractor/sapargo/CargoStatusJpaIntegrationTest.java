@@ -99,7 +99,7 @@ class CargoStatusJpaIntegrationTest {
         ));
         cargoRequest.setDepartureAt(OffsetDateTime.now().plusDays(1));
         cargoRequest.setCargoType("Furniture");
-        cargoRequest.setVehicleType(VehicleType.CAR);
+        cargoRequest.setVehicleType(VehicleType.PORTER);
         cargoRequest.setWeightKg(BigDecimal.valueOf(100.500));
         cargoRequest.setDimensions("2 x 1 x 1 m");
         cargoRequest.setBudget(BigDecimal.valueOf(5000));

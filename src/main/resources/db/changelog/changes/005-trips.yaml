@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 005
+      id: 005-trips
       author: Maks
       changes:
         - createTable:
@@ -8,59 +8,108 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: bigint
-                  autoIncrement: true
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
                   constraints:
                     primaryKey: true
                     nullable: false
-
               - column:
                   name: driver_id
-                  type: bigint
+                  type: UUID
                   constraints:
                     nullable: false
                     foreignKeyName: fk_trips_driver
                     references: users(id)
-
               - column:
                   name: vehicle_id
-                  type: bigint
+                  type: UUID
                   constraints:
                     nullable: false
                     foreignKeyName: fk_trips_vehicle
                     references: vehicles(id)
-
               - column:
                   name: from_label
                   type: varchar(255)
                   constraints:
                     nullable: false
-
+              - column:
+                  name: from_latitude
+                  type: numeric(10,7)
+              - column:
+                  name: from_longitude
+                  type: numeric(10,7)
+              - column:
+                  name: from_locality_key
+                  type: varchar(100)
+              - column:
+                  name: from_locality_name
+                  type: varchar(255)
               - column:
                   name: to_label
                   type: varchar(255)
                   constraints:
                     nullable: false
-
+              - column:
+                  name: to_latitude
+                  type: numeric(10,7)
+              - column:
+                  name: to_longitude
+                  type: numeric(10,7)
+              - column:
+                  name: to_locality_key
+                  type: varchar(100)
+              - column:
+                  name: to_locality_name
+                  type: varchar(255)
               - column:
                   name: departure_at
                   type: timestamp with time zone
                   constraints:
                     nullable: false
-
               - column:
                   name: offered_seats
                   type: integer
                   constraints:
                     nullable: false
-
+              - column:
+                  name: allows_parcels
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: allows_baggage
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: comment
+                  type: varchar(1000)
               - column:
                   name: price_per_passenger
-                  type: decimal(10,2)
-
+                  type: numeric(12,2)
               - column:
                   name: status
                   type: varchar(20)
                   defaultValue: PUBLISHED
                   constraints:
                     nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE trips
+              ADD CONSTRAINT ck_trips_status
+              CHECK (status IN ('PUBLISHED', 'COMPLETED', 'CANCELLED'));

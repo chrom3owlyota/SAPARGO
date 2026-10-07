@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 008
+      id: 008-cargo-requests
       author: Maks
       changes:
         - createTable:
@@ -8,89 +8,112 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: bigint
-                  autoIncrement: true
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
                   constraints:
                     primaryKey: true
                     nullable: false
-
               - column:
                   name: client_id
-                  type: bigint
+                  type: UUID
                   constraints:
                     nullable: false
                     foreignKeyName: fk_cargo_requests_client
                     references: users(id)
-
               - column:
                   name: from_label
                   type: varchar(255)
                   constraints:
                     nullable: false
-
+              - column:
+                  name: from_latitude
+                  type: numeric(10,7)
+              - column:
+                  name: from_longitude
+                  type: numeric(10,7)
+              - column:
+                  name: from_locality_key
+                  type: varchar(100)
+              - column:
+                  name: from_locality_name
+                  type: varchar(255)
               - column:
                   name: to_label
                   type: varchar(255)
                   constraints:
                     nullable: false
-
+              - column:
+                  name: to_latitude
+                  type: numeric(10,7)
+              - column:
+                  name: to_longitude
+                  type: numeric(10,7)
+              - column:
+                  name: to_locality_key
+                  type: varchar(100)
+              - column:
+                  name: to_locality_name
+                  type: varchar(255)
               - column:
                   name: departure_at
                   type: timestamp with time zone
                   constraints:
                     nullable: false
-
               - column:
                   name: cargo_type
                   type: varchar(200)
                   constraints:
                     nullable: false
-
               - column:
-                  name: weight_kg
-                  type: decimal(10,2)
+                  name: vehicle_type
+                  type: varchar(30)
                   constraints:
                     nullable: false
-
+              - column:
+                  name: weight_kg
+                  type: numeric(12,3)
+                  constraints:
+                    nullable: false
               - column:
                   name: dimensions
                   type: varchar(1000)
                   constraints:
                     nullable: false
-
               - column:
                   name: budget
-                  type: decimal(10,2)
+                  type: numeric(12,2)
                   constraints:
                     nullable: false
-
               - column:
                   name: comment
                   type: varchar(1000)
-
               - column:
                   name: status
-                  type: varchar(20)
+                  type: varchar(30)
                   defaultValue: OPEN
                   constraints:
                     nullable: false
-
               - column:
                   name: created_at
                   type: timestamp with time zone
                   defaultValueComputed: CURRENT_TIMESTAMP
                   constraints:
                     nullable: false
-
               - column:
                   name: updated_at
                   type: timestamp with time zone
                   defaultValueComputed: CURRENT_TIMESTAMP
                   constraints:
                     nullable: false
-
         - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE cargo_requests
+              ADD CONSTRAINT ck_cargo_requests_vehicle_type
+              CHECK (vehicle_type IN ('PORTER', 'GAZELLE', 'TRUCK'));
+        - sql:
+            dbms: postgresql
             sql: >
               ALTER TABLE cargo_requests
               ADD CONSTRAINT ck_cargo_requests_status
-              CHECK (status IN ('OPEN', 'OFFER_SELECTED'))
+              CHECK (status IN ('OPEN', 'DRIVER_SELECTED', 'CANCELLED', 'COMPLETED'));
