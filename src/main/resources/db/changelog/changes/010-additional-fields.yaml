@@ -2,6 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: 010-trips-fields
       author: Maks
+      validCheckSum: "9:101bb018ee063b3379517a149599bdb5"
       changes:
 
         - addColumn:
@@ -132,6 +133,8 @@ databaseChangeLog:
             tableName: parcel_requests
             columnName: price
             newDataType: decimal(12,2)
+
+
 
         - sql:
             sql: >

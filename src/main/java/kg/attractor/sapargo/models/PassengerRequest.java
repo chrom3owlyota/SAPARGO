@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.models;
 
 import jakarta.persistence.*;
+import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -43,6 +44,7 @@ public class PassengerRequest {
     @Column(name = "agreed_price", precision = 12, scale = 2)
     private BigDecimal agreedPrice;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String status = "PENDING";
+    private PassengerRequestStatus status = PassengerRequestStatus.PENDING;
 }
