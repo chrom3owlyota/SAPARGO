@@ -1,23 +1,41 @@
 package kg.attractor.sapargo.service.impl;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.enums.Language;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.service.AccountService;
 import kg.attractor.sapargo.service.UserService;
 import kg.attractor.sapargo.service.VehicleService;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Locale;
 
 @Service
 public class AccountServiceImpl implements AccountService {
     private final UserService userService;
     private final VehicleService vehicleService;
+    private final SecurityContextRepository securityContextRepository;
 
-    public AccountServiceImpl(UserService userService, VehicleService vehicleService) {
+    public AccountServiceImpl(UserService userService,
+                              VehicleService vehicleService,
+                              SecurityContextRepository securityContextRepository) {
         this.userService = userService;
         this.vehicleService = vehicleService;
+        this.securityContextRepository = securityContextRepository;
     }
 
     @Override
@@ -37,7 +55,7 @@ public class AccountServiceImpl implements AccountService {
     @Transactional
     public AccountResponse updateLanguage(LanguageUpdateRequest request) {
         User user = userService.getCurrentUser();
-        user.setLanguage(request.language());
+        user.setLanguage(Language.valueOf(request.language().toUpperCase(Locale.ROOT)));
         return toResponse(userService.save(user));
     }
 
@@ -49,16 +67,40 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional
-    public VehicleResponse addVehicle(VehicleRequest request) {
+    public VehicleResponse addVehicle(VehicleRequest request,
+                                      HttpServletRequest httpRequest,
+                                      HttpServletResponse httpResponse) {
         User user = userService.getCurrentUser();
         if (user.getPhone() == null || user.getPhone().isBlank()) {
-            throw new kg.attractor.sapargo.exception.ApiException(
-                    org.springframework.http.HttpStatus.CONFLICT, "phone_required");
+            throw new ApiException(HttpStatus.CONFLICT, "phone_required");
         }
-        Vehicle vehicle = vehicleService.create(user, request);
+
+        Vehicle vehicle = vehicleService.create(user, request, "");
         userService.addRole(user, RoleName.DRIVER);
-        userService.save(user);
+        user = userService.save(user);
+
+        refreshAuthentication(user, httpRequest, httpResponse);
         return toVehicleResponse(vehicle);
+    }
+
+    private void refreshAuthentication(User user, HttpServletRequest request,
+                                       HttpServletResponse response) {
+        Authentication current = SecurityContextHolder.getContext().getAuthentication();
+        if (current == null || !current.isAuthenticated()) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "authentication_required");
+        }
+
+        List<SimpleGrantedAuthority> authorities = user.getRoles().stream()
+                .map(role -> new SimpleGrantedAuthority("ROLE_" + role.getRoleName().name()))
+                .toList();
+
+        Authentication updated = UsernamePasswordAuthenticationToken.authenticated(
+                user.getEmail(), null, authorities);
+
+        SecurityContext context = SecurityContextHolder.getContext();
+        context.setAuthentication(updated);
+        SecurityContextHolder.setContext(context);
+        securityContextRepository.saveContext(context, request, response);
     }
 
     private AccountResponse toResponse(User user) {
@@ -71,8 +113,8 @@ public class AccountServiceImpl implements AccountService {
                 user.getName(),
                 user.getEmail(),
                 user.getPhone(),
-                user.getRoles().stream().map(role -> RoleName.valueOf(role.getRoleName())).toList(),
-                user.getLanguage(),
+                user.getRoles().stream().map(role -> role.getRoleName()).toList(),
+                user.getLanguage().name().toLowerCase(Locale.ROOT),
                 vehicle
         );
     }
@@ -80,14 +122,14 @@ public class AccountServiceImpl implements AccountService {
     private VehicleResponse toVehicleResponse(Vehicle vehicle) {
         return new VehicleResponse(
                 vehicle.getId(),
-                kg.attractor.sapargo.models.enums.VehicleType.valueOf(vehicle.getType()),
+                vehicle.getType(),
                 vehicle.getBrand(),
                 vehicle.getModel(),
                 vehicle.getLicensePlate(),
                 vehicle.getColor(),
                 vehicle.getPassengerCapacity(),
                 vehicle.getLoadCapacityKg(),
-                vehicle.getBodyType() == null ? null : kg.attractor.sapargo.models.enums.BodyType.valueOf(vehicle.getBodyType())
+                vehicle.getBodyType()
         );
     }
 }

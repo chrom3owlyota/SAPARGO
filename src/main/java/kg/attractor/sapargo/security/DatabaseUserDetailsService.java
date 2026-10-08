@@ -27,7 +27,7 @@ public class DatabaseUserDetailsService implements UserDetailsService {
         return org.springframework.security.core.userdetails.User.withUsername(user.getEmail())
                 .password(user.getPassword())
                 .authorities(user.getRoles().stream()
-                        .map(role -> new SimpleGrantedAuthority("ROLE_" + role.getRoleName()))
+                        .map(role -> new SimpleGrantedAuthority("ROLE_" + role.getRoleName().name()))
                         .toList())
                 .build();
     }

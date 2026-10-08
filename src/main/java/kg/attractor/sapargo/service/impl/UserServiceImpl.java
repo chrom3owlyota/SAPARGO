@@ -3,6 +3,7 @@ package kg.attractor.sapargo.service.impl;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.Role;
 import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.enums.Language;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.UserRepository;
 import kg.attractor.sapargo.service.RoleService;
@@ -45,7 +46,8 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public User create(String name, String email, String passwordHash, String phone, String language, RoleName role) {
+    public User create(String name, String email, String passwordHash, String phone,
+                       Language language, RoleName role) {
         User user = new User();
         user.setName(name.trim());
         user.setEmail(normalizeEmail(email));

@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.service.AccountService;
@@ -37,7 +39,11 @@ public class AccountController {
     }
 
     @PostMapping("/vehicle")
-    public ResponseEntity<VehicleResponse> addVehicle(@Valid @RequestBody VehicleRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(accountService.addVehicle(request));
+    public ResponseEntity<VehicleResponse> addVehicle(
+            @Valid @RequestBody VehicleRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(accountService.addVehicle(request, httpRequest, httpResponse));
     }
 }

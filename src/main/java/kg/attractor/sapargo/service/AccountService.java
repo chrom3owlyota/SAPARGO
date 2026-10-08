@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.service;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import kg.attractor.sapargo.dto.*;
 
 public interface AccountService {
@@ -7,5 +9,6 @@ public interface AccountService {
     AccountResponse updatePhone(PhoneUpdateRequest request);
     AccountResponse updateLanguage(LanguageUpdateRequest request);
     VehicleResponse getCurrentVehicle();
-    VehicleResponse addVehicle(VehicleRequest request);
+    VehicleResponse addVehicle(VehicleRequest request, HttpServletRequest httpRequest,
+                               HttpServletResponse httpResponse);
 }

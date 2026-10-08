@@ -18,7 +18,7 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     public Role findByName(RoleName roleName) {
-        return roleRepository.findByRoleName(roleName.name())
+        return roleRepository.findByRoleName(roleName)
                 .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "role_not_configured"));
     }
 }
