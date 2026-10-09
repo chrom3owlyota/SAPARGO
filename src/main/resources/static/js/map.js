@@ -150,9 +150,10 @@ function createMap(mapEl, messageEl) {
 }
 
 function pointMarker(point, letter, color) {
+    const tooltip = element('span', '', `${letter}: ${point.label}`);
     return L.circleMarker([point.latitude, point.longitude], {
         radius: 9, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 1
-    }).bindTooltip(`${letter}: ${point.label}`, { permanent: false });
+    }).bindTooltip(tooltip, { permanent: false });
 }
 
 async function drawRoute(view, from, to) {
@@ -282,12 +283,10 @@ function createPointField(titleKey, onSelect, onClear) {
     button.addEventListener('click', search);
     input.addEventListener('keydown', event => {
         if (event.key === 'Enter') {
-            event.preventDefault(); // чтобы Enter не отправил всю форму публикации
+            event.preventDefault();
             search();
         }
     });
-    // Если пользователь изменил текст после выбора — выбор сбрасывается.
-    // Так в публикацию попадает только явно выбранный результат.
     input.addEventListener('input', () => {
         if (!selected.hidden) {
             selected.hidden = true;
