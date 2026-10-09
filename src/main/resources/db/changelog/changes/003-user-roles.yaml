@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 003
+      id: 003-user-roles
       author: Maks
       changes:
         - createTable:
@@ -8,37 +8,25 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: bigint
-                  autoIncrement: true
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
                   constraints:
                     primaryKey: true
                     nullable: false
               - column:
                   name: user_id
-                  type: bigint
+                  type: UUID
                   constraints:
                     nullable: false
                     foreignKeyName: fk_user_roles_user
                     references: users(id)
               - column:
                   name: role_id
-                  type: bigint
+                  type: UUID
                   constraints:
                     nullable: false
                     foreignKeyName: fk_user_roles_role
                     references: roles(id)
-              - column:
-                  name: created_at
-                  type: timestamp with time zone
-                  defaultValueComputed: CURRENT_TIMESTAMP
-                  constraints:
-                    nullable: false
-              - column:
-                  name: updated_at
-                  type: timestamp with time zone
-                  defaultValueComputed: CURRENT_TIMESTAMP
-                  constraints:
-                    nullable: false
         - addUniqueConstraint:
             tableName: user_roles
             columnNames: user_id, role_id

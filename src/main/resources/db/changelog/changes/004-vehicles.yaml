@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 004
+      id: 004-vehicles
       author: Maks
       changes:
         - createTable:
@@ -8,75 +8,80 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: bigint
-                  autoIncrement: true
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
                   constraints:
                     primaryKey: true
                     nullable: false
-
               - column:
                   name: owner_id
-                  type: bigint
+                  type: UUID
                   constraints:
                     nullable: false
-                    unique: true
                     foreignKeyName: fk_vehicles_owner
                     references: users(id)
-
               - column:
                   name: vehicle_type
-                  type: varchar(20)
+                  type: varchar(30)
                   constraints:
                     nullable: false
-
               - column:
                   name: brand
                   type: varchar(100)
                   constraints:
                     nullable: false
-
               - column:
                   name: model
                   type: varchar(100)
                   constraints:
                     nullable: false
-
               - column:
                   name: license_plate
                   type: varchar(20)
                   constraints:
                     nullable: false
-
               - column:
                   name: color
                   type: varchar(100)
                   constraints:
                     nullable: false
-
               - column:
                   name: passenger_capacity
                   type: integer
                   constraints:
                     nullable: false
-
               - column:
                   name: load_capacity_kg
-                  type: decimal(10,2)
-
+                  type: numeric(12,3)
               - column:
                   name: body_type
                   type: varchar(20)
-
               - column:
                   name: created_at
                   type: timestamp with time zone
                   defaultValueComputed: CURRENT_TIMESTAMP
                   constraints:
                     nullable: false
-
               - column:
                   name: updated_at
                   type: timestamp with time zone
                   defaultValueComputed: CURRENT_TIMESTAMP
                   constraints:
                     nullable: false
+        - sql:
+            dbms: postgresql
+            sql: >
+              CREATE UNIQUE INDEX uq_vehicles_owner_id
+              ON vehicles(owner_id);
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE vehicles
+              ADD CONSTRAINT ck_vehicles_vehicle_type
+              CHECK (vehicle_type IN ('CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'));
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE vehicles
+              ADD CONSTRAINT ck_vehicles_body_type
+              CHECK (body_type IS NULL OR body_type IN ('OPEN', 'CLOSED', 'TENT', 'REFRIGERATED', 'OTHER'));
