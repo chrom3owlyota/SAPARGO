@@ -384,6 +384,7 @@ export const demoServices = {
     }, { write: true }),
 
     searchPlaces: q => respond(() => {
+        if (demoFlag() === 'places-error') fail(503, 'map_unavailable');
         const text = String(q || '').trim().toLowerCase();
         if (text.length < 2) fail(400, 'invalid_request');
         return { items: demoPlaces.filter(item => item.label.toLowerCase().includes(text)).slice(0, 10) };

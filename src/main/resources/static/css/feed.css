@@ -98,19 +98,21 @@
 @media (min-width: 768px) {
     .feed-search {
         grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 0.8fr) auto;
-        align-items: end;
+        align-items: start;
     }
+    .feed-search .feed-search__swap,
+    .feed-search .feed-search__submit { margin-top: 28px; }
     .feed-search--cargo {
         grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto;
     }
-    .feed-search__swap { justify-self: center; margin: 0 0 2px; transform: none; }
+    .feed-search__swap { justify-self: center; transform: none; }
 }
 
 @media (min-width: 768px) and (max-width: 1023px) {
     .feed-search--cargo { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
     .feed-search--cargo .feed-search__date { grid-column: 1; }
     .feed-search--cargo .feed-search__vehicle { grid-column: 2 / 4; }
-    .feed-search--cargo .feed-search__submit { grid-column: 1 / -1; }
+    .feed-search--cargo .feed-search__submit { grid-column: 1 / -1; margin-top: 0; }
 }
 
 .feed-search__submit { min-height: 46px; }

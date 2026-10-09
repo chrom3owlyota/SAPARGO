@@ -1,5 +1,6 @@
 import { services } from './services.js';
-import { getLanguage } from './i18n.js';
+import { getLanguage, setText } from './i18n.js';
+import { h, icon } from './ui.js';
 
 const known = new Map();
 
@@ -19,6 +20,27 @@ export function bindPlaceInput(input, { onChange } = {}) {
     input.setAttribute('autocomplete', 'off');
     let timer;
     let requestNumber = 0;
+    const status = h('div', { class: 'sg-place-status', role: 'status', 'aria-live': 'polite', hidden: true });
+    (input.closest('.sg-field') || input.parentElement).append(status);
+
+    const hideStatus = () => {
+        status.hidden = true;
+        status.replaceChildren();
+    };
+
+    const showStatus = (state, query) => {
+        const retry = h('button', { type: 'button', class: 'sg-link-btn', i18n: 'places.retry' });
+        retry.addEventListener('click', () => {
+            clearTimeout(timer);
+            search();
+            input.focus();
+        });
+        const text = h('span');
+        setText(text, state === 'error' ? 'places.error' : 'places.notFound', { query });
+        status.className = `sg-place-status sg-place-status--${state}`;
+        status.replaceChildren(icon(state === 'error' ? 'warning' : 'info', 0.8), text, retry);
+        status.hidden = false;
+    };
 
     const update = () => {
         const place = match(input.value);
@@ -29,7 +51,10 @@ export function bindPlaceInput(input, { onChange } = {}) {
 
     const search = async () => {
         const text = input.value.trim();
-        if (text.length < 2) return;
+        if (text.length < 2) {
+            hideStatus();
+            return;
+        }
         const number = ++requestNumber;
         try {
             const { items } = await services.searchPlaces(text, getLanguage());
@@ -41,8 +66,12 @@ export function bindPlaceInput(input, { onChange } = {}) {
                 return option;
             }));
             update();
+            if (items.length) hideStatus();
+            else showStatus('empty', text);
         } catch {
+            if (number !== requestNumber) return;
             list.replaceChildren();
+            showStatus('error', text);
         }
     };
 

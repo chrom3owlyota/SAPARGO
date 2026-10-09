@@ -719,3 +719,15 @@ img { max-width: 100%; }
 .uk-modal .uk-button-primary:hover { background: var(--sg-accent-dark); color: var(--sg-ink); }
 
 body:not(.is-ready) main { visibility: hidden; }
+
+.sg-place-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: 0.85rem;
+    color: var(--sg-muted);
+}
+
+.sg-place-status--error { color: var(--sg-danger); }
+.sg-place-status .sg-link-btn { font-size: 0.85rem; }
