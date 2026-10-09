@@ -20,9 +20,17 @@ const vehicleForm = document.getElementById('vehicle-form');
 
 function safeNext(fallback = '/') {
     const next = query.get('next');
-    if (!next || !next.startsWith('/') || next.startsWith('//')) return fallback;
-    if (next.startsWith('/auth.html') && next !== '/auth.html?mode=vehicle') return fallback;
-    return next;
+    if (!next) return fallback;
+    let url;
+    try {
+        url = new URL(next, window.location.origin);
+    } catch {
+        return fallback;
+    }
+    if (url.origin !== window.location.origin) return fallback;
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    if (url.pathname === '/auth.html' && path !== '/auth.html?mode=vehicle') return fallback;
+    return path;
 }
 
 function mountVehicleFields() {
