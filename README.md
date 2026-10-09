@@ -9,6 +9,7 @@
 - [Адреса API, поля запросов и ответов](docs/api.md)
 - [Структура кода и распределение классов](docs/structure.md)
 - [Модель базы данных и связи таблиц](docs/database-model.md)
+- [Посылки и предложения по грузовым заявкам](docs/offers.md)
 - [GitHub Issues](https://github.com/chrom3owlyota/SAPARGO/issues) - постановки, ежедневные записи о работе и результаты проверки
 
 
