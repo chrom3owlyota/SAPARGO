@@ -1,0 +1,277 @@
+package kg.attractor.sapargo.service.impl;
+
+import kg.attractor.sapargo.dto.PageResponse;
+import kg.attractor.sapargo.dto.ParcelCreateRequest;
+import kg.attractor.sapargo.dto.ParcelRequestResponse;
+import kg.attractor.sapargo.dto.PriceRequest;
+import kg.attractor.sapargo.dto.TransportContactsResponse;
+import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.models.ParcelRequest;
+import kg.attractor.sapargo.models.Trip;
+import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
+import kg.attractor.sapargo.models.enums.TripStatus;
+import kg.attractor.sapargo.repository.ParcelRequestRepository;
+import kg.attractor.sapargo.repository.TripRepository;
+import kg.attractor.sapargo.service.ParcelRequestService;
+import kg.attractor.sapargo.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.UUID;
+
+import static kg.attractor.sapargo.service.impl.OfferMapper.conflict;
+import static kg.attractor.sapargo.service.impl.OfferMapper.forbidden;
+import static kg.attractor.sapargo.service.impl.OfferMapper.hasPhone;
+import static kg.attractor.sapargo.service.impl.OfferMapper.money;
+import static kg.attractor.sapargo.service.impl.OfferMapper.notFound;
+import static kg.attractor.sapargo.service.impl.OfferMapper.pageRequest;
+import static kg.attractor.sapargo.service.impl.OfferMapper.toContacts;
+import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
+import static kg.attractor.sapargo.service.impl.OfferMapper.toResponse;
+
+@Service
+public class ParcelRequestServiceImpl implements ParcelRequestService {
+    private static final Set<ParcelRequestStatus> WAITING =
+            EnumSet.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED);
+    private static final Set<ParcelRequestStatus> CONTACTS_ALLOWED =
+            EnumSet.of(ParcelRequestStatus.CONFIRMED, ParcelRequestStatus.COMPLETED);
+
+    private final ParcelRequestRepository parcelRequestRepository;
+    private final TripRepository tripRepository;
+    private final UserService userService;
+    private final Clock clock;
+
+    @Autowired
+    public ParcelRequestServiceImpl(ParcelRequestRepository parcelRequestRepository,
+                                    TripRepository tripRepository,
+                                    UserService userService) {
+        this(parcelRequestRepository, tripRepository, userService, Clock.systemUTC());
+    }
+
+    ParcelRequestServiceImpl(ParcelRequestRepository parcelRequestRepository,
+                             TripRepository tripRepository,
+                             UserService userService,
+                             Clock clock) {
+        this.parcelRequestRepository = parcelRequestRepository;
+        this.tripRepository = tripRepository;
+        this.userService = userService;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public ParcelRequestResponse create(UUID tripId, ParcelCreateRequest request) {
+        User sender = userService.getCurrentUser();
+        Trip trip = tripRepository.findById(tripId).orElseThrow(OfferMapper::notFound);
+
+        if (isDriver(trip, sender)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
+        }
+        if (!hasPhone(sender)) {
+            throw conflict("phone_required");
+        }
+        if (!isOpen(trip)) {
+            throw conflict("publication_closed");
+        }
+        if (!trip.isAllowsParcels()) {
+            throw conflict("parcels_not_allowed");
+        }
+
+        ParcelRequest parcel = new ParcelRequest();
+        parcel.setTrip(trip);
+        parcel.setSender(sender);
+        parcel.setDescription(request.description().trim());
+        parcel.setStatus(ParcelRequestStatus.WAITING_PRICE);
+        return toResponse(parcelRequestRepository.saveAndFlush(parcel));
+    }
+
+    @Override
+    @Transactional
+    public PageResponse<ParcelRequestResponse> findByTrip(UUID tripId, int page, int size) {
+        User user = userService.getCurrentUser();
+        Trip trip = tripRepository.findById(tripId).orElseThrow(OfferMapper::notFound);
+        if (!isDriver(trip, user)) {
+            throw forbidden();
+        }
+        Page<ParcelRequest> result = parcelRequestRepository.findByTrip_Id(tripId, pageRequest(page, size));
+        result.forEach(this::closeIfExpired);
+        parcelRequestRepository.flush();
+        return toPage(result, OfferMapper::toResponse);
+    }
+
+    @Override
+    @Transactional
+    public PageResponse<ParcelRequestResponse> findMine(int page, int size) {
+        User user = userService.getCurrentUser();
+        Page<ParcelRequest> result = parcelRequestRepository.findBySender_Id(user.getId(), pageRequest(page, size));
+        result.forEach(this::closeIfExpired);
+        parcelRequestRepository.flush();
+        return toPage(result, OfferMapper::toResponse);
+    }
+
+    @Override
+    @Transactional
+    public ParcelRequestResponse findById(UUID id) {
+        User user = userService.getCurrentUser();
+        ParcelRequest parcel = parcelRequestRepository.findById(id).orElseThrow(OfferMapper::notFound);
+        if (!isParticipant(parcel, user)) {
+            throw notFound();
+        }
+        closeIfExpired(parcel);
+        parcelRequestRepository.flush();
+        return toResponse(parcel);
+    }
+
+    @Override
+    @Transactional
+    public ParcelRequestResponse quote(UUID id, PriceRequest request) {
+        User user = userService.getCurrentUser();
+        ParcelRequest parcel = loadForChange(id, user);
+        if (!isDriver(parcel.getTrip(), user)) {
+            throw forbidden();
+        }
+        ensureStillOpen(parcel);
+        if (parcel.getStatus() != ParcelRequestStatus.WAITING_PRICE) {
+            throw conflict("invalid_state");
+        }
+
+        parcel.setPrice(money(request.price()));
+        parcel.setStatus(ParcelRequestStatus.PRICE_OFFERED);
+        return save(parcel);
+    }
+
+    @Override
+    @Transactional
+    public ParcelRequestResponse accept(UUID id) {
+        User user = userService.getCurrentUser();
+        ParcelRequest parcel = loadForChange(id, user);
+        if (!isSender(parcel, user)) {
+            throw forbidden();
+        }
+        if (parcel.getStatus() == ParcelRequestStatus.CONFIRMED) {
+            return toResponse(parcel);
+        }
+        ensureStillOpen(parcel);
+        if (parcel.getStatus() != ParcelRequestStatus.PRICE_OFFERED) {
+            throw conflict("invalid_state");
+        }
+
+        parcel.setStatus(ParcelRequestStatus.CONFIRMED);
+        return save(parcel);
+    }
+
+    @Override
+    @Transactional
+    public ParcelRequestResponse reject(UUID id) {
+        User user = userService.getCurrentUser();
+        ParcelRequest parcel = loadForChange(id, user);
+        if (parcel.getStatus() == ParcelRequestStatus.REJECTED) {
+            return toResponse(parcel);
+        }
+        ensureStillOpen(parcel);
+
+        boolean driverBeforePrice = isDriver(parcel.getTrip(), user)
+                && parcel.getStatus() == ParcelRequestStatus.WAITING_PRICE;
+        boolean senderAfterPrice = isSender(parcel, user)
+                && parcel.getStatus() == ParcelRequestStatus.PRICE_OFFERED;
+        if (!driverBeforePrice && !senderAfterPrice) {
+            throw conflict("invalid_state");
+        }
+
+        parcel.setStatus(ParcelRequestStatus.REJECTED);
+        return save(parcel);
+    }
+
+    @Override
+    @Transactional
+    public ParcelRequestResponse cancel(UUID id) {
+        User user = userService.getCurrentUser();
+        ParcelRequest parcel = loadForChange(id, user);
+        if (parcel.getStatus() == ParcelRequestStatus.CANCELLED) {
+            return toResponse(parcel);
+        }
+        ensureStillOpen(parcel);
+
+        boolean senderCancels = isSender(parcel, user)
+                && (WAITING.contains(parcel.getStatus()) || parcel.getStatus() == ParcelRequestStatus.CONFIRMED);
+        boolean driverCancels = isDriver(parcel.getTrip(), user)
+                && parcel.getStatus() == ParcelRequestStatus.CONFIRMED;
+        if (!senderCancels && !driverCancels) {
+            throw conflict("invalid_state");
+        }
+
+        parcel.setStatus(ParcelRequestStatus.CANCELLED);
+        return save(parcel);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TransportContactsResponse getContacts(UUID id) {
+        User user = userService.getCurrentUser();
+        ParcelRequest parcel = parcelRequestRepository.findById(id).orElseThrow(OfferMapper::notFound);
+        if (!isParticipant(parcel, user)) {
+            throw notFound();
+        }
+        if (!CONTACTS_ALLOWED.contains(parcel.getStatus())) {
+            throw conflict("contacts_unavailable");
+        }
+        Trip trip = parcel.getTrip();
+        return toContacts(parcel.getSender(), trip.getDriver(), trip.getVehicle());
+    }
+
+    private ParcelRequest loadForChange(UUID id, User user) {
+        UUID tripId = parcelRequestRepository.findTripIdById(id).orElseThrow(OfferMapper::notFound);
+        tripRepository.findByIdForUpdate(tripId).orElseThrow(OfferMapper::notFound);
+        ParcelRequest parcel = parcelRequestRepository.findById(id).orElseThrow(OfferMapper::notFound);
+        if (!isParticipant(parcel, user)) {
+            throw notFound();
+        }
+        return parcel;
+    }
+
+    private ParcelRequestResponse save(ParcelRequest parcel) {
+        return toResponse(parcelRequestRepository.saveAndFlush(parcel));
+    }
+
+    private void ensureStillOpen(ParcelRequest parcel) {
+        boolean closed = parcel.getStatus() == ParcelRequestStatus.CLOSED;
+        boolean waitingOnClosedTrip = WAITING.contains(parcel.getStatus()) && !isOpen(parcel.getTrip());
+        if (closed || waitingOnClosedTrip) {
+            throw conflict("publication_closed");
+        }
+    }
+
+    private void closeIfExpired(ParcelRequest parcel) {
+        if (WAITING.contains(parcel.getStatus()) && !isBeforeDeparture(parcel.getTrip())) {
+            parcel.setStatus(ParcelRequestStatus.CLOSED);
+        }
+    }
+
+    private boolean isOpen(Trip trip) {
+        return trip.getStatus() == TripStatus.PUBLISHED && isBeforeDeparture(trip);
+    }
+
+    private boolean isBeforeDeparture(Trip trip) {
+        return trip.getDepartureAt().isAfter(OffsetDateTime.now(clock));
+    }
+
+    private static boolean isDriver(Trip trip, User user) {
+        return trip.getDriver().getId().equals(user.getId());
+    }
+
+    private static boolean isSender(ParcelRequest parcel, User user) {
+        return parcel.getSender().getId().equals(user.getId());
+    }
+
+    private static boolean isParticipant(ParcelRequest parcel, User user) {
+        return isSender(parcel, user) || isDriver(parcel.getTrip(), user);
+    }
+}
