@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.springframework.transaction.support.TransactionTemplate;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import kg.attractor.sapargo.dto.*;
@@ -29,13 +30,18 @@ public class AccountServiceImpl implements AccountService {
     private final UserService userService;
     private final VehicleService vehicleService;
     private final SecurityContextRepository securityContextRepository;
+    private final TransactionTemplate transactionTemplate;
 
-    public AccountServiceImpl(UserService userService,
-                              VehicleService vehicleService,
-                              SecurityContextRepository securityContextRepository) {
+    public AccountServiceImpl(
+            UserService userService,
+            VehicleService vehicleService,
+            SecurityContextRepository securityContextRepository,
+            TransactionTemplate transactionTemplate) {
+
         this.userService = userService;
         this.vehicleService = vehicleService;
         this.securityContextRepository = securityContextRepository;
+        this.transactionTemplate = transactionTemplate;
     }
 
     @Override
@@ -66,41 +72,71 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    @Transactional
-    public VehicleResponse addVehicle(VehicleRequest request,
-                                      HttpServletRequest httpRequest,
-                                      HttpServletResponse httpResponse) {
-        User user = userService.getCurrentUser();
-        if (user.getPhone() == null || user.getPhone().isBlank()) {
-            throw new ApiException(HttpStatus.CONFLICT, "phone_required");
+    public VehicleResponse addVehicle(
+            VehicleRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+
+        VehicleCreationResult result = transactionTemplate.execute(status -> {
+            User user = userService.getCurrentUser();
+
+            if (user.getPhone() == null || user.getPhone().isBlank()) {
+                throw new ApiException(HttpStatus.CONFLICT, "phone_required");
+            }
+
+            Vehicle vehicle = vehicleService.create(user, request, "");
+
+            userService.addRole(user, RoleName.DRIVER);
+            user = userService.save(user);
+
+            List<SimpleGrantedAuthority> authorities = user.getRoles().stream()
+                    .map(role -> new SimpleGrantedAuthority(
+                            "ROLE_" + role.getRoleName().name()))
+                    .toList();
+
+            return new VehicleCreationResult(vehicle, authorities);
+        });
+
+        if (result == null) {
+            throw new ApiException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "internal_error");
         }
 
-        Vehicle vehicle = vehicleService.create(user, request, "");
-        userService.addRole(user, RoleName.DRIVER);
-        user = userService.save(user);
+        refreshAuthentication(
+                result.authorities(), httpRequest, httpResponse);
 
-        refreshAuthentication(user, httpRequest, httpResponse);
-        return toVehicleResponse(vehicle);
+        return toVehicleResponse(result.vehicle());
     }
 
-    private void refreshAuthentication(User user, HttpServletRequest request,
-                                       HttpServletResponse response) {
-        Authentication current = SecurityContextHolder.getContext().getAuthentication();
+    private void refreshAuthentication(
+            List<SimpleGrantedAuthority> authorities,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+
+        Authentication current =
+                SecurityContextHolder.getContext().getAuthentication();
+
         if (current == null || !current.isAuthenticated()) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "authentication_required");
+            throw new ApiException(
+                    HttpStatus.UNAUTHORIZED, "authentication_required");
         }
 
-        List<SimpleGrantedAuthority> authorities = user.getRoles().stream()
-                .map(role -> new SimpleGrantedAuthority("ROLE_" + role.getRoleName().name()))
-                .toList();
+        Authentication updated =
+                UsernamePasswordAuthenticationToken.authenticated(
+                        current.getName(), null, authorities);
 
-        Authentication updated = UsernamePasswordAuthenticationToken.authenticated(
-                user.getEmail(), null, authorities);
+        SecurityContext context =
+                SecurityContextHolder.createEmptyContext();
 
-        SecurityContext context = SecurityContextHolder.getContext();
         context.setAuthentication(updated);
         SecurityContextHolder.setContext(context);
+
         securityContextRepository.saveContext(context, request, response);
+    }
+
+    private record VehicleCreationResult(
+            Vehicle vehicle,
+            List<SimpleGrantedAuthority> authorities) {
     }
 
     private AccountResponse toResponse(User user) {
