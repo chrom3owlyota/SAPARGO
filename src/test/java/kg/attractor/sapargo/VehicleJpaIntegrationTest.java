@@ -64,11 +64,28 @@ class VehicleJpaIntegrationTest {
         );
     }
 
+    @Test
+    @Transactional
+    void shouldNotAllowVehicleWithNonexistentOwner() {
+        User nonexistentOwner = new User();
+        nonexistentOwner.setId(UUID.randomUUID());
+
+        Vehicle vehicle = createVehicle(
+                nonexistentOwner,
+                "INVALID-" + UUID.randomUUID().toString().substring(0, 8)
+        );
+
+        assertThrows(
+                DataIntegrityViolationException.class,
+                () -> vehicleRepository.saveAndFlush(vehicle)
+        );
+    }
+
     private Vehicle createVehicle(User owner, String licensePlate) {
         Vehicle vehicle = new Vehicle();
 
         vehicle.setOwner(owner);
-        vehicle.setType(VehicleType.CAR);
+        vehicle.setType(VehicleType.PORTER);
         vehicle.setBrand("Test");
         vehicle.setModel("Car");
         vehicle.setLicensePlate(licensePlate);

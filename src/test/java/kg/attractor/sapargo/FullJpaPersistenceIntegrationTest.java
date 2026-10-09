@@ -1,5 +1,6 @@
 package kg.attractor.sapargo;
 
+import jakarta.persistence.EntityManager;
 import kg.attractor.sapargo.models.CargoOffer;
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Location;
@@ -8,6 +9,7 @@ import kg.attractor.sapargo.models.Role;
 import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.enums.BodyType;
 import kg.attractor.sapargo.models.enums.CargoOfferStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.Language;
@@ -33,10 +35,14 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @Transactional
 class FullJpaPersistenceIntegrationTest {
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Autowired
     private UserRepository userRepository;
@@ -67,45 +73,39 @@ class FullJpaPersistenceIntegrationTest {
         Role driverRole = roleRepository.findByRoleName(RoleName.DRIVER)
                 .orElseThrow();
 
-        User client = createUser(
-                "Full Test Client",
-                "full-client-" + UUID.randomUUID() + "@example.com",
-                clientRole
-        );
-
-        User driver = createUser(
-                "Full Test Driver",
-                "full-driver-" + UUID.randomUUID() + "@example.com",
+        // Один аккаунт одновременно CLIENT и DRIVER.
+        User user = createUser(
+                "Full Test User",
+                "full-test-" + UUID.randomUUID() + "@example.com",
+                clientRole,
                 driverRole
         );
 
-        client = userRepository.saveAndFlush(client);
-        driver = userRepository.saveAndFlush(driver);
+        user = userRepository.saveAndFlush(user);
 
+        // Грузовой автомобиль.
         Vehicle vehicle = new Vehicle();
-        vehicle.setOwner(driver);
-        vehicle.setType(VehicleType.CAR);
-        vehicle.setBrand("Toyota");
-        vehicle.setModel("Camry");
+        vehicle.setOwner(user);
+        vehicle.setType(VehicleType.PORTER);
+        vehicle.setBrand("Hyundai");
+        vehicle.setModel("Porter");
         vehicle.setLicensePlate(
                 "FULL-" + UUID.randomUUID().toString().substring(0, 8)
         );
         vehicle.setColor("White");
-        vehicle.setPassengerCapacity(4);
-        vehicle.setLoadCapacityKg(BigDecimal.valueOf(500));
+        vehicle.setPassengerCapacity(2);
+        vehicle.setLoadCapacityKg(BigDecimal.valueOf(1000));
+        vehicle.setBodyType(BodyType.CLOSED);
 
         vehicle = vehicleRepository.saveAndFlush(vehicle);
 
-        Location from = createLocation("Bishkek");
-        Location to = createLocation("Osh");
-
         Trip trip = new Trip();
-        trip.setDriver(driver);
+        trip.setDriver(user);
         trip.setVehicle(vehicle);
-        trip.setFrom(from);
-        trip.setTo(to);
+        trip.setFrom(createLocation("Bishkek"));
+        trip.setTo(createLocation("Osh"));
         trip.setDepartureAt(OffsetDateTime.now().plusDays(1));
-        trip.setOfferedSeats(3);
+        trip.setOfferedSeats(2);
         trip.setAllowsParcels(true);
         trip.setAllowsBaggage(true);
         trip.setPricePerPassenger(BigDecimal.valueOf(500));
@@ -115,13 +115,13 @@ class FullJpaPersistenceIntegrationTest {
 
         ParcelRequest parcelRequest = new ParcelRequest();
         parcelRequest.setTrip(trip);
-        parcelRequest.setSender(client);
+        parcelRequest.setSender(user);
         parcelRequest.setDescription("Full JPA test parcel");
 
         parcelRequest = parcelRequestRepository.saveAndFlush(parcelRequest);
 
         CargoRequest cargoRequest = new CargoRequest();
-        cargoRequest.setClient(client);
+        cargoRequest.setClient(user);
         cargoRequest.setFrom(createLocation("Bishkek"));
         cargoRequest.setTo(createLocation("Osh"));
         cargoRequest.setDepartureAt(OffsetDateTime.now().plusDays(2));
@@ -143,18 +143,18 @@ class FullJpaPersistenceIntegrationTest {
 
         cargoOffer = cargoOfferRepository.saveAndFlush(cargoOffer);
 
-        UUID clientId = client.getId();
-        UUID driverId = driver.getId();
+        UUID userId = user.getId();
         UUID vehicleId = vehicle.getId();
         UUID tripId = trip.getId();
         UUID parcelRequestId = parcelRequest.getId();
         UUID cargoRequestId = cargoRequest.getId();
         UUID cargoOfferId = cargoOffer.getId();
 
-        User foundClient = userRepository.findById(clientId)
-                .orElseThrow();
+        // Читаем сохранённые данные из БД, а не из текущего persistence context.
+        entityManager.flush();
+        entityManager.clear();
 
-        User foundDriver = userRepository.findById(driverId)
+        User foundUser = userRepository.findById(userId)
                 .orElseThrow();
 
         Vehicle foundVehicle = vehicleRepository.findById(vehicleId)
@@ -175,73 +175,43 @@ class FullJpaPersistenceIntegrationTest {
                 cargoOfferRepository.findById(cargoOfferId)
                         .orElseThrow();
 
-        assertNotNull(foundClient.getId());
-        assertEquals(
-                RoleName.CLIENT,
-                foundClient.getRoles().get(0).getRoleName()
-        );
+        assertNotNull(foundUser.getId());
 
-        assertNotNull(foundDriver.getId());
-        assertEquals(
-                RoleName.DRIVER,
-                foundDriver.getRoles().get(0).getRoleName()
-        );
+        assertEquals(2, foundUser.getRoles().size());
+        assertTrue(foundUser.getRoles().stream()
+                .anyMatch(role -> role.getRoleName() == RoleName.CLIENT));
+        assertTrue(foundUser.getRoles().stream()
+                .anyMatch(role -> role.getRoleName() == RoleName.DRIVER));
 
-        assertEquals(
-                driverId,
-                foundVehicle.getOwner().getId()
-        );
+        assertEquals(userId, foundVehicle.getOwner().getId());
+        assertEquals(VehicleType.PORTER, foundVehicle.getType());
+        assertEquals(BodyType.CLOSED, foundVehicle.getBodyType());
+        assertEquals(0, BigDecimal.valueOf(1000)
+                .compareTo(foundVehicle.getLoadCapacityKg()));
 
-        assertEquals(
-                driverId,
-                foundTrip.getDriver().getId()
-        );
+        assertEquals(userId, foundTrip.getDriver().getId());
+        assertEquals(vehicleId, foundTrip.getVehicle().getId());
+        assertEquals(TripStatus.PUBLISHED, foundTrip.getStatus());
 
-        assertEquals(
-                vehicleId,
-                foundTrip.getVehicle().getId()
-        );
-
-        assertEquals(
-                TripStatus.PUBLISHED,
-                foundTrip.getStatus()
-        );
-
-        assertEquals(
-                tripId,
-                foundParcelRequest.getTrip().getId()
-        );
-
-        assertEquals(
-                clientId,
-                foundParcelRequest.getSender().getId()
-        );
-
+        assertEquals(tripId, foundParcelRequest.getTrip().getId());
+        assertEquals(userId, foundParcelRequest.getSender().getId());
         assertEquals(
                 ParcelRequestStatus.WAITING_PRICE,
                 foundParcelRequest.getStatus()
         );
 
-        assertEquals(
-                clientId,
-                foundCargoRequest.getClient().getId()
-        );
-
+        assertEquals(userId, foundCargoRequest.getClient().getId());
         assertEquals(
                 CargoRequestStatus.OPEN,
                 foundCargoRequest.getStatus()
         );
+        assertEquals(VehicleType.PORTER, foundCargoRequest.getVehicleType());
 
         assertEquals(
                 cargoRequestId,
                 foundCargoOffer.getCargoRequest().getId()
         );
-
-        assertEquals(
-                vehicleId,
-                foundCargoOffer.getVehicle().getId()
-        );
-
+        assertEquals(vehicleId, foundCargoOffer.getVehicle().getId());
         assertEquals(
                 CargoOfferStatus.PENDING,
                 foundCargoOffer.getStatus()
@@ -251,14 +221,17 @@ class FullJpaPersistenceIntegrationTest {
     private User createUser(
             String name,
             String email,
-            Role role
+            Role... roles
     ) {
         User user = new User();
         user.setName(name);
         user.setEmail(email);
         user.setPassword("test-password");
         user.setLanguage(Language.RU);
-        user.addRole(role);
+
+        for (Role role : roles) {
+            user.addRole(role);
+        }
 
         return user;
     }
