@@ -48,8 +48,10 @@ test('Форма сохраняет поля при смене языка и с�
     await expect(page.locator('#trip-price')).toHaveValue('700');
     await expect(page.locator('#trip-comment')).toHaveValue('Описание сохраняется при переключении языка');
     await noOverflow(page);
-    const trip = await change(page, '/api/trips', () => page.locator('#trip-form [type="submit"]').click(), 201);
+    await change(page, '/api/trips', () => page.locator('#trip-form [type="submit"]').click(), 201, { readBody: false });
+    await expect(page).toHaveURL(/\/details\.html\?type=trip&id=[0-9a-f-]{36}/);
     await expect(page.locator('.details-layout')).toBeVisible();
+    const trip = await json(driver, `/api/trips/${new URL(page.url()).searchParams.get('id')}`);
     expect(trip.from).toEqual(from);
     expect(trip.to).toEqual(to);
     await scenario.logout(driver);

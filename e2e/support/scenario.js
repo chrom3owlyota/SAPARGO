@@ -2,6 +2,7 @@ const { test: base, expect } = require('@playwright/test');
 const { randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { change } = require('./responses');
 
 const demo = process.env.E2E_DEMO === '1';
 const delay = Number(process.env.E2E_HOLD_MS || 2500);
@@ -27,15 +28,6 @@ async function json(actor, url) {
     const response = await actor.context.request.get(url);
     expect(response.status(), `${url}: ${await response.text()}`).toBe(200);
     return response.json();
-}
-
-async function change(page, pathname, action, expected = 200) {
-    const [response] = await Promise.all([
-        page.waitForResponse(r => new URL(r.url()).pathname === pathname && ['POST', 'PATCH'].includes(r.request().method())),
-        action()
-    ]);
-    expect(response.status(), `${pathname}: ${await response.text()}`).toBe(expected);
-    return expected === 204 ? null : response.json();
 }
 
 async function fill(page, selector, value) {
@@ -174,10 +166,11 @@ class Scenario {
                     await page.locator('#register-vehicle-bodyType').selectOption('CLOSED');
                 }
             }
-            actor.account = await change(page, '/api/auth/register', () => page.locator('#register-form [type="submit"]').click(), 201);
-            expect(actor.account.id).toMatch(uuid);
+            await change(page, '/api/auth/register', () => page.locator('#register-form [type="submit"]').click(), 201, { readBody: false });
             await expect(page).not.toHaveURL(/\/auth\.html/);
             await expect(page.locator('#sg-account .sg-account__toggle')).toBeVisible();
+            actor.account = await json(actor, '/api/account');
+            expect(actor.account.id).toMatch(uuid);
             await expect(page.locator('html')).toHaveAttribute('lang', this.language);
         });
         return actor;
@@ -237,11 +230,13 @@ class Scenario {
             await noOverflow(page);
             await hold(page, page.locator('#preview'));
             const endpoint = kind === 'trip' ? '/api/trips' : '/api/cargo-requests';
-            const data = await change(page, endpoint, () => page.locator(`#${kind}-form [type="submit"]`).click(), 201);
-            expect(data.id).toMatch(uuid);
+            await change(page, endpoint, () => page.locator(`#${kind}-form [type="submit"]`).click(), 201, { readBody: false });
+            await expect(page).toHaveURL(new RegExp(`/details\\.html\\?type=${kind}&id=[0-9a-f-]{36}`));
+            const id = new URL(page.url()).searchParams.get('id');
+            expect(id).toMatch(uuid);
+            const data = await json(actor, `${endpoint}/${id}`);
             expect(data.from).toEqual(from);
             expect(data.to).toEqual(to);
-            await expect(page).toHaveURL(new RegExp(`/details\\.html\\?type=${kind}&id=${data.id}`));
             await expect(page.locator('.details-layout')).toBeVisible();
             await hold(page, page.locator('.details-head'));
             return { ...data, kind, date: this.date, fromQuery, toQuery };

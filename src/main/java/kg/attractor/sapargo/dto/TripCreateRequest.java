@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Future;
@@ -24,6 +25,7 @@ public record TripCreateRequest(
 
         @NotNull
         @Future
+        @JsonFormat(without = JsonFormat.Feature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
         OffsetDateTime departureAt,
 
         @NotNull
