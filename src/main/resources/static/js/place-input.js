@@ -2,7 +2,6 @@ import { services } from './services.js';
 import { getLanguage, setText, translate } from './i18n.js';
 import { h } from './ui.js';
 
-// Nominatim permits deliberate searches, not a request after every keystroke.
 export function bindPlaceInput(input, { onChange } = {}) {
     input.setAttribute('autocomplete', 'off');
     let requestNumber = 0;

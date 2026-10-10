@@ -86,7 +86,6 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
     return result;
 }
 
-// Do not repeat writes automatically: the first request may have reached the server.
 export function login(email, password) {
     return apiRequest('/api/auth/login', {
         method: 'POST', body: new URLSearchParams({ email, password })

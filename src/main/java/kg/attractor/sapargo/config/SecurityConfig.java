@@ -46,7 +46,6 @@ public class SecurityConfig {
                 .anyRequest().denyAll());
 
         http.securityContext(context -> context.securityContextRepository(securityContextRepository));
-        // Session CSRF protection stays enabled, including login and registration.
         http.exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint((request, response, exception) ->
                         errors.write(response, 401, "authentication_required"))

@@ -313,7 +313,6 @@ public class MapServiceImpl implements MapService {
         return RestClient.builder()
                 .baseUrl(baseUrl)
                 .requestFactory(factory)
-                // Оба сервиса требуют представиться своим User-Agent
                 .defaultHeader(HttpHeaders.USER_AGENT, userAgent)
                 .build();
     }

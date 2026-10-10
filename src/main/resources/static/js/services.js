@@ -75,7 +75,6 @@ const serverServices = {
 export const services = serverServices;
 export const isDemo = USE_DEMO_DATA;
 
-// Personal panels need every page so an older active request is never hidden.
 export async function loadAllPages(loader, params = {}) {
     const items = [];
     for (let page = 0; ; page += 1) {

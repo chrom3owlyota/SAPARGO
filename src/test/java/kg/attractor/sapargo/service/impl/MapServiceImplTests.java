@@ -9,13 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class MapServiceImplTests {
 
-    // Адреса-заглушки: в этих тестах до внешних сервисов дело не доходит
     private final MapServiceImpl service =
             new MapServiceImpl("http://localhost:1", "http://localhost:1", "SAPARGO-test");
 
     @Test
     void asanbayAnd7thMicrodistrictHaveSameBishkekKey() {
-        // Асанбай и 7 микрорайон — разные точки, но один населённый пункт
         assertEquals("kg:bishkek", MapServiceImpl.findNearestLocality(42.8195, 74.6230).key());
         assertEquals("kg:bishkek", MapServiceImpl.findNearestLocality(42.8390, 74.5800).key());
     }

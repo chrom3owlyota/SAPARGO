@@ -77,7 +77,6 @@ class FullJpaPersistenceIntegrationTest {
         Role driverRole = roleRepository.findByRoleName(RoleName.DRIVER)
                 .orElseThrow();
 
-        // Один аккаунт одновременно CLIENT и DRIVER.
         User user = createUser(
                 "Full Test User",
                 "full-test-" + UUID.randomUUID() + "@example.com",
@@ -87,7 +86,6 @@ class FullJpaPersistenceIntegrationTest {
 
         user = userRepository.saveAndFlush(user);
 
-        // Грузовой автомобиль.
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(user);
         vehicle.setType(VehicleType.PORTER);
@@ -154,7 +152,6 @@ class FullJpaPersistenceIntegrationTest {
         UUID cargoRequestId = cargoRequest.getId();
         UUID cargoOfferId = cargoOffer.getId();
 
-        // Читаем сохранённые данные из БД, а не из текущего persistence context.
         entityManager.flush();
         entityManager.clear();
 

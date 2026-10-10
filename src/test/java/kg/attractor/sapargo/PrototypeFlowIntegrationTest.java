@@ -20,7 +20,6 @@ import java.util.concurrent.*;
 import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.*;
 
-// Real PostgreSQL is required: the last-seat test uses two independent transactions.
 @SpringBootTest
 class PrototypeFlowIntegrationTest {
     @Autowired PublicationService publications;
@@ -38,7 +37,6 @@ class PrototypeFlowIntegrationTest {
 
     @AfterEach void cleanup() {
         SecurityContextHolder.clearContext();
-        // Delete only this test's fixtures, including committed concurrent transactions.
         for (UUID id : testUsers) {
             jdbc.update("delete from passenger_requests where passenger_id = ? or trip_id in (select id from trips where driver_id = ?)", id, id);
             jdbc.update("delete from parcel_requests where sender_id = ? or trip_id in (select id from trips where driver_id = ?)", id, id);
