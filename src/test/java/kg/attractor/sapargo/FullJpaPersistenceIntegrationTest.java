@@ -27,10 +27,14 @@ import kg.attractor.sapargo.repository.VehicleRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -246,4 +250,158 @@ class FullJpaPersistenceIntegrationTest {
 
         return location;
     }
+
+    @Test
+    void shouldSearchOpenCargoRequestsByRouteDateAndVehicleType() {
+        Role clientRole = roleRepository.findByRoleName(RoleName.CLIENT)
+                .orElseThrow();
+
+        User user = createUser(
+                "Cargo Search Test",
+                "cargo-search-" + UUID.randomUUID() + "@example.com",
+                clientRole
+        );
+        user = userRepository.saveAndFlush(user);
+
+        LocalDate date = LocalDate.now().plusDays(3);
+        ZoneId zone = ZoneId.of("Asia/Bishkek");
+
+        OffsetDateTime departureAt = date.atTime(10, 0)
+                .atZone(zone)
+                .toOffsetDateTime();
+
+        CargoRequest matching = createCargoRequest(
+                user,
+                "bishkek",
+                "naryn",
+                departureAt,
+                VehicleType.PORTER,
+                CargoRequestStatus.OPEN
+        );
+
+        CargoRequest wrongVehicle = createCargoRequest(
+                user,
+                "bishkek",
+                "naryn",
+                departureAt,
+                VehicleType.TRUCK,
+                CargoRequestStatus.OPEN
+        );
+
+        CargoRequest cancelled = createCargoRequest(
+                user,
+                "bishkek",
+                "naryn",
+                departureAt,
+                VehicleType.PORTER,
+                CargoRequestStatus.CANCELLED
+        );
+
+        cargoRequestRepository.saveAndFlush(matching);
+        cargoRequestRepository.saveAndFlush(wrongVehicle);
+        cargoRequestRepository.saveAndFlush(cancelled);
+
+        OffsetDateTime fromDate = date.atStartOfDay(zone)
+                .toOffsetDateTime();
+        OffsetDateTime toDate = date.plusDays(1)
+                .atStartOfDay(zone)
+                .toOffsetDateTime();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<CargoRequest> result =
+                cargoRequestRepository.searchByRouteDateAndVehicleType(
+                        CargoRequestStatus.OPEN,
+                        fromDate,
+                        toDate,
+                        "BISHKEK",
+                        "NARYN",
+                        VehicleType.PORTER,
+                        Pageable.unpaged()
+                );
+
+        assertEquals(1, result.size());
+        assertEquals(matching.getId(), result.get(0).getId());
+    }
+
+    @Test
+    void shouldFindOnlyCurrentClientsCargoRequests() {
+        Role clientRole = roleRepository.findByRoleName(RoleName.CLIENT)
+                .orElseThrow();
+
+        User firstClient = userRepository.saveAndFlush(createUser(
+                "First Client",
+                "first-client-" + UUID.randomUUID() + "@example.com",
+                clientRole
+        ));
+
+        User secondClient = userRepository.saveAndFlush(createUser(
+                "Second Client",
+                "second-client-" + UUID.randomUUID() + "@example.com",
+                clientRole
+        ));
+
+        OffsetDateTime departureAt = OffsetDateTime.now()
+                .plusDays(3);
+
+        CargoRequest firstRequest = createCargoRequest(
+                firstClient,
+                "bishkek",
+                "naryn",
+                departureAt,
+                VehicleType.PORTER,
+                CargoRequestStatus.OPEN
+        );
+
+        CargoRequest secondRequest = createCargoRequest(
+                secondClient,
+                "bishkek",
+                "osh",
+                departureAt.plusHours(1),
+                VehicleType.PORTER,
+                CargoRequestStatus.OPEN
+        );
+
+        cargoRequestRepository.saveAndFlush(firstRequest);
+        cargoRequestRepository.saveAndFlush(secondRequest);
+
+        UUID firstClientId = firstClient.getId();
+        UUID firstRequestId = firstRequest.getId();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<CargoRequest> result =
+                cargoRequestRepository
+                        .findAllByClient_IdOrderByDepartureAtAsc(firstClientId);
+
+        assertEquals(1, result.size());
+        assertEquals(firstRequestId, result.get(0).getId());
+        assertEquals(firstClientId, result.get(0).getClient().getId());
+    }
+
+    private CargoRequest createCargoRequest(
+            User client,
+            String fromKey,
+            String toKey,
+            OffsetDateTime departureAt,
+            VehicleType vehicleType,
+            CargoRequestStatus status
+    ) {
+        CargoRequest request = new CargoRequest();
+        request.setClient(client);
+        request.setFrom(createLocation(fromKey));
+        request.setTo(createLocation(toKey));
+        request.setDepartureAt(departureAt);
+        request.setCargoType("Тестовый груз");
+        request.setVehicleType(vehicleType);
+        request.setWeightKg(new BigDecimal("100"));
+        request.setDimensions("100 x 50 x 40 см");
+        request.setBudget(new BigDecimal("5000"));
+        request.setStatus(status);
+        return request;
+    }
+
+
 }

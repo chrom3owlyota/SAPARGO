@@ -7,6 +7,10 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfException;
 
 @Configuration
@@ -16,6 +20,17 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+
+    @Bean
+    public SecurityContextRepository securityContextRepository() {
+        return new HttpSessionSecurityContextRepository();
+    }
+
+    @Bean
+    public SessionAuthenticationStrategy sessionAuthenticationStrategy() {
+        return new ChangeSessionIdAuthenticationStrategy();
+    }
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityErrorWriter errors)
             throws Exception {
@@ -23,8 +38,21 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/auth.html", "/create.html",
                         "/details.html", "/css/**", "/js/**", "/images/**", "/vendor/**",
                         "/i18n/**", "/favicon.ico").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/csrf", "/api/trips", "/api/trips/{id}",
-                        "/api/cargo-requests", "/api/cargo-requests/{id}", "/api/maps/**").permitAll()
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/trips/my",
+                        "/api/cargo-requests/my"
+                ).authenticated()
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/csrf",
+                        "/api/trips",
+                        "/api/trips/{id}",
+                        "/api/cargo-requests",
+                        "/api/cargo-requests/search",
+                        "/api/cargo-requests/{id}",
+                        "/api/maps/**"
+                ).permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll());

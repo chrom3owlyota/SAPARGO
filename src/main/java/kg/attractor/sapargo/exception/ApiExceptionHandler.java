@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.exception;
 
 import kg.attractor.sapargo.dto.ApiErrorResponse;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -18,13 +19,26 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiErrorResponse> handleApi(ApiException exception) {
-        return ResponseEntity.status(exception.getStatus())
-                .body(ApiErrorResponse.of(exception.getStatus().value(), exception.getCode()));
+        ApiErrorResponse body = exception.getFields().isEmpty()
+                ? ApiErrorResponse.of(
+                exception.getStatus().value(),
+                exception.getCode()
+        )
+                : new ApiErrorResponse(
+                exception.getStatus().value(),
+                exception.getCode(),
+                exception.getFields()
+        );
+
+        return ResponseEntity.status(exception.getStatus()).body(body);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
