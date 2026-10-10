@@ -1,0 +1,252 @@
+package kg.attractor.sapargo.service.impl;
+
+import kg.attractor.sapargo.dto.CargoOfferCreateRequest;
+import kg.attractor.sapargo.dto.CargoOfferResponse;
+import kg.attractor.sapargo.dto.PageResponse;
+import kg.attractor.sapargo.dto.TransportContactsResponse;
+import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.models.CargoOffer;
+import kg.attractor.sapargo.models.CargoRequest;
+import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.enums.CargoOfferStatus;
+import kg.attractor.sapargo.models.enums.CargoRequestStatus;
+import kg.attractor.sapargo.repository.CargoOfferRepository;
+import kg.attractor.sapargo.repository.CargoRequestRepository;
+import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.CargoOfferService;
+import kg.attractor.sapargo.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.EnumSet;
+import java.util.UUID;
+
+import static kg.attractor.sapargo.service.impl.OfferMapper.conflict;
+import static kg.attractor.sapargo.service.impl.OfferMapper.forbidden;
+import static kg.attractor.sapargo.service.impl.OfferMapper.hasPhone;
+import static kg.attractor.sapargo.service.impl.OfferMapper.money;
+import static kg.attractor.sapargo.service.impl.OfferMapper.notFound;
+import static kg.attractor.sapargo.service.impl.OfferMapper.pageRequest;
+import static kg.attractor.sapargo.service.impl.OfferMapper.toContacts;
+import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
+import static kg.attractor.sapargo.service.impl.OfferMapper.toResponse;
+import static kg.attractor.sapargo.service.impl.OfferMapper.trimToNull;
+
+@Service
+public class CargoOfferServiceImpl implements CargoOfferService {
+    private final CargoOfferRepository cargoOfferRepository;
+    private final CargoRequestRepository cargoRequestRepository;
+    private final VehicleRepository vehicleRepository;
+    private final UserService userService;
+    private final Clock clock;
+
+    @Autowired
+    public CargoOfferServiceImpl(CargoOfferRepository cargoOfferRepository,
+                                 CargoRequestRepository cargoRequestRepository,
+                                 VehicleRepository vehicleRepository,
+                                 UserService userService) {
+        this(cargoOfferRepository, cargoRequestRepository, vehicleRepository, userService, Clock.systemUTC());
+    }
+
+    CargoOfferServiceImpl(CargoOfferRepository cargoOfferRepository,
+                          CargoRequestRepository cargoRequestRepository,
+                          VehicleRepository vehicleRepository,
+                          UserService userService,
+                          Clock clock) {
+        this.cargoOfferRepository = cargoOfferRepository;
+        this.cargoRequestRepository = cargoRequestRepository;
+        this.vehicleRepository = vehicleRepository;
+        this.userService = userService;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public CargoOfferResponse create(UUID cargoRequestId, CargoOfferCreateRequest request) {
+        User driver = userService.getCurrentUser();
+        CargoRequest cargo = cargoRequestRepository.findByIdForUpdate(cargoRequestId)
+                .orElseThrow(OfferMapper::notFound);
+
+        if (isAuthor(cargo, driver)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
+        }
+        if (!hasPhone(driver)) {
+            throw conflict("phone_required");
+        }
+        Vehicle vehicle = vehicleRepository.findByOwner_Id(driver.getId())
+                .orElseThrow(() -> conflict("vehicle_required"));
+        if (!acceptsOffers(cargo)) {
+            throw conflict("publication_closed");
+        }
+        if (vehicle.getType() != cargo.getVehicleType()) {
+            throw conflict("vehicle_type_mismatch");
+        }
+        boolean hasActiveOffer = cargoOfferRepository.existsByCargoRequest_IdAndVehicle_Owner_IdAndStatusIn(
+                cargoRequestId, driver.getId(), EnumSet.of(CargoOfferStatus.PENDING, CargoOfferStatus.ACCEPTED));
+        if (hasActiveOffer) {
+            throw conflict("duplicate_offer");
+        }
+
+        CargoOffer offer = new CargoOffer();
+        offer.setCargoRequest(cargo);
+        offer.setVehicle(vehicle);
+        offer.setPrice(money(request.price()));
+        offer.setComment(trimToNull(request.comment()));
+        offer.setStatus(CargoOfferStatus.PENDING);
+        return toResponse(cargoOfferRepository.saveAndFlush(offer));
+    }
+
+    @Override
+    @Transactional
+    public PageResponse<CargoOfferResponse> findByCargoRequest(UUID cargoRequestId, int page, int size) {
+        User user = userService.getCurrentUser();
+        CargoRequest cargo = cargoRequestRepository.findById(cargoRequestId).orElseThrow(OfferMapper::notFound);
+        if (!isAuthor(cargo, user)) {
+            throw forbidden();
+        }
+        cargoOfferRepository.closeExpired(OffsetDateTime.now(clock), CargoOfferStatus.PENDING,
+                CargoOfferStatus.NOT_SELECTED, CargoRequestStatus.OPEN);
+        Page<CargoOffer> result = cargoOfferRepository.findByCargoRequest_Id(cargoRequestId, pageRequest(page, size));
+        return toPage(result, OfferMapper::toResponse);
+    }
+
+    @Override
+    @Transactional
+    public PageResponse<CargoOfferResponse> findMine(int page, int size) {
+        User user = userService.getCurrentUser();
+        cargoOfferRepository.closeExpired(OffsetDateTime.now(clock), CargoOfferStatus.PENDING,
+                CargoOfferStatus.NOT_SELECTED, CargoRequestStatus.OPEN);
+        Page<CargoOffer> result = cargoOfferRepository.findByVehicle_Owner_Id(user.getId(), pageRequest(page, size));
+        return toPage(result, OfferMapper::toResponse);
+    }
+
+    @Override
+    @Transactional
+    public CargoOfferResponse findById(UUID id) {
+        User user = userService.getCurrentUser();
+        CargoOffer offer = loadForChange(id, user);
+        if (!isParticipant(offer, user)) {
+            throw notFound();
+        }
+        markNotSelectedIfExpired(offer);
+        cargoOfferRepository.flush();
+        return toResponse(offer);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = ApiException.class)
+    public CargoOfferResponse accept(UUID id) {
+        User user = userService.getCurrentUser();
+        CargoOffer offer = loadForChange(id, user);
+        CargoRequest cargo = offer.getCargoRequest();
+        if (!isAuthor(cargo, user)) {
+            throw forbidden();
+        }
+        if (offer.getStatus() == CargoOfferStatus.ACCEPTED) {
+            return toResponse(offer);
+        }
+        if (cargo.getStatus() == CargoRequestStatus.DRIVER_SELECTED) {
+            throw conflict("driver_already_selected");
+        }
+        markNotSelectedIfExpired(offer);
+        cargoOfferRepository.flush();
+        if (!acceptsOffers(cargo)) {
+            throw conflict("publication_closed");
+        }
+        if (offer.getStatus() != CargoOfferStatus.PENDING) {
+            throw conflict("invalid_state");
+        }
+
+        offer.setStatus(CargoOfferStatus.ACCEPTED);
+        cargo.setStatus(CargoRequestStatus.DRIVER_SELECTED);
+        for (CargoOffer other : cargoOfferRepository.findByCargoRequest_IdAndStatus(cargo.getId(), CargoOfferStatus.PENDING)) {
+            if (!other.getId().equals(offer.getId())) {
+                other.setStatus(CargoOfferStatus.NOT_SELECTED);
+            }
+        }
+        cargoOfferRepository.flush();
+        return toResponse(offer);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = ApiException.class)
+    public CargoOfferResponse withdraw(UUID id) {
+        User user = userService.getCurrentUser();
+        CargoOffer offer = loadForChange(id, user);
+        if (!isOfferDriver(offer, user)) {
+            throw forbidden();
+        }
+        if (offer.getStatus() == CargoOfferStatus.WITHDRAWN) {
+            return toResponse(offer);
+        }
+        markNotSelectedIfExpired(offer);
+        cargoOfferRepository.flush();
+        if (offer.getStatus() != CargoOfferStatus.PENDING) {
+            throw conflict("invalid_state");
+        }
+        offer.setStatus(CargoOfferStatus.WITHDRAWN);
+        return toResponse(cargoOfferRepository.saveAndFlush(offer));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TransportContactsResponse getContacts(UUID id) {
+        User user = userService.getCurrentUser();
+        CargoOffer offer = cargoOfferRepository.findById(id).orElseThrow(OfferMapper::notFound);
+        if (!isParticipant(offer, user)) {
+            throw notFound();
+        }
+        CargoRequest cargo = offer.getCargoRequest();
+        boolean selected = offer.getStatus() == CargoOfferStatus.ACCEPTED
+                && (cargo.getStatus() == CargoRequestStatus.DRIVER_SELECTED
+                || cargo.getStatus() == CargoRequestStatus.COMPLETED);
+        if (!selected) {
+            throw conflict("contacts_unavailable");
+        }
+        return toContacts(cargo.getClient(), offer.getVehicle().getOwner(), offer.getVehicle());
+    }
+
+    private CargoOffer loadForChange(UUID id, User user) {
+        UUID cargoRequestId = cargoOfferRepository.findCargoRequestIdById(id).orElseThrow(OfferMapper::notFound);
+        cargoRequestRepository.findByIdForUpdate(cargoRequestId).orElseThrow(OfferMapper::notFound);
+        CargoOffer offer = cargoOfferRepository.findById(id).orElseThrow(OfferMapper::notFound);
+        if (!isParticipant(offer, user)) {
+            throw notFound();
+        }
+        return offer;
+    }
+
+    private void markNotSelectedIfExpired(CargoOffer offer) {
+        CargoRequest cargo = offer.getCargoRequest();
+        boolean expired = cargo.getStatus() == CargoRequestStatus.OPEN && !isBeforeDeparture(cargo);
+        if (offer.getStatus() == CargoOfferStatus.PENDING && expired) {
+            offer.setStatus(CargoOfferStatus.NOT_SELECTED);
+        }
+    }
+
+    private boolean acceptsOffers(CargoRequest cargo) {
+        return cargo.getStatus() == CargoRequestStatus.OPEN && isBeforeDeparture(cargo);
+    }
+
+    private boolean isBeforeDeparture(CargoRequest cargo) {
+        return cargo.getDepartureAt().isAfter(OffsetDateTime.now(clock));
+    }
+
+    private static boolean isAuthor(CargoRequest cargo, User user) {
+        return cargo.getClient().getId().equals(user.getId());
+    }
+
+    private static boolean isOfferDriver(CargoOffer offer, User user) {
+        return offer.getVehicle().getOwner().getId().equals(user.getId());
+    }
+
+    private static boolean isParticipant(CargoOffer offer, User user) {
+        return isOfferDriver(offer, user) || isAuthor(offer.getCargoRequest(), user);
+    }
+}

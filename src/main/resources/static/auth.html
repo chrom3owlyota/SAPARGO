@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SaparGO</title>
+    <link rel="stylesheet" href="/vendor/uikit/uikit.min.css">
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/auth.css">
+    <script src="/vendor/uikit/uikit.min.js" defer></script>
+    <script src="/vendor/uikit/uikit-icons.min.js" defer></script>
+    <script type="module" src="/js/auth.js"></script>
+</head>
+<body>
+<div id="site-header"></div>
+<main class="sg-page">
+    <div class="sg-container auth">
+        <div class="auth__head">
+            <h1 id="auth-title" data-i18n="auth.title"></h1>
+            <p class="sg-page__lead" id="auth-lead" data-i18n="auth.lead"></p>
+        </div>
+
+        <section class="sg-card sg-card--pad auth-signed" id="signed-in" hidden>
+            <span class="sg-icon auth-signed__icon" uk-icon="icon: check; ratio: 1.6" aria-hidden="true"></span>
+            <h2 id="signed-in-title"></h2>
+            <p class="sg-muted" data-i18n="auth.signedIn.text"></p>
+            <div class="auth-signed__actions">
+                <a class="sg-btn sg-btn--primary" href="/" data-i18n="auth.signedIn.toFeed"></a>
+                <a class="sg-btn sg-btn--outline" href="/auth.html?mode=vehicle" id="signed-in-vehicle" data-i18n="nav.addVehicle"></a>
+            </div>
+        </section>
+
+        <div class="sg-segmented auth__tabs" id="auth-tabs" role="tablist" data-i18n-aria="auth.title">
+            <button type="button" class="sg-segmented__option" role="tab" data-auth-tab="login" aria-controls="login-card" data-i18n="auth.login.title"></button>
+            <button type="button" class="sg-segmented__option" role="tab" data-auth-tab="register" aria-controls="register-card" data-i18n="auth.register.title"></button>
+        </div>
+
+        <div class="auth-grid" id="auth-grid" data-mode="login">
+            <section class="sg-card sg-card--pad auth-card auth-card--login" id="login-card" aria-labelledby="login-heading">
+                <h2 id="login-heading" data-i18n="auth.login.title"></h2>
+                <form class="sg-form" id="login-form" novalidate>
+                    <div class="sg-field">
+                        <label class="sg-label" for="login-email" data-i18n="fields.email"></label>
+                        <input class="sg-input" id="login-email" name="email" type="email" autocomplete="username" inputmode="email" required data-i18n-placeholder="placeholders.email">
+                    </div>
+                    <div class="sg-field">
+                        <label class="sg-label" for="login-password" data-i18n="fields.password"></label>
+                        <input class="sg-input" id="login-password" name="password" type="password" autocomplete="current-password" required data-i18n-placeholder="placeholders.password">
+                    </div>
+                    <button type="submit" class="sg-btn sg-btn--primary sg-btn--block"><span data-i18n="auth.login.submit"></span></button>
+                    <p class="auth-card__hint sg-muted">
+                        <span data-i18n="auth.login.noAccount"></span>
+                        <a href="/auth.html?mode=register" data-auth-link="register" data-i18n="auth.login.toRegister"></a>
+                    </p>
+                </form>
+            </section>
+
+            <section class="sg-card sg-card--pad auth-card auth-card--register" id="register-card" aria-labelledby="register-heading">
+                <h2 id="register-heading" data-i18n="auth.register.title"></h2>
+                <form class="sg-form" id="register-form" novalidate>
+                    <fieldset class="auth-role">
+                        <legend class="sg-label" data-i18n="auth.register.roleLabel"></legend>
+                        <div class="sg-segmented">
+                            <input class="sg-visually-hidden" type="radio" name="role" id="role-client" value="client" checked>
+                            <label class="sg-segmented__option" for="role-client">
+                                <span data-i18n="auth.register.roles.client"></span>
+                            </label>
+                            <input class="sg-visually-hidden" type="radio" name="role" id="role-driver" value="driver">
+                            <label class="sg-segmented__option" for="role-driver">
+                                <span data-i18n="auth.register.roles.driver"></span>
+                            </label>
+                        </div>
+                        <p class="sg-hint" id="role-hint" data-i18n="auth.register.roleHints.client"></p>
+                    </fieldset>
+                    <div class="sg-field">
+                        <label class="sg-label" for="register-name" data-i18n="fields.name"></label>
+                        <input class="sg-input" id="register-name" name="name" type="text" autocomplete="name" maxlength="100" required data-i18n-placeholder="placeholders.name">
+                    </div>
+                    <div class="sg-field">
+                        <label class="sg-label" for="register-email" data-i18n="fields.email"></label>
+                        <input class="sg-input" id="register-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required data-i18n-placeholder="placeholders.email">
+                    </div>
+                    <div class="sg-field">
+                        <label class="sg-label" for="register-phone">
+                            <span data-i18n="fields.phone"></span>
+                            <span class="sg-label__optional" id="register-phone-optional" data-i18n="fields.optional"></span>
+                        </label>
+                        <input class="sg-input" id="register-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" data-i18n-placeholder="placeholders.phone">
+                        <p class="sg-hint" id="register-phone-hint" data-i18n="auth.register.phoneHintClient"></p>
+                    </div>
+                    <div class="sg-form-grid sg-form-grid--2">
+                        <div class="sg-field">
+                            <label class="sg-label" for="register-password" data-i18n="fields.password"></label>
+                            <input class="sg-input" id="register-password" name="password" type="password" autocomplete="new-password" required data-i18n-placeholder="placeholders.newPassword">
+                        </div>
+                        <div class="sg-field">
+                            <label class="sg-label" for="register-password-confirmation" data-i18n="fields.passwordConfirmation"></label>
+                            <input class="sg-input" id="register-password-confirmation" name="passwordConfirmation" type="password" autocomplete="new-password" required data-i18n-placeholder="placeholders.passwordConfirmation">
+                        </div>
+                    </div>
+                    <fieldset class="auth-vehicle" id="register-vehicle" hidden>
+                        <legend class="auth-vehicle__title" data-i18n="vehicle.title"></legend>
+                        <div data-vehicle-slot="vehicle."></div>
+                    </fieldset>
+                    <button type="submit" class="sg-btn sg-btn--primary sg-btn--block"><span data-i18n="auth.register.submit"></span></button>
+                    <div class="sg-alert">
+                        <span class="sg-icon" uk-icon="icon: info" aria-hidden="true"></span>
+                        <span data-i18n="auth.register.info"></span>
+                    </div>
+                    <p class="auth-card__hint sg-muted">
+                        <span data-i18n="auth.register.haveAccount"></span>
+                        <a href="/auth.html?mode=login" data-auth-link="login" data-i18n="auth.register.toLogin"></a>
+                    </p>
+                </form>
+            </section>
+        </div>
+
+        <section class="sg-card sg-card--pad auth-card auth-vehicle-card" id="vehicle-card" aria-labelledby="vehicle-heading" hidden>
+            <h2 id="vehicle-heading" data-i18n="vehicle.addTitle"></h2>
+            <p class="sg-muted" data-i18n="vehicle.addLead"></p>
+            <div class="auth-vehicle-card__existing" id="vehicle-existing" hidden>
+                <div class="sg-alert sg-alert--success">
+                    <span class="sg-icon" uk-icon="icon: check" aria-hidden="true"></span>
+                    <div>
+                        <p data-i18n="vehicle.alreadyAdded"></p>
+                        <p id="vehicle-existing-name"></p>
+                    </div>
+                </div>
+                <a class="sg-btn sg-btn--primary" href="/create.html?type=trip" data-i18n="nav.createTrip"></a>
+            </div>
+            <form class="sg-form" id="vehicle-form" novalidate>
+                <div class="sg-field" id="vehicle-phone-field" hidden>
+                    <label class="sg-label" for="vehicle-phone" data-i18n="fields.phone"></label>
+                    <input class="sg-input" id="vehicle-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" data-i18n-placeholder="placeholders.phone">
+                    <p class="sg-hint" data-i18n="vehicle.phoneHint"></p>
+                </div>
+                <div data-vehicle-slot=""></div>
+                <div class="sg-alert">
+                    <span class="sg-icon" uk-icon="icon: lock" aria-hidden="true"></span>
+                    <span data-i18n="vehicle.documentsSoon"></span>
+                </div>
+                <div class="auth-vehicle-card__actions">
+                    <a class="sg-btn sg-btn--ghost" href="/" data-i18n="common.cancel"></a>
+                    <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="vehicle.save"></span></button>
+                </div>
+            </form>
+        </section>
+
+        <section class="sg-card sg-card--pad auth-demo" id="demo-accounts" hidden>
+            <div class="auth-demo__head">
+                <h2 data-i18n="demo.accountsTitle"></h2>
+                <span class="sg-chip" data-i18n="demo.badge"></span>
+            </div>
+            <p class="sg-muted" id="demo-password"></p>
+            <ul class="auth-demo__list" id="demo-list"></ul>
+        </section>
+
+        <section class="sg-card sg-card--pad auth-soon">
+            <div class="auth-soon__head">
+                <h2 data-i18n="auth.soon.title"></h2>
+                <span class="sg-chip" data-i18n="auth.soon.badge"></span>
+            </div>
+            <ul class="auth-soon__list">
+                <li><span class="sg-icon" uk-icon="icon: phone" aria-hidden="true"></span><span data-i18n="auth.soon.phone"></span></li>
+                <li><span class="sg-icon" uk-icon="icon: user" aria-hidden="true"></span><span data-i18n="auth.soon.identity"></span></li>
+                <li><span class="sg-icon" uk-icon="icon: file-text" aria-hidden="true"></span><span data-i18n="auth.soon.driverDocs"></span></li>
+                <li><span class="sg-icon" uk-icon="icon: file-text" aria-hidden="true"></span><span data-i18n="auth.soon.vehicleDocs"></span></li>
+                <li><span class="sg-icon" uk-icon="icon: check" aria-hidden="true"></span><span data-i18n="auth.soon.verified"></span></li>
+            </ul>
+        </section>
+    </div>
+</main>
+<div id="site-footer"></div>
+
+<template id="vehicle-fields">
+    <div class="sg-form-grid sg-form-grid--2">
+        <div class="sg-field sg-field--wide">
+            <label class="sg-label" data-for="type" data-i18n="vehicle.fields.type"></label>
+            <select class="sg-select" data-name="type" required>
+                <option value="" data-i18n="vehicle.chooseType"></option>
+                <option value="CAR" data-i18n="vehicleType.CAR"></option>
+                <option value="MINIVAN" data-i18n="vehicleType.MINIVAN"></option>
+                <option value="PORTER" data-i18n="vehicleType.PORTER"></option>
+                <option value="GAZELLE" data-i18n="vehicleType.GAZELLE"></option>
+                <option value="TRUCK" data-i18n="vehicleType.TRUCK"></option>
+            </select>
+        </div>
+        <div class="sg-field">
+            <label class="sg-label" data-for="brand" data-i18n="vehicle.fields.brand"></label>
+            <input class="sg-input" data-name="brand" type="text" maxlength="100" required data-i18n-placeholder="vehicle.placeholders.brand">
+        </div>
+        <div class="sg-field">
+            <label class="sg-label" data-for="model" data-i18n="vehicle.fields.model"></label>
+            <input class="sg-input" data-name="model" type="text" maxlength="100" required data-i18n-placeholder="vehicle.placeholders.model">
+        </div>
+        <div class="sg-field">
+            <label class="sg-label" data-for="licensePlate" data-i18n="vehicle.fields.licensePlate"></label>
+            <input class="sg-input" data-name="licensePlate" type="text" maxlength="20" autocapitalize="characters" required data-i18n-placeholder="vehicle.placeholders.licensePlate">
+        </div>
+        <div class="sg-field">
+            <label class="sg-label" data-for="color" data-i18n="vehicle.fields.color"></label>
+            <input class="sg-input" data-name="color" type="text" maxlength="100" required data-i18n-placeholder="vehicle.placeholders.color">
+        </div>
+        <div class="sg-field sg-field--wide">
+            <label class="sg-label" data-for="passengerCapacity" data-i18n="vehicle.fields.passengerCapacity"></label>
+            <input class="sg-input" data-name="passengerCapacity" type="number" inputmode="numeric" min="0" max="60" step="1" required data-i18n-placeholder="vehicle.placeholders.passengerCapacity">
+            <p class="sg-hint" data-i18n="vehicle.passengerCapacityHint"></p>
+        </div>
+        <div class="sg-field" data-cargo-only hidden>
+            <label class="sg-label" data-for="loadCapacityKg" data-i18n="vehicle.fields.loadCapacityKg"></label>
+            <input class="sg-input" data-name="loadCapacityKg" type="number" inputmode="decimal" min="1" step="any" data-i18n-placeholder="vehicle.placeholders.loadCapacityKg">
+        </div>
+        <div class="sg-field" data-cargo-only hidden>
+            <label class="sg-label" data-for="bodyType" data-i18n="vehicle.fields.bodyType"></label>
+            <select class="sg-select" data-name="bodyType">
+                <option value="" data-i18n="vehicle.chooseBody"></option>
+                <option value="OPEN" data-i18n="bodyType.OPEN"></option>
+                <option value="CLOSED" data-i18n="bodyType.CLOSED"></option>
+                <option value="TENT" data-i18n="bodyType.TENT"></option>
+                <option value="REFRIGERATED" data-i18n="bodyType.REFRIGERATED"></option>
+                <option value="OTHER" data-i18n="bodyType.OTHER"></option>
+            </select>
+        </div>
+    </div>
+</template>
+</body>
+</html>

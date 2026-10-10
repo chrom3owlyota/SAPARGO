@@ -1,0 +1,12 @@
+package kg.attractor.sapargo.dto;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import kg.attractor.sapargo.models.enums.TripStatus;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+public record TripResponse(UUID id, UserSummaryResponse driver, PublicVehicleResponse vehicle,
+        LocationResponse from, LocationResponse to, OffsetDateTime departureAt,
+        int offeredSeats, int availableSeats,
+        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal pricePerPassenger,
+        boolean allowsParcels, boolean allowsBaggage, String comment, TripStatus status,
+        boolean acceptingRequests, OffsetDateTime createdAt, OffsetDateTime updatedAt) {}

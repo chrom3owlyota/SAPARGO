@@ -4,7 +4,14 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import java.util.UUID;
 
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+import kg.attractor.sapargo.models.converters.LanguageConverter;
+import kg.attractor.sapargo.models.enums.Language;
+
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,9 +21,18 @@ import java.util.List;
 @Entity
 @Table(name = "users")
 public class User {
+
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt;
 
     @Column(nullable = false, length = 100)
     private String name;
@@ -30,8 +46,9 @@ public class User {
     @Column(length = 20)
     private String phone;
 
+    @Convert(converter = LanguageConverter.class)
     @Column(nullable = false, length = 2)
-    private String language = "ru";
+    private Language language = Language.RU;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<UserRole> roleAssignments = new ArrayList<>();

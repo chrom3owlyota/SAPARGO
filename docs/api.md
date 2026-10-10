@@ -7,7 +7,7 @@
 ## 1. Общие правила
 
 - Базовый путь `/api`; JSON в UTF-8. Вход — единственное исключение: форма `application/x-www-form-urlencoded`.
-- ID — положительное целое в пределах безопасного целого JavaScript; отсутствие объекта — 404 `not_found`.
+- ID — UUID в строковом формате; отсутствие объекта — 404 `not_found`.
 - Автор, водитель, владелец автомобиля определяются по сессии. Клиент не передаёт их ID в создающих запросах. Право на конкретный объект проверяется сервисом, а не только SecurityConfig.
 - Неизвестные/недопустимые значения и неправильный JSON — 400. Конфликт с текущим состоянием — 409. Нет входа — 401. Нет права — 403. Для приватной записи постороннему возвращается 404 без её данных.
 - Успешное создание — 201 с объектом; чтение и изменение — 200 с объектом; вход/выход — 204 без тела. В этом прототипе нет физического удаления записей через API.
@@ -71,7 +71,7 @@
 Пример TripResponse (для примеров ниже `trip` означает полный объект этой формы):
 
 ```json
-{"id":12,"driver":{"id":2,"name":"Водитель"},"vehicle":{"id":3,"type":"CAR","brand":"Toyota","model":"Camry","color":"Белый","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
+{"id":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","driver":{"id":"2c4e8a91-5b6d-4f20-a7c3-91d2e5f6a8b4","name":"Водитель"},"vehicle":{"id":"9a1c5e72-3d84-4b6f-8e20-c7a9d1f4b563","type":"CAR","brand":"Toyota","model":"Camry","color":"Белый","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
 ```
 
 Ключи `example:*` только для примера JSON; не создаются из названий городов. Действительную схему ключей определяет #9 в `docs/maps.md`; #7 хранит её как строку без разбора.
@@ -94,7 +94,7 @@
 
 Редактирование существующего автомобиля пока отсутствует: это защищает согласованные условия поездок. Телефон для подтверждённой перевозки берётся из текущего аккаунта; смена телефона обновляет контакт, но не маршрут или цену.
 
-Пример регистрации: `{"name":"Клиент","email":"client@example.com","password":"example123","passwordConfirmation":"example123","language":"ru","phone":null,"vehicle":null}`. Успех: `{"id":1,"name":"Клиент","email":"client@example.com","phone":null,"roles":["CLIENT"],"language":"ru","vehicle":null}`. Эти данные только пример, а не создаваемый аккаунт.
+Пример регистрации: `{"name":"Клиент","email":"client@example.com","password":"example123","passwordConfirmation":"example123","language":"ru","phone":null,"vehicle":null}`. Успех: `{"id":"4e7a2c91-6b53-4d80-a1f9-3c5e7b2d9046","name":"Клиент","email":"client@example.com","phone":null,"roles":["CLIENT"],"language":"ru","vehicle":null}`. Эти данные только пример, а не создаваемый аккаунт.
 
 ## 6. Публикации и поиск — #10; завершение и места — #12
 
@@ -158,11 +158,11 @@
 Примеры коротких ответов (даты одинаковы по форме для создания и изменения):
 
 ```json
-{"id":21,"tripId":12,"passenger":{"id":1,"name":"Клиент"},"status":"CONFIRMED","agreedPrice":"700.00","createdAt":"2026-10-04T12:10:00+06:00","updatedAt":"2026-10-04T12:11:00+06:00"}
+{"id":"6a2e9c41-7d53-4b80-a1f9-3c5e7b2d9046","tripId":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","passenger":{"id":"4e7a2c91-6b53-4d80-a1f9-3c5e7b2d9046","name":"Клиент"},"status":"CONFIRMED","agreedPrice":"700.00","createdAt":"2026-10-04T12:10:00+06:00","updatedAt":"2026-10-04T12:11:00+06:00"}
 ```
 
 ```json
-{"id":22,"tripId":12,"sender":{"id":1,"name":"Клиент"},"description":"Коробка с одеждой, 3 кг, 40 × 30 × 20 см","price":"300.00","status":"PRICE_OFFERED","createdAt":"2026-10-04T12:10:00+06:00","updatedAt":"2026-10-04T12:11:00+06:00"}
+{"id":"8c4f2a71-5d93-4b60-a1e7-9c3e5b2d8046","tripId":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","sender":{"id":"4e7a2c91-6b53-4d80-a1f9-3c5e7b2d9046","name":"Клиент"},"description":"Коробка с одеждой, 3 кг, 40 × 30 × 20 см","price":"300.00","status":"PRICE_OFFERED","createdAt":"2026-10-04T12:10:00+06:00","updatedAt":"2026-10-04T12:11:00+06:00"}
 ```
 
 ## 8. Статусы и атомарные изменения

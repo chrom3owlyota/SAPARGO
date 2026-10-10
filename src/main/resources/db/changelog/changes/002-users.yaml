@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 002
+      id: 002-users
       author: Maks
       changes:
         - createTable:
@@ -8,8 +8,8 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: bigint
-                  autoIncrement: true
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -52,4 +52,10 @@ databaseChangeLog:
                     nullable: false
         - sql:
             dbms: postgresql
-            sql: CREATE UNIQUE INDEX uq_users_email_ci ON users (lower(email))
+            sql: CREATE UNIQUE INDEX uq_users_email_ci ON users (lower(email));
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE users
+              ADD CONSTRAINT ck_users_language
+              CHECK (language IN ('ru', 'ky'));

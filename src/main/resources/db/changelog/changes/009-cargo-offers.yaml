@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 009
+      id: 009-cargo-offers
       author: Maks
       changes:
         - createTable:
@@ -8,57 +8,54 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: bigint
-                  autoIncrement: true
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
                   constraints:
                     primaryKey: true
                     nullable: false
-
               - column:
                   name: cargo_request_id
-                  type: bigint
+                  type: UUID
                   constraints:
                     nullable: false
                     foreignKeyName: fk_cargo_offers_request
                     references: cargo_requests(id)
-
               - column:
                   name: vehicle_id
-                  type: bigint
+                  type: UUID
                   constraints:
                     nullable: false
                     foreignKeyName: fk_cargo_offers_vehicle
                     references: vehicles(id)
-
               - column:
                   name: price
-                  type: decimal(10,2)
+                  type: numeric(12,2)
                   constraints:
                     nullable: false
-
+              - column:
+                  name: comment
+                  type: varchar(1000)
               - column:
                   name: status
-                  type: varchar(20)
+                  type: varchar(30)
                   defaultValue: PENDING
                   constraints:
                     nullable: false
-
               - column:
                   name: created_at
                   type: timestamp with time zone
                   defaultValueComputed: CURRENT_TIMESTAMP
                   constraints:
                     nullable: false
-
               - column:
                   name: updated_at
                   type: timestamp with time zone
                   defaultValueComputed: CURRENT_TIMESTAMP
                   constraints:
                     nullable: false
-
         - sql:
+            dbms: postgresql
             sql: >
               ALTER TABLE cargo_offers
               ADD CONSTRAINT ck_cargo_offers_status
-              CHECK (status IN ('PENDING', 'ACCEPTED', 'REJECTED'))
+              CHECK (status IN ('PENDING', 'ACCEPTED', 'NOT_SELECTED', 'WITHDRAWN'));

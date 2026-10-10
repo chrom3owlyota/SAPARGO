@@ -1,0 +1,332 @@
+import { initPage, setAccount, loginHref } from './layout.js';
+import { services } from './services.js';
+import { setText, translate } from './i18n.js';
+import {
+    h, icon, avatar, runBusy, clearFieldErrors, showFieldError, handleFormError, renderState, notify,
+    normalizePhone, isValidPhone, readQuery, bindStepper, formatDateTime, formatMoney, formatNumber, todayKey
+} from './ui.js';
+import { showSavedRoute } from './map.js';
+import { bindPlaceInput, getPlace } from './place-input.js';
+
+const TYPES = ['trip', 'cargo'];
+const forms = { trip: document.getElementById('trip-form'), cargo: document.getElementById('cargo-form') };
+const guard = document.getElementById('create-guard');
+const layout = document.getElementById('create-layout');
+const preview = document.getElementById('preview');
+
+let type = TYPES.includes(readQuery().get('type')) ? readQuery().get('type') : 'trip';
+let account = null;
+let seatsStepper = null;
+const routeViews = new Map();
+function renderMap(form) {
+    const key = form === forms.trip ? 'trip' : 'cargo';
+    const container = document.getElementById(`${key}-map`);
+    const from = getPlace(form.elements.from), to = getPlace(form.elements.to);
+    const signature = JSON.stringify([from, to, document.documentElement.lang]);
+    const previous = routeViews.get(key);
+    if (previous?.signature === signature) return;
+    previous?.destroy?.();
+    container.className = 'create-map';
+    if (!from || !to) {
+        container.replaceChildren(h('p', { class: 'sg-muted', i18n: 'map.choosePoints' }));
+        translate(container);
+        routeViews.set(key, { signature });
+        return;
+    }
+    routeViews.set(key, { signature, destroy: showSavedRoute(container, from, to) });
+}
+
+function departureAt(form) {
+    const date = form.elements.date.value;
+    const time = form.elements.time.value;
+    return date && time ? `${date}T${time}:00+06:00` : '';
+}
+
+function isMoney(value) {
+    return /^\d{1,10}(\.\d{1,2})?$/.test(value);
+}
+
+function selectType(next) {
+    type = next;
+    document.querySelectorAll('[data-type]').forEach(tab => {
+        const active = tab.dataset.type === type;
+        tab.setAttribute('aria-selected', String(active));
+        tab.classList.toggle('is-active', active);
+    });
+    const params = new URLSearchParams(window.location.search);
+    params.set('type', type);
+    history.replaceState(null, '', `${window.location.pathname}?${params}`);
+    setText(document.getElementById('create-title'), `create.${type}.title`);
+    setText(document.getElementById('create-lead'), `create.${type}.lead`);
+    setText(document.getElementById('preview-note'), `create.preview.${type}Note`);
+    applyGuard();
+}
+
+function guardState(titleKey, textKey, action) {
+    renderState(guard, 'empty', { icon: 'lock', titleKey, textKey, action });
+}
+
+function applyGuard() {
+    guard.replaceChildren();
+    forms.trip.hidden = true;
+    forms.cargo.hidden = true;
+    layout.hidden = true;
+    if (!account) {
+        guardState('create.guards.loginTitle', 'create.guards.loginText',
+            h('a', { class: 'sg-btn sg-btn--primary', href: loginHref(), i18n: 'nav.login' }));
+        return;
+    }
+    if (type === 'trip' && !account.vehicle) {
+        const next = encodeURIComponent('/create.html?type=trip');
+        guardState('create.guards.vehicleTitle', 'create.guards.vehicleText',
+            h('a', { class: 'sg-btn sg-btn--primary', href: `/auth.html?mode=vehicle&next=${next}`, i18n: 'nav.addVehicle' }));
+        return;
+    }
+    layout.hidden = false;
+    forms[type].hidden = false;
+    document.querySelectorAll('[data-phone-section]').forEach(section => {
+        section.hidden = Boolean(account.phone);
+    });
+    renderPreview();
+}
+
+function renderVehicle() {
+    const slot = document.getElementById('trip-vehicle');
+    const vehicle = account?.vehicle;
+    if (!vehicle) {
+        slot.replaceChildren();
+        return;
+    }
+    slot.replaceChildren(
+        h('span', { class: 'create-vehicle__icon' }, icon('nut', 1.2)),
+        h('div', {},
+            h('strong', { text: `${vehicle.brand} ${vehicle.model}` }),
+            h('p', { class: 'sg-muted' },
+                h('span', { i18n: `vehicleType.${vehicle.type}` }),
+                ` · ${vehicle.color} · ${vehicle.licensePlate}`)),
+        h('p', { class: 'create-vehicle__note sg-hint', i18n: 'create.hints.vehicleFromAccount' }));
+    const capacity = vehicle.passengerCapacity;
+    const seats = document.getElementById('trip-seats');
+    seats.max = String(capacity);
+    if (Number(seats.value) > capacity) seats.value = String(capacity);
+    if (capacity === 0) seats.value = '0';
+    seatsStepper?.setMax(capacity);
+    setText(document.getElementById('trip-seats-hint'), 'create.hints.seats', { count: capacity });
+    translate(slot);
+}
+
+function syncPriceField() {
+    const seats = Number(forms.trip.elements.offeredSeats.value);
+    const field = document.getElementById('trip-price-field');
+    const input = forms.trip.elements.pricePerPassenger;
+    input.disabled = seats === 0;
+    input.required = seats > 0;
+    field.classList.toggle('is-disabled', seats === 0);
+}
+
+function updateCounter(textarea) {
+    const counter = document.querySelector(`[data-counter-for="${textarea.id}"]`);
+    if (counter) setText(counter, 'create.counter', { count: textarea.value.length, max: textarea.maxLength });
+}
+
+function previewRoute(form) {
+    const from = getPlace(form.elements.from)?.label || form.elements.from.value.trim();
+    const to = getPlace(form.elements.to)?.label || form.elements.to.value.trim();
+    return h('h3', { class: 'sg-route' },
+        from ? h('span', { text: from }) : h('span', { class: 'create-preview__empty', i18n: 'create.preview.from' }),
+        icon('arrow-right'),
+        to ? h('span', { text: to }) : h('span', { class: 'create-preview__empty', i18n: 'create.preview.to' }));
+}
+
+function previewDate(form) {
+    const iso = departureAt(form);
+    return iso ? h('span', { dataset: { datetime: iso, format: 'datetime' }, text: formatDateTime(iso) }) : h('span', { class: 'create-preview__empty', i18n: 'create.preview.noDate' });
+}
+
+function renderTripPreview() {
+    const form = forms.trip;
+    const seats = Number(form.elements.offeredSeats.value) || 0;
+    const price = form.elements.pricePerPassenger.value;
+    const vehicle = account?.vehicle;
+    preview.replaceChildren(
+        h('div', { class: 'create-preview__top' },
+            h('span', { class: 'sg-chip', i18n: 'card.trip' }),
+            form.elements.allowsParcels.checked ? h('span', { class: 'sg-muted', i18n: 'card.parcelsAllowed' }) : null),
+        previewRoute(form),
+        h('ul', { class: 'sg-meta' },
+            h('li', {}, icon('calendar', 0.85), previewDate(form)),
+            vehicle ? h('li', {}, icon('nut', 0.85), h('span', { text: `${vehicle.brand} ${vehicle.model}, ${vehicle.color}` })) : null,
+            seats > 0
+                ? h('li', {}, icon('users', 0.85), h('span', { i18n: 'card.seatsFree', i18nParams: { count: seats } }))
+                : h('li', {}, icon('bag', 0.85), h('span', { i18n: 'card.parcelsOnly' }))),
+        h('div', { class: 'create-preview__person' }, avatar(account.name), h('span', { text: account.name })),
+        h('div', { class: 'create-preview__footer' },
+            seats > 0 && isMoney(price)
+                ? h('strong', { class: 'create-preview__price' }, h('span', { dataset: { money: price }, text: formatMoney(price) }), h('span', { i18n: 'card.perPassenger' }))
+                : h('span', { class: 'sg-muted', i18n: seats > 0 ? 'create.preview.noPrice' : 'card.priceByAgreement' })));
+}
+
+function renderCargoPreview() {
+    const form = forms.cargo;
+    const vehicleType = form.elements.vehicleType.value;
+    const cargoType = form.elements.cargoType.value.trim();
+    const weight = form.elements.weightKg.value;
+    const budget = form.elements.budget.value;
+    preview.replaceChildren(
+        h('div', { class: 'create-preview__top' },
+            h('span', { class: 'sg-chip sg-chip--dark', i18n: 'card.cargo' }),
+            vehicleType ? h('span', { class: 'sg-muted', i18n: `vehicleType.${vehicleType}` }) : null),
+        cargoType ? h('h3', { class: 'create-preview__cargo', text: cargoType }) : h('h3', { class: 'create-preview__cargo create-preview__empty', i18n: 'create.preview.cargoType' }),
+        previewRoute(form),
+        h('ul', { class: 'sg-meta' },
+            h('li', {}, icon('calendar', 0.85), previewDate(form)),
+            Number(weight) > 0 ? h('li', {}, icon('database', 0.85), h('span', { i18n: 'card.weight', i18nParams: { weight: formatNumber(weight, 3) } })) : null),
+        h('div', { class: 'create-preview__footer' },
+            isMoney(budget)
+                ? h('span', {}, h('span', { class: 'sg-muted', i18n: 'card.budget' }), ' ', h('strong', { dataset: { money: budget }, text: formatMoney(budget) }))
+                : h('span', { class: 'sg-muted', i18n: 'create.preview.noBudget' })));
+}
+
+function renderPreview() {
+    if (!account || layout.hidden) return;
+    if (type === 'trip') renderTripPreview();
+    else renderCargoPreview();
+    renderMap(forms[type]);
+}
+
+function validateCommon(form, invalid) {
+    const from = getPlace(form.elements.from);
+    const to = getPlace(form.elements.to);
+    if (!form.elements.from.value.trim()) invalid('from', 'required');
+    else if (!from) invalid('from', 'choose_place');
+    if (!form.elements.to.value.trim()) invalid('to', 'required');
+    else if (!to) invalid('to', 'choose_place');
+    const iso = departureAt(form);
+    if (!form.elements.date.value) invalid('date', 'required');
+    else if (form.elements.date.value < todayKey()) invalid('date', 'must_be_future');
+    if (!form.elements.time.value) invalid('time', 'required');
+    else if (iso && new Date(iso).getTime() <= Date.now()) invalid('time', 'must_be_future');
+    if (!account.phone) {
+        const phone = normalizePhone(form.elements.phone.value);
+        if (!phone) invalid('phone', 'required');
+        else if (!isValidPhone(phone)) invalid('phone', 'invalid_phone');
+    }
+    return { from, to, departureAt: iso };
+}
+
+function collectTrip() {
+    const form = forms.trip;
+    const errors = [];
+    const invalid = (name, code) => errors.push([name, code]);
+    const common = validateCommon(form, invalid);
+    const seats = Number(form.elements.offeredSeats.value);
+    const capacity = account.vehicle.passengerCapacity;
+    const price = form.elements.pricePerPassenger.value.trim();
+    if (!Number.isInteger(seats) || seats < 0 || seats > capacity) invalid('offeredSeats', 'out_of_range');
+    if (seats > 0) {
+        if (!price) invalid('pricePerPassenger', 'required');
+        else if (!isMoney(price)) invalid('pricePerPassenger', 'invalid_money');
+    }
+    if (seats === 0 && !form.elements.allowsParcels.checked) invalid('offeredSeats', 'trip_needs_capability');
+    const body = {
+        from: common.from, to: common.to, departureAt: common.departureAt, offeredSeats: seats,
+        pricePerPassenger: seats > 0 ? price : null,
+        allowsParcels: form.elements.allowsParcels.checked,
+        allowsBaggage: form.elements.allowsBaggage.checked,
+        comment: form.elements.comment.value.trim() || null
+    };
+    return { errors, body };
+}
+
+function collectCargo() {
+    const form = forms.cargo;
+    const errors = [];
+    const invalid = (name, code) => errors.push([name, code]);
+    const common = validateCommon(form, invalid);
+    const vehicleType = form.elements.vehicleType.value;
+    const cargoType = form.elements.cargoType.value.trim();
+    const weight = form.elements.weightKg.value.trim();
+    const dimensions = form.elements.dimensions.value.trim();
+    const budget = form.elements.budget.value.trim();
+    if (!vehicleType) invalid('vehicleType', 'required');
+    if (!cargoType) invalid('cargoType', 'required');
+    if (!weight) invalid('weightKg', 'required');
+    else if (!(Number(weight) > 0)) invalid('weightKg', 'out_of_range');
+    if (!dimensions) invalid('dimensions', 'required');
+    if (!budget) invalid('budget', 'required');
+    else if (!isMoney(budget)) invalid('budget', 'invalid_money');
+    const body = {
+        from: common.from, to: common.to, departureAt: common.departureAt, vehicleType, cargoType,
+        weightKg: weight, dimensions, budget, comment: form.elements.comment.value.trim() || null
+    };
+    return { errors, body };
+}
+
+async function ensurePhone(form) {
+    if (account.phone) return;
+    account = await services.updatePhone(normalizePhone(form.elements.phone.value));
+    setAccount(account);
+    form.querySelector('[data-phone-section]').hidden = true;
+}
+
+async function submit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formType = form === forms.trip ? 'trip' : 'cargo';
+    const button = form.querySelector('[type="submit"]');
+    if (button.disabled) return;
+    clearFieldErrors(form);
+    const { errors, body } = formType === 'trip' ? collectTrip() : collectCargo();
+    if (errors.length) {
+        errors.forEach(([name, code]) => showFieldError(form, name, code));
+        const first = form.querySelector('[aria-invalid="true"]') || form.querySelector('.has-error input');
+        first?.focus({ preventScroll: true });
+        form.querySelector('.has-error')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+    }
+    await runBusy(button, async () => {
+        try {
+            await ensurePhone(form);
+            const created = formType === 'trip' ? await services.createTrip(body) : await services.createCargo(body);
+            notify(`create.${formType}.success`);
+            window.location.href = `/details.html?type=${formType}&id=${created.id}&created=1`;
+        } catch (error) {
+            if (error.code === 'phone_required') {
+                account = { ...account, phone: null };
+                form.querySelector('[data-phone-section]').hidden = false;
+            }
+            handleFormError(form, error);
+        }
+    });
+}
+
+function bindForms() {
+    for (const form of Object.values(forms)) {
+        bindPlaceInput(form.elements.from, { onChange: renderPreview });
+        bindPlaceInput(form.elements.to, { onChange: renderPreview });
+        form.elements.date.min = todayKey();
+        form.addEventListener('input', renderPreview);
+        form.addEventListener('change', renderPreview);
+        form.addEventListener('submit', submit);
+        form.querySelectorAll('textarea[maxlength]').forEach(textarea => {
+            textarea.addEventListener('input', () => updateCounter(textarea));
+            updateCounter(textarea);
+        });
+    }
+    seatsStepper = bindStepper(document.getElementById('trip-seats-stepper'));
+    forms.trip.elements.offeredSeats.addEventListener('input', syncPriceField);
+    document.querySelectorAll('[data-type]').forEach(tab => tab.addEventListener('click', () => {
+        if (tab.dataset.type !== type) selectType(tab.dataset.type);
+    }));
+}
+
+async function start() {
+    account = await initPage({ active: `create-${type}` });
+    bindForms();
+    renderVehicle();
+    syncPriceField();
+    selectType(type);
+    document.addEventListener('sapargo:language', renderPreview);
+}
+
+start();

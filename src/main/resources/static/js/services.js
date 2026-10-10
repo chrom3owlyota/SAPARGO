@@ -1,0 +1,87 @@
+import { apiRequest, login as apiLogin, logout as apiLogout, ApiError } from './api.js';
+
+const USE_DEMO_DATA = false;
+
+function query(path, params = {}) {
+    const search = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') search.set(key, value);
+    });
+    const text = search.toString();
+    return text ? `${path}?${text}` : path;
+}
+
+const post = (path, body) => apiRequest(path, { method: 'POST', body });
+const patch = (path, body) => apiRequest(path, { method: 'PATCH', body });
+
+const serverServices = {
+    async getAccount() {
+        try {
+            return await apiRequest('/api/account');
+        } catch (error) {
+            if (error instanceof ApiError && error.status === 401) return null;
+            throw error;
+        }
+    },
+    login: (email, password) => apiLogin(email, password),
+    logout: () => apiLogout(),
+    register: body => post('/api/auth/register', body),
+    updatePhone: phone => patch('/api/account/phone', { phone }),
+    updateLanguage: language => patch('/api/account/language', { language }),
+    addVehicle: vehicle => post('/api/account/vehicle', vehicle),
+
+    searchPlaces: (q, language) => apiRequest(query('/api/maps/places', { q, language })),
+
+    searchTrips: params => apiRequest(query('/api/trips', params)),
+    getTrip: id => apiRequest(`/api/trips/${id}`),
+    createTrip: body => post('/api/trips', body),
+    myTrips: params => apiRequest(query('/api/my/trips', params)),
+    updateSeats: (id, offeredSeats) => patch(`/api/trips/${id}/seats`, { offeredSeats }),
+    cancelTrip: id => post(`/api/trips/${id}/cancel`),
+    completeTrip: id => post(`/api/trips/${id}/complete`),
+
+    searchCargo: params => apiRequest(query('/api/cargo-requests', params)),
+    getCargo: id => apiRequest(`/api/cargo-requests/${id}`),
+    createCargo: body => post('/api/cargo-requests', body),
+    myCargo: params => apiRequest(query('/api/my/cargo-requests', params)),
+    cancelCargo: id => post(`/api/cargo-requests/${id}/cancel`),
+    completeCargo: id => post(`/api/cargo-requests/${id}/complete`),
+
+    sendPassengerRequest: tripId => post(`/api/trips/${tripId}/passenger-requests`),
+    tripPassengerRequests: (tripId, params) => apiRequest(query(`/api/trips/${tripId}/passenger-requests`, params)),
+    myPassengerRequests: params => apiRequest(query('/api/my/passenger-requests', params)),
+    confirmPassenger: id => post(`/api/passenger-requests/${id}/confirm`),
+    rejectPassenger: id => post(`/api/passenger-requests/${id}/reject`),
+    cancelPassenger: id => post(`/api/passenger-requests/${id}/cancel`),
+    passengerContacts: id => apiRequest(`/api/passenger-requests/${id}/contacts`),
+
+    sendParcelRequest: (tripId, description) => post(`/api/trips/${tripId}/parcel-requests`, { description }),
+    tripParcelRequests: (tripId, params) => apiRequest(query(`/api/trips/${tripId}/parcel-requests`, params)),
+    myParcelRequests: params => apiRequest(query('/api/my/parcel-requests', params)),
+    quoteParcel: (id, price) => post(`/api/parcel-requests/${id}/quote`, { price }),
+    acceptParcel: id => post(`/api/parcel-requests/${id}/accept`),
+    rejectParcel: id => post(`/api/parcel-requests/${id}/reject`),
+    cancelParcel: id => post(`/api/parcel-requests/${id}/cancel`),
+    parcelContacts: id => apiRequest(`/api/parcel-requests/${id}/contacts`),
+
+    sendOffer: (cargoId, body) => post(`/api/cargo-requests/${cargoId}/offers`, body),
+    cargoOffers: (cargoId, params) => apiRequest(query(`/api/cargo-requests/${cargoId}/offers`, params)),
+    myCargoOffers: params => apiRequest(query('/api/my/cargo-offers', params)),
+    acceptOffer: id => post(`/api/cargo-offers/${id}/accept`),
+    withdrawOffer: id => post(`/api/cargo-offers/${id}/withdraw`),
+    offerContacts: id => apiRequest(`/api/cargo-offers/${id}/contacts`)
+};
+
+export const services = serverServices;
+export const isDemo = USE_DEMO_DATA;
+
+// Personal panels need every page so an older active request is never hidden.
+export async function loadAllPages(loader, params = {}) {
+    const items = [];
+    for (let page = 0; ; page += 1) {
+        const result = await loader({ ...params, page, size: 50 });
+        items.push(...result.items);
+        if (!result.items.length || items.length >= result.totalElements) break;
+    }
+    return { items };
+}
