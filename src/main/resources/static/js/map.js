@@ -132,7 +132,7 @@ function createMap(mapEl, messageEl) {
         showMessage(messageEl, text('map_load_failed'));
         return null;
     }
-    const map = L.map(mapEl).setView(KYRGYZSTAN_CENTER, 6);
+    const map = L.map(mapEl, { zoomAnimation: false }).setView(KYRGYZSTAN_CENTER, 6);
     const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -165,7 +165,7 @@ async function drawRoute(view, from, to) {
     const markerA = pointMarker(from, 'А', '#2e7d32').addTo(view.layers);
     const markerB = pointMarker(to, 'Б', '#c62828').addTo(view.layers);
     const pointsBounds = L.latLngBounds([markerA.getLatLng(), markerB.getLatLng()]);
-    view.map.fitBounds(pointsBounds, { padding: [30, 30], maxZoom: 15 });
+    view.map.fitBounds(pointsBounds, { padding: [30, 30], maxZoom: 15, animate: false });
 
     view.infoEl.textContent = text('routeLoading');
 
@@ -185,7 +185,7 @@ async function drawRoute(view, from, to) {
         const line = L.geoJSON(route.geometry, {
             style: { color: ROUTE_COLOR, weight: 5, opacity: 0.85 }
         }).addTo(view.layers);
-        view.map.fitBounds(line.getBounds(), { padding: [30, 30] });
+        view.map.fitBounds(line.getBounds(), { padding: [30, 30], animate: false });
 
         view.infoEl.textContent = `${text('distance')}: ${formatDistance(route.distanceMeters)} · `
             + `${text('duration')}: ${formatDuration(route.durationSeconds)}`;
@@ -390,7 +390,13 @@ export function showSavedRoute(container, from, to) {
     }
     const view = { map, layers: L.layerGroup().addTo(map), infoEl, messageEl, requestNumber: 0 };
     drawRoute(view, from, to);
-    const destroy = () => { view.requestNumber += 1; map.remove(); savedViews.delete(container); };
+    const destroy = () => {
+        if (!view.map) return;
+        view.requestNumber += 1;
+        view.map = null;
+        map.remove();
+        savedViews.delete(container);
+    };
     savedViews.set(container, destroy);
     return destroy;
 }

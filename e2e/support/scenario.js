@@ -124,7 +124,7 @@ class Scenario {
         context.setDefaultNavigationTimeout(30000);
         await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
         const page = await context.newPage();
-        page.on('pageerror', error => this.errors.push(`${role}: ${error.message}`));
+        page.on('pageerror', error => this.errors.push(`${role}: ${error.stack || error.message}`));
         const suffix = randomUUID().slice(0, 8);
         const actor = {
             context, page, role,
@@ -316,7 +316,12 @@ class Scenario {
     }
 
     async close() {
-        const failed = this.info.status !== this.info.expectedStatus;
+        const failed = this.errors.length > 0 || this.info.status !== this.info.expectedStatus;
+        if (this.errors.length) {
+            await this.info.attach('Ошибки JavaScript', {
+                body: this.errors.join('\n\n'), contentType: 'text/plain'
+            });
+        }
         for (const [index, actor] of this.actors.entries()) {
             const label = `actor-${index + 1}`;
             try {

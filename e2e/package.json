@@ -7,6 +7,7 @@
     "test": "playwright test --project=desktop-ru",
     "test:all": "playwright test",
     "test:helpers": "node --test support/responses.test.js",
+    "test:map": "node --test support/map.test.js",
     "test:headed": "playwright test --project=desktop-ru --headed",
     "test:persistence": "node run.js persistence",
     "demo": "node run.js demo",

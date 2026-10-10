@@ -8,9 +8,12 @@
 ## Подготовка
 
 Нужны работающая локальная версия из `feature/12-integration`, Node.js 22 или новее и npm.
-Проверить в PowerShell из корня проекта:
+Каждый блок команд рассчитан на новый PowerShell. Заменить `C:\work\SaparGO` на свой
+полный путь к проекту. Переменные окружения между терминалами не переносятся.
+Проверить версии:
 
 ```powershell
+Set-Location "C:\work\SaparGO"
 node --version
 npm.cmd --version
 ```
@@ -18,19 +21,27 @@ npm.cmd --version
 Если команды не найдены, установить Node.js LTS с https://nodejs.org/ и заново открыть терминал.
 Для PowerShell используется `npm.cmd`, чтобы запуск не зависел от разрешения исполнять `npm.ps1`.
 
-В первом терминале запустить приложение с параметрами локальной базы из README:
+Если приложение уже работает, сначала остановить его через `Ctrl+C` или Stop в IDE.
+В новом первом терминале запустить его с параметрами локальной базы:
 
 ```powershell
+Set-Location "C:\work\SaparGO"
+$env:DB_URL = "jdbc:postgresql://localhost:5432/sapargo"
+$env:DB_USERNAME = "sapargo"
+$dbSecret = Read-Host "Пароль пользователя sapargo" -AsSecureString
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $dbSecret).Password
+$dbSecret.Dispose()
+Remove-Variable dbSecret
 .\mvnw.cmd spring-boot:run
 ```
 
 Дождаться `Started SapargoApplication`. В браузере должен открываться `http://localhost:8080/`.
 Параметры БД нужны только терминалу с Java. Playwright не подключается к PostgreSQL напрямую.
 
-Во втором терминале из корня проекта:
+В новом втором терминале установить зависимости:
 
 ```powershell
-cd e2e
+Set-Location "C:\work\SaparGO\e2e"
 npm.cmd ci
 npx.cmd playwright install chromium
 ```
@@ -49,6 +60,7 @@ npx.cmd playwright install chromium
 Из `e2e/`:
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 npm.cmd test
 ```
 
@@ -57,12 +69,14 @@ npm.cmd test
 Для наблюдения за быстрым прогоном:
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 npm.cmd run test:headed
 ```
 
 Полный набор — 15 проверок: русский и кыргызский интерфейсы на 1280 × 800, русский на 360 × 800:
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 npm.cmd run test:all
 ```
 
@@ -89,12 +103,14 @@ npm.cmd run test:all
 Все три основных сценария:
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 npm.cmd run demo
 ```
 
 Отдельные записи:
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 npm.cmd run demo:passenger
 npm.cmd run demo:parcel
 npm.cmd run demo:cargo
@@ -109,6 +125,7 @@ npm.cmd run demo:cargo
 Увеличить паузы до четырёх секунд:
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 $env:E2E_HOLD_MS = "4000"
 npm.cmd run demo:passenger
 Remove-Item Env:E2E_HOLD_MS
@@ -124,6 +141,7 @@ Playwright также сохраняет `.webm` отдельно для каж�
 ## Отчёт и разбор ошибки
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 npm.cmd run report
 ```
 
@@ -135,6 +153,7 @@ HTML-отчёт показывает этапы и место ошибки. Дл
 порт, параметры БД и журнал приложения. Для другого локального порта:
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 $env:E2E_BASE_URL = "http://localhost:8081"
 npm.cmd test
 ```
@@ -144,6 +163,7 @@ npm.cmd test
 и лог Java. Для повторной попытки запускать нужный тест, например:
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 npm.cmd test -- --grep @passenger
 ```
 
@@ -160,6 +180,7 @@ npm.cmd test -- --grep @passenger
 4. Дождаться успешного запуска и во втором терминале из `e2e/` выполнить:
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 $env:E2E_SAVED_RUN = "C:\путь\к\проекту\e2e\.runs\каталог-из-вывода"
 npm.cmd run test:persistence
 Remove-Item Env:E2E_SAVED_RUN
@@ -206,10 +227,47 @@ Jackson больше не переводит его в UTC перед прове
 Пять отдельных проверок помощника выполнены успешно:
 
 ```powershell
+Set-Location "C:\work\SaparGO\e2e"
 npm.cmd run test:helpers
 ```
 
 Преобразование времени до исправления и сохранение `+06:00` после исправления воспроизведены
 на Jackson 3.1.5. Maven-проверку `PublicationTimeJsonTest` в окружении подготовки заблокировала
-ошибка DNS при загрузке родительского POM. Повторный полный браузерный прогон пока не подтверждён.
-После обновления ветки перезапустить Java, затем снова выполнить `npm.cmd test` из `e2e/`.
+ошибка DNS при загрузке родительского POM. Затем на компьютере разработчика оба её теста
+прошли успешно, без ошибок и пропусков.
+
+
+## Исправление пересоздания карты
+
+Повторный прогон на `46e3a3d` дал 4 успешные проверки из 5: форма, пассажир, посылка и груз.
+В сценарии отмены проверки мест и статусов завершились, но итоговая проверка JavaScript
+обнаружила `Cannot read properties of undefined (reading '_leaflet_pos')`.
+
+В Leaflet 1.9.4 таймер анимации масштаба может обратиться к карте после её удаления.
+Этот случай описан в https://github.com/Leaflet/Leaflet/issues/9575 и воспроизведён
+отдельной проверкой с поставляемой в проекте библиотекой.
+
+Для пересоздаваемых карт отключена анимация масштаба, автоматическая подгонка маршрута
+выполняется без анимации. При обновлении страницы публикации старая карта удаляется до
+замены её DOM. Повторное удаление безопасно; поздний ответ маршрута не меняет новую карту.
+Проверки JavaScript остаются строгими. Ошибки сохраняются с полным стеком, а экран, trace
+и видео сохраняются также при ошибке, обнаруженной в завершении сценария.
+
+Три отдельные проверки жизненного цикла карты:
+
+```powershell
+Set-Location "C:\work\SaparGO\e2e"
+npm.cmd run test:map
+```
+
+Этот набор поднимает временный локальный сервер со статическими файлами проекта,
+запускает настоящую Leaflet в Chromium и использует контролируемые ответы маршрута.
+Он не требует Java, PostgreSQL и внешнего картографического сервиса. Тайлы не загружаются.
+По умолчанию используется установленный Playwright Chromium; для отдельного окружения
+можно задать `E2E_CHROMIUM_PATH` с путём к своему Chromium.
+
+До исправления воспроизведены `_leaflet_pos` при удалении во время масштабирования
+и ошибка повторного удаления. После исправления все три проверки прошли в Chromium 153.
+Это проверка компонента карты, а не полный прогон пользовательских сценариев.
+После обновления ветки перезапустить Java с теми же параметрами БД и повторить пять
+проверок `npm.cmd test`. Полное прохождение после этого исправления ещё не подтверждено.

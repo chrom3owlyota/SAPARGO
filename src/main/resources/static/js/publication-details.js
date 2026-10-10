@@ -157,8 +157,12 @@ function mapBlock(from, to) {
     container.routePoints = { from, to };
     return container;
 }
-function mountRoute() {
+function unmountRoute() {
     disposeRoute?.();
+    disposeRoute = null;
+}
+function mountRoute() {
+    unmountRoute();
     const container = root.querySelector('.details-map');
     if (container) disposeRoute = showSavedRoute(container, container.routePoints.from, container.routePoints.to);
 }
@@ -571,6 +575,7 @@ async function reload({ initial = false } = {}) {
         const [main, aside] = type === 'cargo' ? await renderCargo(publication) : await renderTrip(publication);
         if (token !== loadToken) return;
         const layout = h('div', { class: 'details-layout' }, main, aside);
+        unmountRoute();
         root.replaceChildren(layout);
         mountRoute();
         root.removeAttribute('aria-busy');
