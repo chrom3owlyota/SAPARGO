@@ -736,3 +736,5 @@ body:not(.is-ready) main { visibility: hidden; }
 .sg-place-results { list-style: none; margin: 8px 0 0; padding: 0; max-height: 240px; overflow-y: auto; }
 .sg-place-choice { display: block; width: 100%; padding: 10px; border: 1px solid #dce5e1; background: white; text-align: left; cursor: pointer; font: inherit; }
 .sg-place-choice:hover, .sg-place-choice:focus { background: #eaf5ef; }
+
+.sg-save-notice { padding-top: 16px; padding-bottom: 16px; }

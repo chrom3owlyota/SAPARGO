@@ -1,5 +1,5 @@
 import { initI18n, setLanguage, getLanguage, translate } from './i18n.js';
-import { h, icon, avatar, notify, notifyError, runBusy } from './ui.js';
+import { h, icon, avatar, notify, notifyError, runBusy, renderState } from './ui.js';
 import { services, isDemo } from './services.js';
 
 const NAV_ITEMS = [
@@ -135,23 +135,79 @@ function resetDemo() {
     window.location.href = '/';
 }
 
+async function loadAccount() {
+    try {
+        return await services.getAccount();
+    } catch {
+        const main = document.querySelector('main');
+        const wasHidden = main?.hidden;
+        if (main) main.hidden = true;
+        const notice = h('div', { class: 'sg-container', id: 'account-load-error' });
+        document.body.insertBefore(notice, main || document.body.firstChild);
+        return new Promise(resolve => {
+            const showError = () => renderState(notice, 'error', {
+                titleKey: 'accountState.loadError',
+                textKey: 'accountState.loadRetry',
+                onRetry: retry
+            });
+            const retry = async () => {
+                renderState(notice, 'loading');
+                try {
+                    const loaded = await services.getAccount();
+                    notice.remove();
+                    if (main) main.hidden = wasHidden;
+                    resolve(loaded);
+                } catch {
+                    showError();
+                }
+            };
+            showError();
+        });
+    }
+}
+
 function syncLanguageWithAccount() {
-    document.addEventListener('sapargo:language', event => {
-        if (!account || account.language === event.detail.language) return;
-        account.language = event.detail.language;
-        services.updateLanguage(event.detail.language).catch(() => undefined);
-    });
+    let pendingLanguage = null;
+    let saving = false;
+    let notice = null;
+
+    const save = async language => {
+        if (!account) return;
+        if (!saving && !notice && account.language === language) return;
+        pendingLanguage = language;
+        if (saving) return;
+        saving = true;
+        while (pendingLanguage !== null) {
+            const requested = pendingLanguage;
+            pendingLanguage = null;
+            notice?.querySelector('button')?.setAttribute('disabled', '');
+            try {
+                await services.updateLanguage(requested);
+                account.language = requested;
+                notice?.remove();
+                notice = null;
+            } catch {
+                if (pendingLanguage !== null) continue;
+                if (!notice) {
+                    notice = h('div', { class: 'sg-container sg-save-notice', id: 'language-save-error', role: 'alert' },
+                        h('p', { i18n: 'accountState.languageNotSaved' }),
+                        h('button', { type: 'button', class: 'sg-btn sg-btn--outline', i18n: 'states.retry',
+                            on: { click: () => save(getLanguage()) } }));
+                    document.querySelector('main')?.before(notice);
+                }
+                notice.querySelector('button').removeAttribute('disabled');
+            }
+        }
+        saving = false;
+    };
+    document.addEventListener('sapargo:language', event => save(event.detail.language));
 }
 
 export async function initPage({ active } = {}) {
     await initI18n();
     const headerSlot = document.getElementById('site-header');
     const footerSlot = document.getElementById('site-footer');
-    try {
-        account = await services.getAccount();
-    } catch {
-        account = null;
-    }
+    account = await loadAccount();
     if (account?.language && account.language !== getLanguage()) await setLanguage(account.language);
     headerSlot?.replaceWith(header(active));
     footerSlot?.replaceWith(footer());

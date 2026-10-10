@@ -6,6 +6,7 @@ const FILES = { ru: 'ru', ky: 'kg' };
 
 const dictionaries = {};
 let current = DEFAULT_LANGUAGE;
+let languageRequest = 0;
 
 function readStoredLanguage() {
     try {
@@ -124,7 +125,9 @@ function applyDocumentLanguage() {
 
 export async function setLanguage(language, { persist = true } = {}) {
     if (!LANGUAGES.includes(language)) return;
+    const request = ++languageRequest;
     await loadDictionary(language);
+    if (request !== languageRequest) return;
     current = language;
     if (persist) storeLanguage(language);
     translate(document);
@@ -139,7 +142,7 @@ export async function initI18n() {
     translate(document);
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-language]');
-        if (!button || button.dataset.language === current) return;
+        if (!button) return;
         setLanguage(button.dataset.language);
     });
 }

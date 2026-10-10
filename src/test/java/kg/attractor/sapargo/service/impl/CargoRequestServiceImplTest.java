@@ -1,13 +1,11 @@
 package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.CargoRequestCreateRequest;
-import kg.attractor.sapargo.dto.CargoRequestSearchRequest;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Role;
 import kg.attractor.sapargo.models.User;
-import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
@@ -18,13 +16,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -132,7 +127,6 @@ class CargoRequestServiceImplTest {
                 .save(any(CargoRequest.class));
     }
 
-
     @Test
     void shouldRejectClientWithoutPhone() {
         client.setPhone(null);
@@ -149,89 +143,6 @@ class CargoRequestServiceImplTest {
 
         verify(cargoRequestRepository, never())
                 .save(any(CargoRequest.class));
-    }
-
-    @Test
-    void searchShouldUseRouteDateAndVehicleType() {
-        LocalDate date = LocalDate.now().plusDays(3);
-
-        CargoRequestSearchRequest searchRequest =
-                new CargoRequestSearchRequest(
-                        "bishkek",
-                        "naryn",
-                        date,
-                        VehicleType.PORTER
-                );
-
-        when(cargoRequestRepository.searchByRouteDateAndVehicleType(
-                any(CargoRequestStatus.class),
-                any(OffsetDateTime.class),
-                any(OffsetDateTime.class),
-                eq("bishkek"),
-                eq("naryn"),
-                eq(VehicleType.PORTER),
-                any(Pageable.class)
-        )).thenReturn(List.of());
-
-        List<CargoRequest> result =
-                cargoRequestService.search(searchRequest);
-
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
-
-        verify(cargoRequestRepository).searchByRouteDateAndVehicleType(
-                eq(CargoRequestStatus.OPEN),
-                any(OffsetDateTime.class),
-                any(OffsetDateTime.class),
-                eq("bishkek"),
-                eq("naryn"),
-                eq(VehicleType.PORTER),
-                any(Pageable.class)
-        );
-    }
-
-    @Test
-    void searchShouldNotQueryRepositoryWhenDepartureDateIsInThePast() {
-        CargoRequestSearchRequest searchRequest =
-                new CargoRequestSearchRequest(
-                        "bishkek",
-                        "naryn",
-                        LocalDate.now().minusDays(1),
-                        VehicleType.PORTER
-                );
-
-        List<CargoRequest> result =
-                cargoRequestService.search(searchRequest);
-
-        assertTrue(result.isEmpty());
-
-        verifyNoInteractions(cargoRequestRepository);
-    }
-
-    @Test
-    void findMyRequestsShouldReturnOnlyCurrentClientsRequests() {
-        CargoRequest ownRequest = new CargoRequest();
-        ownRequest.setClient(client);
-
-        User anotherClient = new User();
-        anotherClient.setId(UUID.randomUUID());
-
-        CargoRequest anotherRequest = new CargoRequest();
-        anotherRequest.setClient(anotherClient);
-
-        when(userService.getCurrentUser()).thenReturn(client);
-        when(cargoRequestRepository
-                .findAllByClient_IdOrderByDepartureAtAsc(client.getId()))
-                .thenReturn(List.of(ownRequest));
-
-        List<CargoRequest> result = cargoRequestService.findMyRequests();
-
-        assertEquals(1, result.size());
-        assertSame(ownRequest, result.get(0));
-        assertEquals(client, result.get(0).getClient());
-
-        verify(cargoRequestRepository)
-                .findAllByClient_IdOrderByDepartureAtAsc(client.getId());
     }
 
 }

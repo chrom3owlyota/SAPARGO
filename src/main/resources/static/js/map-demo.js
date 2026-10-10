@@ -1,4 +1,8 @@
-import { initRoutePicker, showSavedRoute, getLanguage, setLanguage } from './map.js';
+import { initRoutePicker, showSavedRoute } from './map.js';
+import { initI18n } from './i18n.js';
+
+await initI18n();
+document.body.classList.add('is-ready');
 
 const pickerEl = document.getElementById('route-picker');
 const jsonEl = document.getElementById('points-json');
@@ -9,20 +13,15 @@ const savedRouteEl = document.getElementById('saved-route');
 const params = new URLSearchParams(window.location.search);
 let currentPoints = readPoints(params.get('picked'));
 
-document.documentElement.lang = getLanguage();
-for (const button of document.querySelectorAll('[data-language]')) {
-    button.classList.toggle('is-active', button.dataset.language === getLanguage());
-    button.addEventListener('click', () => {
-        setLanguage(button.dataset.language);
-        const url = new URL(window.location.href);
-        if (currentPoints) {
-            url.searchParams.set('picked', JSON.stringify(currentPoints));
-        } else {
-            url.searchParams.delete('picked');
-        }
-        window.location.assign(url.toString());
-    });
-}
+document.addEventListener('sapargo:language', () => {
+    const url = new URL(window.location.href);
+    if (currentPoints) {
+        url.searchParams.set('picked', JSON.stringify(currentPoints));
+    } else {
+        url.searchParams.delete('picked');
+    }
+    window.location.assign(url.toString());
+});
 
 const picker = initRoutePicker(pickerEl, { onChange: showPoints });
 if (currentPoints) {

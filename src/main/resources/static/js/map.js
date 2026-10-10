@@ -1,92 +1,16 @@
 import { apiRequest } from './api.js';
+import { t, has, getLanguage } from './i18n.js';
 
-const TEXTS = {
-    ru: {
-        from: 'Откуда',
-        to: 'Куда',
-        placeholder: 'Город, район или адрес',
-        search: 'Найти',
-        searching: 'Ищем…',
-        chooseResult: 'Выберите подходящий вариант:',
-        selected: 'Выбрано',
-        locality: 'Населённый пункт',
-        routeTitle: 'Маршрут',
-        routeLoading: 'Строим маршрут…',
-        distance: 'Расстояние',
-        duration: 'В пути примерно',
-        km: 'км',
-        hours: 'ч',
-        minutes: 'мин',
-        routeUnavailable: 'Маршрут сейчас недоступен',
-        query_too_short: 'Введите минимум 2 символа.',
-        nothing_found: 'Ничего не найдено. Уточните название или адрес.',
-        route_not_found: 'Автомобильный маршрут между этими точками не найден.',
-        map_unavailable: 'Сервис карты временно недоступен. Попробуйте позже.',
-        map_rate_limited: 'Слишком много запросов к карте. Подождите немного и повторите.',
-        network_error: 'Нет связи с сервером. Проверьте интернет.',
-        map_load_failed: 'Карту не удалось загрузить.',
-        tiles_failed: 'Не все части карты загрузились.',
-        unknown_error: 'Не удалось выполнить действие. Попробуйте ещё раз.'
-    },
-    ky: {
-        from: 'Кайдан',
-        to: 'Кайда',
-        placeholder: 'Шаар, район же дарек',
-        search: 'Издөө',
-        searching: 'Изделүүдө…',
-        chooseResult: 'Ылайыктуу вариантты тандаңыз:',
-        selected: 'Тандалды',
-        locality: 'Калк конушу',
-        routeTitle: 'Маршрут',
-        routeLoading: 'Маршрут түзүлүүдө…',
-        distance: 'Аралык',
-        duration: 'Жолдо болжол менен',
-        km: 'км',
-        hours: 'саат',
-        minutes: 'мүн',
-        routeUnavailable: 'Маршрут азыр жеткиликсиз',
-        query_too_short: 'Кеминде 2 белги жазыңыз.',
-        nothing_found: 'Эч нерсе табылган жок. Аталышын же дарегин тактаңыз.',
-        route_not_found: 'Бул чекиттердин ортосунда унаа жолу табылган жок.',
-        map_unavailable: 'Карта кызматы убактылуу иштебей жатат. Кийинчерээк аракет кылыңыз.',
-        map_rate_limited: 'Картага суроо өтө көп. Бир аз күтүп, кайталаңыз.',
-        network_error: 'Сервер менен байланыш жок. Интернетти текшериңиз.',
-        map_load_failed: 'Картаны жүктөө мүмкүн болгон жок.',
-        tiles_failed: 'Картанын бардык бөлүктөрү жүктөлгөн жок.',
-        unknown_error: 'Аракет аткарылган жок. Дагы бир жолу аракет кылыңыз.'
-    }
-};
-
-const LANGUAGE_KEY = 'sapargo.language';
 const KYRGYZSTAN_CENTER = [41.6, 74.7];
 const ROUTE_COLOR = '#197b69';
 
-export function getLanguage() {
-    let saved = null;
-    try {
-        saved = localStorage.getItem(LANGUAGE_KEY);
-    } catch {
-
-    }
-    return saved === 'ky' ? 'ky' : 'ru';
-}
-
-export function setLanguage(language) {
-    try {
-        localStorage.setItem(LANGUAGE_KEY, language === 'ky' ? 'ky' : 'ru');
-    } catch {
-
-    }
-}
-
 function text(key) {
-    return TEXTS[getLanguage()][key] ?? TEXTS.ru[key] ?? key;
+    return t(`mapWidget.${key}`);
 }
 
 function errorText(error) {
     const code = typeof error === 'string' ? error : error?.code;
-    if (code && TEXTS.ru[code]) return text(code);
-    return text('unknown_error');
+    return text(code && has(`mapWidget.${code}`) ? code : 'unknown_error');
 }
 
 function element(tag, className, content) {

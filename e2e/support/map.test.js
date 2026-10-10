@@ -6,7 +6,7 @@ const path = require('node:path');
 const { chromium } = require('@playwright/test');
 
 const root = path.resolve(__dirname, '../../src/main/resources/static');
-const assets = new Set(['/js/map.js', '/js/api.js', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css']);
+const assets = new Set(['/js/map.js', '/js/api.js', '/js/i18n.js', '/i18n/ru.json', '/i18n/kg.json', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css']);
 const html = '<!doctype html><html><head><link rel="stylesheet" href="/vendor/leaflet/leaflet.css"><style>.map-canvas{height:400px;width:600px}</style></head><body><div id="route"></div><script src="/vendor/leaflet/leaflet.js"></script></body></html>';
 const routeData = {
     distanceMeters: 12000,
@@ -65,6 +65,7 @@ async function pageFor(t, routeHandler = route => route.fulfill({ json: routeDat
     await page.route('**/api/maps/route?**', routeHandler);
     await page.goto(baseURL);
     await page.evaluate(async () => {
+        await (await import('/js/i18n.js')).initI18n();
         const { showSavedRoute } = await import('/js/map.js');
         const from = { label: 'А', localityName: 'Бишкек', latitude: 42.87, longitude: 74.60 };
         const to = { label: 'Б', localityName: 'Бишкек', latitude: 42.90, longitude: 74.63 };
@@ -125,4 +126,16 @@ test('Повторное удаление старой карты не удал�
     });
     await routeReady(page);
     assert.equal(await page.locator('.leaflet-container').count(), 1);
+});
+
+test('Маршрут использует общий кыргызский словарь', async t => {
+    const page = await pageFor(t);
+    await routeReady(page);
+    await page.evaluate(async () => {
+        await (await import('/js/i18n.js')).setLanguage('ky');
+        window.dispose();
+        window.dispose = window.mount();
+    });
+    await page.waitForFunction(() => document.querySelector('.map-info')?.textContent.includes('Аралык: 12 км'));
+    assert.match(await page.locator('.map-info').innerText(), /15 мүн/);
 });

@@ -242,7 +242,7 @@ function parcelItem(parcel, { asDriver }) {
                 { confirmKey: 'details.parcel.declineConfirm', successKey: 'details.parcel.declined' }));
     }
     if (parcel.status === 'CONFIRMED') append(actions, contactsButton(() => services.parcelContacts(parcel.id)));
-    if (ACTIVE_PARCEL.includes(parcel.status) && !(asDriver && parcel.status === 'WAITING_PRICE')) {
+    if (asDriver ? parcel.status === 'CONFIRMED' : ACTIVE_PARCEL.includes(parcel.status)) {
         append(actions, actionButton('details.parcel.cancel', 'outline', () => services.cancelParcel(parcel.id),
             { confirmKey: 'details.parcel.cancelConfirm', successKey: 'details.parcel.cancelled' }));
     }
@@ -428,12 +428,13 @@ function offerCard(offer, cargo, { asClient }) {
         append(actions, actionButton('details.offers.accept', 'primary', () => services.acceptOffer(offer.id),
             { confirmKey: 'details.offers.acceptConfirm', successKey: 'details.offers.accepted' }));
     }
-    if (offer.status === 'ACCEPTED') append(actions, contactsButton(() => services.offerContacts(offer.id)));
+    if (offer.status === 'ACCEPTED' && ['DRIVER_SELECTED', 'COMPLETED'].includes(cargo.status)) append(actions, contactsButton(() => services.offerContacts(offer.id)));
     const below = Number(offer.price) <= Number(cargo.budget);
     return h('li', { class: `details-item details-offer${offer.status === 'ACCEPTED' ? ' is-selected' : ''}` },
         h('div', { class: 'details-item__head' },
             asClient ? personRow(offer.driver, h('span', { class: 'sg-muted details-person__sub' },
                 `${vehicle.brand} ${vehicle.model} · `, h('span', { i18n: `vehicleType.${vehicle.type}` }),
+                vehicle.bodyType ? h('span', {}, ' · ', h('span', { i18n: `bodyType.${vehicle.bodyType}` })) : null,
                 vehicle.loadCapacityKg ? h('span', { i18n: 'details.offers.load', i18nParams: { weight: formatNumber(vehicle.loadCapacityKg, 3) } }) : null))
                 : h('span', { class: 'sg-muted', i18n: 'details.offers.yourOffer' }),
             h('div', { class: 'details-offer__price' }, moneyEl(offer.price, 'strong'), statusBadge('offer', offer.status))),

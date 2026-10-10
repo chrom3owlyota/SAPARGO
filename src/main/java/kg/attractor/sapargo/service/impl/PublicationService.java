@@ -1,6 +1,5 @@
 package kg.attractor.sapargo.service.impl;
 
-import jakarta.persistence.criteria.Predicate;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.*;
@@ -8,9 +7,9 @@ import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.*;
 import kg.attractor.sapargo.service.*;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,53 +56,26 @@ public class PublicationService {
         if (!"passenger".equals(mode) && !"parcel".equals(mode)) throw invalid("mode");
         Pageable pageable = searchPage(page, size);
         OffsetDateTime now = OffsetDateTime.now();
-        Specification<Trip> spec = (root, query, cb) -> {
-            List<Predicate> conditions = new ArrayList<>();
-            conditions.add(cb.equal(root.get("status"), TripStatus.PUBLISHED));
-            conditions.add(cb.greaterThan(root.get("departureAt"), now));
-            if (trimToNull(from) != null) conditions.add(cb.equal(root.get("from").get("localityKey"), from.trim()));
-            if (trimToNull(to) != null) conditions.add(cb.equal(root.get("to").get("localityKey"), to.trim()));
-            if (date != null) {
-                conditions.add(cb.greaterThanOrEqualTo(root.get("departureAt"), start(date)));
-                conditions.add(cb.lessThan(root.get("departureAt"), start(date.plusDays(1))));
-            }
-            if ("parcel".equals(mode)) conditions.add(cb.isTrue(root.get("allowsParcels")));
-            else {
-                var count = query.subquery(Long.class);
-                var passenger = count.from(PassengerRequest.class);
-                count.select(cb.count(passenger)).where(cb.equal(passenger.get("trip"), root),
-                        cb.equal(passenger.get("status"), PassengerRequestStatus.CONFIRMED));
-                conditions.add(cb.greaterThan(root.get("offeredSeats").as(Long.class), count));
-            }
-            return cb.and(conditions.toArray(Predicate[]::new));
-        };
-        return toPage(trips.findAll(spec, pageable), this::tripResponse);
+        OffsetDateTime dateFrom = date == null ? now : start(date);
+        OffsetDateTime dateTo = dateFrom.plusDays(1);
+        return tripPage(trips.search(TripStatus.PUBLISHED, now, trimToNull(from), trimToNull(to),
+                date != null, dateFrom, dateTo, "parcel".equals(mode), PassengerRequestStatus.CONFIRMED, pageable));
     }
 
     public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
                                                           VehicleType type, int page, int size) {
         Pageable pageable = searchPage(page, size);
         OffsetDateTime now = OffsetDateTime.now();
-        Specification<CargoRequest> spec = (root, query, cb) -> {
-            List<Predicate> conditions = new ArrayList<>();
-            conditions.add(cb.equal(root.get("status"), CargoRequestStatus.OPEN));
-            conditions.add(cb.greaterThan(root.get("departureAt"), now));
-            if (trimToNull(from) != null) conditions.add(cb.equal(root.get("from").get("localityKey"), from.trim()));
-            if (trimToNull(to) != null) conditions.add(cb.equal(root.get("to").get("localityKey"), to.trim()));
-            if (date != null) {
-                conditions.add(cb.greaterThanOrEqualTo(root.get("departureAt"), start(date)));
-                conditions.add(cb.lessThan(root.get("departureAt"), start(date.plusDays(1))));
-            }
-            if (type != null) conditions.add(cb.equal(root.get("vehicleType"), type));
-            return cb.and(conditions.toArray(Predicate[]::new));
-        };
-        return toPage(cargo.findAll(spec, pageable), this::cargoResponse);
+        OffsetDateTime dateFrom = date == null ? now : start(date);
+        OffsetDateTime dateTo = dateFrom.plusDays(1);
+        return toPage(cargo.search(CargoRequestStatus.OPEN, now, trimToNull(from), trimToNull(to),
+                date != null, dateFrom, dateTo, type, pageable), this::cargoResponse);
     }
 
     public TripResponse getTrip(UUID id) { return tripResponse(trips.findById(id).orElseThrow(OfferMapper::notFound)); }
     public CargoRequestResponse getCargo(UUID id) { return cargoResponse(cargo.findById(id).orElseThrow(OfferMapper::notFound)); }
     public PageResponse<TripResponse> myTrips(int page, int size) {
-        return toPage(trips.findByDriver_Id(users.getCurrentUser().getId(), pageRequest(page, size)), this::tripResponse);
+        return tripPage(trips.findByDriver_Id(users.getCurrentUser().getId(), pageRequest(page, size)));
     }
     public PageResponse<CargoRequestResponse> myCargo(int page, int size) {
         return toPage(cargo.findByClient_Id(users.getCurrentUser().getId(), pageRequest(page, size)), this::cargoResponse);
@@ -174,9 +146,25 @@ public class PublicationService {
         return trip;
     }
 
+    private PageResponse<TripResponse> tripPage(Page<Trip> page) {
+        Map<UUID, Long> reserved = new HashMap<>();
+        if (page.hasContent()) {
+            List<UUID> ids = page.getContent().stream().map(Trip::getId).toList();
+            for (TripSeatCount count : passengers.countSeatsByTripIds(ids,
+                    List.of(PassengerRequestStatus.CONFIRMED, PassengerRequestStatus.COMPLETED))) {
+                reserved.put(count.tripId(), count.seats());
+            }
+        }
+        return toPage(page, trip -> tripResponse(trip, reserved.getOrDefault(trip.getId(), 0L)));
+    }
+
     private TripResponse tripResponse(Trip trip) {
         long reserved = passengers.countByTrip_IdAndStatusIn(trip.getId(),
                 List.of(PassengerRequestStatus.CONFIRMED, PassengerRequestStatus.COMPLETED));
+        return tripResponse(trip, reserved);
+    }
+
+    private TripResponse tripResponse(Trip trip, long reserved) {
         return new TripResponse(trip.getId(), toSummary(trip.getDriver()), toPublicVehicle(trip.getVehicle()),
                 location(trip.getFrom()), location(trip.getTo()), toBishkek(trip.getDepartureAt()),
                 trip.getOfferedSeats(), Math.max(0, trip.getOfferedSeats() - (int) reserved),

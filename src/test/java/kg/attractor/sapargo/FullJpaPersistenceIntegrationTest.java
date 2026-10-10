@@ -308,15 +308,17 @@ class FullJpaPersistenceIntegrationTest {
         entityManager.clear();
 
         List<CargoRequest> result =
-                cargoRequestRepository.searchByRouteDateAndVehicleType(
+                cargoRequestRepository.search(
                         CargoRequestStatus.OPEN,
+                        OffsetDateTime.now(),
+                        "bishkek",
+                        "naryn",
+                        true,
                         fromDate,
                         toDate,
-                        "BISHKEK",
-                        "NARYN",
                         VehicleType.PORTER,
                         Pageable.unpaged()
-                );
+                ).getContent();
 
         assertEquals(1, result.size());
         assertEquals(matching.getId(), result.get(0).getId());
@@ -371,7 +373,7 @@ class FullJpaPersistenceIntegrationTest {
 
         List<CargoRequest> result =
                 cargoRequestRepository
-                        .findAllByClient_IdOrderByDepartureAtAsc(firstClientId);
+                        .findByClient_Id(firstClientId, Pageable.unpaged()).getContent();
 
         assertEquals(1, result.size());
         assertEquals(firstRequestId, result.get(0).getId());

@@ -32,6 +32,7 @@ class PrototypeFlowIntegrationTest {
     @Autowired RoleRepository roles;
     @Autowired VehicleRepository vehicles;
     @Autowired JdbcTemplate jdbc;
+    @Autowired jakarta.persistence.EntityManagerFactory entityManagerFactory;
     final List<UUID> testUsers = new ArrayList<>();
     final String routeKey = "test:" + UUID.randomUUID();
 
@@ -166,6 +167,119 @@ class PrototypeFlowIntegrationTest {
         assertEquals(CargoRequestStatus.COMPLETED, as(driver, () -> publications.finishCargo(cargo.id(), true)).status());
         assertEquals(CargoOfferStatus.NOT_SELECTED, as(other, () -> offers.findById(rejected)).status());
         assertNotNull(as(client, () -> offers.getContacts(chosen)).driver().phone());
+    }
+
+    @Test void tripSearchFiltersBeforePagingAndCountsOnlyConfirmedSeats() {
+        User driver = user(true), passenger = user(false), waiting = user(false);
+        OffsetDateTime departure = future();
+        TripResponse full = trip(driver, 1, true, departure);
+        UUID request = as(passenger, () -> passengers.create(full.id())).id();
+        as(driver, () -> passengers.confirm(request));
+        TripResponse first = trip(driver, 2, false, departure.plusHours(1));
+        UUID confirmed = as(passenger, () -> passengers.create(first.id())).id();
+        as(driver, () -> passengers.confirm(confirmed));
+        as(waiting, () -> passengers.create(first.id()));
+        TripResponse second = trip(driver, 2, false, departure.plusHours(2));
+        TripResponse cancelled = trip(driver, 2, false, departure.plusHours(3));
+        as(driver, () -> publications.finishTrip(cancelled.id(), false));
+        TripResponse expired = trip(driver, 2, false, departure.plusHours(4));
+        jdbc.update("update trips set departure_at = ? where id = ?", departure.minusDays(2), expired.id());
+        var page = publications.searchTrips(" " + routeKey + " ", routeKey, null, "passenger", 0, 1);
+        assertEquals(2, page.totalElements());
+        assertEquals(first.id(), page.items().get(0).id());
+        assertEquals(1, page.items().get(0).availableSeats());
+        assertEquals(second.id(), publications.searchTrips(routeKey, routeKey, null, "passenger", 1, 1).items().get(0).id());
+        assertEquals(0, publications.searchTrips(routeKey, "other", null, "passenger", 0, 20).totalElements());
+        assertEquals(full.id(), publications.searchTrips(routeKey, routeKey, null, "parcel", 0, 20).items().get(0).id());
+    }
+
+    @Test void equalDepartureTimesHaveStablePages() {
+        User driver = user(true);
+        OffsetDateTime departure = future();
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < 3; i++) ids.add(trip(driver, 1, false, departure).id());
+        ids.sort(Comparator.comparing(UUID::toString));
+        for (int page = 0; page < 3; page++) {
+            var result = publications.searchTrips(routeKey, null, null, "passenger", page, 1);
+            assertEquals(3, result.totalElements());
+            assertEquals(ids.get(page), result.items().get(0).id());
+        }
+        assertTrue(publications.searchTrips(routeKey, null, null, "passenger", 3, 1).items().isEmpty());
+    }
+
+    @Test void cargoSearchCombinesDateRouteAndVehicleFilters() {
+        User client = user(false);
+        LocalDate date = LocalDate.now(ZoneOffset.ofHours(6)).plusDays(3);
+        OffsetDateTime start = date.atStartOfDay().atOffset(ZoneOffset.ofHours(6));
+        CargoRequestResponse first = cargo(client, VehicleType.PORTER, start);
+        CargoRequestResponse second = cargo(client, VehicleType.PORTER, start.plusHours(23));
+        cargo(client, VehicleType.PORTER, start.minusMinutes(1));
+        cargo(client, VehicleType.PORTER, start.plusDays(1));
+        cargo(client, VehicleType.TRUCK, start.plusHours(1));
+        CargoRequestResponse closed = cargo(client, VehicleType.PORTER, start.plusHours(2));
+        as(client, () -> publications.finishCargo(closed.id(), false));
+        var result = publications.searchCargo(routeKey, routeKey, date, VehicleType.PORTER, 0, 1);
+        assertEquals(2, result.totalElements());
+        assertEquals(first.id(), result.items().get(0).id());
+        assertEquals(second.id(), publications.searchCargo(routeKey, routeKey, date, VehicleType.PORTER, 1, 1).items().get(0).id());
+        assertEquals(3, publications.searchCargo(routeKey, null, date, null, 0, 20).totalElements());
+        assertEquals(5, publications.searchCargo(routeKey, " ", null, null, 0, 20).totalElements());
+        assertEquals(0, publications.searchCargo(routeKey, "other", date, null, 0, 20).totalElements());
+        assertEquals(0, publications.searchCargo(routeKey, null, date.minusDays(5), null, 0, 20).totalElements());
+    }
+
+    @Test void ownPublicationsExcludeOtherOwnersAndPreserveHistorySeatCounts() {
+        User driver = user(true), other = user(true), passenger = user(false);
+        TripResponse completed = trip(driver, 2, false, future());
+        UUID request = as(passenger, () -> passengers.create(completed.id())).id();
+        as(driver, () -> passengers.confirm(request));
+        as(driver, () -> publications.finishTrip(completed.id(), true));
+        trip(other, 3, false, future());
+        var history = as(driver, () -> publications.myTrips(0, 20));
+        assertEquals(1, history.totalElements());
+        assertEquals(completed.id(), history.items().get(0).id());
+        assertEquals(1, history.items().get(0).availableSeats());
+        assertEquals(TripStatus.COMPLETED, history.items().get(0).status());
+        CargoRequestResponse own = cargo(driver, VehicleType.PORTER, future());
+        cargo(other, VehicleType.TRUCK, future());
+        var ownCargo = as(driver, () -> publications.myCargo(0, 20));
+        assertEquals(1, ownCargo.totalElements());
+        assertEquals(own.id(), ownCargo.items().get(0).id());
+    }
+
+    @Test void tripListDoesNotRunASeatCountQueryForEachCard() {
+        User driver = user(true);
+        for (int i = 0; i < 6; i++) trip(driver, 2, false, future().plusHours(i));
+        var statistics = entityManagerFactory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        boolean wasEnabled = statistics.isStatisticsEnabled();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+            assertEquals(2, publications.searchTrips(routeKey, null, null, "passenger", 0, 2).items().size());
+            long smallPageQueries = statistics.getQueryExecutionCount();
+            statistics.clear();
+            assertEquals(5, publications.searchTrips(routeKey, null, null, "passenger", 0, 5).items().size());
+            assertEquals(smallPageQueries, statistics.getQueryExecutionCount());
+            statistics.clear();
+            assertEquals(2, as(driver, () -> publications.myTrips(0, 2)).items().size());
+            long smallHistoryQueries = statistics.getQueryExecutionCount();
+            statistics.clear();
+            assertEquals(5, as(driver, () -> publications.myTrips(0, 5)).items().size());
+            assertEquals(smallHistoryQueries, statistics.getQueryExecutionCount());
+        } finally {
+            statistics.setStatisticsEnabled(wasEnabled);
+        }
+    }
+
+    @Test void searchRejectsUnknownModeAndInvalidPages() {
+        expect("validation_failed", () -> publications.searchTrips(null, null, null, "other", 0, 20));
+        expect("invalid_request", () -> publications.searchTrips(null, null, null, "passenger", -1, 20));
+        expect("invalid_request", () -> publications.searchCargo(null, null, null, null, 0, 0));
+    }
+
+    private CargoRequestResponse cargo(User client, VehicleType type, OffsetDateTime departure) {
+        return as(client, () -> publications.createCargo(new CargoRequestCreateRequest(location("A"), location("B"),
+                departure, "Мебель", type, new BigDecimal("100.000"), "1 x 1 x 1", new BigDecimal("2000"), null)));
     }
 
     private String confirmAfter(CountDownLatch start, User driver, UUID id) throws InterruptedException {

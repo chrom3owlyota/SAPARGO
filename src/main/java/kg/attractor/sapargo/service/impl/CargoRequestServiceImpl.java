@@ -1,28 +1,20 @@
 package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.CargoRequestCreateRequest;
-import kg.attractor.sapargo.dto.CargoRequestSearchRequest;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.User;
-import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.service.CargoRequestService;
 import kg.attractor.sapargo.service.UserService;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @Service
 public class CargoRequestServiceImpl implements CargoRequestService {
@@ -85,62 +77,6 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         location.setLocalityKey(request.localityKey().trim());
         location.setLocalityName(request.localityName().trim());
         return location;
-    }
-
-
-    @Transactional(readOnly = true)
-    @Override
-    public List<CargoRequest> search(CargoRequestSearchRequest request) {
-        ZoneId bishkekZone = ZoneId.of("Asia/Bishkek");
-
-        LocalDate date = request.departureDate();
-
-        OffsetDateTime fromDate = date
-                .atStartOfDay(bishkekZone)
-                .toOffsetDateTime();
-
-        OffsetDateTime toDate = date
-                .plusDays(1)
-                .atStartOfDay(bishkekZone)
-                .toOffsetDateTime();
-
-        OffsetDateTime now = OffsetDateTime.now(bishkekZone);
-
-        OffsetDateTime effectiveFromDate =
-                fromDate.isBefore(now) ? now : fromDate;
-
-        if (!effectiveFromDate.isBefore(toDate)) {
-            return List.of();
-        }
-
-        return cargoRequestRepository.searchByRouteDateAndVehicleType(
-                CargoRequestStatus.OPEN,
-                effectiveFromDate,
-                toDate,
-                request.fromLocalityKey().trim(),
-                request.toLocalityKey().trim(),
-                request.vehicleType(),
-                Pageable.unpaged()
-        );
-    }
-
-    @Transactional(readOnly = true)
-    @Override
-    public List<CargoRequest> findMyRequests() {
-        User client = userService.getCurrentUser();
-
-        return cargoRequestRepository
-                .findAllByClient_IdOrderByDepartureAtAsc(client.getId());
-    }
-
-    @Transactional(readOnly = true)
-    @Override
-    public CargoRequest findById(UUID id) {
-        return cargoRequestRepository.findById(id)
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.NOT_FOUND,
-                        "cargo_request_not_found"
-                ));
     }
 
 }

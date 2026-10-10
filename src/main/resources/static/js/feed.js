@@ -347,13 +347,7 @@ async function loadPublications() {
 
 async function loadParents(ids, fetcher) {
     const unique = [...new Set(ids)];
-    const entries = await Promise.all(unique.map(async id => {
-        try {
-            return [id, await fetcher(id)];
-        } catch {
-            return [id, null];
-        }
-    }));
+    const entries = await Promise.all(unique.map(async id => [id, await fetcher(id)]));
     return new Map(entries);
 }
 

@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.repository;
 
 import kg.attractor.sapargo.models.PassengerRequest;
+import kg.attractor.sapargo.dto.TripSeatCount;
 import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -15,6 +16,13 @@ public interface PassengerRequestRepository extends JpaRepository<PassengerReque
     boolean existsByTrip_IdAndPassenger_IdAndStatusIn(UUID tripId, UUID passengerId, List<PassengerRequestStatus> statuses);
     long countByTrip_IdAndStatus(UUID tripId, PassengerRequestStatus status);
     long countByTrip_IdAndStatusIn(UUID tripId, Collection<PassengerRequestStatus> statuses);
+    @Query("""
+        select new kg.attractor.sapargo.dto.TripSeatCount(p.trip.id, count(p))
+        from PassengerRequest p where p.trip.id in :tripIds and p.status in :statuses
+        group by p.trip.id
+        """)
+    List<TripSeatCount> countSeatsByTripIds(@Param("tripIds") Collection<UUID> tripIds,
+            @Param("statuses") Collection<PassengerRequestStatus> statuses);
     @Query("select p.trip.id from PassengerRequest p where p.id = :id")
     Optional<UUID> findTripIdById(@Param("id") UUID id);
     @EntityGraph(attributePaths = {"trip", "passenger"})

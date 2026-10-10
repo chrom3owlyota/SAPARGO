@@ -1,51 +1,48 @@
 package kg.attractor.sapargo.repository;
-import org.springframework.data.domain.Pageable;
 
+import jakarta.persistence.LockModeType;
 import kg.attractor.sapargo.models.Trip;
+import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import kg.attractor.sapargo.models.enums.TripStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import jakarta.persistence.LockModeType;
-import java.util.Optional;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
-public interface TripRepository extends JpaRepository<Trip, UUID>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<Trip> {
+public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     @EntityGraph(attributePaths = {"driver", "vehicle"})
     List<Trip> findAllByOrderByDepartureAtAsc();
 
     @EntityGraph(attributePaths = {"driver", "vehicle"})
     @Query("""
-        SELECT t FROM Trip t
-        WHERE t.status = :status
-          AND t.departureAt >= :fromDate
-          AND t.departureAt < :toDate
-          AND LOWER(t.from.localityKey) = LOWER(:fromLocalityKey)
-          AND LOWER(t.to.localityKey) = LOWER(:toLocalityKey)
-        ORDER BY t.departureAt ASC
+        select t from Trip t
+        where t.status = :status and t.departureAt > :now
+          and t.from.localityKey = coalesce(:fromKey, t.from.localityKey)
+          and t.to.localityKey = coalesce(:toKey, t.to.localityKey)
+          and (:filterDate = false or (t.departureAt >= :dateFrom and t.departureAt < :dateTo))
+          and ((:parcelsOnly = true and t.allowsParcels = true)
+            or (:parcelsOnly = false and t.offeredSeats >
+                (select count(p) from PassengerRequest p where p.trip = t and p.status = :confirmed)))
         """)
-    List<Trip> searchByRouteAndDate(
-            @Param("status") TripStatus status,
-            @Param("fromDate") OffsetDateTime fromDate,
-            @Param("toDate") OffsetDateTime toDate,
-            @Param("fromLocalityKey") String fromLocalityKey,
-            @Param("toLocalityKey") String toLocalityKey
-    );
-
-    @EntityGraph(attributePaths = {"driver", "vehicle"})
-    List<Trip> findAllByDriver_IdOrderByDepartureAtAsc(UUID driverId);
-
-
-
+    Page<Trip> search(@Param("status") TripStatus status, @Param("now") OffsetDateTime now,
+            @Param("fromKey") String fromKey, @Param("toKey") String toKey,
+            @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
+            @Param("dateTo") OffsetDateTime dateTo, @Param("parcelsOnly") boolean parcelsOnly,
+            @Param("confirmed") PassengerRequestStatus confirmed, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Trip t where t.id = :id")
     Optional<Trip> findByIdForUpdate(@Param("id") UUID id);
-    org.springframework.data.domain.Page<Trip> findByDriver_Id(UUID ownerId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"driver", "vehicle"})
+    Page<Trip> findByDriver_Id(UUID ownerId, Pageable pageable);
 }
