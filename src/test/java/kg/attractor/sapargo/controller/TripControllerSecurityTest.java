@@ -41,10 +41,11 @@ class TripControllerSecurityTest {
         String departure = java.time.OffsetDateTime.now(java.time.ZoneOffset.ofHours(6)).plusDays(1).toString();
         String location = "{\"label\":\"Бишкек\",\"latitude\":42.87,\"longitude\":74.59,\"localityKey\":\"kg:bishkek\",\"localityName\":\"Бишкек\"}";
         String body = "{\"from\":" + location + ",\"to\":" + location + ",\"departureAt\":\"" + departure
-                + "\",\"offeredSeats\":0,\"allowsParcels\":true,\"pricePerPassenger\":null}";
+                + "\",\"offeredSeats\":0,\"allowsParcels\":true,\"allowsBaggage\":false,\"pricePerPassenger\":null}";
         mvc.perform(post("/api/trips").with(csrf()).contentType("application/json").content(body))
                 .andExpect(status().isCreated());
         verify(publications).createTrip(org.mockito.ArgumentMatchers.argThat(request ->
-                request.vehicleId() == null && request.offeredSeats() == 0 && request.pricePerPassenger() == null));
+                request.vehicleId() == null && request.offeredSeats() == 0 && request.pricePerPassenger() == null
+                        && request.allowsParcels() && !request.allowsBaggage()));
     }
 }
