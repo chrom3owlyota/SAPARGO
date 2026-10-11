@@ -1,28 +1,12 @@
-# Account / Authentication API
+# Регистрация и аккаунт
 
-Все POST/PATCH-запросы требуют CSRF. Сначала GET `/api/csrf`, затем отправить полученный `X-CSRF-TOKEN`.
+Полный список операций, ограничения полей и ответы находятся в [API](api.md#5-операции-аккаунта).
 
-## Регистрация клиента
-
-POST `/api/auth/register`
-
-```json
-{
-  "name": "Клиент",
-  "email": "client@example.com",
-  "password": "example123",
-  "passwordConfirmation": "example123",
-  "language": "ru",
-  "phone": null,
-  "vehicle": null
-}
-```
-
-Успех: `201 AccountResponse`. Сессия авторизована сразу.
+Перед POST/PATCH получить `GET /api/csrf` и передать `token` в заголовке с именем `headerName`. Авторизация использует сессию браузера; после входа, регистрации и выхода нужно получить новый CSRF-токен.
 
 ## Регистрация водителя
 
-POST `/api/auth/register`
+`POST /api/auth/register`, JSON:
 
 ```json
 {
@@ -37,81 +21,26 @@ POST `/api/auth/register`
     "brand": "Hyundai",
     "model": "Porter",
     "licensePlate": "01KG123ABC",
-    "color": "White",
+    "color": "Белый",
     "passengerCapacity": 1,
-    "loadCapacityKg": 1000,
+    "loadCapacityKg": "1000.000",
     "bodyType": "CLOSED"
   }
 }
 ```
 
-Создаются один аккаунт и один автомобиль в одной транзакции. Роли: `CLIENT`, `DRIVER`.
+Создаются аккаунт и автомобиль; ответ — `201 AccountResponse`, пользователь сразу входит в систему. Для регистрации клиента передать `vehicle: null`; телефон можно добавить перед первым действием. Поле `language` обязательно: `ru` или `ky`.
 
-## Вход
+## Вход и данные аккаунта
 
-POST `/api/auth/login`, `application/x-www-form-urlencoded`:
+Вход: `POST /api/auth/login` с формой `application/x-www-form-urlencoded`, поля `email` и `password`; успешный ответ — 204. Текущий аккаунт возвращает `GET /api/account`.
 
-```text
-email=client@example.com&password=example123
-```
+Телефон и язык изменяются через `PATCH /api/account/phone` и `PATCH /api/account/language`. Клиент с телефоном может добавить автомобиль через `POST /api/account/vehicle`; после этого получает роль водителя. Повторное добавление автомобиля возвращает `409 vehicle_already_exists`.
 
-Успех: `204`.
+## Проверка
 
-## Текущий аккаунт
-
-GET `/api/account`
-
-## Выход
-
-POST `/api/auth/logout`
-
-## Телефон
-
-PATCH `/api/account/phone`
-
-```json
-{"phone":"+996700123456"}
-```
-
-## Язык
-
-PATCH `/api/account/language`
-
-```json
-{"language":"ky"}
-```
-
-## Добавление автомобиля существующему клиенту
-
-POST `/api/account/vehicle`
-
-```json
-{
-  "type": "CAR",
-  "brand": "Toyota",
-  "model": "Camry",
-  "licensePlate": "01KG123ABC",
-  "color": "Black",
-  "passengerCapacity": 4,
-  "loadCapacityKg": null,
-  "bodyType": null
-}
-```
-
-Телефон должен быть сохранён заранее. После успешного добавления пользователю добавляется роль `DRIVER`.
-
-Повторное добавление автомобиля: `409 vehicle_already_exists`.
-
-## Проверка регистрации и аккаунтов
-
-Поле `language` при регистрации обязательно: допустимы `ru` и `ky`.
-
-Проверки запускаются с работающей PostgreSQL и переменными подключения `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` в терминале:
+С параметрами тестовой PostgreSQL из [README](../README.md#сборка-и-тесты), в корне проекта:
 
 ```powershell
 .\mvnw.cmd "-Dtest=AuthAccountIntegrationTest" test
 ```
-
-Набор проверяет обязательность языка, регистрацию клиента и водителя, откат неуспешной регистрации, повторный email, вход и выход, сохранение телефона, языка и автомобиля, обновление роли в сессии и изоляцию двух авторизованных аккаунтов. Запросы проходят через контроллеры и фильтры безопасности с CSRF-токенами.
-
-Тесты создают аккаунты с уникальными адресами `auth-test-...@example.com` и после каждого сценария удаляют созданные ими записи. Успешный результат: `Tests run: 6, Failures: 0, Errors: 0` и `BUILD SUCCESS`.

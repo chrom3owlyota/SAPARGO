@@ -1,290 +1,113 @@
-# SAPARGO
+# SaparGO
 
-Проект транспортного маркетплейса для Кыргызстана.
+Транспортный маркетплейс для Кыргызстана: пассажирские поездки, посылки и грузовые перевозки. Интерфейс на русском и кыргызском языках.
 
-## Документация прототипа
+## Требования
 
-- [Функции, экраны и правила первого прототипа](docs/prototype.md)
-- [Задачи, ответственные и порядок работы](docs/team-workflow.md)
-- [Адреса API, поля запросов и ответов](docs/api.md)
-- [Структура кода и распределение классов](docs/structure.md)
-- [Модель базы данных и связи таблиц](docs/database-model.md)
-- [Посылки и предложения по грузовым заявкам](docs/offers.md)
-- [Карта и маршруты](docs/maps.md)
-- [GitHub Issues](https://github.com/chrom3owlyota/SAPARGO/issues) - постановки, ежедневные записи о работе и результаты проверки
+- JDK 17 и PostgreSQL 18.
+- Maven запускается через Wrapper из репозитория.
+- Node.js 22+ нужен только для браузерных тестов и записи демонстрации.
+- Для поиска адресов и маршрутов нужен интернет.
 
+Сервер: Spring Boot, Spring Security, Spring Data JPA, Liquibase. Интерфейс: HTML, CSS, JavaScript, UIkit и Leaflet.
 
-## Стек
-
-| Компонент | Версия или назначение |
-|---|---|
-| Java | 17 |
-| Spring Boot | 4.1.1 |
-| Maven | Через Maven Wrapper, текущая версия 3.9.16 |
-| PostgreSQL | 18 |
-| Spring Web MVC | HTTP-запросы и контроллеры |
-| Spring Data JPA / Hibernate | Работа с данными |
-| PostgreSQL JDBC Driver | Подключение к PostgreSQL |
-| Liquibase | Миграции базы данных |
-| Spring Security | Аутентификация и права доступа |
-| Validation | Проверка входящих данных |
-| Lombok | Геттеры, сеттеры и конструкторы |
-| JUnit / Mockito | Тестирование |
-| Фронтенд прототипа | HTML, CSS и JavaScript; UIkit проверяется на первой мобильной странице |
-| Языки прототипа | Русский и кыргызский |
-
-## Текущее состояние
-
-Ветка `feature/12-integration` объединяет БД (#7), авторизацию (#8), карты (#9),
-публикации и поиск (#10), посылки и предложения (#11), страницы (#6) и пассажирские заявки (#12).
-
-- Страницы используют серверные API и UUID; демонстрационные данные отключены.
-- Добавлены создание, просмотр, подтверждение, отклонение и отмена пассажирских заявок.
-- Подтверждения, изменение мест и завершение/отмена публикаций блокируют родительскую запись.
-- Поиск и раздел «Мои» используют единый формат страниц и время `Asia/Bishkek`.
-- Карта подключена к форме и подробностям; поиск адресов запускается явным действием пользователя.
-- Миграции 001–009 сохранены из `bugfix/7-db-contract`, Hibernate работает с `ddl-auto: validate`.
-
-**Статус проверки:** на коммите `61f77ab` локально выполнена команда
-`clean verify`: **92 теста, 0 ошибок, 0 падений, 0 пропусков, BUILD SUCCESS**.
-Подтверждены запуск с PostgreSQL и открытие главной страницы. Для проверки пользовательских
-сценариев и записи демонстрации добавлен [набор Playwright](docs/browser-tests.md).
-Браузерный прогон, проверка после перезапуска, запуск на отдельной пустой БД и независимая
-проверка аналитика ещё нужны перед слиянием в `main`.
-Подробности интеграции: [docs/integration.md](docs/integration.md).
-
-## Структура проекта
-
-Корневой пакет: `kg.attractor.sapargo`.
-
-| Путь | Назначение |
-|---|---|
-| `src/main/java/kg/attractor/sapargo/SapargoApplication.java` | Запуск приложения |
-| `src/main/java/kg/attractor/sapargo/config` | Конфигурация |
-| `src/main/java/kg/attractor/sapargo/controller` | Контроллеры |
-| `src/main/java/kg/attractor/sapargo/dto` | Объекты для передачи данных |
-| `src/main/java/kg/attractor/sapargo/models` | Сущности базы данных |
-| `src/main/java/kg/attractor/sapargo/repository` | Репозитории |
-| `src/main/java/kg/attractor/sapargo/service` | Интерфейсы сервисов |
-| `src/main/java/kg/attractor/sapargo/service/impl` | Реализации сервисов |
-| `src/main/java/kg/attractor/sapargo/exception` | Исключения и их обработка |
-| `src/main/resources/application.yaml` | Общая конфигурация |
-| `src/main/resources/static` | HTML-страницы, CSS, JS и ресурсы интерфейса |
-| `src/main/resources/db/changelog/changes` | Миграции базы данных |
-| `src/test/java` | Тесты |
-| `src/test/resources` | Ресурсы тестов |
-
-В пустых папках находятся `.gitkeep`, чтобы Git сохранял структуру. Когда в папке появляется содержимое, соответствующий `.gitkeep` можно удалить.
-
-## Подготовка к запуску
-
-Нужны JDK 17, Git и работающий PostgreSQL 18. Maven отдельно устанавливать не нужно: в проекте есть Wrapper. При первом запуске требуется доступ к загрузке Maven и зависимостей.
-
-Клонирование:
+## Подготовка проекта
 
 ```powershell
 git clone https://github.com/chrom3owlyota/SAPARGO.git
-cd SAPARGO
-```
-
-Открыть `pom.xml` как Maven-проект в IntelliJ IDEA. Для Project SDK, Maven Importer и Maven Runner выбрать JDK 17, для Maven использовать Wrapper.
-
-В терминале из корня проекта проверить:
-
-```powershell
+Set-Location SAPARGO
 .\mvnw.cmd -v
 ```
 
-В выводе должна быть Java 17. Терминал использует своё окружение: выбор JDK в IDEA сам по себе не меняет `JAVA_HOME` терминала. При необходимости задать `JAVA_HOME` на установленную JDK 17.
+В выводе Maven должна быть Java 17. В IntelliJ IDEA открыть `pom.xml` как Maven-проект и выбрать JDK 17 для проекта и Maven Runner. В терминале проверить `java -version`; при необходимости настроить `JAVA_HOME` и `PATH` на установленную JDK 17, затем открыть новый терминал.
 
-## Локальная база данных
+Ниже `C:\work\SAPARGO` — пример пути. Заменить его на свой путь к проекту.
 
-Каждый участник создаёт свою локальную базу PostgreSQL. Данные локальных баз между участниками не синхронизируются через Git.
+## База данных
 
-**Важно для задачи #7:** 7 октября согласовали пересборку схемы без обязательного переноса старых данных. Миграции Liquibase `001–009` были изменены, поэтому при запуске на базе, где применялись прежние версии этих миграций, может возникнуть ошибка checksum. Не удаляйте старую базу и не очищайте её данные автоматически.
-
-Для проверки новой схемы используйте отдельную базу `sapargo_task7`. Не используйте для этого существующую рабочую базу.
-
-### Создание отдельной базы для задачи #7
-
-Для стандартной установки PostgreSQL 18 на Windows откройте PowerShell и подключитесь к административной базе:
+Для первой настройки подключиться к PostgreSQL под администратором:
 
 ```powershell
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -p 5432 -U postgres -d postgres
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -d postgres
 ```
 
-Если PostgreSQL установлен в другом каталоге или использует другой порт, укажите свои параметры.
-
-Проверьте, существует ли пользователь `sapargo`:
-
-```sql
-SELECT rolname FROM pg_roles WHERE rolname = 'sapargo';
-```
-
-Если пользователя нет, создайте его:
+Если PostgreSQL установлен в другой папке, изменить путь. Создать роль и базы, если их ещё нет:
 
 ```sql
 CREATE USER sapargo;
 ```
 
-Задайте пароль пользователя командой:
+Задать пароль этой роли в `psql`:
 
 ```text
 \password sapargo
 ```
 
-Проверьте, существует ли база `sapargo_task7`:
-
 ```sql
-SELECT datname FROM pg_database WHERE datname = 'sapargo_task7';
+CREATE DATABASE sapargo OWNER sapargo;
+CREATE DATABASE sapargo_test OWNER sapargo;
 ```
 
-Только если базы нет, создайте её:
+Выход из `psql` — `\q`. `sapargo` используется для разработки, `sapargo_test` — для тестов. Таблицы создаёт Liquibase при запуске; Hibernate проверяет их соответствие моделям.
 
-```sql
-CREATE DATABASE sapargo_task7 OWNER sapargo;
-```
+| Переменная | Значение по умолчанию |
+| --- | --- |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/sapargo` |
+| `DB_USERNAME` | `sapargo` |
+| `DB_PASSWORD` | Обязательный пароль локальной роли PostgreSQL |
 
-Если база уже существует, не удаляйте и не пересоздавайте её. Сначала убедитесь, что она предназначена для этой проверки.
-
-Выйдите из `psql`:
-
-```text
-\q
-```
-
-### Проверка новой схемы
-
-В PowerShell из корня проекта задайте параметры подключения к отдельной базе:
+## Запуск в PowerShell
 
 ```powershell
-$env:DB_URL = "jdbc:postgresql://localhost:5432/sapargo_task7"
-$env:DB_USERNAME = "sapargo"
-$dbSecret = Read-Host "Пароль пользователя sapargo" -AsSecureString
-$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $dbSecret).Password
-$dbSecret.Dispose()
-Remove-Variable dbSecret
-```
-
-Запустите проверку:
-
-```powershell
-.\mvnw.cmd clean verify
-```
-
-После успешной сборки запустите приложение в том же терминале:
-
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
-При первом запуске Liquibase должен применить миграции к новой базе, а Hibernate — проверить соответствие схемы сущностям с помощью `ddl-auto: validate`. После успешного запуска остановите приложение и запустите его повторно с тем же `DB_URL`. Проверьте, что приложение запускается, миграции не применяются повторно, а сохранённые UUID и связи остаются на месте.
-
-Укажите фактические результаты первого и повторного запуска в Pull Request. Не отмечайте проверки как успешные, пока они действительно не выполнены.
-
-Для обычной локальной разработки значение подключения по умолчанию в `application.yaml` остаётся `sapargo`. База `sapargo_task7` используется отдельно для проверки задачи #7. Если на старой базе возникла ошибка checksum, сначала проверьте `DB_URL`; не удаляйте данные автоматически.
-
-## Настройки подключения
-
-| Переменная | Значение |
-|---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/sapargo` по умолчанию |
-| `DB_USERNAME` | `sapargo` по умолчанию |
-| `DB_PASSWORD` | Пароль своего локального пользователя `sapargo`, обязательное значение |
-
-Пароли и токены хранятся в локальном окружении или локальной конфигурации запуска IDEA. В README описываются имена настроек и примеры. При другом адресе или порте PostgreSQL изменить `DB_URL`.
-
-## Сборка и запуск в PowerShell
-
-В терминале из корня проекта задать переменные:
-
-```powershell
+Set-Location "C:\work\SAPARGO"
 $env:DB_URL = "jdbc:postgresql://localhost:5432/sapargo"
 $env:DB_USERNAME = "sapargo"
 $dbSecret = Read-Host "Пароль пользователя sapargo" -AsSecureString
 $env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $dbSecret).Password
 $dbSecret.Dispose()
 Remove-Variable dbSecret
-```
-
-Текст в кавычках у `Read-Host` - подпись запроса. Введите пароль своего пользователя `sapargo`: символы при вводе скрыты.
-
-Сборка с тестами:
-
-```powershell
-.\mvnw.cmd clean verify
-```
-
-Ожидаемый результат: `BUILD SUCCESS`. На коммите `61f77ab` набор содержит 92 теста. Проверки JPA и интеграции требуют настоящую PostgreSQL; запускайте их на локальной тестовой БД без рабочих данных. Браузерные сценарии запускаются отдельно по [инструкции Playwright](docs/browser-tests.md).
-
-Запуск после успешной сборки:
-
-```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-Ожидаемый результат: `Started SapargoApplication`. Приложение использует порт `8080`. Остановка: `Ctrl+C`.
+После `Started SapargoApplication` открыть [localhost:8080](http://localhost:8080/). Остановка — `Ctrl+C`.
 
-Переменные `$env:...` действуют в текущем терминале. После его закрытия их нужно задать снова. Для запуска кнопкой IDEA используется отдельная конфигурация.
+Переменные `$env:...` действуют только в текущем терминале. В новом окне их нужно задать снова.
 
 ## Запуск из IntelliJ IDEA
 
-1. Открыть `Run -> Edit Configurations`.
-2. Выбрать конфигурацию `SapargoApplication`. Если её нет, создать конфигурацию типа `Application` с главным классом `kg.attractor.sapargo.SapargoApplication`, модулем приложения и JDK 17.
-3. В поле `Environment variables` добавить `DB_URL`, `DB_USERNAME` и `DB_PASSWORD` со своими значениями из таблицы выше. При необходимости включить поле через `Modify options`.
-4. Оставить `Store as project file` выключенным для конфигурации с локальным паролем.
-5. Нажать `Apply -> OK` и запустить `SapargoApplication`.
+В `Run → Edit Configurations` выбрать `SapargoApplication` с главным классом `kg.attractor.sapargo.SapargoApplication` и JDK 17. В `Environment variables` задать `DB_URL`, `DB_USERNAME` и `DB_PASSWORD`.
 
-Перед запуском из IDEA остановить экземпляр приложения в терминале, чтобы освободить порт `8080`.
+Конфигурацию с паролем не сохранять через `Store as project file`. Перед запуском остановить другой экземпляр приложения на порту 8080.
 
-## Карта
+## Сборка и тесты
 
-Карта, поиск адресов и маршруты работают через бесплатные сервисы OpenStreetMap (Leaflet, Nominatim, OSRM). Ключи и аккаунты не нужны. Leaflet 1.9.4 уже находится в `src/main/resources/static/vendor/leaflet/`. Подробнее: [docs/maps.md](docs/maps.md). Необязательные переменные: `MAP_NOMINATIM_URL`, `MAP_OSRM_URL`, `MAP_USER_AGENT`. Проверка: http://localhost:8080/map-demo.html.
+Java-тесты используют настоящую PostgreSQL. Запускать их на отдельной тестовой базе:
 
-## Авторизация
+```powershell
+Set-Location "C:\work\SAPARGO"
+$env:DB_URL = "jdbc:postgresql://localhost:5432/sapargo_test"
+$env:DB_USERNAME = "sapargo"
+$dbSecret = Read-Host "Пароль пользователя sapargo" -AsSecureString
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $dbSecret).Password
+$dbSecret.Dispose()
+Remove-Variable dbSecret
+.\mvnw.cmd clean verify
+```
 
-Главная страница и поиск доступны без входа. Вход и регистрация находятся на `/auth.html`.
-Аккаунты и автомобили сохраняются в PostgreSQL. После регистрации пользователь входит
-автоматически; защищённые действия используют сессию и CSRF-токен.
+JAR находится в `target/`, отчёты Java-тестов — в `target/surefire-reports/`. Для обычного запуска снова использовать настройки базы `sapargo`.
 
-- `GET /api/csrf` выдаёт токен для изменяющих запросов.
-- Запрос защищённого API без входа возвращает JSON с кодом 401.
-- Изменяющий запрос без действительного CSRF-токена возвращает JSON с кодом 403.
-- `POST /api/auth/login` принимает поля формы `email` и `password`.
-- Добавление автомобиля даёт возможность работать водителем.
+Браузерные проверки и запись видео запускаются отдельно: [инструкция Playwright](docs/browser-tests.md).
 
-Контракты и правила: [docs/account-auth.md](docs/account-auth.md) и [docs/api.md](docs/api.md).
+## Документация
 
-## Git и обновление документации
+- [Функции и сценарии прототипа](docs/prototype.md)
+- [API](docs/api.md) и [примеры регистрации](docs/account-auth.md)
+- [Посылки и грузовые предложения](docs/offers.md)
+- [Структура проекта](docs/structure.md) и [модель БД](docs/database-model.md)
+- [Карта, поиск адресов и настройки сервисов](docs/maps.md)
+- [Порядок работы с задачами](docs/team-workflow.md)
+- [GitHub Issues](https://github.com/chrom3owlyota/SAPARGO/issues)
 
-Основная ветка: `main`.
+## Работа с ветками
 
-В репозитории хранятся исходники, `pom.xml`, `.mvn`, `mvnw`, `mvnw.cmd`, `.gitattributes`, `.gitignore`, общая конфигурация и README.
-
-Локальные настройки IDE, результаты сборки, логи и файлы с локальными паролями исключаются через `.gitignore`.
-
-README обновляется при изменении стека, параметров подключения, способа запуска и согласованных командных правил. Требования к фронтенду, авторизации и данным первого прототипа описаны в `docs/prototype.md`; порядок совместной работы - в `docs/team-workflow.md`.
-
-### Работа с ветками
-
-Новые ветки создаются от актуальной `main`. Формат: `<type>/<issue-number>-<short-description>`. Название пишется по-английски, строчными буквами; слова разделяются дефисами.
-
-| Тип | Назначение | Пример |
-| --- | --- | --- |
-| `feature` | Новая функциональность | `feature/8-auth` |
-| `bugfix` | Исправление ошибки | `bugfix/8-login-error` |
-| `refactor` | Переработка кода без изменения поведения | `refactor/10-trip-service` |
-| `test` | Добавление или изменение тестов | `test/12-passenger-requests` |
-| `docs` | Документация | `docs/12-api` |
-| `chore` | Общая настройка проекта | `chore/12-foundation` |
-| `hotfix` | Срочное исправление работающего сервиса | `hotfix/8-login-error` |
-
-1. Исполнитель работает в своей ветке и отправляет её на GitHub через `git push`.
-2. Для передачи результата создаёт Pull Request в `main`: указывает номер задачи, выполненную часть и результаты проверки.
-3. Альмухамед проверяет выполнение требований, Ян - техническую часть. Работу Альмухамеда проверяет Ян.
-4. Слияние Pull Request в `main` выполняет только Ян. Самостоятельно сливать изменения и отправлять коммиты прямо в `main` не нужно.
-5. После слияния участники включают необходимые обновления из `main` в свои рабочие ветки.
-
-Большую задачу можно передавать проверяемыми частями через несколько Pull Request. Например, каркас из #12 передаётся отдельно от пассажирских заявок. Для нового этапа после слияния создаётся новая ветка от обновлённой `main`.
-
-В описании Pull Request указывать `Задача: #12` с нужным номером. Не использовать `Closes`, `Fixes`, `Resolves` и автоматическую связь для закрытия Issue: задача закрывается проверяющим отдельно, после приёмки всех критериев и записи фактического времени.
+Изменения выполняются в отдельной ветке и передаются через Pull Request. Перед слиянием проверить результат и описать его в задаче или PR. Применённые миграции не переписывать: изменения схемы оформлять новым changeset.
