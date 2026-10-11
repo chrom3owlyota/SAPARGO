@@ -1,14 +1,46 @@
 package kg.attractor.sapargo.repository;
 
-
-
+import jakarta.persistence.LockModeType;
 import kg.attractor.sapargo.models.CargoRequest;
+import kg.attractor.sapargo.models.enums.CargoRequestStatus;
+import kg.attractor.sapargo.models.enums.VehicleType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
-public interface CargoRequestRepository extends JpaRepository<CargoRequest, Long> {
+public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID> {
+
     @EntityGraph(attributePaths = "client")
     List<CargoRequest> findAllByOrderByIdDesc();
+
+    @EntityGraph(attributePaths = "client")
+    @Query("""
+        select c from CargoRequest c
+        where c.status = :status and c.departureAt > :now
+          and c.from.localityKey = coalesce(:fromKey, c.from.localityKey)
+          and c.to.localityKey = coalesce(:toKey, c.to.localityKey)
+          and (:filterDate = false or (c.departureAt >= :dateFrom and c.departureAt < :dateTo))
+          and c.vehicleType = coalesce(:vehicleType, c.vehicleType)
+        """)
+    Page<CargoRequest> search(@Param("status") CargoRequestStatus status, @Param("now") OffsetDateTime now,
+            @Param("fromKey") String fromKey, @Param("toKey") String toKey,
+            @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
+            @Param("dateTo") OffsetDateTime dateTo, @Param("vehicleType") VehicleType vehicleType,
+            Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from CargoRequest t where t.id = :id")
+    Optional<CargoRequest> findByIdForUpdate(@Param("id") UUID id);
+
+    @EntityGraph(attributePaths = "client")
+    Page<CargoRequest> findByClient_Id(UUID ownerId, Pageable pageable);
 }

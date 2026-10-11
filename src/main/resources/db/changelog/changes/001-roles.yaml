@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 001
+      id: 001-roles
       author: Maks
       changes:
         - createTable:
@@ -8,8 +8,8 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: bigint
-                  autoIncrement: true
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -31,3 +31,9 @@ databaseChangeLog:
               - column:
                   name: role_name
                   value: DRIVER
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE roles
+              ADD CONSTRAINT ck_roles_role_name
+              CHECK (role_name IN ('CLIENT', 'DRIVER'));

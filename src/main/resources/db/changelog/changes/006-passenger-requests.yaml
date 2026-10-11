@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 006
+      id: 006-passenger-requests
       author: Maks
       changes:
         - createTable:
@@ -8,37 +8,55 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: bigint
-                  autoIncrement: true
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
                   constraints:
                     primaryKey: true
                     nullable: false
-
               - column:
                   name: trip_id
-                  type: bigint
+                  type: UUID
                   constraints:
                     nullable: false
                     foreignKeyName: fk_passenger_requests_trip
                     references: trips(id)
-
               - column:
                   name: passenger_id
-                  type: bigint
+                  type: UUID
                   constraints:
                     nullable: false
                     foreignKeyName: fk_passenger_requests_passenger
                     references: users(id)
-
+              - column:
+                  name: agreed_price
+                  type: numeric(12,2)
               - column:
                   name: status
                   type: varchar(20)
                   defaultValue: PENDING
                   constraints:
                     nullable: false
-
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
         - sql:
+            dbms: postgresql
             sql: >
               ALTER TABLE passenger_requests
               ADD CONSTRAINT ck_passenger_requests_status
-              CHECK (status IN ('PENDING', 'CONFIRMED', 'REJECTED'))
+              CHECK (status IN ('PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'CLOSED', 'COMPLETED'));
+        - sql:
+            dbms: postgresql
+            sql: >
+              CREATE UNIQUE INDEX uq_passenger_requests_active
+              ON passenger_requests (trip_id, passenger_id)
+              WHERE status IN ('PENDING', 'CONFIRMED');

@@ -1,0 +1,199 @@
+package kg.attractor.sapargo.service.impl;
+
+import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.models.*;
+import kg.attractor.sapargo.models.enums.*;
+import kg.attractor.sapargo.repository.*;
+import kg.attractor.sapargo.service.*;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.*;
+import java.util.*;
+import static kg.attractor.sapargo.service.impl.OfferMapper.*;
+
+@Service
+@Transactional(readOnly = true)
+public class PublicationService {
+    private final TripRepository trips;
+    private final CargoRequestRepository cargo;
+    private final PassengerRequestRepository passengers;
+    private final ParcelRequestRepository parcels;
+    private final CargoOfferRepository offers;
+    private final TripService tripCreation;
+    private final CargoRequestService cargoCreation;
+    private final UserService users;
+
+    public PublicationService(TripRepository trips, CargoRequestRepository cargo,
+            PassengerRequestRepository passengers, ParcelRequestRepository parcels,
+            CargoOfferRepository offers, TripService tripCreation,
+            CargoRequestService cargoCreation, UserService users) {
+        this.trips = trips; this.cargo = cargo; this.passengers = passengers; this.parcels = parcels;
+        this.offers = offers; this.tripCreation = tripCreation; this.cargoCreation = cargoCreation; this.users = users;
+    }
+
+    @Transactional
+    public TripResponse createTrip(TripCreateRequest request) {
+        Trip trip = tripCreation.create(request);
+        trips.flush();
+        return tripResponse(trip);
+    }
+
+    @Transactional
+    public CargoRequestResponse createCargo(CargoRequestCreateRequest request) {
+        CargoRequest requestEntity = cargoCreation.create(request);
+        cargo.flush();
+        return cargoResponse(requestEntity);
+    }
+
+    public PageResponse<TripResponse> searchTrips(String from, String to, LocalDate date,
+                                                String mode, int page, int size) {
+        if (!"passenger".equals(mode) && !"parcel".equals(mode)) throw invalid("mode");
+        Pageable pageable = searchPage(page, size);
+        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime dateFrom = date == null ? now : start(date);
+        OffsetDateTime dateTo = dateFrom.plusDays(1);
+        return tripPage(trips.search(TripStatus.PUBLISHED, now, trimToNull(from), trimToNull(to),
+                date != null, dateFrom, dateTo, "parcel".equals(mode), PassengerRequestStatus.CONFIRMED, pageable));
+    }
+
+    public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
+                                                          VehicleType type, int page, int size) {
+        Pageable pageable = searchPage(page, size);
+        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime dateFrom = date == null ? now : start(date);
+        OffsetDateTime dateTo = dateFrom.plusDays(1);
+        return toPage(cargo.search(CargoRequestStatus.OPEN, now, trimToNull(from), trimToNull(to),
+                date != null, dateFrom, dateTo, type, pageable), this::cargoResponse);
+    }
+
+    public TripResponse getTrip(UUID id) { return tripResponse(trips.findById(id).orElseThrow(OfferMapper::notFound)); }
+    public CargoRequestResponse getCargo(UUID id) { return cargoResponse(cargo.findById(id).orElseThrow(OfferMapper::notFound)); }
+    public PageResponse<TripResponse> myTrips(int page, int size) {
+        return tripPage(trips.findByDriver_Id(users.getCurrentUser().getId(), pageRequest(page, size)));
+    }
+    public PageResponse<CargoRequestResponse> myCargo(int page, int size) {
+        return toPage(cargo.findByClient_Id(users.getCurrentUser().getId(), pageRequest(page, size)), this::cargoResponse);
+    }
+
+    @Transactional
+    public TripResponse changeSeats(UUID id, int seats) {
+        Trip trip = lockOwnTrip(id);
+        if (trip.getStatus() != TripStatus.PUBLISHED || !trip.getDepartureAt().isAfter(OffsetDateTime.now()))
+            throw conflict("publication_closed");
+        if (seats < 0 || seats > trip.getVehicle().getPassengerCapacity() || (seats == 0 && !trip.isAllowsParcels()))
+            throw invalid("offeredSeats");
+        if (seats < passengers.countByTrip_IdAndStatus(id, PassengerRequestStatus.CONFIRMED))
+            throw conflict("seats_below_confirmed");
+        if (seats > 0 && trip.getPricePerPassenger() == null) throw conflict("price_required");
+        trip.setOfferedSeats(seats);
+        trips.flush();
+        return tripResponse(trip);
+    }
+
+    @Transactional
+    public TripResponse finishTrip(UUID id, boolean complete) {
+        Trip trip = lockOwnTrip(id);
+        TripStatus target = complete ? TripStatus.COMPLETED : TripStatus.CANCELLED;
+        if (trip.getStatus() == target) return tripResponse(trip);
+        if (trip.getStatus() != TripStatus.PUBLISHED) throw conflict("invalid_state");
+        for (PassengerRequest request : passengers.findByTrip_IdAndStatusIn(id,
+                List.of(PassengerRequestStatus.PENDING, PassengerRequestStatus.CONFIRMED))) {
+            request.setStatus(complete
+                    ? (request.getStatus() == PassengerRequestStatus.CONFIRMED ? PassengerRequestStatus.COMPLETED : PassengerRequestStatus.CLOSED)
+                    : PassengerRequestStatus.CANCELLED);
+        }
+        for (ParcelRequest request : parcels.findByTrip_IdAndStatusIn(id,
+                List.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED, ParcelRequestStatus.CONFIRMED))) {
+            request.setStatus(complete
+                    ? (request.getStatus() == ParcelRequestStatus.CONFIRMED ? ParcelRequestStatus.COMPLETED : ParcelRequestStatus.CLOSED)
+                    : ParcelRequestStatus.CANCELLED);
+        }
+        trip.setStatus(target);
+        trips.flush();
+        return tripResponse(trip);
+    }
+
+    @Transactional
+    public CargoRequestResponse finishCargo(UUID id, boolean complete) {
+        UUID userId = users.getCurrentUser().getId();
+        CargoRequest request = cargo.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+        boolean selectedDriver = offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED).stream()
+                .anyMatch(offer -> offer.getVehicle().getOwner().getId().equals(userId));
+        boolean author = request.getClient().getId().equals(userId);
+        if (complete ? !selectedDriver : !author && !selectedDriver) throw forbidden();
+        CargoRequestStatus target = complete ? CargoRequestStatus.COMPLETED : CargoRequestStatus.CANCELLED;
+        if (request.getStatus() == target) return cargoResponse(request);
+        if (request.getStatus() != CargoRequestStatus.OPEN && request.getStatus() != CargoRequestStatus.DRIVER_SELECTED)
+            throw conflict("invalid_state");
+        if (complete && request.getStatus() != CargoRequestStatus.DRIVER_SELECTED) throw conflict("invalid_state");
+        offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.PENDING)
+                .forEach(offer -> offer.setStatus(CargoOfferStatus.NOT_SELECTED));
+        request.setStatus(target);
+        cargo.flush();
+        return cargoResponse(request);
+    }
+
+    private Trip lockOwnTrip(UUID id) {
+        UUID userId = users.getCurrentUser().getId();
+        Trip trip = trips.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+        if (!trip.getDriver().getId().equals(userId)) throw forbidden();
+        return trip;
+    }
+
+    private PageResponse<TripResponse> tripPage(Page<Trip> page) {
+        Map<UUID, Long> reserved = new HashMap<>();
+        if (page.hasContent()) {
+            List<UUID> ids = page.getContent().stream().map(Trip::getId).toList();
+            for (TripSeatCount count : passengers.countSeatsByTripIds(ids,
+                    List.of(PassengerRequestStatus.CONFIRMED, PassengerRequestStatus.COMPLETED))) {
+                reserved.put(count.tripId(), count.seats());
+            }
+        }
+        return toPage(page, trip -> tripResponse(trip, reserved.getOrDefault(trip.getId(), 0L)));
+    }
+
+    private TripResponse tripResponse(Trip trip) {
+        long reserved = passengers.countByTrip_IdAndStatusIn(trip.getId(),
+                List.of(PassengerRequestStatus.CONFIRMED, PassengerRequestStatus.COMPLETED));
+        return tripResponse(trip, reserved);
+    }
+
+    private TripResponse tripResponse(Trip trip, long reserved) {
+        return new TripResponse(trip.getId(), toSummary(trip.getDriver()), toPublicVehicle(trip.getVehicle()),
+                location(trip.getFrom()), location(trip.getTo()), toBishkek(trip.getDepartureAt()),
+                trip.getOfferedSeats(), Math.max(0, trip.getOfferedSeats() - (int) reserved),
+                trip.getPricePerPassenger() == null ? null : money(trip.getPricePerPassenger()),
+                trip.isAllowsParcels(), trip.isAllowsBaggage(), trip.getComment(), trip.getStatus(),
+                trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now()),
+                toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()));
+    }
+    private CargoRequestResponse cargoResponse(CargoRequest request) {
+        return new CargoRequestResponse(request.getId(), toSummary(request.getClient()),
+                location(request.getFrom()), location(request.getTo()), toBishkek(request.getDepartureAt()),
+                request.getVehicleType(), request.getCargoType(), request.getWeightKg().setScale(3),
+                request.getDimensions(), money(request.getBudget()), request.getComment(), request.getStatus(),
+                request.getStatus() == CargoRequestStatus.OPEN && request.getDepartureAt().isAfter(OffsetDateTime.now()),
+                toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()));
+    }
+    private static LocationResponse location(Location value) {
+        return new LocationResponse(value.getLabel(), value.getLatitude(), value.getLongitude(), value.getLocalityKey(), value.getLocalityName());
+    }
+    private static Pageable searchPage(int page, int size) {
+        pageRequest(page, size);
+        return PageRequest.of(page, size, Sort.by(Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
+    }
+    private static OffsetDateTime start(LocalDate date) { return date.atStartOfDay(BISHKEK).toOffsetDateTime(); }
+    static void validateDeparture(OffsetDateTime value) {
+        if (value == null || !value.isAfter(OffsetDateTime.now()) || !value.getOffset().equals(ZoneOffset.ofHours(6)))
+            throw invalid("departureAt");
+    }
+    private static ApiException invalid(String field) {
+        return new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of(field, "invalid"));
+    }
+}
