@@ -8,7 +8,9 @@ public interface AccountService {
     AccountResponse getCurrentAccount();
     AccountResponse updatePhone(PhoneUpdateRequest request);
     AccountResponse updateLanguage(LanguageUpdateRequest request);
+    AccountResponse updateName(NameUpdateRequest request);
     VehicleResponse getCurrentVehicle();
     VehicleResponse addVehicle(VehicleRequest request, HttpServletRequest httpRequest,
                                HttpServletResponse httpResponse);
+    VehicleResponse updateVehicle(VehicleRequest request);
 }

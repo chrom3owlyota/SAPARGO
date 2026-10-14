@@ -33,6 +33,16 @@ public class AccountController {
         return accountService.updateLanguage(request);
     }
 
+    @PatchMapping("/name")
+    public AccountResponse updateName(@Valid @RequestBody NameUpdateRequest request) {
+        return accountService.updateName(request);
+    }
+
+    @PutMapping("/vehicle")
+    public VehicleResponse updateVehicle(@Valid @RequestBody VehicleRequest request) {
+        return accountService.updateVehicle(request);
+    }
+
     @GetMapping("/vehicle")
     public VehicleResponse getVehicle() {
         return accountService.getCurrentVehicle();
