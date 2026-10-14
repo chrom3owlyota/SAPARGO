@@ -99,20 +99,23 @@
 .feed-search__date-shortcuts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 4px;
     margin-top: 2px;
+    min-width: 0;
 }
 
 .feed-search__date-button {
     min-width: 0;
-    padding: 7px 10px;
+    padding: 6px 3px;
     border: 1px solid var(--sg-border);
     border-radius: 8px;
     background: var(--sg-surface);
     color: var(--sg-text);
     font: inherit;
-    font-size: 0.88rem;
+    font-size: 0.78rem;
     font-weight: 650;
+    line-height: 1.25;
+    white-space: nowrap;
     cursor: pointer;
 }
 
@@ -133,7 +136,7 @@
 
 @media (min-width: 1200px) {
     .feed-search {
-        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) repeat(4, minmax(105px, 0.8fr)) auto;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(136px, 1fr) minmax(112px, 0.8fr) minmax(112px, 0.8fr) minmax(124px, 0.9fr) auto;
         align-items: start;
     }
     .feed-search .feed-search__swap,
@@ -141,7 +144,12 @@
     .feed-search__swap { justify-self: center; transform: none; }
 }
 
-.feed-search__submit { min-height: 46px; }
+.feed-search > .sg-field,
+.feed-search > .sg-btn { min-width: 0; }
+.feed-search .sg-input,
+.feed-search .sg-select { min-width: 0; }
+
+.feed-search__submit { min-height: 46px; white-space: nowrap; }
 
 .feed-body { padding-top: 28px; padding-bottom: 56px; }
 
@@ -256,7 +264,7 @@
 .my-row__main { display: grid; gap: 6px; min-width: 0; }
 .my-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.9rem; }
 .my-row__note { overflow-wrap: anywhere; }
-.my-row__note::before { content: '·'; margin-right: 8px; }
+.my-row__note::before { content: 'В·'; margin-right: 8px; }
 .my-row__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .my-row__price strong { font-size: 1.1rem; color: var(--sg-ink); }
 

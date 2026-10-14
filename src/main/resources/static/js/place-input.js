@@ -9,7 +9,9 @@ export function bindPlaceInput(input, { onChange } = {}) {
     const results = h('ul', { class: 'sg-place-results' });
     const status = h('div', { class: 'sg-place-status', role: 'status', 'aria-live': 'polite', hidden: true });
     const controls = h('div', { class: 'sg-place-search' }, button, status, results);
-    input.after(controls);
+    const inputWrapper = input.closest('.sg-input-icon');
+    if (inputWrapper) inputWrapper.after(controls);
+    else input.after(controls);
     translate(controls);
 
     async function search() {
