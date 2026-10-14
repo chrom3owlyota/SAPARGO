@@ -78,15 +78,22 @@
                 <div class="sg-field feed-search__date">
                     <label class="sg-label" for="search-date" data-i18n="search.date"></label>
                     <input class="sg-input" id="search-date" name="date" type="date">
+                    <div class="feed-search__date-shortcuts" role="group" data-i18n-aria="search.dateShortcuts">
+                        <button type="button" class="feed-search__date-button" id="search-today" data-date-offset="0" data-i18n="search.today" aria-pressed="false"></button>
+                        <button type="button" class="feed-search__date-button" id="search-tomorrow" data-date-offset="1" data-i18n="search.tomorrow" aria-pressed="false"></button>
+                    </div>
                 </div>
-                <div class="sg-field feed-search__vehicle" id="search-vehicle-field" hidden>
+                <div class="sg-field feed-search__min-seats" id="search-min-seats-field">
+                    <label class="sg-label" for="search-min-seats" data-i18n="search.minSeats"></label>
+                    <input class="sg-input" id="search-min-seats" name="minSeats" type="number" min="1" step="1" inputmode="numeric" data-i18n-placeholder="search.minSeatsPlaceholder">
+                </div>
+                <div class="sg-field feed-search__max-price" id="search-max-price-field">
+                    <label class="sg-label" for="search-max-price" data-i18n="search.maxPrice"></label>
+                    <input class="sg-input" id="search-max-price" name="maxPrice" type="number" min="0" step="0.01" inputmode="decimal" data-i18n-placeholder="search.maxPricePlaceholder">
+                </div>
+                <div class="sg-field feed-search__vehicle" id="search-vehicle-field">
                     <label class="sg-label" for="search-vehicle" data-i18n="search.vehicleType"></label>
-                    <select class="sg-select" id="search-vehicle" name="vehicleType">
-                        <option value="" data-i18n="search.anyVehicle"></option>
-                        <option value="PORTER" data-i18n="vehicleType.PORTER"></option>
-                        <option value="GAZELLE" data-i18n="vehicleType.GAZELLE"></option>
-                        <option value="TRUCK" data-i18n="vehicleType.TRUCK"></option>
-                    </select>
+                    <select class="sg-select" id="search-vehicle" name="vehicleType"></select>
                 </div>
                 <button type="submit" class="sg-btn sg-btn--primary feed-search__submit" id="search-submit">
                     <span class="sg-icon" uk-icon="icon: search" aria-hidden="true"></span>
