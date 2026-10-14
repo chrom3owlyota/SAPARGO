@@ -29,6 +29,9 @@ public interface PassengerRequestRepository extends JpaRepository<PassengerReque
     Page<PassengerRequest> findByTrip_Id(UUID tripId, Pageable pageable);
     @EntityGraph(attributePaths = {"trip", "passenger"})
     Page<PassengerRequest> findByPassenger_Id(UUID passengerId, Pageable pageable);
+    @EntityGraph(attributePaths = {"trip", "passenger"})
+    Page<PassengerRequest> findByPassenger_IdAndStatusIn(UUID passengerId,
+            Collection<PassengerRequestStatus> statuses, Pageable pageable);
     List<PassengerRequest> findByTrip_IdAndStatusIn(UUID tripId, Collection<PassengerRequestStatus> statuses);
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update PassengerRequest p set p.status = :closed, p.updatedAt = :now "
