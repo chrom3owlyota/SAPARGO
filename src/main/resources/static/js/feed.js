@@ -1,9 +1,9 @@
 import { initPage, loginHref } from './layout.js';
 import { loadAllPages, services } from './services.js';
-import { setText, translate } from './i18n.js';
+import { setText, translate, t } from './i18n.js';
 import {
     h, icon, avatar, dateTimeEl, moneyEl, statusBadge, routeTitle, renderState, clearFieldErrors,
-    showFieldError, formatNumber, todayKey
+    showFieldError, formatNumber, todayKey, addDaysKey, errorKey
 } from './ui.js';
 import { bindPlaceInput, getPlace, setPlace } from './place-input.js';
 
@@ -15,6 +15,12 @@ const elements = {
     from: document.getElementById('search-from'),
     to: document.getElementById('search-to'),
     date: document.getElementById('search-date'),
+    today: document.getElementById('search-today'),
+    tomorrow: document.getElementById('search-tomorrow'),
+    minSeats: document.getElementById('search-min-seats'),
+    minSeatsField: document.getElementById('search-min-seats-field'),
+    maxPrice: document.getElementById('search-max-price'),
+    maxPriceField: document.getElementById('search-max-price-field'),
     vehicle: document.getElementById('search-vehicle'),
     vehicleField: document.getElementById('search-vehicle-field'),
     submit: document.getElementById('search-submit'),
@@ -37,23 +43,32 @@ let myToken = 0;
 function readUrlState() {
     const params = new URLSearchParams(window.location.search);
     const mode = params.get('mode');
-    if (MODES.includes(mode)) search.mode = mode;
+    search.mode = MODES.includes(mode) ? mode : 'passenger';
+    search.filters = null;
+
     if (params.get('fromKey') && params.get('toKey') && params.get('date')) {
+        const vehicleType = params.get('vehicleType') || '';
+        const validVehicleTypes = search.mode === 'cargo'
+            ? ['PORTER', 'GAZELLE', 'TRUCK']
+            : ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'];
         search.filters = {
             from: { label: params.get('fromLabel') || '', localityKey: params.get('fromKey'), localityName: params.get('fromName') || params.get('fromLabel') || '' },
             to: { label: params.get('toLabel') || '', localityKey: params.get('toKey'), localityName: params.get('toName') || params.get('toLabel') || '' },
             date: params.get('date'),
-            vehicleType: params.get('vehicleType') || ''
+            minSeats: search.mode === 'passenger' && params.has('minSeats') ? params.get('minSeats') : '',
+            maxPrice: search.mode === 'passenger' && params.has('maxPrice') ? params.get('maxPrice') : '',
+            vehicleType: validVehicleTypes.includes(vehicleType) ? vehicleType : ''
         };
     }
 }
 
 function writeUrlState() {
     const params = new URLSearchParams(window.location.search);
-    ['mode', 'fromKey', 'fromLabel', 'fromName', 'toKey', 'toLabel', 'toName', 'date', 'vehicleType'].forEach(key => params.delete(key));
+    ['mode', 'fromKey', 'fromLabel', 'fromName', 'toKey', 'toLabel', 'toName', 'date', 'vehicleType', 'minSeats', 'maxPrice']
+        .forEach(key => params.delete(key));
     params.set('mode', search.mode);
     if (search.filters) {
-        const { from, to, date, vehicleType } = search.filters;
+        const { from, to, date, vehicleType, minSeats, maxPrice } = search.filters;
         params.set('fromKey', from.localityKey);
         params.set('fromLabel', from.label);
         params.set('fromName', from.localityName);
@@ -61,10 +76,35 @@ function writeUrlState() {
         params.set('toLabel', to.label);
         params.set('toName', to.localityName);
         params.set('date', date);
-        if (vehicleType && search.mode === 'cargo') params.set('vehicleType', vehicleType);
+        if (vehicleType) params.set('vehicleType', vehicleType);
+        if (search.mode === 'passenger') {
+            if (minSeats !== undefined && minSeats !== null && minSeats !== '') params.set('minSeats', minSeats);
+            if (maxPrice !== undefined && maxPrice !== null && maxPrice !== '') params.set('maxPrice', maxPrice);
+        }
     }
     const query = params.toString();
-    history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+    const target = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (target !== current) history.pushState({ search: true }, '', target);
+}
+
+function refreshVehicleOptions() {
+    const cargoMode = search.mode === 'cargo';
+    const previous = elements.vehicle.value || search.filters?.vehicleType || '';
+    const types = cargoMode
+        ? ['PORTER', 'GAZELLE', 'TRUCK']
+        : ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'];
+    const options = [{ value: '', key: cargoMode ? 'search.anyVehicle' : 'search.anyTripVehicle' },
+        ...types.map(type => ({ value: type, key: `vehicleType.${type}` }))];
+    elements.vehicle.replaceChildren(...options.map(({ value, key }) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.dataset.i18n = key;
+        option.textContent = t(key);
+        return option;
+    }));
+    elements.vehicle.value = types.includes(previous) ? previous : '';
+    if (search.filters) search.filters.vehicleType = elements.vehicle.value;
 }
 
 function applyMode() {
@@ -74,18 +114,39 @@ function applyMode() {
         button.setAttribute('aria-checked', String(active));
         button.tabIndex = active ? 0 : -1;
     });
-    elements.vehicleField.hidden = search.mode !== 'cargo';
+    elements.minSeatsField.hidden = search.mode !== 'passenger';
+    elements.maxPriceField.hidden = search.mode !== 'passenger';
+    elements.vehicleField.hidden = false;
     elements.form.classList.toggle('feed-search--cargo', search.mode === 'cargo');
+    refreshVehicleOptions();
+}
+
+function updateDateShortcutState() {
+    const chosen = elements.date.value;
+    [[elements.today, 0], [elements.tomorrow, 1]].forEach(([button, offset]) => {
+        const active = chosen === addDaysKey(todayKey(), offset);
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+    });
 }
 
 function fillFormFromFilters() {
     elements.date.min = todayKey();
-    if (!search.filters) return;
-    const { from, to, date, vehicleType } = search.filters;
+    elements.form.reset();
+    elements.from.place = null;
+    elements.to.place = null;
+    if (!search.filters) {
+        updateDateShortcutState();
+        return;
+    }
+    const { from, to, date, vehicleType, minSeats, maxPrice } = search.filters;
     if (from.label) setPlace(elements.from, from);
     if (to.label) setPlace(elements.to, to);
     elements.date.value = date;
+    elements.minSeats.value = minSeats || '';
+    elements.maxPrice.value = maxPrice || '';
     elements.vehicle.value = vehicleType || '';
+    updateDateShortcutState();
 }
 
 function resultsHeading() {
@@ -148,7 +209,15 @@ function buildQuery(page) {
         params.fromLocalityKey = search.filters.from.localityKey;
         params.toLocalityKey = search.filters.to.localityKey;
         params.date = search.filters.date;
-        if (search.mode === 'cargo' && search.filters.vehicleType) params.vehicleType = search.filters.vehicleType;
+        if (search.filters.vehicleType) params.vehicleType = search.filters.vehicleType;
+        if (search.mode === 'passenger') {
+            if (search.filters.minSeats !== undefined && search.filters.minSeats !== null && search.filters.minSeats !== '') {
+                params.minSeats = search.filters.minSeats;
+            }
+            if (search.filters.maxPrice !== undefined && search.filters.maxPrice !== null && search.filters.maxPrice !== '') {
+                params.maxPrice = search.filters.maxPrice;
+            }
+        }
     }
     return params;
 }
@@ -197,7 +266,7 @@ async function loadResults({ append = false } = {}) {
             setText(elements.loadMore, 'states.retryLoadMore');
             return;
         }
-        renderState(elements.results, 'error', { textKey: 'states.errorText', onRetry: () => loadResults() });
+        renderState(elements.results, 'error', { textKey: error?.code ? errorKey(error) : 'states.errorText', onRetry: () => loadResults() });
     }
 }
 
@@ -217,17 +286,30 @@ function readForm() {
     };
     const from = getPlace(elements.from);
     const to = getPlace(elements.to);
+    const date = elements.date.value;
+    const minSeats = search.mode === 'passenger' ? elements.minSeats.value.trim() : '';
+    const maxPrice = search.mode === 'passenger' ? elements.maxPrice.value.trim() : '';
+
     if (!elements.from.value.trim()) invalid('from', 'required');
     else if (!from) invalid('from', 'choose_place');
     if (!elements.to.value.trim()) invalid('to', 'required');
     else if (!to) invalid('to', 'choose_place');
-    if (!elements.date.value) invalid('date', 'required');
-    else if (elements.date.value < todayKey()) invalid('date', 'must_be_future');
+    if (!date) invalid('date', 'required');
+    else if (date < todayKey()) invalid('date', 'must_be_future');
+
+    if (minSeats) {
+        if (!/^[0-9]+$/.test(minSeats)) invalid('minSeats', 'invalid');
+        else if (!Number.isSafeInteger(Number(minSeats)) || Number(minSeats) < 1) invalid('minSeats', 'out_of_range');
+    }
+    if (maxPrice) {
+        if (!/^[0-9]+(?:\.[0-9]{1,2})?$/.test(maxPrice)) invalid('maxPrice', 'invalid_money');
+    }
+
     if (!valid) {
         elements.form.querySelector('[aria-invalid="true"]')?.focus();
         return null;
     }
-    return { from, to, date: elements.date.value, vehicleType: elements.vehicle.value };
+    return { from, to, date, minSeats, maxPrice, vehicleType: elements.vehicle.value };
 }
 
 function resetSearch() {
@@ -236,6 +318,8 @@ function resetSearch() {
     elements.from.place = null;
     elements.to.place = null;
     clearFieldErrors(elements.form);
+    applyMode();
+    updateDateShortcutState();
     runSearch();
 }
 
@@ -250,6 +334,13 @@ function bindSearch() {
         selectTab('feed');
         runSearch();
     });
+    [[elements.today, 0], [elements.tomorrow, 1]].forEach(([button, offset]) => {
+        button.addEventListener('click', () => {
+            elements.date.value = addDaysKey(todayKey(), offset);
+            updateDateShortcutState();
+        });
+    });
+    elements.date.addEventListener('change', updateDateShortcutState);
     elements.swap.addEventListener('click', () => {
         const fromValue = elements.from.value;
         const fromPlace = elements.from.place;
@@ -260,10 +351,19 @@ function bindSearch() {
     });
     elements.reset.addEventListener('click', resetSearch);
     elements.loadMore.addEventListener('click', () => loadResults({ append: true }));
+    window.addEventListener('popstate', restoreSearchFromUrl);
     document.querySelectorAll('[data-mode]').forEach(button => {
         button.addEventListener('click', () => {
             if (search.mode === button.dataset.mode) return;
             search.mode = button.dataset.mode;
+            if (search.mode !== 'passenger') {
+                elements.minSeats.value = '';
+                elements.maxPrice.value = '';
+                if (search.filters) {
+                    search.filters.minSeats = '';
+                    search.filters.maxPrice = '';
+                }
+            }
             applyMode();
             selectTab('feed');
             runSearch();
@@ -278,6 +378,18 @@ function bindSearch() {
             target.click();
         });
     });
+}
+
+function restoreSearchFromUrl() {
+    search.mode = 'passenger';
+    search.filters = null;
+    readUrlState();
+    applyMode();
+    fillFormFromFilters();
+    clearFieldErrors(elements.form);
+    resultsHeading();
+    selectTab(window.location.hash === '#my' ? 'my' : 'feed');
+    loadResults();
 }
 
 function selectTab(tab) {
@@ -362,28 +474,28 @@ async function loadRequests() {
         const trip = trips.get(item.tripId);
         if (!trip) continue;
         rows.push({ createdAt: item.createdAt, row: myRow({
-            kind: 'passenger', typeKey: 'my.types.passenger', status: item.status, route: trip, departureAt: trip.departureAt,
-            priceKey: 'my.price', price: item.agreedPrice || trip.pricePerPassenger, note: trip.driver.name,
-            href: `/details.html?type=trip&id=${trip.id}`
-        }) });
+                kind: 'passenger', typeKey: 'my.types.passenger', status: item.status, route: trip, departureAt: trip.departureAt,
+                priceKey: 'my.price', price: item.agreedPrice || trip.pricePerPassenger, note: trip.driver.name,
+                href: `/details.html?type=trip&id=${trip.id}`
+            }) });
     }
     for (const item of parcels.items) {
         const trip = trips.get(item.tripId);
         if (!trip) continue;
         rows.push({ createdAt: item.createdAt, row: myRow({
-            kind: 'parcel', typeKey: 'my.types.parcel', status: item.status, route: trip, departureAt: trip.departureAt,
-            priceKey: 'my.price', price: item.price, note: item.description,
-            href: `/details.html?type=trip&id=${trip.id}`
-        }) });
+                kind: 'parcel', typeKey: 'my.types.parcel', status: item.status, route: trip, departureAt: trip.departureAt,
+                priceKey: 'my.price', price: item.price, note: item.description,
+                href: `/details.html?type=trip&id=${trip.id}`
+            }) });
     }
     for (const item of offers.items) {
         const parent = cargo.get(item.cargoRequestId);
         if (!parent) continue;
         rows.push({ createdAt: item.createdAt, row: myRow({
-            kind: 'offer', typeKey: 'my.types.offer', status: item.status, route: parent, departureAt: parent.departureAt,
-            priceKey: 'my.offeredPrice', price: item.price, note: parent.cargoType,
-            href: `/details.html?type=cargo&id=${parent.id}`
-        }) });
+                kind: 'offer', typeKey: 'my.types.offer', status: item.status, route: parent, departureAt: parent.departureAt,
+                priceKey: 'my.offeredPrice', price: item.price, note: parent.cargoType,
+                href: `/details.html?type=cargo&id=${parent.id}`
+            }) });
     }
     return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(item => item.row);
 }
