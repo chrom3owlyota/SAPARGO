@@ -13,7 +13,7 @@
     margin-top: 28px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1200px) {
     .feed-hero__groups { grid-template-columns: 3fr 2fr; }
 }
 
@@ -84,6 +84,7 @@
 
 .feed-search {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
     margin-top: 24px;
     padding: 18px;
@@ -95,24 +96,49 @@
 
 .feed-search__swap { justify-self: end; margin: -6px 0 -10px; transform: rotate(90deg); }
 
-@media (min-width: 768px) {
+.feed-search__date-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.feed-search__date-button {
+    min-width: 0;
+    padding: 7px 10px;
+    border: 1px solid var(--sg-border);
+    border-radius: 8px;
+    background: var(--sg-surface);
+    color: var(--sg-text);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.feed-search__date-button:hover { border-color: var(--sg-primary); }
+.feed-search__date-button.is-active { background: var(--sg-primary-soft, #e9f1f2); border-color: var(--sg-primary); }
+
+@media (min-width: 768px) and (max-width: 1199px) {
+    .feed-search { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .feed-search__from { grid-column: 1; }
+    .feed-search__swap { grid-column: 2; align-self: end; justify-self: center; margin: 24px 0 0; transform: none; }
+    .feed-search__to { grid-column: 3; }
+    .feed-search__date,
+    .feed-search__min-seats,
+    .feed-search__max-price,
+    .feed-search__vehicle { grid-column: span 1; }
+    .feed-search__submit { grid-column: 1 / -1; margin-top: 0; }
+}
+
+@media (min-width: 1200px) {
     .feed-search {
-        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 0.8fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) repeat(4, minmax(105px, 0.8fr)) auto;
         align-items: start;
     }
     .feed-search .feed-search__swap,
     .feed-search .feed-search__submit { margin-top: 28px; }
-    .feed-search--cargo {
-        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto;
-    }
     .feed-search__swap { justify-self: center; transform: none; }
-}
-
-@media (min-width: 768px) and (max-width: 1023px) {
-    .feed-search--cargo { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-    .feed-search--cargo .feed-search__date { grid-column: 1; }
-    .feed-search--cargo .feed-search__vehicle { grid-column: 2 / 4; }
-    .feed-search--cargo .feed-search__submit { grid-column: 1 / -1; margin-top: 0; }
 }
 
 .feed-search__submit { min-height: 46px; }
