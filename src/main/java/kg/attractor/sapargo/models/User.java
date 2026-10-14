@@ -79,4 +79,10 @@ public class User {
 
     @OneToMany(mappedBy = "client")
     private List<CargoRequest> cargoRequests = new ArrayList<>();
+
+    @OneToMany(mappedBy = "author")
+    private java.util.List<Review> writtenReviews = new java.util.ArrayList<>();
+
+    @OneToMany(mappedBy = "recipient")
+    private java.util.List<Review> receivedReviews = new java.util.ArrayList<>();
 }

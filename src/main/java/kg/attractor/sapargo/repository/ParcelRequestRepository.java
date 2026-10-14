@@ -21,10 +21,10 @@ public interface ParcelRequestRepository extends JpaRepository<ParcelRequest, UU
     @Query("select p.trip.id from ParcelRequest p where p.id = :id")
     Optional<UUID> findTripIdById(@Param("id") UUID id);
 
-    @EntityGraph(attributePaths = {"trip", "sender"})
+    @EntityGraph(attributePaths = {"trip", "trip.driver", "sender"})
     Page<ParcelRequest> findByTrip_Id(UUID tripId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"trip", "sender"})
+    @EntityGraph(attributePaths = {"trip", "trip.driver", "sender"})
     Page<ParcelRequest> findBySender_Id(UUID senderId, Pageable pageable);
     List<ParcelRequest> findByTrip_IdAndStatusIn(UUID tripId,
             java.util.Collection<kg.attractor.sapargo.models.enums.ParcelRequestStatus> statuses);

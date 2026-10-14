@@ -1,3 +1,4 @@
+import { ratingBadge, loadRatings } from './reviews.js';
 import { initPage, loginHref } from './layout.js';
 import { loadAllPages, services } from './services.js';
 import { setText, translate } from './i18n.js';
@@ -116,7 +117,7 @@ function tripCard(trip) {
                 ? h('li', {}, icon('bag', 0.85), h('span', { i18n: 'card.parcelsOnly' }))
                 : h('li', {}, icon('users', 0.85), h('span', { i18n: 'card.seatsFree', i18nParams: { count: trip.availableSeats } })),
             trip.allowsBaggage ? h('li', {}, icon('check', 0.85), h('span', { i18n: 'card.baggageAllowed' })) : null),
-        h('div', { class: 'feed-card__person' }, avatar(trip.driver.name), h('span', { text: trip.driver.name })),
+        h('div', { class: 'feed-card__person' }, avatar(trip.driver.name), h('span', { text: trip.driver.name }), ratingBadge(trip.driver)),
         h('div', { class: 'feed-card__footer' },
             parcelsOnly
                 ? h('span', { class: 'feed-card__price feed-card__price--muted', i18n: 'card.priceByAgreement' })
@@ -189,6 +190,7 @@ async function loadResults({ append = false } = {}) {
         }
         const render = search.mode === 'cargo' ? cargoCard : tripCard;
         elements.results.append(...data.items.map(render));
+        loadRatings(elements.results);
         search.loaded += data.items.length;
         elements.loadMore.hidden = search.loaded >= search.total;
     } catch (error) {

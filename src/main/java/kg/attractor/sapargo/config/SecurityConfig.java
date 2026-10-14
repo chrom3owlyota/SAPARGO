@@ -40,7 +40,8 @@ public class SecurityConfig {
                         "/details.html", "/map-demo.html", "/css/**", "/js/**", "/images/**", "/vendor/**",
                         "/i18n/**", "/favicon.ico").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/csrf", "/api/trips", "/api/trips/{id}",
-                        "/api/cargo-requests", "/api/cargo-requests/{id}", "/api/maps/**").permitAll()
+                        "/api/cargo-requests", "/api/cargo-requests/{id}", "/api/maps/**",
+                        "/api/users/{id}/reviews", "/api/reviews/ratings").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll());

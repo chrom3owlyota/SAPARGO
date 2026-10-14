@@ -16,6 +16,8 @@ public record ParcelRequestResponse(
         BigDecimal price,
         ParcelRequestStatus status,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        boolean canReview,
+        ReviewResponse myReview
 ) {
 }

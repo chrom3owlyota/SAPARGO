@@ -27,10 +27,10 @@ public interface CargoOfferRepository extends JpaRepository<CargoOffer, UUID> {
 
     List<CargoOffer> findByCargoRequest_IdAndStatus(UUID cargoRequestId, CargoOfferStatus status);
 
-    @EntityGraph(attributePaths = {"cargoRequest", "vehicle", "vehicle.owner"})
+    @EntityGraph(attributePaths = {"cargoRequest", "cargoRequest.client", "vehicle", "vehicle.owner"})
     Page<CargoOffer> findByCargoRequest_Id(UUID cargoRequestId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"cargoRequest", "vehicle", "vehicle.owner"})
+    @EntityGraph(attributePaths = {"cargoRequest", "cargoRequest.client", "vehicle", "vehicle.owner"})
     Page<CargoOffer> findByVehicle_Owner_Id(UUID ownerId, Pageable pageable);
     @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""

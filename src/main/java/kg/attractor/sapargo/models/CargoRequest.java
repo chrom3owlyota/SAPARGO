@@ -117,4 +117,7 @@ public class CargoRequest {
 
     @OneToMany(mappedBy = "cargoRequest")
     private List<CargoOffer> offers = new ArrayList<>();
+
+    @OneToMany(mappedBy = "cargoRequest")
+    private List<Review> reviews = new ArrayList<>();
 }

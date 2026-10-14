@@ -12,6 +12,8 @@ import java.time.OffsetDateTime;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 @Setter
@@ -47,4 +49,7 @@ public class PassengerRequest {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private PassengerRequestStatus status = PassengerRequestStatus.PENDING;
+
+    @OneToMany(mappedBy = "passengerRequest")
+    private List<Review> reviews = new ArrayList<>();
 }

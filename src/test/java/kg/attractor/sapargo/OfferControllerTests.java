@@ -112,6 +112,6 @@ class OfferControllerTests {
         OffsetDateTime now = OffsetDateTime.parse("2026-10-08T12:00:00+06:00");
         return new ParcelRequestResponse(UUID.randomUUID(), UUID.randomUUID(),
                 new UserSummaryResponse(UUID.randomUUID(), "Клиент"),
-                "Коробка с одеждой, 3 кг", new BigDecimal(price), status, now, now);
+                "Коробка с одеждой, 3 кг", new BigDecimal(price), status, now, now, false, null);
     }
 }

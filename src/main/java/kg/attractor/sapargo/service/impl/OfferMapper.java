@@ -6,6 +6,7 @@ import kg.attractor.sapargo.dto.ParcelRequestResponse;
 import kg.attractor.sapargo.dto.PublicVehicleResponse;
 import kg.attractor.sapargo.dto.TransportContactsResponse;
 import kg.attractor.sapargo.dto.UserSummaryResponse;
+import kg.attractor.sapargo.dto.ReviewStateResponse;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.CargoOffer;
 import kg.attractor.sapargo.models.ParcelRequest;
@@ -30,7 +31,7 @@ final class OfferMapper {
     private OfferMapper() {
     }
 
-    static ParcelRequestResponse toResponse(ParcelRequest parcel) {
+    static ParcelRequestResponse toResponse(ParcelRequest parcel, ReviewStateResponse review) {
         return new ParcelRequestResponse(
                 parcel.getId(),
                 parcel.getTrip().getId(),
@@ -39,10 +40,10 @@ final class OfferMapper {
                 parcel.getPrice(),
                 parcel.getStatus(),
                 toBishkek(parcel.getCreatedAt()),
-                toBishkek(parcel.getUpdatedAt()));
+                toBishkek(parcel.getUpdatedAt()), review.canReview(), review.myReview());
     }
 
-    static CargoOfferResponse toResponse(CargoOffer offer) {
+    static CargoOfferResponse toResponse(CargoOffer offer, ReviewStateResponse review) {
         return new CargoOfferResponse(
                 offer.getId(),
                 offer.getCargoRequest().getId(),
@@ -52,7 +53,7 @@ final class OfferMapper {
                 offer.getComment(),
                 offer.getStatus(),
                 toBishkek(offer.getCreatedAt()),
-                toBishkek(offer.getUpdatedAt()));
+                toBishkek(offer.getUpdatedAt()), review.canReview(), review.myReview());
     }
 
     static UserSummaryResponse toSummary(User user) {
