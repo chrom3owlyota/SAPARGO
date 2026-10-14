@@ -26,8 +26,9 @@ public class CargoRequestController {
     @GetMapping("/api/cargo-requests/{id}")
     public CargoRequestResponse findById(@PathVariable UUID id) { return publications.getCargo(id); }
     @GetMapping("/api/my/cargo-requests")
-    public PageResponse<CargoRequestResponse> mine(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return publications.myCargo(page, size);
+    public PageResponse<CargoRequestResponse> mine(@RequestParam(required = false) String scope,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return publications.myCargo(MyScope.parse(scope), page, size);
     }
     @PostMapping("/api/cargo-requests/{id}/cancel")
     public CargoRequestResponse cancel(@PathVariable UUID id) { return publications.finishCargo(id, false); }

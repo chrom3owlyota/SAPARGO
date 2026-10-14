@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.ParcelCreateRequest;
 import kg.attractor.sapargo.dto.ParcelRequestResponse;
@@ -17,6 +18,7 @@ import kg.attractor.sapargo.service.ParcelRequestService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -108,10 +111,21 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
 
     @Override
     @Transactional
-    public PageResponse<ParcelRequestResponse> findMine(int page, int size) {
+    public PageResponse<ParcelRequestResponse> findMine(MyScope scope, int page, int size) {
         User user = userService.getCurrentUser();
+        Pageable pageable = pageRequest(page, size);
         parcelRequestRepository.closeExpired(OffsetDateTime.now(clock), WAITING, ParcelRequestStatus.CLOSED);
-        Page<ParcelRequest> result = parcelRequestRepository.findBySender_Id(user.getId(), pageRequest(page, size));
+        Page<ParcelRequest> result;
+        if (scope == null) {
+            result = parcelRequestRepository.findBySender_Id(user.getId(), pageable);
+        } else {
+            List<ParcelRequestStatus> statuses = scope == MyScope.ACTIVE
+                    ? List.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED,
+                            ParcelRequestStatus.CONFIRMED)
+                    : List.of(ParcelRequestStatus.COMPLETED, ParcelRequestStatus.CANCELLED,
+                            ParcelRequestStatus.REJECTED, ParcelRequestStatus.CLOSED);
+            result = parcelRequestRepository.findBySender_IdAndStatusIn(user.getId(), statuses, pageable);
+        }
         return toPage(result, OfferMapper::toResponse);
     }
 

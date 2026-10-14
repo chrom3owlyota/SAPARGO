@@ -130,7 +130,7 @@ class PrototypeFlowIntegrationTest {
         Trip saved = trips.findById(trip.id()).orElseThrow();
         saved.setDepartureAt(future().minusDays(3));
         trips.saveAndFlush(saved);
-        assertEquals(PassengerRequestStatus.CLOSED, as(second, () -> passengers.findMine(0, 20)).items().get(0).status());
+        assertEquals(PassengerRequestStatus.CLOSED, as(second, () -> passengers.findMine(null, 0, 20)).items().get(0).status());
         assertEquals(PassengerRequestStatus.CONFIRMED, as(first, () -> passengers.findById(a)).status());
         expect("publication_closed", () -> as(driver, () -> passengers.confirm(b)));
     }
@@ -235,14 +235,14 @@ class PrototypeFlowIntegrationTest {
         as(driver, () -> passengers.confirm(request));
         as(driver, () -> publications.finishTrip(completed.id(), true));
         trip(other, 3, false, future());
-        var history = as(driver, () -> publications.myTrips(0, 20));
+        var history = as(driver, () -> publications.myTrips(null, 0, 20));
         assertEquals(1, history.totalElements());
         assertEquals(completed.id(), history.items().get(0).id());
         assertEquals(1, history.items().get(0).availableSeats());
         assertEquals(TripStatus.COMPLETED, history.items().get(0).status());
         CargoRequestResponse own = cargo(driver, VehicleType.PORTER, future());
         cargo(other, VehicleType.TRUCK, future());
-        var ownCargo = as(driver, () -> publications.myCargo(0, 20));
+        var ownCargo = as(driver, () -> publications.myCargo(null, 0, 20));
         assertEquals(1, ownCargo.totalElements());
         assertEquals(own.id(), ownCargo.items().get(0).id());
     }
@@ -261,10 +261,10 @@ class PrototypeFlowIntegrationTest {
             assertEquals(5, publications.searchTrips(routeKey, null, null, "passenger", 0, 5).items().size());
             assertEquals(smallPageQueries, statistics.getQueryExecutionCount());
             statistics.clear();
-            assertEquals(2, as(driver, () -> publications.myTrips(0, 2)).items().size());
+            assertEquals(2, as(driver, () -> publications.myTrips(null, 0, 2)).items().size());
             long smallHistoryQueries = statistics.getQueryExecutionCount();
             statistics.clear();
-            assertEquals(5, as(driver, () -> publications.myTrips(0, 5)).items().size());
+            assertEquals(5, as(driver, () -> publications.myTrips(null, 0, 5)).items().size());
             assertEquals(smallHistoryQueries, statistics.getQueryExecutionCount());
         } finally {
             statistics.setStatisticsEnabled(wasEnabled);

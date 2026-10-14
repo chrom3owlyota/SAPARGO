@@ -6,6 +6,7 @@ import kg.attractor.sapargo.models.*;
 import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.*;
 import kg.attractor.sapargo.service.*;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,10 +63,19 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
 
     @Override
     @Transactional
-    public PageResponse<PassengerRequestResponse> findMine(int page, int size) {
+    public PageResponse<PassengerRequestResponse> findMine(MyScope scope, int page, int size) {
         User user = userService.getCurrentUser();
+        Pageable pageable = pageRequest(page, size);
         closeExpired();
-        return toPage(passengerRequestRepository.findByPassenger_Id(user.getId(), pageRequest(page, size)), this::response);
+        if (scope == null) {
+            return toPage(passengerRequestRepository.findByPassenger_Id(user.getId(), pageable), this::response);
+        }
+        List<PassengerRequestStatus> statuses = scope == MyScope.ACTIVE
+                ? List.of(PassengerRequestStatus.PENDING, PassengerRequestStatus.CONFIRMED)
+                : List.of(PassengerRequestStatus.COMPLETED, PassengerRequestStatus.CANCELLED,
+                        PassengerRequestStatus.REJECTED, PassengerRequestStatus.CLOSED);
+        return toPage(passengerRequestRepository.findByPassenger_IdAndStatusIn(user.getId(), statuses, pageable),
+                this::response);
     }
 
     @Override

@@ -2,6 +2,7 @@ package kg.attractor.sapargo.service;
 
 import kg.attractor.sapargo.dto.CargoOfferCreateRequest;
 import kg.attractor.sapargo.dto.CargoOfferResponse;
+import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.TransportContactsResponse;
 
@@ -12,7 +13,7 @@ public interface CargoOfferService {
 
     PageResponse<CargoOfferResponse> findByCargoRequest(UUID cargoRequestId, int page, int size);
 
-    PageResponse<CargoOfferResponse> findMine(int page, int size);
+    PageResponse<CargoOfferResponse> findMine(MyScope scope, int page, int size);
 
     CargoOfferResponse findById(UUID id);
 
