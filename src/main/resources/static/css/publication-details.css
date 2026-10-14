@@ -117,3 +117,6 @@
 
 .details-modal .sg-form { margin-top: 16px; }
 .details-head__route .sg-icon svg { width: 0.75em; height: 0.75em; }
+
+.details-person__name { color: var(--sg-ink); text-decoration: none; }
+.details-person__name:hover { color: var(--sg-primary); text-decoration: underline; }

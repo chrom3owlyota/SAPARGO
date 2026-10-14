@@ -32,6 +32,7 @@ const elements = {
 const search = { mode: 'passenger', filters: null, page: 0, loaded: 0, total: 0, token: 0 };
 let account = null;
 let myTab = 'publications';
+let myScope = window.location.hash === '#my-history' ? 'history' : 'active';
 let myToken = 0;
 
 function readUrlState() {
@@ -289,9 +290,25 @@ function selectTab(tab) {
     });
     elements.panelFeed.hidden = isMy;
     elements.panelMy.hidden = !isMy;
-    const hash = isMy ? '#my' : '';
-    if (window.location.hash !== hash) history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+    syncMyHash();
     if (isMy) loadMy();
+}
+
+function isMyHash() {
+    return window.location.hash === '#my' || window.location.hash === '#my-history';
+}
+
+function syncMyHash() {
+    const hash = elements.panelMy.hidden ? '' : (myScope === 'history' ? '#my-history' : '#my');
+    if (window.location.hash !== hash) history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+}
+
+function applyMyScope() {
+    document.querySelectorAll('[data-my-scope]').forEach(item => {
+        const active = item.dataset.myScope === myScope;
+        item.setAttribute('aria-selected', String(active));
+        item.classList.toggle('is-active', active);
+    });
 }
 
 function bindTabs() {
@@ -305,7 +322,19 @@ function bindTabs() {
         });
         loadMy();
     }));
-    window.addEventListener('hashchange', () => selectTab(window.location.hash === '#my' ? 'my' : 'feed'));
+    document.querySelectorAll('[data-my-scope]').forEach(button => button.addEventListener('click', () => {
+        if (myScope === button.dataset.myScope) return;
+        myScope = button.dataset.myScope;
+        applyMyScope();
+        syncMyHash();
+        loadMy();
+    }));
+    window.addEventListener('hashchange', () => {
+        if (window.location.hash === '#my-history') myScope = 'history';
+        else if (window.location.hash === '#my') myScope = 'active';
+        applyMyScope();
+        selectTab(isMyHash() ? 'my' : 'feed');
+    });
 }
 
 function myRow({ kind, typeKey, status, route, departureAt, priceKey, price, note, href }) {
@@ -323,7 +352,8 @@ function myRow({ kind, typeKey, status, route, departureAt, priceKey, price, not
 }
 
 async function loadPublications() {
-    const [trips, cargo] = await Promise.all([loadAllPages(services.myTrips), loadAllPages(services.myCargo)]);
+    const params = { scope: myScope };
+    const [trips, cargo] = await Promise.all([loadAllPages(services.myTrips, params), loadAllPages(services.myCargo, params)]);
     const rows = [
         ...trips.items.map(trip => ({
             createdAt: trip.createdAt,
@@ -352,8 +382,10 @@ async function loadParents(ids, fetcher) {
 }
 
 async function loadRequests() {
+    const params = { scope: myScope };
     const [passenger, parcels, offers] = await Promise.all([
-        loadAllPages(services.myPassengerRequests), loadAllPages(services.myParcelRequests), loadAllPages(services.myCargoOffers)
+        loadAllPages(services.myPassengerRequests, params), loadAllPages(services.myParcelRequests, params),
+        loadAllPages(services.myCargoOffers, params)
     ]);
     const trips = await loadParents([...passenger.items, ...parcels.items].map(item => item.tripId), services.getTrip);
     const cargo = await loadParents(offers.items.map(item => item.cargoRequestId), services.getCargo);
@@ -402,6 +434,14 @@ async function loadMy() {
         const rows = myTab === 'publications' ? await loadPublications() : await loadRequests();
         if (token !== myToken) return;
         elements.myList.removeAttribute('aria-busy');
+        if (!rows.length && myScope === 'history') {
+            renderState(elements.myList, 'empty', {
+                icon: 'history',
+                titleKey: myTab === 'publications' ? 'my.empty.historyPublicationsTitle' : 'my.empty.historyRequestsTitle',
+                textKey: 'my.empty.historyText'
+            });
+            return;
+        }
         if (!rows.length) {
             const publications = myTab === 'publications';
             renderState(elements.myList, 'empty', {
@@ -428,7 +468,7 @@ document.addEventListener('sapargo:language', () => {
 
 async function start() {
     readUrlState();
-    account = await initPage({ active: window.location.hash === '#my' ? 'my' : 'home' });
+    account = await initPage({ active: isMyHash() ? 'my' : 'home' });
     applyMode();
     fillFormFromFilters();
     bindSearch();
@@ -436,7 +476,8 @@ async function start() {
     resultsHeading();
     loadResults();
     document.querySelector('[data-my-tab="publications"]').classList.add('is-active');
-    selectTab(window.location.hash === '#my' ? 'my' : 'feed');
+    applyMyScope();
+    selectTab(isMyHash() ? 'my' : 'feed');
 }
 
 start();

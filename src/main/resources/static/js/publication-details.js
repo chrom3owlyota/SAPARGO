@@ -46,7 +46,9 @@ function hint(key, params, tone = '') {
 }
 
 function personRow(user, extra) {
-    return h('div', { class: 'details-person' }, avatar(user.name), h('div', {}, h('strong', { text: user.name }), extra || null));
+    const name = h('a', { class: 'details-person__name', href: `/user.html?id=${encodeURIComponent(user.id)}` },
+        h('strong', { text: user.name }));
+    return h('div', { class: 'details-person' }, avatar(user.name), h('div', {}, name, extra || null));
 }
 
 function actionButton(labelKey, variant, handler, { confirmKey, successKey, block = false } = {}) {
