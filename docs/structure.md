@@ -26,6 +26,9 @@
 | `auth.html`, `js/auth.js` | Вход, регистрация и добавление автомобиля |
 | `create.html`, `js/publication-form.js` | Создание поездки или грузовой заявки |
 | `details.html`, `js/publication-details.js` | Публикация, заявки и решения участников |
+| `profile.html`, `css/profile.css`, `js/profile.js` | Личный профиль: имя, телефон, автомобиль |
+| `user.html`, `js/user-profile.js` | Публичный профиль пользователя |
+| `js/vehicle-form.js` | Общая форма автомобиля для регистрации и профиля |
 | `js/api.js`, `js/services.js` | Запросы к серверу и CSRF |
 | `js/layout.js`, `js/ui.js` | Общие элементы, форматирование и ошибки |
 | `js/place-input.js`, `js/map.js` | Выбор адресов и отображение маршрута |
