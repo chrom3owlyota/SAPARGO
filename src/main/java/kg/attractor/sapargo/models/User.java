@@ -77,6 +77,9 @@ public class User {
     @OneToMany(mappedBy = "sender")
     private List<ParcelRequest> parcelRequests = new ArrayList<>();
 
+    @OneToMany(mappedBy = "sender")
+    private List<ParcelOrder> parcelOrders = new ArrayList<>();
+
     @OneToMany(mappedBy = "client")
     private List<CargoRequest> cargoRequests = new ArrayList<>();
 }

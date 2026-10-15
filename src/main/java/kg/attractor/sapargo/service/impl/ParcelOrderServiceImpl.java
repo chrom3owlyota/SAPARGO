@@ -1,0 +1,139 @@
+package kg.attractor.sapargo.service.impl;
+
+import kg.attractor.sapargo.dto.LocationRequest;
+import kg.attractor.sapargo.dto.LocationResponse;
+import kg.attractor.sapargo.dto.PageResponse;
+import kg.attractor.sapargo.dto.ParcelOrderCreateRequest;
+import kg.attractor.sapargo.dto.ParcelOrderResponse;
+import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.models.Location;
+import kg.attractor.sapargo.models.ParcelOrder;
+import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
+import kg.attractor.sapargo.repository.ParcelOrderRepository;
+import kg.attractor.sapargo.service.ParcelOrderService;
+import kg.attractor.sapargo.service.UserService;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+@Transactional(readOnly = true)
+public class ParcelOrderServiceImpl implements ParcelOrderService {
+    private final ParcelOrderRepository orders;
+    private final UserService users;
+
+    public ParcelOrderServiceImpl(ParcelOrderRepository orders, UserService users) {
+        this.orders = orders;
+        this.users = users;
+    }
+
+    @Override
+    @Transactional
+    public ParcelOrderResponse create(ParcelOrderCreateRequest request) {
+        User sender = users.getCurrentUser();
+        if (!OfferMapper.hasPhone(sender)) {
+            throw OfferMapper.conflict("phone_required");
+        }
+        LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
+        if (request.date() == null || request.date().isBefore(today)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("date", "invalid"));
+        }
+        ParcelOrder order = new ParcelOrder();
+        order.setSender(sender);
+        order.setFrom(toLocation(request.from()));
+        order.setTo(toLocation(request.to()));
+        order.setCategory(request.category());
+        order.setDescription(request.description().trim());
+        order.setWeightKg(request.weightKg().setScale(3));
+        order.setDimensions(OfferMapper.trimToNull(request.dimensions()));
+        order.setDeliveryDate(request.date());
+        order.setBudget(OfferMapper.money(request.budget()));
+        return toResponse(orders.saveAndFlush(order), today);
+    }
+
+    @Override
+    public ParcelOrderResponse findById(UUID id) {
+        ParcelOrder order = orders.findById(id).orElseThrow(OfferMapper::notFound);
+        return toResponse(order, LocalDate.now(OfferMapper.BISHKEK));
+    }
+
+    @Override
+    public PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date, int page, int size) {
+        OfferMapper.pageRequest(page, size);
+        LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("deliveryDate"), Sort.Order.asc("id")));
+        return OfferMapper.toPage(orders.search(ParcelOrderStatus.OPEN, today,
+                searchKey(fromKey), searchKey(toKey), date, pageable), order -> toResponse(order, today));
+    }
+
+    @Override
+    public PageResponse<ParcelOrderResponse> findMine(int page, int size) {
+        UUID senderId = users.getCurrentUser().getId();
+        LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
+        return OfferMapper.toPage(orders.findBySender_Id(senderId, OfferMapper.pageRequest(page, size)),
+                order -> toResponse(order, today));
+    }
+
+    @Override
+    @Transactional
+    public ParcelOrderResponse cancel(UUID id) {
+        UUID senderId = users.getCurrentUser().getId();
+        ParcelOrder order = orders.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+        if (!order.getSender().getId().equals(senderId)) {
+            throw OfferMapper.forbidden();
+        }
+        LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
+        if (order.getStatus() == ParcelOrderStatus.CANCELLED) {
+            return toResponse(order, today);
+        }
+        if (!isActive(order, today)) {
+            throw OfferMapper.conflict("publication_closed");
+        }
+        order.setStatus(ParcelOrderStatus.CANCELLED);
+        orders.flush();
+        return toResponse(order, today);
+    }
+
+    private static boolean isActive(ParcelOrder order, LocalDate today) {
+        return order.getStatus() == ParcelOrderStatus.OPEN && !order.getDeliveryDate().isBefore(today);
+    }
+
+    private static String searchKey(String value) {
+        String key = OfferMapper.trimToNull(value);
+        if (key != null && key.length() > 100) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+        }
+        return key;
+    }
+
+    private static ParcelOrderResponse toResponse(ParcelOrder order, LocalDate today) {
+        return new ParcelOrderResponse(order.getId(), OfferMapper.toSummary(order.getSender()),
+                toLocationResponse(order.getFrom()), toLocationResponse(order.getTo()), order.getCategory(),
+                order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
+                order.getDeliveryDate(), OfferMapper.money(order.getBudget()), order.getStatus(),
+                isActive(order, today), OfferMapper.toBishkek(order.getCreatedAt()),
+                OfferMapper.toBishkek(order.getUpdatedAt()));
+    }
+
+    private static Location toLocation(LocationRequest request) {
+        Location location = new Location();
+        location.setLabel(request.label().trim());
+        location.setLatitude(request.latitude());
+        location.setLongitude(request.longitude());
+        location.setLocalityKey(request.localityKey().trim());
+        location.setLocalityName(request.localityName().trim());
+        return location;
+    }
+
+    private static LocationResponse toLocationResponse(Location location) {
+        return new LocationResponse(location.getLabel(), location.getLatitude(), location.getLongitude(),
+                location.getLocalityKey(), location.getLocalityName());
+    }
+}

@@ -1,0 +1,147 @@
+databaseChangeLog:
+  - changeSet:
+      id: 011-parcel-orders
+      author: Yan
+      changes:
+        - createTable:
+            tableName: parcel_orders
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+              - column:
+                  name: sender_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_parcel_orders_sender
+                    references: users(id)
+              - column:
+                  name: from_label
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: from_latitude
+                  type: numeric(10,7)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: from_longitude
+                  type: numeric(10,7)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: from_locality_key
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: from_locality_name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: to_label
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: to_latitude
+                  type: numeric(10,7)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: to_longitude
+                  type: numeric(10,7)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: to_locality_key
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: to_locality_name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: category
+                  type: varchar(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: varchar(1000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: weight_kg
+                  type: numeric(12,3)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: dimensions
+                  type: varchar(200)
+              - column:
+                  name: delivery_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: budget
+                  type: numeric(12,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(30)
+                  defaultValue: OPEN
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: parcel_orders
+            indexName: ix_parcel_orders_search
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: delivery_date
+              - column:
+                  name: id
+        - createIndex:
+            tableName: parcel_orders
+            indexName: ix_parcel_orders_sender
+            columns:
+              - column:
+                  name: sender_id
+              - column:
+                  name: created_at
+              - column:
+                  name: id
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE parcel_orders
+              ADD CONSTRAINT ck_parcel_orders_weight CHECK (weight_kg > 0),
+              ADD CONSTRAINT ck_parcel_orders_budget CHECK (budget >= 0),
+              ADD CONSTRAINT ck_parcel_orders_coordinates CHECK (
+                from_latitude BETWEEN -90 AND 90 AND to_latitude BETWEEN -90 AND 90
+                AND from_longitude BETWEEN -180 AND 180 AND to_longitude BETWEEN -180 AND 180);
