@@ -7,6 +7,7 @@ import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.*;
 import kg.attractor.sapargo.service.ReviewService;
 import kg.attractor.sapargo.service.UserService;
+import org.postgresql.util.PSQLException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -61,9 +62,15 @@ public class ReviewServiceImpl implements ReviewService {
             return response(reviews.saveAndFlush(review));
         } catch (DataIntegrityViolationException exception) {
             for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-                if (cause instanceof ConstraintViolationException violation && violation.getConstraintName() != null &&
-                        Set.of("uq_reviews_passenger", "uq_reviews_parcel", "uq_reviews_cargo")
-                                .contains(violation.getConstraintName())) throw conflict("review_exists");
+                String constraint = null;
+                if (cause instanceof ConstraintViolationException violation) {
+                    constraint = violation.getConstraintName();
+                } else if (cause instanceof PSQLException postgres && "23505".equals(postgres.getSQLState())
+                        && postgres.getServerErrorMessage() != null) {
+                    constraint = postgres.getServerErrorMessage().getConstraint();
+                }
+                if (constraint != null && Set.of("uq_reviews_passenger", "uq_reviews_parcel", "uq_reviews_cargo")
+                        .contains(constraint)) throw conflict("review_exists");
             }
             throw exception;
         }
