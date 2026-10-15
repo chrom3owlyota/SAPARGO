@@ -3,12 +3,12 @@ import { loadAllPages, services } from './services.js';
 import { setText, translate } from './i18n.js';
 import {
     h, icon, avatar, dateTimeEl, moneyEl, statusBadge, routeTitle, renderState, clearFieldErrors,
-    showFieldError, formatNumber, todayKey
+    showFieldError, formatNumber, todayKey, runBusy
 } from './ui.js';
 import { bindPlaceInput, getPlace, setPlace } from './place-input.js';
 
 const PAGE_SIZE = 9;
-const MODES = ['passenger', 'parcel', 'cargo'];
+const MODES = ['passenger', 'parcel', 'cargo', 'parcelOrders'];
 
 const elements = {
     form: document.getElementById('search-form'),
@@ -38,11 +38,11 @@ function readUrlState() {
     const params = new URLSearchParams(window.location.search);
     const mode = params.get('mode');
     if (MODES.includes(mode)) search.mode = mode;
-    if (params.get('fromKey') && params.get('toKey') && params.get('date')) {
+    if (params.get('fromKey') || params.get('toKey') || params.get('date')) {
         search.filters = {
-            from: { label: params.get('fromLabel') || '', localityKey: params.get('fromKey'), localityName: params.get('fromName') || params.get('fromLabel') || '' },
-            to: { label: params.get('toLabel') || '', localityKey: params.get('toKey'), localityName: params.get('toName') || params.get('toLabel') || '' },
-            date: params.get('date'),
+            from: params.get('fromKey') ? { label: params.get('fromLabel') || params.get('fromKey'), localityKey: params.get('fromKey'), localityName: params.get('fromName') || params.get('fromLabel') || params.get('fromKey') } : null,
+            to: params.get('toKey') ? { label: params.get('toLabel') || params.get('toKey'), localityKey: params.get('toKey'), localityName: params.get('toName') || params.get('toLabel') || params.get('toKey') } : null,
+            date: params.get('date') || '',
             vehicleType: params.get('vehicleType') || ''
         };
     }
@@ -54,13 +54,13 @@ function writeUrlState() {
     params.set('mode', search.mode);
     if (search.filters) {
         const { from, to, date, vehicleType } = search.filters;
-        params.set('fromKey', from.localityKey);
-        params.set('fromLabel', from.label);
-        params.set('fromName', from.localityName);
-        params.set('toKey', to.localityKey);
-        params.set('toLabel', to.label);
-        params.set('toName', to.localityName);
-        params.set('date', date);
+        for (const [key, point] of [['from', from], ['to', to]]) {
+            if (!point) continue;
+            params.set(`${key}Key`, point.localityKey);
+            params.set(`${key}Label`, point.label);
+            params.set(`${key}Name`, point.localityName || point.label);
+        }
+        if (date) params.set('date', date);
         if (vehicleType && search.mode === 'cargo') params.set('vehicleType', vehicleType);
     }
     const query = params.toString();
@@ -82,8 +82,8 @@ function fillFormFromFilters() {
     elements.date.min = todayKey();
     if (!search.filters) return;
     const { from, to, date, vehicleType } = search.filters;
-    if (from.label) setPlace(elements.from, from);
-    if (to.label) setPlace(elements.to, to);
+    if (from?.label) setPlace(elements.from, from);
+    if (to?.label) setPlace(elements.to, to);
     elements.date.value = date;
     elements.vehicle.value = vehicleType || '';
 }
@@ -92,9 +92,18 @@ function resultsHeading() {
     elements.reset.hidden = !search.filters;
     if (search.filters) {
         const { from, to, date } = search.filters;
-        elements.title.removeAttribute('data-i18n');
-        elements.title.textContent = `${from.localityName || from.label} → ${to.localityName || to.label}`;
-        elements.subtitle.replaceChildren(dateTimeEl(`${date}T12:00:00+06:00`, 'date', 'span'));
+        if (from && to) {
+            elements.title.removeAttribute('data-i18n');
+            elements.title.textContent = `${from.localityName || from.label} → ${to.localityName || to.label}`;
+        } else {
+            setText(elements.title, `feed.titles.${search.mode}`);
+        }
+        elements.subtitle.removeAttribute('data-i18n');
+        elements.subtitle.replaceChildren(...[
+            from && !to ? h('span', { text: from.localityName || from.label }) : null,
+            to && !from ? h('span', { text: to.localityName || to.label }) : null,
+            date ? dateTimeEl(`${date}T12:00:00+06:00`, 'date', 'span') : null
+        ].filter(Boolean));
         return;
     }
     setText(elements.title, `feed.titles.${search.mode}`);
@@ -141,12 +150,28 @@ function cargoCard(cargo) {
             h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=cargo&id=${cargo.id}`, i18n: 'card.details' })));
 }
 
+function parcelOrderCard(order) {
+    return h('article', { class: 'sg-card feed-card' },
+        h('div', { class: 'feed-card__top' },
+            h('span', { class: 'sg-chip', i18n: 'card.parcelOrder' }),
+            statusBadge('parcelOrder', order.status)),
+        routeTitle(order.from, order.to),
+        h('ul', { class: 'sg-meta' },
+            h('li', {}, icon('calendar', 0.85), dateTimeEl(`${order.date}T12:00:00+06:00`, 'date')),
+            h('li', {}, icon('bag', 0.85), h('span', { i18n: `parcelCategory.${order.category}` })),
+            h('li', {}, icon('database', 0.85), h('span', { i18n: 'card.weight', i18nParams: { weight: formatNumber(order.weightKg, 3) } }))),
+        h('div', { class: 'feed-card__person' }, avatar(order.sender.name), h('span', { text: order.sender.name })),
+        h('div', { class: 'feed-card__footer' },
+            h('span', { class: 'feed-card__budget' }, h('span', { class: 'sg-muted', i18n: 'card.budget' }), moneyEl(order.budget, 'strong')),
+            h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=parcel&id=${order.id}`, i18n: 'card.details' })));
+}
+
 function buildQuery(page) {
     const params = { page, size: PAGE_SIZE };
-    if (search.mode !== 'cargo') params.mode = search.mode;
+    if (['passenger', 'parcel'].includes(search.mode)) params.mode = search.mode;
     if (search.filters) {
-        params.fromLocalityKey = search.filters.from.localityKey;
-        params.toLocalityKey = search.filters.to.localityKey;
+        params.fromLocalityKey = search.filters.from?.localityKey;
+        params.toLocalityKey = search.filters.to?.localityKey;
         params.date = search.filters.date;
         if (search.mode === 'cargo' && search.filters.vehicleType) params.vehicleType = search.filters.vehicleType;
     }
@@ -155,7 +180,7 @@ function buildQuery(page) {
 
 function emptyAction() {
     if (!search.filters) {
-        const type = search.mode === 'cargo' ? 'cargo' : 'trip';
+        const type = search.mode === 'cargo' ? 'cargo' : search.mode === 'parcelOrders' ? 'parcel' : 'trip';
         return h('a', { class: 'sg-btn sg-btn--primary', href: `/create.html?type=${type}`, i18n: `feed.empty.publish.${type}` });
     }
     return h('button', { type: 'button', class: 'sg-btn sg-btn--outline', i18n: 'search.reset', on: { click: resetSearch } });
@@ -169,7 +194,7 @@ async function loadResults({ append = false } = {}) {
         renderState(elements.results, 'loading');
     }
     try {
-        const fetcher = search.mode === 'cargo' ? services.searchCargo : services.searchTrips;
+        const fetcher = search.mode === 'cargo' ? services.searchCargo : search.mode === 'parcelOrders' ? services.searchParcelOrders : services.searchTrips;
         const data = await fetcher(buildQuery(page));
         if (token !== search.token) return;
         search.page = data.page;
@@ -187,9 +212,10 @@ async function loadResults({ append = false } = {}) {
             });
             return;
         }
-        const render = search.mode === 'cargo' ? cargoCard : tripCard;
+        const render = search.mode === 'cargo' ? cargoCard : search.mode === 'parcelOrders' ? parcelOrderCard : tripCard;
         elements.results.append(...data.items.map(render));
         search.loaded += data.items.length;
+        setText(elements.loadMore, 'feed.loadMore');
         elements.loadMore.hidden = search.loaded >= search.total;
     } catch (error) {
         if (token !== search.token) return;
@@ -217,11 +243,12 @@ function readForm() {
     };
     const from = getPlace(elements.from);
     const to = getPlace(elements.to);
-    if (!elements.from.value.trim()) invalid('from', 'required');
+    const optional = search.mode === 'parcelOrders';
+    if (!elements.from.value.trim()) { if (!optional) invalid('from', 'required'); }
     else if (!from) invalid('from', 'choose_place');
-    if (!elements.to.value.trim()) invalid('to', 'required');
+    if (!elements.to.value.trim()) { if (!optional) invalid('to', 'required'); }
     else if (!to) invalid('to', 'choose_place');
-    if (!elements.date.value) invalid('date', 'required');
+    if (!elements.date.value) { if (!optional) invalid('date', 'required'); }
     else if (elements.date.value < todayKey()) invalid('date', 'must_be_future');
     if (!valid) {
         elements.form.querySelector('[aria-invalid="true"]')?.focus();
@@ -246,7 +273,7 @@ function bindSearch() {
         event.preventDefault();
         const filters = readForm();
         if (!filters) return;
-        search.filters = filters;
+        search.filters = filters.from || filters.to || filters.date || (search.mode === 'cargo' && filters.vehicleType) ? filters : null;
         selectTab('feed');
         runSearch();
     });
@@ -259,7 +286,7 @@ function bindSearch() {
         elements.to.place = fromPlace;
     });
     elements.reset.addEventListener('click', resetSearch);
-    elements.loadMore.addEventListener('click', () => loadResults({ append: true }));
+    elements.loadMore.addEventListener('click', () => runBusy(elements.loadMore, () => loadResults({ append: true })));
     document.querySelectorAll('[data-mode]').forEach(button => {
         button.addEventListener('click', () => {
             if (search.mode === button.dataset.mode) return;
@@ -308,13 +335,13 @@ function bindTabs() {
     window.addEventListener('hashchange', () => selectTab(window.location.hash === '#my' ? 'my' : 'feed'));
 }
 
-function myRow({ kind, typeKey, status, route, departureAt, priceKey, price, note, href }) {
+function myRow({ kind, typeKey, status, route, departureAt, date, priceKey, price, note, href }) {
     return h('article', { class: 'sg-card my-row' },
         h('div', { class: 'my-row__status' }, statusBadge(kind, status), h('span', { class: 'sg-muted', i18n: typeKey })),
         h('div', { class: 'my-row__main' },
             routeTitle(route.from, route.to, 'h3', 'sg-route sg-route--sm'),
             h('p', { class: 'my-row__meta sg-muted' },
-                icon('calendar', 0.8), dateTimeEl(departureAt),
+                icon('calendar', 0.8), date ? dateTimeEl(`${date}T12:00:00+06:00`, 'date') : dateTimeEl(departureAt),
                 note ? h('span', { class: 'my-row__note', text: note }) : null)),
         h('div', { class: 'my-row__price' },
             price ? h('span', { class: 'sg-muted', i18n: priceKey }) : null,
@@ -323,7 +350,9 @@ function myRow({ kind, typeKey, status, route, departureAt, priceKey, price, not
 }
 
 async function loadPublications() {
-    const [trips, cargo] = await Promise.all([loadAllPages(services.myTrips), loadAllPages(services.myCargo)]);
+    const [trips, cargo, parcels] = await Promise.all([
+        loadAllPages(services.myTrips), loadAllPages(services.myCargo), loadAllPages(services.myParcelOrders)
+    ]);
     const rows = [
         ...trips.items.map(trip => ({
             createdAt: trip.createdAt,
@@ -331,6 +360,14 @@ async function loadPublications() {
                 kind: 'trip', typeKey: 'my.types.trip', status: trip.status, route: trip, departureAt: trip.departureAt,
                 priceKey: 'my.pricePerPassenger', price: trip.pricePerPassenger,
                 href: `/details.html?type=trip&id=${trip.id}`
+            })
+        })),
+        ...parcels.items.map(item => ({
+            createdAt: item.createdAt,
+            row: myRow({
+                kind: 'parcelOrder', typeKey: 'my.types.parcelOrder', status: item.status, route: item, date: item.date,
+                priceKey: 'my.budget', price: item.budget,
+                href: `/details.html?type=parcel&id=${item.id}`
             })
         })),
         ...cargo.items.map(item => ({
@@ -429,6 +466,9 @@ document.addEventListener('sapargo:language', () => {
 async function start() {
     readUrlState();
     account = await initPage({ active: window.location.hash === '#my' ? 'my' : 'home' });
+    if (!account) {
+        document.getElementById('publish-parcel').href = `/auth.html?mode=login&next=${encodeURIComponent('/create.html?type=parcel')}`;
+    }
     applyMode();
     fillFormFromFilters();
     bindSearch();

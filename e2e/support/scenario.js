@@ -252,7 +252,7 @@ class Scenario {
             await choosePlace(page, '#search-to', publication.toQuery, publication.to.localityKey);
             await fill(page, '#search-date', publication.date);
             if (mode === 'cargo') await page.locator('#search-vehicle').selectOption('PORTER');
-            const endpoint = mode === 'cargo' ? '/api/cargo-requests' : '/api/trips';
+            const endpoint = mode === 'cargo' ? '/api/cargo-requests' : mode === 'parcelOrders' ? '/api/parcel-orders' : '/api/trips';
             const [response] = await Promise.all([
                 page.waitForResponse(r => {
                     const url = new URL(r.url());

@@ -26,10 +26,30 @@ for (const file of files) {
         }
         for (const actor of actors) {
             await details(actor, saved.publication);
-            await status(actor.page.locator('.details-head'), saved.publication.kind, 'COMPLETED');
-            const actual = await json(actor, `/api/${saved.publication.kind === 'trip' ? 'trips' : 'cargo-requests'}/${saved.publication.id}`);
+            const parcel = saved.publication.kind === 'parcel';
+            await status(actor.page.locator('.details-head'), parcel ? 'parcelOrder' : saved.publication.kind, parcel ? saved.publication.status : 'COMPLETED');
+            const endpoint = { trip: 'trips', cargo: 'cargo-requests', parcel: 'parcel-orders' }[saved.publication.kind];
+            const actual = await json(actor, `/api/${endpoint}/${saved.publication.id}`);
             expect(actual.from).toEqual(saved.publication.from);
             expect(actual.to).toEqual(saved.publication.to);
+            if (parcel) {
+                expect(actual).toMatchObject({
+                    date: saved.publication.date, category: saved.publication.category,
+                    description: saved.publication.description, dimensions: saved.publication.dimensions,
+                    active: saved.publication.active
+                });
+                expect(actual.weightKg).toBe(saved.publication.weightKg);
+                expect(actual.budget).toBe(saved.publication.budget);
+                if (actor.account.id === actual.sender.id) {
+                    await scenario.my(actor, saved.publication, 'publications', 'parcelOrder', actual.status, Number(actual.budget));
+                } else {
+                    const mine = await json(actor, '/api/my/parcel-orders');
+                    expect(mine.items.some(item => item.id === actual.id)).toBe(false);
+                }
+                const results = await json(actor, `/api/parcel-orders?fromLocalityKey=${encodeURIComponent(actual.from.localityKey)}&toLocalityKey=${encodeURIComponent(actual.to.localityKey)}&date=${actual.date}&size=50`);
+                if (!actual.active) expect(results.items.some(item => item.id === actual.id)).toBe(false);
+                else await scenario.find(actor, saved.publication, 'parcelOrders');
+            }
         }
     });
 }

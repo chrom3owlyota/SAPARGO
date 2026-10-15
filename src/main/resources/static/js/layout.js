@@ -6,7 +6,8 @@ const NAV_ITEMS = [
     { key: 'home', href: '/', i18n: 'nav.home', icon: 'home' },
     { key: 'my', href: '/#my', i18n: 'nav.my', icon: 'list' },
     { key: 'create-trip', href: '/create.html?type=trip', i18n: 'nav.createTrip', icon: 'location' },
-    { key: 'create-cargo', href: '/create.html?type=cargo', i18n: 'nav.createCargo', icon: 'album' }
+    { key: 'create-cargo', href: '/create.html?type=cargo', i18n: 'nav.createCargo', icon: 'album' },
+    { key: 'create-parcel', href: '/create.html?type=parcel', i18n: 'nav.createParcel', icon: 'bag' }
 ];
 
 let account = null;
@@ -118,7 +119,8 @@ function footer() {
                     h('ul', { class: 'sg-footer__links' },
                         h('li', {}, h('a', { href: '/', i18n: 'footer.feed' })),
                         h('li', {}, h('a', { href: '/create.html?type=trip', i18n: 'nav.createTrip' })),
-                        h('li', {}, h('a', { href: '/create.html?type=cargo', i18n: 'nav.createCargo' })))),
+                        h('li', {}, h('a', { href: '/create.html?type=cargo', i18n: 'nav.createCargo' })),
+                        h('li', {}, h('a', { href: '/create.html?type=parcel', i18n: 'nav.createParcel' })))),
                 h('div', {},
                     h('h2', { class: 'sg-footer__title', i18n: 'language.label' }),
                     languageSwitch('sg-footer__lang'))),

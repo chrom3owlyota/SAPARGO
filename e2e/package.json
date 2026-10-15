@@ -9,6 +9,8 @@
     "test:helpers": "node --test support/responses.test.js",
     "test:map": "node --test support/map.test.js",
     "test:ui": "node --test support/ui.test.js",
+    "test:parcel-ui": "node --test support/parcel-orders.test.js",
+    "test:parcel-orders": "playwright test parcel-orders.flows.spec.js",
     "test:headed": "playwright test --project=desktop-ru --headed",
     "test:persistence": "node run.js persistence",
     "demo": "node run.js demo",
