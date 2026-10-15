@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ParcelRequestRepository extends JpaRepository<ParcelRequest, UUID> {
-    @EntityGraph(attributePaths = {"trip", "sender"})
+    @EntityGraph(attributePaths = {"trip", "trip.driver", "sender"})
     List<ParcelRequest> findAllByOrderByIdDesc();
 
     @Query("select p.trip.id from ParcelRequest p where p.id = :id")
@@ -26,6 +26,10 @@ public interface ParcelRequestRepository extends JpaRepository<ParcelRequest, UU
 
     @EntityGraph(attributePaths = {"trip", "trip.driver", "sender"})
     Page<ParcelRequest> findBySender_Id(UUID senderId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"trip", "trip.driver", "sender"})
+    Page<ParcelRequest> findBySender_IdAndStatusIn(UUID senderId,
+            java.util.Collection<kg.attractor.sapargo.models.enums.ParcelRequestStatus> statuses, Pageable pageable);
     List<ParcelRequest> findByTrip_IdAndStatusIn(UUID tripId,
             java.util.Collection<kg.attractor.sapargo.models.enums.ParcelRequestStatus> statuses);
     @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)

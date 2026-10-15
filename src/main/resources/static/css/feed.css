@@ -217,6 +217,8 @@
 
 .my-tabs { flex: 1 1 320px; max-width: 520px; }
 
+.my-scope { max-width: 360px; margin-bottom: 18px; }
+
 .my-list { display: grid; gap: 12px; }
 
 .my-row {

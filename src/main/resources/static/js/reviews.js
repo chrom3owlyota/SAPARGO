@@ -53,6 +53,38 @@ export function mountReviews(root) {
     });
 }
 
+export function participantReviews(loader) {
+    const content = h('div', { class: 'review-participants__list' });
+    const details = h('details', { class: 'review-participants' },
+        h('summary', { i18n: 'reviews.participants' }), content);
+    let loading = false;
+    let loaded = false;
+    async function load() {
+        if (loading) return;
+        loading = true;
+        renderState(content, 'loading');
+        try {
+            const entries = (await loader()).filter(entry => entry.state.canReview || entry.state.myReview);
+            content.replaceChildren(...entries.map(entry => h('section', { class: 'review-participant' },
+                h('h4', { text: entry.recipient.name }),
+                reviewWidget(entry.type, entry.id, entry.state, entry.recipient))));
+            if (!entries.length) content.append(h('p', { class: 'sg-muted', i18n: 'reviews.noParticipants' }));
+            content.removeAttribute('aria-busy');
+            mountReviews(content);
+            translate(content);
+            loaded = true;
+        } catch {
+            renderState(content, 'error', { titleKey: 'reviews.loadError', onRetry: load });
+        } finally {
+            loading = false;
+        }
+    }
+    details.addEventListener('toggle', () => {
+        if (details.open && !loaded) load();
+    });
+    return details;
+}
+
 function showOwnReview(slot, review) {
     slot.replaceChildren(h('p', { class: 'review-own', role: 'status', i18n: 'reviews.yourRating', i18nParams: { rating: review.rating } }),
         ...(review.text ? [h('p', { class: 'review-text', text: review.text })] : []));

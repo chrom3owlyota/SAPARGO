@@ -66,6 +66,21 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    @Transactional
+    public AccountResponse updateName(NameUpdateRequest request) {
+        User user = userService.getCurrentUser();
+        user.setName(request.name().trim());
+        return toResponse(userService.save(user));
+    }
+
+    @Override
+    @Transactional
+    public VehicleResponse updateVehicle(VehicleRequest request) {
+        User user = userService.getCurrentUser();
+        return toVehicleResponse(vehicleService.update(user, request));
+    }
+
+    @Override
     public VehicleResponse getCurrentVehicle() {
         User user = userService.getCurrentUser();
         return toVehicleResponse(vehicleService.findByOwnerId(user.getId()));

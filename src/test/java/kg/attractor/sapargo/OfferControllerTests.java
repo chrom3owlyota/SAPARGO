@@ -87,7 +87,7 @@ class OfferControllerTests {
     @Test
     @WithMockUser
     void moneyIsReturnedAsString() throws Exception {
-        when(parcelRequestService.findMine(0, 20)).thenReturn(new PageResponse<>(
+        when(parcelRequestService.findMine(null, 0, 20)).thenReturn(new PageResponse<>(
                 List.of(parcel("300.00", ParcelRequestStatus.CONFIRMED)), 0, 20, 1));
 
         mvc.perform(get("/api/my/parcel-requests"))

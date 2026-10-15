@@ -2,6 +2,7 @@ package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.CargoOfferCreateRequest;
 import kg.attractor.sapargo.dto.CargoOfferResponse;
+import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.TransportContactsResponse;
 import kg.attractor.sapargo.exception.ApiException;
@@ -19,6 +20,7 @@ import kg.attractor.sapargo.service.UserService;
 import kg.attractor.sapargo.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -122,11 +124,21 @@ public class CargoOfferServiceImpl implements CargoOfferService {
 
     @Override
     @Transactional
-    public PageResponse<CargoOfferResponse> findMine(int page, int size) {
+    public PageResponse<CargoOfferResponse> findMine(MyScope scope, int page, int size) {
         User user = userService.getCurrentUser();
+        Pageable pageable = pageRequest(page, size);
         cargoOfferRepository.closeExpired(OffsetDateTime.now(clock), CargoOfferStatus.PENDING,
                 CargoOfferStatus.NOT_SELECTED, CargoRequestStatus.OPEN);
-        Page<CargoOffer> result = cargoOfferRepository.findByVehicle_Owner_Id(user.getId(), pageRequest(page, size));
+        Page<CargoOffer> result;
+        if (scope == null) {
+            result = cargoOfferRepository.findByVehicle_Owner_Id(user.getId(), pageable);
+        } else if (scope == MyScope.ACTIVE) {
+            result = cargoOfferRepository.findActiveByOwner(user.getId(), CargoOfferStatus.PENDING,
+                    CargoOfferStatus.ACCEPTED, CargoRequestStatus.DRIVER_SELECTED, pageable);
+        } else {
+            result = cargoOfferRepository.findHistoryByOwner(user.getId(), CargoOfferStatus.PENDING,
+                    CargoOfferStatus.ACCEPTED, CargoRequestStatus.DRIVER_SELECTED, pageable);
+        }
         var states = reviewService.offerStates(result.getContent(), user);
         return toPage(result, offer -> OfferMapper.toResponse(offer, states.get(offer.getId())));
     }

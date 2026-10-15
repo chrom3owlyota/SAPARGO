@@ -26,8 +26,9 @@ public class TripController {
     @GetMapping("/api/trips/{id}")
     public TripResponse findById(@PathVariable UUID id) { return publications.getTrip(id); }
     @GetMapping("/api/my/trips")
-    public PageResponse<TripResponse> mine(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return publications.myTrips(page, size);
+    public PageResponse<TripResponse> mine(@RequestParam(required = false) String scope,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return publications.myTrips(MyScope.parse(scope), page, size);
     }
     @PostMapping("/api/trips/{id}/cancel")
     public TripResponse cancel(@PathVariable UUID id) { return publications.finishTrip(id, false); }

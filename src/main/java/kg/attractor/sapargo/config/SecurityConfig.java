@@ -37,11 +37,11 @@ public class SecurityConfig {
             SecurityContextRepository securityContextRepository) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/auth.html", "/create.html",
-                        "/details.html", "/map-demo.html", "/css/**", "/js/**", "/images/**", "/vendor/**",
+                        "/details.html", "/profile.html", "/user.html", "/map-demo.html", "/css/**", "/js/**", "/images/**", "/vendor/**",
                         "/i18n/**", "/favicon.ico").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/csrf", "/api/trips", "/api/trips/{id}",
                         "/api/cargo-requests", "/api/cargo-requests/{id}", "/api/maps/**",
-                        "/api/users/{id}/reviews", "/api/reviews/ratings").permitAll()
+                        "/api/users/{id}", "/api/users/{id}/reviews", "/api/reviews/ratings").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll());

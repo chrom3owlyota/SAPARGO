@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.controller;
 
 import jakarta.validation.Valid;
+import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.ParcelCreateRequest;
 import kg.attractor.sapargo.dto.ParcelRequestResponse;
@@ -42,9 +43,10 @@ public class ParcelRequestController {
     }
 
     @GetMapping("/my/parcel-requests")
-    public PageResponse<ParcelRequestResponse> findMine(@RequestParam(defaultValue = "0") int page,
+    public PageResponse<ParcelRequestResponse> findMine(@RequestParam(required = false) String scope,
+                                                        @RequestParam(defaultValue = "0") int page,
                                                         @RequestParam(defaultValue = "20") int size) {
-        return parcelRequestService.findMine(page, size);
+        return parcelRequestService.findMine(MyScope.parse(scope), page, size);
     }
 
     @GetMapping("/parcel-requests/{id}")

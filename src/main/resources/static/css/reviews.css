@@ -19,3 +19,9 @@
 .review-entry { padding: 16px 0; border-top: 1px solid var(--sg-border); }
 .review-entry time { font-size: 0.85rem; color: var(--sg-muted); }
 .review-summary { font-weight: 600; }
+.my-row__reviews { grid-column: 1 / -1; min-width: 0; }
+.my-row__reviews:has(> .review-widget:empty) { display: none; }
+.review-participants { min-width: 0; }
+.review-participants > summary { cursor: pointer; color: var(--sg-primary); }
+.review-participant { padding-top: 12px; }
+.review-participant h4 { margin: 0 0 8px; overflow-wrap: anywhere; }

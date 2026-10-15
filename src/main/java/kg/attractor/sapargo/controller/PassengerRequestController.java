@@ -20,8 +20,10 @@ public class PassengerRequestController {
         return service.findByTrip(tripId, page, size);
     }
     @GetMapping("/my/passenger-requests")
-    public PageResponse<PassengerRequestResponse> mine(@RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) { return service.findMine(page, size); }
+    public PageResponse<PassengerRequestResponse> mine(@RequestParam(required = false) String scope,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return service.findMine(MyScope.parse(scope), page, size);
+    }
     @GetMapping("/passenger-requests/{id}")
     public PassengerRequestResponse get(@PathVariable UUID id) { return service.findById(id); }
     @PostMapping("/passenger-requests/{id}/confirm")

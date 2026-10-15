@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service;
 
+import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.ParcelCreateRequest;
 import kg.attractor.sapargo.dto.ParcelRequestResponse;
@@ -13,7 +14,7 @@ public interface ParcelRequestService {
 
     PageResponse<ParcelRequestResponse> findByTrip(UUID tripId, int page, int size);
 
-    PageResponse<ParcelRequestResponse> findMine(int page, int size);
+    PageResponse<ParcelRequestResponse> findMine(MyScope scope, int page, int size);
 
     ParcelRequestResponse findById(UUID id);
 

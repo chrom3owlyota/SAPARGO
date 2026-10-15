@@ -65,7 +65,7 @@ class ReviewJpaIntegrationTest {
     }
 
     @Test
-    void twoPassengersInOneTripHaveIndependentReviewsAndCorrectAverage() {
+    void twoPassengersInOneTripHaveIndependentReviewsAndCorrectAverage() throws Exception {
         User driver = createUser("+996700222121");
         User first = createUser("+996700222122");
         User second = createUser("+996700222123");
@@ -82,6 +82,18 @@ class ReviewJpaIntegrationTest {
         assertEquals(new BigDecimal("4.5"), firstPage.rating().average());
         assertEquals(second.getId(), firstPage.items().get(0).author().id());
         assertEquals(first.getId(), secondPage.items().get(0).author().id());
+        mvc.perform(get("/api/users/" + driver.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rating").value(4.5))
+                .andExpect(jsonPath("$.reviewsCount").value(2))
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.phone").doesNotExist())
+                .andExpect(jsonPath("$.vehicle.licensePlate").doesNotExist());
+        mvc.perform(get("/api/users/" + driver.getId() + "/reviews").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rating.average").value(4.5))
+                .andExpect(jsonPath("$.rating.count").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1));
         expectCode("forbidden", () -> as(second, () -> reviewService.create(ReviewType.PASSENGER, firstId, rating(1))));
     }
 
@@ -170,18 +182,28 @@ class ReviewJpaIntegrationTest {
         mvc.perform(get(details).with(user(client.getEmail())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.canReview").value(false))
                 .andExpect(jsonPath("$.myReview.author.id").value(client.getId().toString()));
-        mvc.perform(get(clientList).with(user(client.getEmail())))
+        mvc.perform(get(clientList).param("scope", "history").with(user(client.getEmail())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].canReview").value(false))
                 .andExpect(jsonPath("$.items[0].myReview.rating").value(5));
-        mvc.perform(get(driverList).with(user(driver.getEmail())))
+        mvc.perform(get(driverList).param("scope", "history").with(user(driver.getEmail())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].canReview").value(true))
                 .andExpect(jsonPath("$.items[0].myReview").isEmpty());
         mvc.perform(post(create).with(user(driver.getEmail())).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":4}"))
                 .andExpect(status().isCreated());
-        mvc.perform(get(driverList).with(user(driver.getEmail())))
+        mvc.perform(get(driverList).param("scope", "history").with(user(driver.getEmail())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].canReview").value(false))
                 .andExpect(jsonPath("$.items[0].myReview.author.id").value(driver.getId().toString()));
+        String myList = type == ReviewType.CARGO ? driverList : clientList;
+        User viewer = type == ReviewType.CARGO ? driver : client;
+        mvc.perform(get(myList).param("scope", "active").with(user(viewer.getEmail())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/users/" + driver.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rating").value(5.0))
+                .andExpect(jsonPath("$.reviewsCount").value(1));
+        mvc.perform(get("/api/users/" + client.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rating").value(4.0))
+                .andExpect(jsonPath("$.reviewsCount").value(1));
         mvc.perform(get(details).with(user(createUser("+996700222153").getEmail())))
                 .andExpect(status().isNotFound());
         mvc.perform(get(details)).andExpect(status().isUnauthorized());
