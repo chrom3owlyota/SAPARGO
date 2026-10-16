@@ -207,20 +207,68 @@ function cargoCard(cargo) {
             h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=cargo&id=${cargo.id}`, i18n: 'card.details' })));
 }
 
-function directionSearchHref(direction) {
+function directionSearchHref(direction, target = {}) {
     const fromName = direction.from.localityName || direction.from.localityKey;
     const toName = direction.to.localityName || direction.to.localityKey;
     const params = new URLSearchParams({
-        mode: 'passenger',
+        mode: target.mode || 'passenger',
         fromKey: direction.from.localityKey,
         fromLabel: fromName,
         fromName,
         toKey: direction.to.localityKey,
         toLabel: toName,
         toName,
-        date: todayKey()
+        date: target.date || todayKey()
     });
     return `/?${params.toString()}`;
+}
+
+function dateKeyInBishkek(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const parts = new Intl.DateTimeFormat('en', {
+        timeZone: 'Asia/Bishkek', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+}
+
+async function nearestPublicationTarget(direction) {
+    const route = {
+        page: 0,
+        size: 1,
+        fromLocalityKey: direction.from.localityKey,
+        toLocalityKey: direction.to.localityKey
+    };
+    const candidates = [
+        { mode: 'passenger', load: () => services.searchTrips({ ...route, mode: 'passenger' }) },
+        { mode: 'parcel', load: () => services.searchTrips({ ...route, mode: 'parcel' }) },
+        { mode: 'cargo', load: () => services.searchCargo(route) }
+    ];
+    for (const candidate of candidates) {
+        try {
+            const result = await candidate.load();
+            const item = result.items?.[0];
+            if (!item?.departureAt) continue;
+            const date = dateKeyInBishkek(item.departureAt);
+            if (date) return { mode: candidate.mode, date };
+        } catch {
+            // A failure in one search mode must not block the other modes.
+        }
+    }
+    return { mode: 'passenger', date: todayKey() };
+}
+
+function openPopularDirection(event, direction) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const card = event.currentTarget;
+    if (card.dataset.loading === 'true') return;
+    card.dataset.loading = 'true';
+    card.setAttribute('aria-busy', 'true');
+    void nearestPublicationTarget(direction).then(target => {
+        window.location.assign(directionSearchHref(direction, target));
+    });
 }
 
 function popularDirectionCard(direction) {
@@ -229,7 +277,8 @@ function popularDirectionCard(direction) {
     return h('a', {
             class: 'feed-direction-card',
             href: directionSearchHref(direction),
-            'aria-label': `${fromName} → ${toName}`
+            'aria-label': `${fromName} → ${toName}`,
+            on: { click: event => openPopularDirection(event, direction) }
         },
         h('span', { class: 'feed-direction-card__route' },
             h('span', { text: fromName }),
@@ -414,15 +463,36 @@ function readForm() {
     return { from, to, date, minSeats, maxPrice, vehicleType: elements.vehicle.value };
 }
 
+function clearSearchUrlState() {
+    const params = new URLSearchParams(window.location.search);
+    ['mode', 'fromKey', 'fromLabel', 'fromName', 'toKey', 'toLabel', 'toName', 'date', 'vehicleType', 'minSeats', 'maxPrice']
+        .forEach(key => params.delete(key));
+    const query = params.toString();
+    const target = `${window.location.pathname}${query ? `?${query}` : ''}`;
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (target !== current || window.location.hash) history.pushState({ search: false }, '', target);
+}
+
 function resetSearch() {
     search.filters = null;
+    search.mode = 'passenger';
+    search.showResults = false;
+    search.page = 0;
+    search.loaded = 0;
+    search.total = 0;
+    search.token += 1;
     elements.form.reset();
     elements.from.place = null;
     elements.to.place = null;
     clearFieldErrors(elements.form);
     applyMode();
     updateDateShortcutState();
-    runSearch();
+    elements.results.replaceChildren();
+    elements.results.removeAttribute('aria-busy');
+    elements.loadMore.hidden = true;
+    clearSearchUrlState();
+    resultsHeading();
+    selectTab('feed');
 }
 
 function bindSearch() {
