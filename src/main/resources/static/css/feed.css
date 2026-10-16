@@ -151,6 +151,82 @@
 
 .feed-search__submit { min-height: 46px; white-space: nowrap; }
 
+
+.feed-home {
+    display: grid;
+    gap: 28px;
+    padding-top: 28px;
+    padding-bottom: 8px;
+}
+
+.feed-home-section { min-width: 0; }
+
+.feed-home-section__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 14px;
+}
+
+.feed-home-section__head h2 {
+    margin: 0;
+    font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+}
+
+.feed-home-section .feed-grid > .sg-state,
+.feed-directions > .sg-state { grid-column: 1 / -1; }
+
+.feed-directions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+
+.feed-direction-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--sg-border);
+    border-radius: var(--sg-radius-md);
+    background: var(--sg-surface);
+    color: var(--sg-ink);
+    text-decoration: none;
+    transition: border-color 0.15s, transform 0.15s;
+}
+
+.feed-direction-card:hover {
+    color: var(--sg-ink);
+    border-color: var(--sg-primary);
+    text-decoration: none;
+}
+
+.feed-direction-card__route {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-weight: 750;
+}
+
+.feed-direction-card__route span { overflow-wrap: anywhere; }
+.feed-direction-card__route .sg-icon { flex: 0 0 auto; color: var(--sg-muted); }
+.feed-direction-card__count { flex: 0 0 auto; color: var(--sg-muted); font-size: 0.8rem; }
+
+@media (min-width: 560px) {
+    .feed-directions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1024px) {
+    .feed-directions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.feed-home[hidden] { display: none; }
+
 .feed-body { padding-top: 28px; padding-bottom: 56px; }
 
 .feed-tabs { max-width: 420px; margin-bottom: 24px; }
@@ -264,7 +340,7 @@
 .my-row__main { display: grid; gap: 6px; min-width: 0; }
 .my-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.9rem; }
 .my-row__note { overflow-wrap: anywhere; }
-.my-row__note::before { content: 'В·'; margin-right: 8px; }
+.my-row__note::before { content: '·'; margin-right: 8px; }
 .my-row__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .my-row__price strong { font-size: 1.1rem; color: var(--sg-ink); }
 

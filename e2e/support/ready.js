@@ -4,7 +4,7 @@ module.exports = async config => {
     const baseURL = config.projects[0].use.baseURL;
     const api = await request.newContext({ baseURL, timeout: 15000 });
     try {
-        for (const path of ['/api/csrf', '/api/trips?page=0&size=1']) {
+        for (const path of ['/api/csrf', '/api/trips?page=0&size=1', '/api/directions/popular']) {
             const response = await api.get(path);
             if (!response.ok()) throw new Error(`${path}: HTTP ${response.status()}`);
             const data = await response.json();

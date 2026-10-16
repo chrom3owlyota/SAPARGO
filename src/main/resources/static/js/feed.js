@@ -12,6 +12,10 @@ const MODES = ['passenger', 'parcel', 'cargo'];
 
 const elements = {
     form: document.getElementById('search-form'),
+    homeSections: document.getElementById('home-sections'),
+    homeTrips: document.getElementById('home-trips'),
+    homeCargo: document.getElementById('home-cargo'),
+    homeDirections: document.getElementById('home-directions'),
     from: document.getElementById('search-from'),
     to: document.getElementById('search-to'),
     date: document.getElementById('search-date'),
@@ -200,6 +204,101 @@ function cargoCard(cargo) {
         h('div', { class: 'feed-card__footer' },
             h('span', { class: 'feed-card__budget' }, h('span', { class: 'sg-muted', i18n: 'card.budget' }), moneyEl(cargo.budget, 'strong')),
             h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=cargo&id=${cargo.id}`, i18n: 'card.details' })));
+}
+
+function directionSearchHref(direction) {
+    const fromName = direction.from.localityName || direction.from.localityKey;
+    const toName = direction.to.localityName || direction.to.localityKey;
+    const params = new URLSearchParams({
+        mode: 'passenger',
+        fromKey: direction.from.localityKey,
+        fromLabel: fromName,
+        fromName,
+        toKey: direction.to.localityKey,
+        toLabel: toName,
+        toName,
+        date: todayKey()
+    });
+    return `/?${params.toString()}`;
+}
+
+function popularDirectionCard(direction) {
+    const fromName = direction.from.localityName || direction.from.localityKey;
+    const toName = direction.to.localityName || direction.to.localityKey;
+    return h('a', {
+            class: 'feed-direction-card',
+            href: directionSearchHref(direction),
+            'aria-label': `${fromName} → ${toName}`
+        },
+        h('span', { class: 'feed-direction-card__route' },
+            h('span', { text: fromName }),
+            icon('arrow-right', 0.85),
+            h('span', { text: toName })),
+        h('span', {
+            class: 'feed-direction-card__count',
+            i18n: 'home.publicationCount',
+            i18nParams: { count: direction.publicationCount }
+        }));
+}
+
+function showHomeCards(container, items, renderCard) {
+    container.removeAttribute('aria-busy');
+    if (!items.length) {
+        renderState(container, 'empty', { icon: 'search', titleKey: 'home.noOffers' });
+        return;
+    }
+    container.replaceChildren(...items.map(renderCard));
+}
+
+async function loadHomeTrips() {
+    renderState(elements.homeTrips, 'loading');
+    try {
+        const result = await services.searchTrips({ page: 0, size: 6, mode: 'passenger' });
+        showHomeCards(elements.homeTrips, result.items || [], tripCard);
+    } catch (error) {
+        renderState(elements.homeTrips, 'error', {
+            textKey: error?.code ? errorKey(error) : 'states.errorText',
+            onRetry: loadHomeTrips
+        });
+    }
+}
+
+async function loadHomeCargo() {
+    renderState(elements.homeCargo, 'loading');
+    try {
+        const result = await services.searchCargo({ page: 0, size: 6 });
+        showHomeCards(elements.homeCargo, result.items || [], cargoCard);
+    } catch (error) {
+        renderState(elements.homeCargo, 'error', {
+            textKey: error?.code ? errorKey(error) : 'states.errorText',
+            onRetry: loadHomeCargo
+        });
+    }
+}
+
+async function loadHomeDirections() {
+    renderState(elements.homeDirections, 'loading');
+    try {
+        const result = await services.popularDirections();
+        const items = result.items || [];
+        elements.homeDirections.removeAttribute('aria-busy');
+        if (!items.length) {
+            renderState(elements.homeDirections, 'empty', { icon: 'map', titleKey: 'home.noOffers' });
+            return;
+        }
+        elements.homeDirections.replaceChildren(...items.map(popularDirectionCard));
+    } catch (error) {
+        renderState(elements.homeDirections, 'error', {
+            textKey: error?.code ? errorKey(error) : 'states.errorText',
+            onRetry: loadHomeDirections
+        });
+    }
+}
+
+function loadHomeSections() {
+    void loadHomeTrips();
+    void loadHomeCargo();
+    void loadHomeDirections();
 }
 
 function buildQuery(page) {
@@ -401,6 +500,7 @@ function selectTab(tab) {
     });
     elements.panelFeed.hidden = isMy;
     elements.panelMy.hidden = !isMy;
+    elements.homeSections.hidden = isMy;
     const hash = isMy ? '#my' : '';
     if (window.location.hash !== hash) history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
     if (isMy) loadMy();
@@ -547,6 +647,7 @@ async function start() {
     bindTabs();
     resultsHeading();
     loadResults();
+    loadHomeSections();
     document.querySelector('[data-my-tab="publications"]').classList.add('is-active');
     selectTab(window.location.hash === '#my' ? 'my' : 'feed');
 }

@@ -144,3 +144,66 @@ test('Поиск сохраняет фильтры, считает быстры�
     await expect(page.locator('#search-max-price-field')).toBeHidden();
     await noOverflow(page);
 });
+
+
+test('Блоки главной загружаются независимо, ошибка направлений не ломает страницу @home-blocks', async ({ scenario }) => {
+    const passenger = await scenario.actor('Пассажир');
+    const page = passenger.page;
+    await page.route('**/api/directions/popular', route => route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'service_unavailable' })
+    }));
+
+    const tripsResponse = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/trips' && url.searchParams.get('size') === '6';
+    });
+    const cargoResponse = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/cargo-requests' && url.searchParams.get('size') === '6';
+    });
+    await open(passenger, '/');
+    expect((await tripsResponse).status()).toBe(200);
+    expect((await cargoResponse).status()).toBe(200);
+
+    await expect(page.locator('#home-directions .sg-state--error')).toBeVisible();
+    await expect(page.locator('#home-trips')).toBeVisible();
+    await expect(page.locator('#home-cargo')).toBeVisible();
+    await noOverflow(page);
+});
+
+test('Популярное направление открывает поиск с заполненными пунктами и ближайшей датой @popular-direction-search', async ({ scenario }) => {
+    const passenger = await scenario.actor('Пассажир');
+    const page = passenger.page;
+    await page.route('**/api/directions/popular', route => route.fulfill({
+        json: {
+            items: [{
+                from: { localityKey: 'kg:bishkek', localityName: 'Бишкек' },
+                to: { localityKey: 'kg:naryn', localityName: 'Нарын' },
+                publicationCount: 5
+            }]
+        }
+    }));
+
+    await open(passenger, '/');
+    const direction = page.locator('.feed-direction-card').first();
+    await expect(direction).toBeVisible();
+    await noOverflow(page);
+
+    const today = await page.evaluate(() => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    const searchResponse = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/trips'
+            && url.searchParams.get('fromLocalityKey') === 'kg:bishkek'
+            && url.searchParams.get('toLocalityKey') === 'kg:naryn'
+            && url.searchParams.get('date') === today;
+    });
+    await direction.click();
+    expect((await searchResponse).status()).toBe(200);
+    await expect(page.locator('#search-from')).toHaveValue('Бишкек');
+    await expect(page.locator('#search-to')).toHaveValue('Нарын');
+    await expect(page.locator('#search-date')).toHaveValue(today);
+    await expect(page.locator('[data-mode="passenger"]')).toHaveAttribute('aria-checked', 'true');
+    await noOverflow(page);
+});
