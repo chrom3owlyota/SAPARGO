@@ -103,6 +103,13 @@
         </div>
     </section>
 
+    <section class="sg-container feed-tabbar">
+        <div class="sg-segmented feed-tabs" role="tablist" data-i18n-aria="feed.sections">
+            <button type="button" class="sg-segmented__option" role="tab" id="tab-feed" aria-controls="panel-feed" aria-selected="true" data-tab="feed" data-i18n="feed.tabs.feed"></button>
+            <button type="button" class="sg-segmented__option" role="tab" id="tab-my" aria-controls="panel-my" aria-selected="false" data-tab="my" data-i18n="feed.tabs.my"></button>
+        </div>
+    </section>
+
     <section class="sg-container feed-home" id="home-sections" data-i18n-aria="home.sections">
         <section class="feed-home-section" aria-labelledby="home-trips-title">
             <div class="feed-home-section__head">
@@ -129,12 +136,7 @@
     </section>
 
     <section class="sg-container feed-body">
-        <div class="sg-segmented feed-tabs" role="tablist" data-i18n-aria="feed.sections">
-            <button type="button" class="sg-segmented__option" role="tab" id="tab-feed" aria-controls="panel-feed" aria-selected="true" data-tab="feed" data-i18n="feed.tabs.feed"></button>
-            <button type="button" class="sg-segmented__option" role="tab" id="tab-my" aria-controls="panel-my" aria-selected="false" data-tab="my" data-i18n="feed.tabs.my"></button>
-        </div>
-
-        <div id="panel-feed" role="tabpanel" aria-labelledby="tab-feed">
+        <div id="panel-feed" role="tabpanel" aria-labelledby="tab-feed" hidden>
             <div class="feed-results__head">
                 <div>
                     <h2 id="results-title"></h2>

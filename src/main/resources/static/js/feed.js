@@ -39,7 +39,7 @@ const elements = {
     myList: document.getElementById('my-list')
 };
 
-const search = { mode: 'passenger', filters: null, page: 0, loaded: 0, total: 0, token: 0 };
+const search = { mode: 'passenger', filters: null, page: 0, loaded: 0, total: 0, token: 0, showResults: false };
 let account = null;
 let myTab = 'publications';
 let myToken = 0;
@@ -49,6 +49,7 @@ function readUrlState() {
     const mode = params.get('mode');
     search.mode = MODES.includes(mode) ? mode : 'passenger';
     search.filters = null;
+    search.showResults = params.has('mode') || (params.has('fromKey') && params.has('toKey') && params.has('date'));
 
     if (params.get('fromKey') && params.get('toKey') && params.get('date')) {
         const vehicleType = params.get('vehicleType') || '';
@@ -370,8 +371,10 @@ async function loadResults({ append = false } = {}) {
 }
 
 function runSearch() {
+    search.showResults = true;
     writeUrlState();
     resultsHeading();
+    selectTab('feed');
     setText(elements.loadMore, 'feed.loadMore');
     loadResults();
 }
@@ -488,7 +491,12 @@ function restoreSearchFromUrl() {
     clearFieldErrors(elements.form);
     resultsHeading();
     selectTab(window.location.hash === '#my' ? 'my' : 'feed');
-    loadResults();
+    if (search.showResults) {
+        loadResults();
+    } else {
+        elements.results.replaceChildren();
+        elements.loadMore.hidden = true;
+    }
 }
 
 function selectTab(tab) {
@@ -498,9 +506,9 @@ function selectTab(tab) {
         button.setAttribute('aria-selected', String(active));
         button.classList.toggle('is-active', active);
     });
-    elements.panelFeed.hidden = isMy;
+    elements.panelFeed.hidden = isMy || !search.showResults;
     elements.panelMy.hidden = !isMy;
-    elements.homeSections.hidden = isMy;
+    elements.homeSections.hidden = isMy || search.showResults;
     const hash = isMy ? '#my' : '';
     if (window.location.hash !== hash) history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
     if (isMy) loadMy();
@@ -646,10 +654,10 @@ async function start() {
     bindSearch();
     bindTabs();
     resultsHeading();
-    loadResults();
-    loadHomeSections();
     document.querySelector('[data-my-tab="publications"]').classList.add('is-active');
     selectTab(window.location.hash === '#my' ? 'my' : 'feed');
+    if (search.showResults) loadResults();
+    loadHomeSections();
 }
 
 start();

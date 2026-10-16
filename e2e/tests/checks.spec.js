@@ -170,6 +170,14 @@ test('Блоки главной загружаются независимо, о�
     await expect(page.locator('#home-directions .sg-state--error')).toBeVisible();
     await expect(page.locator('#home-trips')).toBeVisible();
     await expect(page.locator('#home-cargo')).toBeVisible();
+    await expect(page.locator('#panel-feed')).toBeHidden();
+    await expect(page.locator('#results .feed-card')).toHaveCount(0);
+    const tabsAreBeforeHomeBlocks = await page.evaluate(() => {
+        const tabs = document.querySelector('.feed-tabs');
+        const home = document.querySelector('#home-sections');
+        return Boolean(tabs.compareDocumentPosition(home) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(tabsAreBeforeHomeBlocks).toBe(true);
     await noOverflow(page);
 });
 
@@ -189,6 +197,12 @@ test('Популярное направление открывает поиск 
     await open(passenger, '/');
     const direction = page.locator('.feed-direction-card').first();
     await expect(direction).toBeVisible();
+    const cardStyle = await direction.evaluate(element => ({
+        radius: getComputedStyle(element).borderTopLeftRadius,
+        routeWrap: getComputedStyle(element.querySelector('.feed-direction-card__route span')).overflowWrap
+    }));
+    expect(cardStyle.radius).not.toBe('0px');
+    expect(cardStyle.routeWrap).toBe('break-word');
     await noOverflow(page);
 
     const today = await page.evaluate(() => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10));
