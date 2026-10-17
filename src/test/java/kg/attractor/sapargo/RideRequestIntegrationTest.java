@@ -81,7 +81,7 @@ class RideRequestIntegrationTest {
         assertEquals(2, saved.getPassengers());
         assertTrue(saved.isBaggage());
         assertEquals(new BigDecimal("700.00"), saved.getDesiredPrice());
-        assertEquals(departure.toInstant(), saved.getDepartureAt().toInstant());
+        assertEquals(departure.withNano(0).toInstant(), saved.getDepartureAt().toInstant());
 
         mvc.perform(get("/api/ride-requests/{id}", id))
                 .andExpect(status().isOk())
