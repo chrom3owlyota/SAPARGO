@@ -1,0 +1,49 @@
+package kg.attractor.sapargo.repository;
+
+import jakarta.persistence.LockModeType;
+import kg.attractor.sapargo.models.RideRequest;
+import kg.attractor.sapargo.models.enums.RideRequestStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface RideRequestRepository extends JpaRepository<RideRequest, UUID> {
+
+    @EntityGraph(attributePaths = "passenger")
+    @Query(value = """
+        select r from RideRequest r
+        where r.status = :status and r.departureAt > :now
+          and r.from.localityKey = coalesce(:fromKey, r.from.localityKey)
+          and r.to.localityKey = coalesce(:toKey, r.to.localityKey)
+          and (:filterDate = false or (r.departureAt >= :dateFrom and r.departureAt < :dateTo))
+        """, countQuery = """
+        select count(r) from RideRequest r
+        where r.status = :status and r.departureAt > :now
+          and r.from.localityKey = coalesce(:fromKey, r.from.localityKey)
+          and r.to.localityKey = coalesce(:toKey, r.to.localityKey)
+          and (:filterDate = false or (r.departureAt >= :dateFrom and r.departureAt < :dateTo))
+        """)
+    Page<RideRequest> search(@Param("status") RideRequestStatus status, @Param("now") OffsetDateTime now,
+            @Param("fromKey") String fromKey, @Param("toKey") String toKey,
+            @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
+            @Param("dateTo") OffsetDateTime dateTo, Pageable pageable);
+
+    @EntityGraph(attributePaths = "passenger")
+    Page<RideRequest> findByPassenger_Id(UUID passengerId, Pageable pageable);
+
+    @EntityGraph(attributePaths = "passenger")
+    @Query("select r from RideRequest r where r.id = :id")
+    Optional<RideRequest> findWithPassengerById(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from RideRequest r where r.id = :id")
+    Optional<RideRequest> findByIdForUpdate(@Param("id") UUID id);
+}
