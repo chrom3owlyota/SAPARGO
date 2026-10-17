@@ -8,7 +8,7 @@ import {
 import { bindPlaceInput, getPlace, setPlace } from './place-input.js';
 
 const PAGE_SIZE = 9;
-const MODES = ['passenger', 'parcel', 'cargo'];
+const MODES = ['passenger', 'parcel', 'cargo', 'rides'];
 
 const elements = {
     form: document.getElementById('search-form'),
@@ -141,9 +141,36 @@ function cargoCard(cargo) {
             h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=cargo&id=${cargo.id}`, i18n: 'card.details' })));
 }
 
+function rideCard(ride) {
+    return h('article', { class: 'sg-card feed-card' },
+        h('div', { class: 'feed-card__top' },
+            h('span', { class: 'sg-chip sg-chip--dark', i18n: 'card.ride' }),
+            h('span', { class: 'feed-card__flag' }, icon('receiver', 0.8), h('span', { i18n: `contactMethod.${ride.contactMethod}` }))),
+        routeTitle(ride.from, ride.to),
+        h('ul', { class: 'sg-meta' },
+            h('li', {}, icon('calendar', 0.85), dateTimeEl(ride.departureAt)),
+            h('li', {}, icon('users', 0.85), h('span', { i18n: 'card.passengers', i18nParams: { count: ride.passengers } })),
+            h('li', {}, icon('bag', 0.85), h('span', { i18n: ride.baggage ? 'card.withBaggage' : 'card.noBaggage' }))),
+        h('div', { class: 'feed-card__person' }, avatar(ride.passenger.name), h('span', { text: ride.passenger.name })),
+        h('div', { class: 'feed-card__footer' },
+            ride.desiredPrice
+                ? h('span', { class: 'feed-card__price' }, moneyEl(ride.desiredPrice), h('span', { i18n: 'card.perPassenger' }))
+                : h('span', { class: 'feed-card__price feed-card__price--muted', i18n: 'card.priceNotSet' }),
+            h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=ride&id=${ride.id}`, i18n: 'card.details' })));
+}
+
+const FETCHERS = {
+    passenger: params => services.searchTrips(params),
+    parcel: params => services.searchTrips(params),
+    cargo: params => services.searchCargo(params),
+    rides: params => services.searchRideRequests(params)
+};
+const RENDERERS = { passenger: tripCard, parcel: tripCard, cargo: cargoCard, rides: rideCard };
+const PUBLISH_TYPES = { passenger: 'trip', parcel: 'trip', cargo: 'cargo', rides: 'ride' };
+
 function buildQuery(page) {
     const params = { page, size: PAGE_SIZE };
-    if (search.mode !== 'cargo') params.mode = search.mode;
+    if (search.mode === 'passenger' || search.mode === 'parcel') params.mode = search.mode;
     if (search.filters) {
         params.fromLocalityKey = search.filters.from.localityKey;
         params.toLocalityKey = search.filters.to.localityKey;
@@ -155,7 +182,7 @@ function buildQuery(page) {
 
 function emptyAction() {
     if (!search.filters) {
-        const type = search.mode === 'cargo' ? 'cargo' : 'trip';
+        const type = PUBLISH_TYPES[search.mode];
         return h('a', { class: 'sg-btn sg-btn--primary', href: `/create.html?type=${type}`, i18n: `feed.empty.publish.${type}` });
     }
     return h('button', { type: 'button', class: 'sg-btn sg-btn--outline', i18n: 'search.reset', on: { click: resetSearch } });
@@ -169,8 +196,7 @@ async function loadResults({ append = false } = {}) {
         renderState(elements.results, 'loading');
     }
     try {
-        const fetcher = search.mode === 'cargo' ? services.searchCargo : services.searchTrips;
-        const data = await fetcher(buildQuery(page));
+        const data = await FETCHERS[search.mode](buildQuery(page));
         if (token !== search.token) return;
         search.page = data.page;
         search.total = data.totalElements;
@@ -187,7 +213,7 @@ async function loadResults({ append = false } = {}) {
             });
             return;
         }
-        const render = search.mode === 'cargo' ? cargoCard : tripCard;
+        const render = RENDERERS[search.mode];
         elements.results.append(...data.items.map(render));
         search.loaded += data.items.length;
         elements.loadMore.hidden = search.loaded >= search.total;
@@ -323,7 +349,9 @@ function myRow({ kind, typeKey, status, route, departureAt, priceKey, price, not
 }
 
 async function loadPublications() {
-    const [trips, cargo] = await Promise.all([loadAllPages(services.myTrips), loadAllPages(services.myCargo)]);
+    const [trips, cargo, rides] = await Promise.all([
+        loadAllPages(services.myTrips), loadAllPages(services.myCargo), loadAllPages(services.myRideRequests)
+    ]);
     const rows = [
         ...trips.items.map(trip => ({
             createdAt: trip.createdAt,
@@ -339,6 +367,14 @@ async function loadPublications() {
                 kind: 'cargo', typeKey: 'my.types.cargo', status: item.status, route: item, departureAt: item.departureAt,
                 priceKey: 'my.budget', price: item.budget, note: item.cargoType,
                 href: `/details.html?type=cargo&id=${item.id}`
+            })
+        })),
+        ...rides.items.map(ride => ({
+            createdAt: ride.createdAt,
+            row: myRow({
+                kind: 'ride', typeKey: 'my.types.ride', status: ride.status, route: ride, departureAt: ride.departureAt,
+                priceKey: 'my.pricePerPassenger', price: ride.desiredPrice,
+                href: `/details.html?type=ride&id=${ride.id}`
             })
         }))
     ];

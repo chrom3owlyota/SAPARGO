@@ -13,9 +13,6 @@
     margin-top: 28px;
 }
 
-@media (min-width: 1024px) {
-    .feed-hero__groups { grid-template-columns: 3fr 2fr; }
-}
 
 .feed-hero__group { display: grid; gap: 10px; align-content: start; min-width: 0; }
 
@@ -33,8 +30,7 @@
 }
 
 @media (min-width: 560px) {
-    .feed-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .feed-publish { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .feed-modes, .feed-publish { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 }
 
 .feed-mode, .feed-publish__card {
