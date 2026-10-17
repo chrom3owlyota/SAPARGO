@@ -1,0 +1,145 @@
+databaseChangeLog:
+  - changeSet:
+      id: 012-ride-requests
+      author: Dastan
+      changes:
+        - createTable:
+            tableName: ride_requests
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+              - column:
+                  name: passenger_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_ride_requests_passenger
+                    references: users(id)
+              - column:
+                  name: from_label
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: from_latitude
+                  type: numeric(10,7)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: from_longitude
+                  type: numeric(10,7)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: from_locality_key
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: from_locality_name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: to_label
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: to_latitude
+                  type: numeric(10,7)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: to_longitude
+                  type: numeric(10,7)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: to_locality_key
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: to_locality_name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: departure_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: passengers
+                  type: integer
+                  constraints:
+                    nullable: false
+              - column:
+                  name: baggage
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: desired_price
+                  type: numeric(12,2)
+              - column:
+                  name: comment
+                  type: varchar(1000)
+              - column:
+                  name: contact_method
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(30)
+                  defaultValue: OPEN
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: ride_requests
+            indexName: ix_ride_requests_search
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: departure_at
+              - column:
+                  name: id
+        - createIndex:
+            tableName: ride_requests
+            indexName: ix_ride_requests_passenger
+            columns:
+              - column:
+                  name: passenger_id
+              - column:
+                  name: created_at
+              - column:
+                  name: id
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE ride_requests
+              ADD CONSTRAINT ck_ride_requests_passengers CHECK (passengers BETWEEN 1 AND 8),
+              ADD CONSTRAINT ck_ride_requests_price CHECK (desired_price IS NULL OR desired_price >= 0),
+              ADD CONSTRAINT ck_ride_requests_coordinates CHECK (
+                from_latitude BETWEEN -90 AND 90 AND to_latitude BETWEEN -90 AND 90
+                AND from_longitude BETWEEN -180 AND 180 AND to_longitude BETWEEN -180 AND 180);
