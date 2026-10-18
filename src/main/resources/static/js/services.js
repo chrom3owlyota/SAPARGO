@@ -58,6 +58,12 @@ const serverServices = {
     myParcelOrders: params => apiRequest(query('/api/my/parcel-orders', params)),
     cancelParcelOrder: id => post(`/api/parcel-orders/${id}/cancel`),
 
+    searchRideRequests: params => apiRequest(query('/api/ride-requests', params)),
+    getRideRequest: id => apiRequest(`/api/ride-requests/${id}`),
+    createRideRequest: body => post('/api/ride-requests', body),
+    myRideRequests: params => apiRequest(query('/api/my/ride-requests', params)),
+    cancelRideRequest: id => post(`/api/ride-requests/${id}/cancel`),
+
     sendPassengerRequest: tripId => post(`/api/trips/${tripId}/passenger-requests`),
     tripPassengerRequests: (tripId, params) => apiRequest(query(`/api/trips/${tripId}/passenger-requests`, params)),
     myPassengerRequests: params => apiRequest(query('/api/my/passenger-requests', params)),

@@ -395,7 +395,7 @@ ParcelOrderCreateRequest:
   "description":"Коробка с одеждой",
   "weightKg":"3.000",
   "dimensions":"40 x 30 x 20 см",
-  "date":"2026-10-17",
+  "date":"2026-10-20",
   "budget":"300.00"
 }
 ```
@@ -411,3 +411,56 @@ ParcelOrderResponse содержит `id`, `sender: {id, name}`, `from`, `to`, `
 Ошибки полей соответствуют разделу 9. Прошедшая дата: `{"status":400,"code":"validation_failed","fieldErrors":{"date":"invalid"}}`; пустая категория: `category: required`. Неизвестный код категории, неверный формат даты/UUID или числа в JSON дают 400 invalid_request. Введённые значения формы должны сохраняться при ошибке; точная дата из сервера учитывается по Бишкеку.
 
 Фото, предложения водителей, выбор исполнителя, раскрытие контактов, завершение, отзывы по ParcelOrder, подбор поездок, уведомления и чат в этап 1 не входят. Результаты будущих обсуждений заказчика не считаются утверждёнными требованиями этого этапа.
+
+## 14. Заявки «Мне нужно ехать», этап 1 (#34)
+
+`RideRequest` — публикация пассажира, для которой поездка и водитель ещё не выбраны. Она не связана с `PassengerRequest` к существующей поездке; адреса `/api/trips/{tripId}/passenger-requests` не меняются. Подход согласован с заявками на посылку (#32): та же форма ответа, поле `active`, статус строкой и одинаковые правила отмены.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| POST `/api/ride-requests` | Вошедший с телефоном; RideRequestCreateRequest | 201 RideRequestResponse, OPEN | 409 phone_required; 400 validation_failed/invalid_request |
+| GET `/api/ride-requests` | Все; fromLocalityKey, toLocalityKey, date, page, size | 200 страница RideRequestResponse | 400 invalid_request |
+| GET `/api/ride-requests/{id}` | Все | 200 RideRequestResponse | 404 not_found |
+| GET `/api/my/ride-requests` | Вошедший; page, size | 200 страница своих RideRequestResponse | 401 authentication_required; 400 invalid_request |
+| POST `/api/ride-requests/{id}/cancel` | Только автор; без тела | 200 RideRequestResponse, CANCELLED | 401 authentication_required; 403 forbidden; 404 not_found; 409 publication_closed |
+
+Для изменяющих запросов требуется CSRF. Автомобиль и роль водителя не нужны. Автор определяется по сессии; ID пассажира в запросе не принимается.
+
+RideRequestCreateRequest:
+
+| Поле | Правило |
+| --- | --- |
+| `from`, `to` | Обязательные LocationRequest из раздела 3, включая localityKey |
+| `departureAt` | Обязательно; ISO 8601 со смещением +06:00, позже текущего времени |
+| `passengers` | Обязательно; целое от 1 до 8 |
+| `baggage` | Обязательно; true или false |
+| `desiredPrice` | Необязательно; цена за одного пассажира в сомах, десятичная строка от 0.00 до 9999999999.99, до 2 знаков после точки; null — цена не указана |
+| `comment` | Необязательно; до 1000 символов; пустая строка сохраняется как null |
+| `contactMethod` | Обязательно; CALL, WHATSAPP или TELEGRAM |
+
+Пример создания:
+
+```json
+{
+  "from": {"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"kg:bishkek","localityName":"Бишкек"},
+  "to": {"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"kg:naryn","localityName":"Нарын"},
+  "departureAt":"2026-10-20T11:00:00+06:00",
+  "passengers":2,
+  "baggage":true,
+  "desiredPrice":"700.00",
+  "comment":"Выезд утром",
+  "contactMethod":"WHATSAPP"
+}
+```
+
+RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`, `departureAt`, `passengers`, `baggage`, `desiredPrice` (строка с 2 знаками или null), `comment`, `contactMethod`, `status`, `active`, `createdAt`, `updatedAt`. Даты выдаются со смещением +06:00. Телефон и email автора в ответ не входят ни для кого, в том числе для самого автора; свой телефон автор получает через `GET /api/account`. Способ связи показывается как предпочтение, без номера.
+
+Статусы этапа 1: `OPEN` («Ищет водителя»), `CANCELLED` («Отменена»). Статус хранится строкой длиной до 30 символов, без PostgreSQL enum, чтобы на этапе 2 добавить `DRIVER_SELECTED` («Водитель выбран») без переделки таблицы. `active=true` только для OPEN с departureAt позже текущего времени. Прошедшая OPEN остаётся в «Моих» со своим статусом и active=false; отдельный статус для истечения срока не вводится.
+
+Поиск возвращает только active=true. Все фильтры необязательны и применяются совместно; `date=YYYY-MM-DD` означает сутки Бишкека по departureAt. Пустые ключи считаются отсутствием фильтра. Сортировка: departureAt ASC, id ASC — ближайшие по времени сначала. «Мои» возвращает все состояния только автора, createdAt DESC, id DESC. Пагинация и формат страницы — по разделу 1.
+
+Отменить действующую OPEN может только автор. Проверка авторства выполняется до проверки статуса, поэтому чужая заявка всегда даёт 403 forbidden и не меняется. Повторная отмена CANCELLED возвращает её без изменений, в том числе после времени отправления. Отмена прошедшей OPEN — 409 publication_closed; в подробностях такая заявка показывается без действий. Записи физически не удаляются.
+
+Ошибки полей — по разделу 9: пустое обязательное поле — `required`; passengers вне 1–8 — `out_of_range`; прошедшее время — `departureAt: must_be_future`; отрицательная цена — `desiredPrice: out_of_range`, больше двух знаков после точки — `desiredPrice: invalid_precision`; время не в смещении +06:00 — `departureAt: invalid`; комментарий длиннее 1000 — `comment: invalid_length`. Неизвестный contactMethod, неверный формат даты, UUID или числа в JSON — 400 invalid_request.
+
+Предложения водителей, выбор водителя, раскрытие контактов, завершение, подбор поездок, уведомления и чат в этап 1 не входят.

@@ -39,16 +39,28 @@
                             <span class="feed-mode__title" data-i18n="feed.modes.cargo.title"></span>
                             <span class="feed-mode__text" data-i18n="feed.modes.cargo.text"></span>
                         </button>
+
                         <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="parcelOrders">
                             <span class="sg-icon" uk-icon="icon: bag; ratio: 1.2" aria-hidden="true"></span>
                             <span class="feed-mode__title" data-i18n="feed.modes.parcelOrders.title"></span>
                             <span class="feed-mode__text" data-i18n="feed.modes.parcelOrders.text"></span>
                         </button>
+                        <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="rides">
+                            <span class="sg-icon" uk-icon="icon: users; ratio: 1.2" aria-hidden="true"></span>
+                            <span class="feed-mode__title" data-i18n="feed.modes.rides.title"></span>
+                            <span class="feed-mode__text" data-i18n="feed.modes.rides.text"></span>
+                        </button>
+
                     </div>
                 </div>
                 <div class="feed-hero__group">
                     <p class="feed-hero__label" data-i18n="feed.publishLabel"></p>
                     <div class="feed-publish">
+                        <a class="feed-publish__card" href="/create.html?type=ride">
+                            <span class="sg-icon" uk-icon="icon: user; ratio: 1.2" aria-hidden="true"></span>
+                            <span class="feed-mode__title" data-i18n="feed.publish.ride.title"></span>
+                            <span class="feed-mode__text" data-i18n="feed.publish.ride.text"></span>
+                        </a>
                         <a class="feed-publish__card" href="/create.html?type=trip">
                             <span class="sg-icon" uk-icon="icon: location; ratio: 1.2" aria-hidden="true"></span>
                             <span class="feed-mode__title" data-i18n="feed.publish.trip.title"></span>

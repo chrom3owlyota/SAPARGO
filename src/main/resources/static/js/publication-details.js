@@ -16,7 +16,10 @@ const ACTIVE_OFFER = ['PENDING', 'ACCEPTED'];
 const root = document.getElementById('details-root');
 const notice = document.getElementById('details-notice');
 const query = readQuery();
-const type = ['cargo', 'parcel'].includes(query.get('type')) ? query.get('type') : 'trip';
+
+const TYPES = ['trip', 'cargo', 'parcel', 'ride'];
+const type = TYPES.includes(query.get('type')) ? query.get('type') : 'trip';
+
 const id = query.get('id') || '';
 
 let account = null;
@@ -560,6 +563,11 @@ async function renderCargo(cargo) {
     return [main, aside];
 }
 
+
+
+
+
+
 function renderParcelOrder(order) {
     const isAuthor = account?.id === order.sender.id;
     const main = h('div', { class: 'details-main' },
@@ -594,6 +602,77 @@ function renderParcelOrder(order) {
     return [main, h('aside', { class: 'details-aside' }, actions, sender)];
 }
 
+function rideInfo(ride) {
+    return h('dl', { class: 'details-info' },
+        infoRow('search.from', h('span', { text: ride.from.label })),
+        infoRow('search.to', h('span', { text: ride.to.label })),
+        infoRow('details.departure', dateTimeEl(ride.departureAt)),
+        infoRow('fields.passengers', h('span', { text: String(ride.passengers) })),
+        infoRow('fields.baggage', yesNo(ride.baggage)),
+        infoRow('fields.desiredPrice', ride.desiredPrice ? moneyEl(ride.desiredPrice) : h('span', { i18n: 'card.priceNotSet' })),
+        infoRow('fields.contactMethod', h('span', { i18n: `contactMethod.${ride.contactMethod}` })));
+}
+
+function rideStatePanel(ride, isAuthor) {
+    const panel = section('details.ride.title',
+        ride.desiredPrice
+            ? h('p', { class: 'details-price' }, moneyEl(ride.desiredPrice, 'strong'), h('span', { class: 'sg-muted', i18n: 'details.passenger.perSeat' }))
+            : null,
+        h('div', { class: 'details-status' }, statusBadge('ride', ride.status),
+            hint(ride.status === 'OPEN' && !ride.active ? 'details.closedByTime' : `details.ride.status.${ride.status}`,
+                null, ride.status === 'OPEN' && !ride.active ? 'is-warning' : '')));
+    if (isAuthor && ride.active) {
+        append(panel, actionButton('details.ride.cancel', 'danger', () => services.cancelRideRequest(ride.id),
+            { confirmKey: 'details.ride.cancelConfirm', successKey: 'details.ride.cancelled', block: true }));
+    } else if (!isAuthor && ride.active) {
+        append(panel, hint(account ? 'details.ride.offersSoon' : 'details.guest.ride'));
+    }
+    return panel;
+}
+
+async function renderRide(ride) {
+    const isAuthor = Boolean(account && ride.passenger.id === account.id);
+    const main = h('div', { class: 'details-main' },
+        h('article', { class: 'sg-card details-card' },
+            h('div', { class: 'details-head' },
+                h('div', { class: 'details-head__chips' },
+                    h('span', { class: 'sg-chip sg-chip--dark', i18n: 'card.ride' }),
+                    statusBadge('ride', ride.status),
+                    isAuthor ? h('span', { class: 'sg-chip', i18n: 'details.yours' }) : null),
+                routeTitle(ride.from, ride.to, 'h1', 'sg-route details-head__route'),
+                h('p', { class: 'details-head__meta sg-muted' }, icon('calendar', 0.85), dateTimeEl(ride.departureAt))),
+            mapBlock(ride.from, ride.to),
+            rideInfo(ride)),
+        ride.comment ? section('details.passengerComment', h('p', { class: 'details-comment', text: ride.comment })) : null);
+    const aside = h('aside', { class: 'details-aside' },
+        rideStatePanel(ride, isAuthor),
+        section('details.passengerAuthor', personRow(ride.passenger,
+            h('span', { class: 'sg-muted details-person__sub', i18n: 'details.ride.contactsHidden' }))));
+    return [main, aside];
+}
+
+const LOADERS = {
+    trip: () => services.getTrip(id),
+    cargo: () => services.getCargo(id),
+    parcel: () => services.getParcelOrder(id),
+    ride: () => services.getRideRequest(id)
+};
+
+const RENDERERS = {
+    trip: renderTrip,
+    cargo: renderCargo,
+    parcel: renderParcelOrder,
+    ride: renderRide
+};
+
+const CRUMBS = {
+    trip: 'details.crumbTrip',
+    cargo: 'details.crumbCargo',
+    parcel: 'details.crumbParcel',
+    ride: 'details.crumbRide'
+};
+
+
 function keepValues() {
     const values = {};
     root.querySelectorAll('[data-keep]').forEach(control => {
@@ -613,10 +692,10 @@ async function reload({ initial = false } = {}) {
     const kept = keepValues();
     if (initial) renderState(root, 'loading');
     try {
-        const fetchers = { trip: services.getTrip, cargo: services.getCargo, parcel: services.getParcelOrder };
-        const renderers = { trip: renderTrip, cargo: renderCargo, parcel: renderParcelOrder };
-        const publication = await fetchers[type](id);
-        const [main, aside] = await renderers[type](publication);
+
+const publication = await LOADERS[type]();
+const [main, aside] = await RENDERERS[type](publication);
+
         if (token !== loadToken) return;
         const layout = h('div', { class: 'details-layout' }, main, aside);
         unmountRoute();
@@ -655,8 +734,9 @@ function showCreatedNotice() {
 
 async function start() {
     account = await initPage({ active: 'home' });
-    const crumbs = { trip: 'details.crumbTrip', cargo: 'details.crumbCargo', parcel: 'details.crumbParcel' };
-    setText(document.getElementById('crumb-current'), crumbs[type]);
+
+setText(document.getElementById('crumb-current'), CRUMBS[type]);
+
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
         renderState(root, 'error', {
             titleKey: 'details.notFoundTitle', textKey: 'details.notFoundText',
@@ -670,3 +750,6 @@ async function start() {
 }
 
 start();
+
+
+

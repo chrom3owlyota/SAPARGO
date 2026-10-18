@@ -42,8 +42,11 @@ public class SecurityConfig {
                         "/i18n/**", "/favicon.ico").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/csrf", "/api/trips", "/api/trips/{id}",
                         "/api/cargo-requests", "/api/cargo-requests/{id}",
-                        "/api/parcel-orders", "/api/parcel-orders/{id}", "/api/maps/**",
-                        "/api/users/{id}", "/api/users/{id}/reviews", "/api/reviews/ratings",
+                        "/api/parcel-orders", "/api/parcel-orders/{id}",
+                        "/api/ride-requests", "/api/ride-requests/{id}",
+                        "/api/maps/**",
+                        "/api/users/{id}", "/api/users/{id}/reviews",
+                        "/api/reviews/ratings",
                         "/api/directions/popular").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/api/**").authenticated()

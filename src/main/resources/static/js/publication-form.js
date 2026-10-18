@@ -8,8 +8,11 @@ import {
 import { showSavedRoute } from './map.js';
 import { bindPlaceInput, getPlace } from './place-input.js';
 
-const TYPES = ['trip', 'cargo', 'parcel'];
-const forms = Object.fromEntries(TYPES.map(kind => [kind, document.getElementById(`${kind}-form`)]));
+const TYPES = ['trip', 'cargo', 'parcel', 'ride'];
+const forms = Object.fromEntries(
+    TYPES.map(kind => [kind, document.getElementById(`${kind}-form`)])
+);
+
 const guard = document.getElementById('create-guard');
 const layout = document.getElementById('create-layout');
 const preview = document.getElementById('preview');
@@ -18,8 +21,10 @@ let type = TYPES.includes(readQuery().get('type')) ? readQuery().get('type') : '
 let account = null;
 let seatsStepper = null;
 const routeViews = new Map();
+
 function renderMap(form) {
-    const key = form.id.replace('-form', '');
+    const key = formType(form);
+
     const container = document.getElementById(`${key}-map`);
     const from = getPlace(form.elements.from), to = getPlace(form.elements.to);
     const signature = JSON.stringify([from, to, document.documentElement.lang]);
@@ -34,6 +39,10 @@ function renderMap(form) {
         return;
     }
     routeViews.set(key, { signature, destroy: showSavedRoute(container, from, to) });
+}
+
+function formType(form) {
+    return TYPES.find(key => forms[key] === form);
 }
 
 function departureAt(form) {
@@ -68,7 +77,11 @@ function guardState(titleKey, textKey, action) {
 
 function applyGuard() {
     guard.replaceChildren();
-    Object.values(forms).forEach(form => { form.hidden = true; });
+
+    Object.values(forms).forEach(form => {
+        form.hidden = true;
+    });
+
     layout.hidden = true;
     if (!account) {
         guardState('create.guards.loginTitle', 'create.guards.loginText',
@@ -189,6 +202,7 @@ function renderCargoPreview() {
                 : h('span', { class: 'sg-muted', i18n: 'create.preview.noBudget' })));
 }
 
+
 function renderParcelPreview() {
     const form = forms.parcel;
     const category = form.elements.category.value;
@@ -207,11 +221,37 @@ function renderParcelPreview() {
                 : h('span', { class: 'sg-muted', i18n: 'create.preview.noBudget' })));
 }
 
+function renderRidePreview() {
+    const form = forms.ride;
+    const passengers = Number(form.elements.passengers.value) || 1;
+    const price = form.elements.desiredPrice.value.trim();
+    const contact = form.elements.contactMethod.value;
+    preview.replaceChildren(
+        h('div', { class: 'create-preview__top' },
+            h('span', { class: 'sg-chip', i18n: 'card.ride' }),
+            contact ? h('span', { class: 'sg-muted', i18n: `contactMethod.${contact}` }) : null),
+        previewRoute(form),
+        h('ul', { class: 'sg-meta' },
+            h('li', {}, icon('calendar', 0.85), previewDate(form)),
+            h('li', {}, icon('users', 0.85), h('span', { i18n: 'card.passengers', i18nParams: { count: passengers } })),
+            h('li', {}, icon('bag', 0.85), h('span', { i18n: form.elements.baggage.checked ? 'card.withBaggage' : 'card.noBaggage' }))),
+        h('div', { class: 'create-preview__person' }, avatar(account.name), h('span', { text: account.name })),
+        h('div', { class: 'create-preview__footer' },
+            price && isMoney(price)
+                ? h('strong', { class: 'create-preview__price' }, h('span', { dataset: { money: price }, text: formatMoney(price) }), h('span', { i18n: 'card.perPassenger' }))
+                : h('span', { class: 'sg-muted', i18n: 'card.priceNotSet' })));
+}
+
+
 function renderPreview() {
     if (!account || layout.hidden) return;
     if (type === 'trip') renderTripPreview();
-    else if (type === 'cargo') renderCargoPreview();
-    else renderParcelPreview();
+else if (type === 'cargo') renderCargoPreview();
+    else if (type === 'parcel') renderParcelPreview();
+    else renderRidePreview();
+
+
+
     renderMap(forms[type]);
 }
 
@@ -286,6 +326,7 @@ function collectCargo() {
     return { errors, body };
 }
 
+
 function collectParcel() {
     const form = forms.parcel;
     const errors = [];
@@ -304,11 +345,59 @@ function collectParcel() {
     if (dimensions.length > 200) invalid('dimensions', 'too_long');
     if (!budget) invalid('budget', 'required');
     else if (!isMoney(budget)) invalid('budget', 'invalid_money');
-    return { errors, body: {
-        from: common.from, to: common.to, category, description, weightKg,
-        dimensions: dimensions || null, date: form.elements.date.value, budget
-    } };
+    return {
+        errors,
+        body: {
+            from: common.from,
+            to: common.to,
+            category,
+            description,
+            weightKg,
+            dimensions: dimensions || null,
+            date: form.elements.date.value,
+            budget
+        }
+    };
 }
+
+function collectRide() {
+    const form = forms.ride;
+    const errors = [];
+    const invalid = (name, code) => errors.push([name, code]);
+    const common = validateCommon(form, invalid);
+    const passengers = Number(form.elements.passengers.value);
+    const price = form.elements.desiredPrice.value.trim();
+    const contactMethod = form.elements.contactMethod.value;
+    if (!Number.isInteger(passengers) || passengers < 1 || passengers > 8) invalid('passengers', 'out_of_range');
+    if (price && !isMoney(price)) invalid('desiredPrice', 'invalid_money');
+    if (!contactMethod) invalid('contactMethod', 'required');
+    const body = {
+        from: common.from,
+        to: common.to,
+        departureAt: common.departureAt,
+        passengers,
+        baggage: form.elements.baggage.checked,
+        desiredPrice: price || null,
+        comment: form.elements.comment.value.trim() || null,
+        contactMethod: contactMethod || null
+    };
+    return { errors, body };
+}
+
+const COLLECTORS = {
+    trip: collectTrip,
+    cargo: collectCargo,
+    parcel: collectParcel,
+    ride: collectRide
+};
+
+const CREATORS = {
+    trip: body => services.createTrip(body),
+    cargo: body => services.createCargo(body),
+    parcel: body => services.createParcelOrder(body),
+    ride: body => services.createRideRequest(body)
+};
+
 
 async function ensurePhone(form) {
     if (account.phone) return;
@@ -320,12 +409,13 @@ async function ensurePhone(form) {
 async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    const formType = form.id.replace('-form', '');
+
+    const kind = formType(form);
     const button = form.querySelector('[type="submit"]');
     if (button.disabled) return;
     clearFieldErrors(form);
-    const collectors = { trip: collectTrip, cargo: collectCargo, parcel: collectParcel };
-    const { errors, body } = collectors[formType]();
+    const { errors, body } = COLLECTORS[kind]();
+
     if (errors.length) {
         errors.forEach(([name, code]) => showFieldError(form, name, code));
         const first = form.querySelector('[aria-invalid="true"]') || form.querySelector('.has-error input');
@@ -336,10 +426,12 @@ async function submit(event) {
     await runBusy(button, async () => {
         try {
             await ensurePhone(form);
-            const creators = { trip: services.createTrip, cargo: services.createCargo, parcel: services.createParcelOrder };
-            const created = await creators[formType](body);
-            notify(`create.${formType}.success`);
-            window.location.href = `/details.html?type=${formType}&id=${created.id}&created=1`;
+
+            const created = await CREATORS[kind](body);
+            notify(`create.${kind}.success`);
+            window.location.href = `/details.html?type=${kind}&id=${created.id}&created=1`;
+
+
         } catch (error) {
             if (error.code === 'phone_required') {
                 account = { ...account, phone: null };
@@ -364,6 +456,7 @@ function bindForms() {
         });
     }
     seatsStepper = bindStepper(document.getElementById('trip-seats-stepper'));
+    bindStepper(document.getElementById('ride-passengers-stepper'));
     forms.trip.elements.offeredSeats.addEventListener('input', syncPriceField);
     document.querySelectorAll('[data-type]').forEach(tab => tab.addEventListener('click', () => {
         if (tab.dataset.type !== type) selectType(tab.dataset.type);

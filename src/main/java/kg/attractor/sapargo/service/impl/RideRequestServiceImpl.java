@@ -1,0 +1,164 @@
+package kg.attractor.sapargo.service.impl;
+
+import kg.attractor.sapargo.dto.LocationRequest;
+import kg.attractor.sapargo.dto.LocationResponse;
+import kg.attractor.sapargo.dto.PageResponse;
+import kg.attractor.sapargo.dto.RideRequestCreateRequest;
+import kg.attractor.sapargo.dto.RideRequestResponse;
+import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.models.Location;
+import kg.attractor.sapargo.models.RideRequest;
+import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.enums.RideRequestStatus;
+import kg.attractor.sapargo.repository.RideRequestRepository;
+import kg.attractor.sapargo.service.RideRequestService;
+import kg.attractor.sapargo.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Map;
+import java.util.UUID;
+
+import static kg.attractor.sapargo.service.impl.OfferMapper.BISHKEK;
+import static kg.attractor.sapargo.service.impl.OfferMapper.conflict;
+import static kg.attractor.sapargo.service.impl.OfferMapper.forbidden;
+import static kg.attractor.sapargo.service.impl.OfferMapper.hasPhone;
+import static kg.attractor.sapargo.service.impl.OfferMapper.money;
+import static kg.attractor.sapargo.service.impl.OfferMapper.notFound;
+import static kg.attractor.sapargo.service.impl.OfferMapper.pageRequest;
+import static kg.attractor.sapargo.service.impl.OfferMapper.toBishkek;
+import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
+import static kg.attractor.sapargo.service.impl.OfferMapper.toSummary;
+import static kg.attractor.sapargo.service.impl.OfferMapper.trimToNull;
+
+@Service
+@Transactional(readOnly = true)
+public class RideRequestServiceImpl implements RideRequestService {
+    private static final int MAX_KEY_LENGTH = 100;
+
+    private final RideRequestRepository rideRequests;
+    private final UserService users;
+    private final Clock clock;
+
+    @Autowired
+    public RideRequestServiceImpl(RideRequestRepository rideRequests, UserService users) {
+        this(rideRequests, users, Clock.systemUTC());
+    }
+
+    RideRequestServiceImpl(RideRequestRepository rideRequests, UserService users, Clock clock) {
+        this.rideRequests = rideRequests;
+        this.users = users;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public RideRequestResponse create(RideRequestCreateRequest request) {
+        User passenger = users.getCurrentUser();
+        if (!hasPhone(passenger)) throw conflict("phone_required");
+        OffsetDateTime departureAt = request.departureAt();
+        if (!departureAt.getOffset().equals(ZoneOffset.ofHours(6))) throw invalid("departureAt", "invalid");
+        if (!departureAt.isAfter(now())) throw invalid("departureAt", "must_be_future");
+
+        RideRequest ride = new RideRequest();
+        ride.setPassenger(passenger);
+        ride.setFrom(location(request.from()));
+        ride.setTo(location(request.to()));
+        ride.setDepartureAt(departureAt);
+        ride.setPassengers(request.passengers());
+        ride.setBaggage(request.baggage());
+        ride.setDesiredPrice(request.desiredPrice());
+        ride.setComment(trimToNull(request.comment()));
+        ride.setContactMethod(request.contactMethod());
+        ride.setStatus(RideRequestStatus.OPEN);
+        return response(rideRequests.saveAndFlush(ride));
+    }
+
+    @Override
+    public PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
+                                                    int page, int size) {
+        pageRequest(page, size);
+        String fromKey = key(fromLocalityKey);
+        String toKey = key(toLocalityKey);
+        OffsetDateTime now = now();
+        OffsetDateTime dateFrom = date == null ? now : date.atStartOfDay(BISHKEK).toOffsetDateTime();
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
+        return toPage(rideRequests.search(RideRequestStatus.OPEN, now, fromKey, toKey, date != null,
+                dateFrom, dateFrom.plusDays(1), pageable), this::response);
+    }
+
+    @Override
+    public RideRequestResponse findById(UUID id) {
+        return response(rideRequests.findWithPassengerById(id).orElseThrow(OfferMapper::notFound));
+    }
+
+    @Override
+    public PageResponse<RideRequestResponse> findMine(int page, int size) {
+        User passenger = users.getCurrentUser();
+        return toPage(rideRequests.findByPassenger_Id(passenger.getId(), pageRequest(page, size)), this::response);
+    }
+
+    @Override
+    @Transactional
+    public RideRequestResponse cancel(UUID id) {
+        User user = users.getCurrentUser();
+        RideRequest ride = rideRequests.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+        if (!ride.getPassenger().getId().equals(user.getId())) throw forbidden();
+        if (ride.getStatus() == RideRequestStatus.CANCELLED) return response(ride);
+        if (!isActive(ride)) throw conflict("publication_closed");
+        ride.setStatus(RideRequestStatus.CANCELLED);
+        return response(rideRequests.saveAndFlush(ride));
+    }
+
+    private RideRequestResponse response(RideRequest ride) {
+        return new RideRequestResponse(ride.getId(), toSummary(ride.getPassenger()), location(ride.getFrom()),
+                location(ride.getTo()), toBishkek(ride.getDepartureAt()), ride.getPassengers(), ride.isBaggage(),
+                ride.getDesiredPrice() == null ? null : money(ride.getDesiredPrice()), ride.getComment(),
+                ride.getContactMethod(), ride.getStatus(), isActive(ride),
+                toBishkek(ride.getCreatedAt()), toBishkek(ride.getUpdatedAt()));
+    }
+
+    private boolean isActive(RideRequest ride) {
+        return ride.getStatus() == RideRequestStatus.OPEN && ride.getDepartureAt().isAfter(now());
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.now(clock);
+    }
+
+    private static String key(String value) {
+        String key = trimToNull(value);
+        if (key != null && key.length() > MAX_KEY_LENGTH) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+        }
+        return key;
+    }
+
+    private static Location location(LocationRequest request) {
+        Location location = new Location();
+        location.setLabel(request.label().trim());
+        location.setLatitude(request.latitude());
+        location.setLongitude(request.longitude());
+        location.setLocalityKey(request.localityKey().trim());
+        location.setLocalityName(request.localityName().trim());
+        return location;
+    }
+
+    private static LocationResponse location(Location value) {
+        return new LocationResponse(value.getLabel(), value.getLatitude(), value.getLongitude(),
+                value.getLocalityKey(), value.getLocalityName());
+    }
+
+    private static ApiException invalid(String field, String code) {
+        return new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of(field, code));
+    }
+}
