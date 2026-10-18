@@ -12,7 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.PSQLState;
+import org.postgresql.util.ServerErrorMessage;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import java.math.BigDecimal;
@@ -169,6 +173,44 @@ class ReviewServiceImplTest {
         doThrow(new DataIntegrityViolationException("duplicate",
                 new ConstraintViolationException("duplicate", new SQLException(), constraint))).when(reviews).saveAndFlush(any());
         assertCode("review_exists", () -> service.create(ReviewType.PASSENGER, id, input));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PASSENGER,uq_reviews_passenger", "PARCEL,uq_reviews_parcel", "CARGO,uq_reviews_cargo"})
+    void postgresDuplicateWithoutHibernateConstraintBecomesConflict(ReviewType type, String constraint) {
+        var failure = postgresFailure("23505", constraint);
+        doThrow(failure).when(reviews).saveAndFlush(any());
+        ApiException exception = assertThrows(ApiException.class, () -> service.create(type, id, input));
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertEquals("review_exists", exception.getCode());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"23505,reviews_pkey", "23503,reviews_author_id_fkey", "23514,uq_reviews_passenger", "23505,"})
+    void otherPostgresFailuresAreNotReportedAsDuplicate(String sqlState, String constraint) {
+        var failure = postgresFailure(sqlState, constraint);
+        doThrow(failure).when(reviews).saveAndFlush(any());
+        assertSame(failure, assertThrows(DataIntegrityViolationException.class,
+                () -> service.create(ReviewType.PASSENGER, id, input)));
+    }
+
+    @Test
+    void postgresFailureWithoutServerDetailsIsNotReportedAsDuplicate() {
+        var postgres = new PSQLException("duplicate", PSQLState.UNIQUE_VIOLATION);
+        var failure = new DataIntegrityViolationException("duplicate",
+                new ConstraintViolationException("duplicate", postgres, (String) null));
+        doThrow(failure).when(reviews).saveAndFlush(any());
+        assertSame(failure, assertThrows(DataIntegrityViolationException.class,
+                () -> service.create(ReviewType.PASSENGER, id, input)));
+    }
+
+    private static DataIntegrityViolationException postgresFailure(String sqlState, String constraint) {
+        ServerErrorMessage error = mock(ServerErrorMessage.class);
+        when(error.getSQLState()).thenReturn(sqlState);
+        when(error.getConstraint()).thenReturn(constraint);
+        PSQLException postgres = new PSQLException(error);
+        return new DataIntegrityViolationException("database failure",
+                new ConstraintViolationException("database failure", postgres, (String) null));
     }
 
     @Test
