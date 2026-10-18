@@ -114,16 +114,47 @@ Email и пароль через API не меняются. Телефон дл�
 | POST `/api/trips/{id}/complete` | Только водитель; без тела | 200 TripResponse, status=COMPLETED | 409 invalid_state |
 | GET `/api/cargo-requests` | Все; фильтры ниже | 200 страница CargoRequestResponse | 400 invalid_request |
 | GET `/api/cargo-requests/{id}` | Все; ID заявки | 200 CargoRequestResponse | 404 not_found |
+| GET `/api/directions/popular` | Все; без параметров | 200 PopularDirectionsResponse, до 8 направлений | — |
 | POST `/api/cargo-requests` | Клиент с телефоном; CargoRequestCreateRequest | 201 CargoRequestResponse | 409 phone_required; 400 validation_failed |
 | GET `/api/my/cargo-requests` | Вошедший; scope/page/size | 200 страница своих CargoRequestResponse | 401 authentication_required; 400 invalid_request |
 | POST `/api/cargo-requests/{id}/cancel` | Автор либо выбранный водитель; без тела | 200 CargoRequestResponse, status=CANCELLED | 409 invalid_state |
 | POST `/api/cargo-requests/{id}/complete` | Только выбранный водитель; без тела | 200 CargoRequestResponse, status=COMPLETED | 409 invalid_state |
 
-Фильтры поездок: `mode=passenger|parcel` (по умолчанию passenger), `fromLocalityKey`, `toLocalityKey`, `date`, `page`, `size`. Фильтры груза: `fromLocalityKey`, `toLocalityKey`, `date`, `vehicleType`, `page`, `size`. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи кодируются через URLSearchParams. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
+Фильтры поездок: `mode=passenger|parcel` (по умолчанию `passenger`), `fromLocalityKey`, `toLocalityKey`, `date`, `minSeats`, `maxPrice`, `vehicleType`, `page`, `size`. Фильтры грузовых заявок: `fromLocalityKey`, `toLocalityKey`, `date`, `vehicleType`, `page`, `size`. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи населённых пунктов кодируются через `URLSearchParams`. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
 
-Пример: `GET /api/trips?mode=passenger&fromLocalityKey=example%3Ab%3Ag&toLocalityKey=example%3An%3Ag&date=2026-10-08`. Успех: страница с TripResponse выше; пустой результат — 200 `{"items":[],"page":0,"size":20,"totalElements":0}`.
+Параметры `GET /api/trips`:
+
+| Параметр | Допустимые значения | Применение |
+| --- | --- | --- |
+| `minSeats` | Целое число от `1` и выше | Только `mode=passenger`; выбирает поездки, где свободных мест не меньше значения. Свободные места вычисляются как `offeredSeats` минус подтверждённые заявки пассажиров. |
+| `maxPrice` | Неотрицательное десятичное число, максимум 2 знака после точки, например `600`, `600.5`, `600.00` | Только `mode=passenger`; цена за одного пассажира должна быть не выше значения. |
+| `vehicleType` | `CAR`, `MINIVAN`, `PORTER`, `GAZELLE`, `TRUCK` | `mode=passenger` и `mode=parcel`; фильтрует по типу автомобиля поездки. |
+
+Параметры `minSeats` и `maxPrice` не поддерживаются в режиме `parcel`; передача этих параметров в режиме `parcel` возвращает `400 invalid_request`. Для `vehicleType` регистр имеет значение. Неверный формат, значение вне допустимого диапазона или неизвестный тип транспорта возвращает `400 invalid_request`. Отсутствующий параметр не ограничивает выдачу. Быстрые даты «Сегодня» и «Завтра» в форме вычисляются по часовому поясу `Asia/Bishkek` (UTC+06:00), а выбор даты вручную остаётся доступен.
+
+Пример запроса с несколькими фильтрами: `GET /api/trips?mode=passenger&fromLocalityKey=example%3Ab%3Ag&toLocalityKey=example%3An%3Ag&date=2026-10-15&minSeats=4&maxPrice=600&vehicleType=MINIVAN`. Запрос `GET /api/trips?minSeats=abc` возвращает `400` и `{"status":400,"code":"invalid_request","fieldErrors":{}}`. Успешный запрос возвращает страницу с `TripResponse` выше; пустой результат — 200 `{"items":[],"page":0,"size":20,"totalElements":0}`.
 
 Активная лента исключает прошедшее время и закрытые публикации. Для passenger нужны availableSeats > 0, для parcel — allowsParcels=true независимо от числа мест. Cargo — только OPEN до departureAt. В деталях старые записи доступны по ссылке, но действия ограничены статусом/временем.
+
+### Популярные направления
+
+`GET /api/directions/popular` — публичный адрес без обязательных параметров. Возвращает не более 8 пар направлений, отсортированных по суммарному количеству публикаций за последние 30 дней. Учитываются поездки со статусом `PUBLISHED` и грузовые заявки со статусом `OPEN`; отменённые и закрытые записи не учитываются. Направления группируются по `from.localityKey` + `to.localityKey`, названия не участвуют в группировке. Записи, где ключ хотя бы одного населённого пункта отсутствует или пустой, исключаются. Подсчёт складывает подходящие поездки и грузовые заявки; одинаковые пары с разными названиями всё равно считаются одной парой. При равном количестве используется стабильная сортировка по ключам «Откуда» и «Куда». Ответ не зависит от языка интерфейса: `localityName` возвращается как сохранён в публикации; отдельная локализация названий населённых пунктов не выполняется.
+
+Пример ответа:
+
+```json
+{
+  "items": [
+    {
+      "from": { "localityKey": "kg:bishkek", "localityName": "Бишкек" },
+      "to": { "localityKey": "kg:naryn", "localityName": "Нарын" },
+      "publicationCount": 4
+    }
+  ]
+}
+```
+
+Если подходящих направлений нет, возвращается `200 {"items":[]}`. Дата для фильтра в поиске, открываемого по нажатию на популярное направление, выбирается клиентом по часовому поясу `Asia/Bishkek`.
 
 Общее редактирование публикаций не добавляется. Уменьшение/увеличение предлагаемых мест выполняется до отправления в PUBLISHED; менять исходную цену/точки/автомобиль/время нельзя. Повторная отмена уже отменённой записи возвращает её без повторных изменений; отмена завершённой — 409. Повторное завершение завершённой возвращает её; завершение отменённой — 409. Завершение доступно водителю после фактической перевозки; автоматическая отметка по часам не ставится.
 

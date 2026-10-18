@@ -79,15 +79,22 @@
                 <div class="sg-field feed-search__date">
                     <label class="sg-label" for="search-date" data-i18n="search.date"></label>
                     <input class="sg-input" id="search-date" name="date" type="date">
+                    <div class="feed-search__date-shortcuts" role="group" data-i18n-aria="search.dateShortcuts">
+                        <button type="button" class="feed-search__date-button" id="search-today" data-date-offset="0" data-i18n="search.today" aria-pressed="false"></button>
+                        <button type="button" class="feed-search__date-button" id="search-tomorrow" data-date-offset="1" data-i18n="search.tomorrow" aria-pressed="false"></button>
+                    </div>
                 </div>
-                <div class="sg-field feed-search__vehicle" id="search-vehicle-field" hidden>
+                <div class="sg-field feed-search__min-seats" id="search-min-seats-field">
+                    <label class="sg-label" for="search-min-seats" data-i18n="search.minSeats"></label>
+                    <input class="sg-input" id="search-min-seats" name="minSeats" type="number" min="1" step="1" inputmode="numeric" data-i18n-placeholder="search.minSeatsPlaceholder">
+                </div>
+                <div class="sg-field feed-search__max-price" id="search-max-price-field">
+                    <label class="sg-label" for="search-max-price" data-i18n="search.maxPrice"></label>
+                    <input class="sg-input" id="search-max-price" name="maxPrice" type="number" min="0" step="0.01" inputmode="decimal" data-i18n-placeholder="search.maxPricePlaceholder">
+                </div>
+                <div class="sg-field feed-search__vehicle" id="search-vehicle-field">
                     <label class="sg-label" for="search-vehicle" data-i18n="search.vehicleType"></label>
-                    <select class="sg-select" id="search-vehicle" name="vehicleType">
-                        <option value="" data-i18n="search.anyVehicle"></option>
-                        <option value="PORTER" data-i18n="vehicleType.PORTER"></option>
-                        <option value="GAZELLE" data-i18n="vehicleType.GAZELLE"></option>
-                        <option value="TRUCK" data-i18n="vehicleType.TRUCK"></option>
-                    </select>
+                    <select class="sg-select" id="search-vehicle" name="vehicleType"></select>
                 </div>
                 <button type="submit" class="sg-btn sg-btn--primary feed-search__submit" id="search-submit">
                     <span class="sg-icon" uk-icon="icon: search" aria-hidden="true"></span>
@@ -97,13 +104,40 @@
         </div>
     </section>
 
-    <section class="sg-container feed-body">
+    <section class="sg-container feed-tabbar">
         <div class="sg-segmented feed-tabs" role="tablist" data-i18n-aria="feed.sections">
             <button type="button" class="sg-segmented__option" role="tab" id="tab-feed" aria-controls="panel-feed" aria-selected="true" data-tab="feed" data-i18n="feed.tabs.feed"></button>
             <button type="button" class="sg-segmented__option" role="tab" id="tab-my" aria-controls="panel-my" aria-selected="false" data-tab="my" data-i18n="feed.tabs.my"></button>
         </div>
+    </section>
 
-        <div id="panel-feed" role="tabpanel" aria-labelledby="tab-feed">
+    <section class="sg-container feed-home" id="home-sections" data-i18n-aria="home.sections">
+        <section class="feed-home-section" aria-labelledby="home-trips-title">
+            <div class="feed-home-section__head">
+                <h2 id="home-trips-title" data-i18n="home.tripsTitle"></h2>
+                <a class="sg-btn sg-btn--ghost sg-btn--sm" href="/?mode=passenger" data-i18n="home.all"></a>
+            </div>
+            <div class="feed-grid" id="home-trips" aria-live="polite"></div>
+        </section>
+
+        <section class="feed-home-section" aria-labelledby="home-cargo-title">
+            <div class="feed-home-section__head">
+                <h2 id="home-cargo-title" data-i18n="home.cargoTitle"></h2>
+                <a class="sg-btn sg-btn--ghost sg-btn--sm" href="/?mode=cargo" data-i18n="home.all"></a>
+            </div>
+            <div class="feed-grid" id="home-cargo" aria-live="polite"></div>
+        </section>
+
+        <section class="feed-home-section" aria-labelledby="home-directions-title">
+            <div class="feed-home-section__head">
+                <h2 id="home-directions-title" data-i18n="home.popularTitle"></h2>
+            </div>
+            <div class="feed-directions" id="home-directions" aria-live="polite"></div>
+        </section>
+    </section>
+
+    <section class="sg-container feed-body">
+        <div id="panel-feed" role="tabpanel" aria-labelledby="tab-feed" hidden>
             <div class="feed-results__head">
                 <div>
                     <h2 id="results-title"></h2>

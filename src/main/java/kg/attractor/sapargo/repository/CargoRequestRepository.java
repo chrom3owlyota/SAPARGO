@@ -2,6 +2,7 @@ package kg.attractor.sapargo.repository;
 
 import jakarta.persistence.LockModeType;
 import kg.attractor.sapargo.models.CargoRequest;
+import kg.attractor.sapargo.dto.PopularDirectionCount;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import org.springframework.data.domain.Page;
@@ -19,6 +20,20 @@ import java.util.UUID;
 
 public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID> {
 
+    @Query("""
+        select new kg.attractor.sapargo.dto.PopularDirectionCount(
+            c.from.localityKey, max(coalesce(c.from.localityName, c.from.label)),
+            c.to.localityKey, max(coalesce(c.to.localityName, c.to.label)), count(c))
+        from CargoRequest c
+        where c.status = :status and c.createdAt >= :since
+          and c.from.localityKey is not null and trim(c.from.localityKey) <> ''
+          and c.to.localityKey is not null and trim(c.to.localityKey) <> ''
+        group by c.from.localityKey, c.to.localityKey
+        """)
+    List<PopularDirectionCount> findPopularDirections(
+            @Param("status") CargoRequestStatus status,
+            @Param("since") OffsetDateTime since);
+
     @EntityGraph(attributePaths = "client")
     List<CargoRequest> findAllByOrderByIdDesc();
 
@@ -32,10 +47,10 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
           and c.vehicleType = coalesce(:vehicleType, c.vehicleType)
         """)
     Page<CargoRequest> search(@Param("status") CargoRequestStatus status, @Param("now") OffsetDateTime now,
-            @Param("fromKey") String fromKey, @Param("toKey") String toKey,
-            @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
-            @Param("dateTo") OffsetDateTime dateTo, @Param("vehicleType") VehicleType vehicleType,
-            Pageable pageable);
+                              @Param("fromKey") String fromKey, @Param("toKey") String toKey,
+                              @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
+                              @Param("dateTo") OffsetDateTime dateTo, @Param("vehicleType") VehicleType vehicleType,
+                              Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from CargoRequest t where t.id = :id")

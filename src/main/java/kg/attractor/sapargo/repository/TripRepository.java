@@ -1,9 +1,11 @@
 package kg.attractor.sapargo.repository;
 
 import jakarta.persistence.LockModeType;
+import kg.attractor.sapargo.dto.PopularDirectionCount;
 import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import kg.attractor.sapargo.models.enums.TripStatus;
+import kg.attractor.sapargo.models.enums.VehicleType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -12,6 +14,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -19,6 +22,20 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface TripRepository extends JpaRepository<Trip, UUID> {
+
+    @Query("""
+        select new kg.attractor.sapargo.dto.PopularDirectionCount(
+            t.from.localityKey, max(coalesce(t.from.localityName, t.from.label)),
+            t.to.localityKey, max(coalesce(t.to.localityName, t.to.label)), count(t))
+        from Trip t
+        where t.status = :status and t.createdAt >= :since
+          and t.from.localityKey is not null and trim(t.from.localityKey) <> ''
+          and t.to.localityKey is not null and trim(t.to.localityKey) <> ''
+        group by t.from.localityKey, t.to.localityKey
+        """)
+    List<PopularDirectionCount> findPopularDirections(
+            @Param("status") TripStatus status,
+            @Param("since") OffsetDateTime since);
 
     @EntityGraph(attributePaths = {"driver", "vehicle"})
     List<Trip> findAllByOrderByDepartureAtAsc();
@@ -33,12 +50,18 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
           and ((:parcelsOnly = true and t.allowsParcels = true)
             or (:parcelsOnly = false and t.offeredSeats >
                 (select count(p) from PassengerRequest p where p.trip = t and p.status = :confirmed)))
+          and (:minSeats is null or (t.offeredSeats -
+                (select count(p) from PassengerRequest p where p.trip = t and p.status = :confirmed)) >= :minSeats)
+          and (:maxPrice is null or t.pricePerPassenger <= :maxPrice)
+          and (:vehicleType is null or t.vehicle.type = :vehicleType)
         """)
     Page<Trip> search(@Param("status") TripStatus status, @Param("now") OffsetDateTime now,
-            @Param("fromKey") String fromKey, @Param("toKey") String toKey,
-            @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
-            @Param("dateTo") OffsetDateTime dateTo, @Param("parcelsOnly") boolean parcelsOnly,
-            @Param("confirmed") PassengerRequestStatus confirmed, Pageable pageable);
+                      @Param("fromKey") String fromKey, @Param("toKey") String toKey,
+                      @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
+                      @Param("dateTo") OffsetDateTime dateTo, @Param("parcelsOnly") boolean parcelsOnly,
+                      @Param("confirmed") PassengerRequestStatus confirmed,
+                      @Param("minSeats") Integer minSeats, @Param("maxPrice") BigDecimal maxPrice,
+                      @Param("vehicleType") VehicleType vehicleType, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Trip t where t.id = :id")
