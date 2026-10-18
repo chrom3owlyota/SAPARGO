@@ -13,6 +13,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import static kg.attractor.sapargo.service.impl.OfferMapper.*;
@@ -30,9 +32,9 @@ public class PublicationService {
     private final UserService users;
 
     public PublicationService(TripRepository trips, CargoRequestRepository cargo,
-            PassengerRequestRepository passengers, ParcelRequestRepository parcels,
-            CargoOfferRepository offers, TripService tripCreation,
-            CargoRequestService cargoCreation, UserService users) {
+                              PassengerRequestRepository passengers, ParcelRequestRepository parcels,
+                              CargoOfferRepository offers, TripService tripCreation,
+                              CargoRequestService cargoCreation, UserService users) {
         this.trips = trips; this.cargo = cargo; this.passengers = passengers; this.parcels = parcels;
         this.offers = offers; this.tripCreation = tripCreation; this.cargoCreation = cargoCreation; this.users = users;
     }
@@ -52,14 +54,24 @@ public class PublicationService {
     }
 
     public PageResponse<TripResponse> searchTrips(String from, String to, LocalDate date,
-                                                String mode, int page, int size) {
+                                                  String mode, int page, int size) {
+        return searchTrips(from, to, date, mode, null, null, null, page, size);
+    }
+
+    public PageResponse<TripResponse> searchTrips(String from, String to, LocalDate date,
+                                                  String mode, Integer minSeats, BigDecimal maxPrice,
+                                                  VehicleType vehicleType, int page, int size) {
         if (!"passenger".equals(mode) && !"parcel".equals(mode)) throw invalid("mode");
+        if ("parcel".equals(mode) && (minSeats != null || maxPrice != null)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+        }
         Pageable pageable = searchPage(page, size);
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime dateFrom = date == null ? now : start(date);
         OffsetDateTime dateTo = dateFrom.plusDays(1);
         return tripPage(trips.search(TripStatus.PUBLISHED, now, trimToNull(from), trimToNull(to),
-                date != null, dateFrom, dateTo, "parcel".equals(mode), PassengerRequestStatus.CONFIRMED, pageable));
+                date != null, dateFrom, dateTo, "parcel".equals(mode), PassengerRequestStatus.CONFIRMED,
+                minSeats, maxPrice, vehicleType, pageable));
     }
 
     public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,

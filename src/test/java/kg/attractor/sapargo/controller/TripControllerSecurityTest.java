@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.controller;
 import kg.attractor.sapargo.config.*;
 import kg.attractor.sapargo.dto.PageResponse;
+import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.junit.jupiter.api.Test;
@@ -20,19 +21,67 @@ class TripControllerSecurityTest {
     @Autowired MockMvc mvc;
     @MockitoBean PublicationService publications;
     @Test void feedIsPublicAndFiltersAreOptional() throws Exception {
-        when(publications.searchTrips(null, null, null, "passenger", 0, 20)).thenReturn(new PageResponse<>(List.of(), 0, 20, 0));
+        when(publications.searchTrips(null, null, null, "passenger", null, null, null, 0, 20))
+                .thenReturn(new PageResponse<>(List.of(), 0, 20, 0));
         mvc.perform(get("/api/trips"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray())
-            .andExpect(jsonPath("$.page").value(0)).andExpect(jsonPath("$.totalElements").value(0));
-        verify(publications).searchTrips(null, null, null, "passenger", 0, 20);
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray())
+                .andExpect(jsonPath("$.page").value(0)).andExpect(jsonPath("$.totalElements").value(0));
+        verify(publications).searchTrips(null, null, null, "passenger", null, null, null, 0, 20);
     }
+
+    @Test void validSearchFiltersArePassedToTheService() throws Exception {
+        when(publications.searchTrips(null, null, null, "passenger", 4,
+                new java.math.BigDecimal("600.00"), VehicleType.MINIVAN, 0, 20))
+                .thenReturn(new PageResponse<>(List.of(), 0, 20, 0));
+
+        mvc.perform(get("/api/trips")
+                        .param("minSeats", "4")
+                        .param("maxPrice", "600.00")
+                        .param("vehicleType", "MINIVAN"))
+                .andExpect(status().isOk());
+
+        verify(publications).searchTrips(null, null, null, "passenger", 4,
+                new java.math.BigDecimal("600.00"), VehicleType.MINIVAN, 0, 20);
+    }
+
+    @Test void invalidMinSeatsReturnsInvalidRequest() throws Exception {
+        mvc.perform(get("/api/trips").param("minSeats", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"));
+        verifyNoInteractions(publications);
+    }
+
+    @Test void minSeatsMustBePositiveInteger() throws Exception {
+        mvc.perform(get("/api/trips").param("minSeats", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"));
+        verifyNoInteractions(publications);
+    }
+
+    @Test void maxPriceRejectsNegativeAndMoreThanTwoDecimals() throws Exception {
+        mvc.perform(get("/api/trips").param("maxPrice", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"));
+        mvc.perform(get("/api/trips").param("maxPrice", "1.234"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"));
+        verifyNoInteractions(publications);
+    }
+
+    @Test void invalidVehicleTypeReturnsInvalidRequest() throws Exception {
+        mvc.perform(get("/api/trips").param("vehicleType", "PLANE"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"));
+        verifyNoInteractions(publications);
+    }
+
     @Test void personalListRequiresAuthentication() throws Exception {
         mvc.perform(get("/api/my/trips")).andExpect(status().isUnauthorized());
         verifyNoInteractions(publications);
     }
     @Test void creationRequiresAuthentication() throws Exception {
         mvc.perform(post("/api/trips").with(csrf()).contentType("application/json").content("{}"))
-            .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized());
         verifyNoInteractions(publications);
     }
     @Test

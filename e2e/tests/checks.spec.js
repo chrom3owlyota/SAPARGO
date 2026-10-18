@@ -63,3 +63,84 @@ test('Форма сохраняет поля при смене языка и с�
     await change(page, `/api/trips/${trip.id}/cancel`, () => confirm(page, 'details.manage.cancelTrip'));
     await status(page.locator('.details-head'), 'trip', 'CANCELLED');
 });
+
+test('Поиск сохраняет фильтры, считает быстрые даты по Бишкеку и работает на 360 px @search-filters', async ({ scenario }) => {
+    const passenger = await scenario.actor('Пассажир');
+    const page = passenger.page;
+    await open(passenger, '/');
+    await noOverflow(page);
+
+    await expect(page.locator('#search-min-seats-field')).toBeVisible();
+    await expect(page.locator('#search-max-price-field')).toBeVisible();
+    await expect(page.locator('#search-vehicle-field')).toBeVisible();
+
+    const today = await page.evaluate(() => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    const tomorrow = await page.evaluate(day => {
+        const value = new Date(`${day}T00:00:00.000Z`);
+        value.setUTCDate(value.getUTCDate() + 1);
+        return value.toISOString().slice(0, 10);
+    }, today);
+    await page.locator('#search-today').click();
+    await expect(page.locator('#search-date')).toHaveValue(today);
+    await page.locator('#search-tomorrow').click();
+    await expect(page.locator('#search-date')).toHaveValue(tomorrow);
+
+    await choosePlace(page, '#search-from', 'Бишкек', 'kg:bishkek');
+    await choosePlace(page, '#search-to', 'Нарын', 'kg:naryn');
+    await fill(page, '#search-min-seats', '4');
+    await fill(page, '#search-max-price', '600');
+    await page.locator('#search-vehicle').selectOption('MINIVAN');
+
+    const waitForPassengerSearch = (maxPrice) => page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/trips'
+            && url.searchParams.get('minSeats') === '4'
+            && url.searchParams.get('maxPrice') === String(maxPrice)
+            && url.searchParams.get('vehicleType') === 'MINIVAN';
+    });
+    const firstSearch = waitForPassengerSearch(600);
+    await page.locator('#search-submit').click();
+    expect((await firstSearch).status()).toBe(200);
+    await expect(page).toHaveURL(/minSeats=4/);
+    await expect(page).toHaveURL(/maxPrice=600/);
+
+    await fill(page, '#search-max-price', '500');
+    const secondSearch = waitForPassengerSearch(500);
+    await page.locator('#search-submit').click();
+    expect((await secondSearch).status()).toBe(200);
+
+    const reloadSearch = waitForPassengerSearch(500);
+    await page.reload();
+    expect((await reloadSearch).status()).toBe(200);
+    await expect(page.locator('#search-min-seats')).toHaveValue('4');
+    await expect(page.locator('#search-max-price')).toHaveValue('500');
+    await expect(page.locator('#search-vehicle')).toHaveValue('MINIVAN');
+    await noOverflow(page);
+
+    const previousSearch = waitForPassengerSearch(600);
+    await page.goBack();
+    expect((await previousSearch).status()).toBe(200);
+    await expect(page.locator('#search-max-price')).toHaveValue('600');
+
+    const parcelSearch = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/trips'
+            && url.searchParams.get('mode') === 'parcel'
+            && url.searchParams.get('vehicleType') === 'MINIVAN'
+            && !url.searchParams.has('minSeats')
+            && !url.searchParams.has('maxPrice');
+    });
+    await page.locator('[data-mode="parcel"]').click();
+    expect((await parcelSearch).status()).toBe(200);
+    await expect(page.locator('#search-min-seats-field')).toBeHidden();
+    await expect(page.locator('#search-max-price-field')).toBeHidden();
+    expect(new URL(page.url()).searchParams.has('minSeats')).toBe(false);
+    expect(new URL(page.url()).searchParams.has('maxPrice')).toBe(false);
+
+    await page.locator('[data-mode="cargo"]').click();
+    const cargoTypes = await page.locator('#search-vehicle option').evaluateAll(options => options.map(option => option.value));
+    expect(cargoTypes).toEqual(['', 'PORTER', 'GAZELLE', 'TRUCK']);
+    await expect(page.locator('#search-min-seats-field')).toBeHidden();
+    await expect(page.locator('#search-max-price-field')).toBeHidden();
+    await noOverflow(page);
+});
