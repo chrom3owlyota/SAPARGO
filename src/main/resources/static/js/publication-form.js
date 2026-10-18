@@ -8,8 +8,8 @@ import {
 import { showSavedRoute } from './map.js';
 import { bindPlaceInput, getPlace } from './place-input.js';
 
-const TYPES = ['trip', 'cargo'];
-const forms = { trip: document.getElementById('trip-form'), cargo: document.getElementById('cargo-form') };
+const TYPES = ['trip', 'cargo', 'parcel'];
+const forms = Object.fromEntries(TYPES.map(kind => [kind, document.getElementById(`${kind}-form`)]));
 const guard = document.getElementById('create-guard');
 const layout = document.getElementById('create-layout');
 const preview = document.getElementById('preview');
@@ -19,7 +19,7 @@ let account = null;
 let seatsStepper = null;
 const routeViews = new Map();
 function renderMap(form) {
-    const key = form === forms.trip ? 'trip' : 'cargo';
+    const key = form.id.replace('-form', '');
     const container = document.getElementById(`${key}-map`);
     const from = getPlace(form.elements.from), to = getPlace(form.elements.to);
     const signature = JSON.stringify([from, to, document.documentElement.lang]);
@@ -68,8 +68,7 @@ function guardState(titleKey, textKey, action) {
 
 function applyGuard() {
     guard.replaceChildren();
-    forms.trip.hidden = true;
-    forms.cargo.hidden = true;
+    Object.values(forms).forEach(form => { form.hidden = true; });
     layout.hidden = true;
     if (!account) {
         guardState('create.guards.loginTitle', 'create.guards.loginText',
@@ -139,8 +138,11 @@ function previewRoute(form) {
 }
 
 function previewDate(form) {
-    const iso = departureAt(form);
-    return iso ? h('span', { dataset: { datetime: iso, format: 'datetime' }, text: formatDateTime(iso) }) : h('span', { class: 'create-preview__empty', i18n: 'create.preview.noDate' });
+    const dateOnly = form === forms.parcel;
+    const date = form.elements.date.value;
+    const iso = dateOnly ? (date ? `${date}T12:00:00+06:00` : '') : departureAt(form);
+    const format = dateOnly ? 'date' : 'datetime';
+    return iso ? h('span', { dataset: { datetime: iso, format }, text: formatDateTime(iso, format) }) : h('span', { class: 'create-preview__empty', i18n: 'create.preview.noDate' });
 }
 
 function renderTripPreview() {
@@ -187,10 +189,29 @@ function renderCargoPreview() {
                 : h('span', { class: 'sg-muted', i18n: 'create.preview.noBudget' })));
 }
 
+function renderParcelPreview() {
+    const form = forms.parcel;
+    const category = form.elements.category.value;
+    const weight = form.elements.weightKg.value;
+    const budget = form.elements.budget.value;
+    preview.replaceChildren(
+        h('span', { class: 'sg-chip', i18n: 'card.parcelOrder' }),
+        previewRoute(form),
+        h('ul', { class: 'sg-meta' },
+            h('li', {}, icon('calendar', 0.85), previewDate(form)),
+            category ? h('li', {}, icon('bag', 0.85), h('span', { i18n: `parcelCategory.${category}` })) : null,
+            Number(weight) > 0 ? h('li', {}, icon('database', 0.85), h('span', { i18n: 'card.weight', i18nParams: { weight: formatNumber(weight, 3) } })) : null),
+        h('div', { class: 'create-preview__footer' },
+            isMoney(budget)
+                ? h('span', {}, h('span', { class: 'sg-muted', i18n: 'card.budget' }), ' ', h('strong', { dataset: { money: budget }, text: formatMoney(budget) }))
+                : h('span', { class: 'sg-muted', i18n: 'create.preview.noBudget' })));
+}
+
 function renderPreview() {
     if (!account || layout.hidden) return;
     if (type === 'trip') renderTripPreview();
-    else renderCargoPreview();
+    else if (type === 'cargo') renderCargoPreview();
+    else renderParcelPreview();
     renderMap(forms[type]);
 }
 
@@ -201,11 +222,14 @@ function validateCommon(form, invalid) {
     else if (!from) invalid('from', 'choose_place');
     if (!form.elements.to.value.trim()) invalid('to', 'required');
     else if (!to) invalid('to', 'choose_place');
-    const iso = departureAt(form);
+    const dateOnly = form === forms.parcel;
+    const iso = dateOnly ? '' : departureAt(form);
     if (!form.elements.date.value) invalid('date', 'required');
-    else if (form.elements.date.value < todayKey()) invalid('date', 'must_be_future');
-    if (!form.elements.time.value) invalid('time', 'required');
-    else if (iso && new Date(iso).getTime() <= Date.now()) invalid('time', 'must_be_future');
+    else if (form.elements.date.value < todayKey()) invalid('date', dateOnly ? 'date_not_past' : 'must_be_future');
+    if (!dateOnly) {
+        if (!form.elements.time.value) invalid('time', 'required');
+        else if (iso && new Date(iso).getTime() <= Date.now()) invalid('time', 'must_be_future');
+    }
     if (!account.phone) {
         const phone = normalizePhone(form.elements.phone.value);
         if (!phone) invalid('phone', 'required');
@@ -262,6 +286,30 @@ function collectCargo() {
     return { errors, body };
 }
 
+function collectParcel() {
+    const form = forms.parcel;
+    const errors = [];
+    const invalid = (name, code) => errors.push([name, code]);
+    const common = validateCommon(form, invalid);
+    const category = form.elements.category.value;
+    const description = form.elements.description.value.trim();
+    const weightKg = form.elements.weightKg.value.trim();
+    const dimensions = form.elements.dimensions.value.trim();
+    const budget = form.elements.budget.value.trim();
+    if (!category) invalid('category', 'required');
+    if (!description) invalid('description', 'required');
+    else if (description.length > 1000) invalid('description', 'too_long');
+    if (!weightKg) invalid('weightKg', 'required');
+    else if (!/^\d{1,9}(\.\d{1,3})?$/.test(weightKg) || Number(weightKg) <= 0) invalid('weightKg', 'parcel_weight');
+    if (dimensions.length > 200) invalid('dimensions', 'too_long');
+    if (!budget) invalid('budget', 'required');
+    else if (!isMoney(budget)) invalid('budget', 'invalid_money');
+    return { errors, body: {
+        from: common.from, to: common.to, category, description, weightKg,
+        dimensions: dimensions || null, date: form.elements.date.value, budget
+    } };
+}
+
 async function ensurePhone(form) {
     if (account.phone) return;
     account = await services.updatePhone(normalizePhone(form.elements.phone.value));
@@ -272,11 +320,12 @@ async function ensurePhone(form) {
 async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    const formType = form === forms.trip ? 'trip' : 'cargo';
+    const formType = form.id.replace('-form', '');
     const button = form.querySelector('[type="submit"]');
     if (button.disabled) return;
     clearFieldErrors(form);
-    const { errors, body } = formType === 'trip' ? collectTrip() : collectCargo();
+    const collectors = { trip: collectTrip, cargo: collectCargo, parcel: collectParcel };
+    const { errors, body } = collectors[formType]();
     if (errors.length) {
         errors.forEach(([name, code]) => showFieldError(form, name, code));
         const first = form.querySelector('[aria-invalid="true"]') || form.querySelector('.has-error input');
@@ -287,7 +336,8 @@ async function submit(event) {
     await runBusy(button, async () => {
         try {
             await ensurePhone(form);
-            const created = formType === 'trip' ? await services.createTrip(body) : await services.createCargo(body);
+            const creators = { trip: services.createTrip, cargo: services.createCargo, parcel: services.createParcelOrder };
+            const created = await creators[formType](body);
             notify(`create.${formType}.success`);
             window.location.href = `/details.html?type=${formType}&id=${created.id}&created=1`;
         } catch (error) {

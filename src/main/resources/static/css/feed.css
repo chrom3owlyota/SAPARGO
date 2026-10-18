@@ -33,8 +33,9 @@
 }
 
 @media (min-width: 560px) {
-    .feed-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .feed-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .feed-publish { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .feed-publish__card:last-child { grid-column: 1 / -1; }
 }
 
 .feed-mode, .feed-publish__card {
@@ -255,6 +256,7 @@
 }
 
 .feed-grid > .sg-state { grid-column: 1 / -1; }
+#results-subtitle { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .feed-card {
     display: flex;

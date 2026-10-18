@@ -1,0 +1,41 @@
+package kg.attractor.sapargo.repository;
+
+import jakarta.persistence.LockModeType;
+import kg.attractor.sapargo.models.ParcelOrder;
+import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ParcelOrderRepository extends JpaRepository<ParcelOrder, UUID> {
+    @EntityGraph(attributePaths = "sender")
+    @Query("""
+            select p from ParcelOrder p
+            where p.status = :status and p.deliveryDate >= :today
+              and p.from.localityKey = coalesce(:fromKey, p.from.localityKey)
+              and p.to.localityKey = coalesce(:toKey, p.to.localityKey)
+              and p.deliveryDate = coalesce(:date, p.deliveryDate)
+            """)
+    Page<ParcelOrder> search(@Param("status") ParcelOrderStatus status,
+            @Param("today") LocalDate today, @Param("fromKey") String fromKey,
+            @Param("toKey") String toKey, @Param("date") LocalDate date, Pageable pageable);
+
+    @Override
+    @EntityGraph(attributePaths = "sender")
+    Optional<ParcelOrder> findById(UUID id);
+
+    @EntityGraph(attributePaths = "sender")
+    Page<ParcelOrder> findBySender_Id(UUID senderId, Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from ParcelOrder p where p.id = :id")
+    Optional<ParcelOrder> findByIdForUpdate(@Param("id") UUID id);
+}
