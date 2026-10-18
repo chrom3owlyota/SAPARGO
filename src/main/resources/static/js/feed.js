@@ -9,7 +9,8 @@ import {
 import { bindPlaceInput, getPlace, setPlace } from './place-input.js';
 
 const PAGE_SIZE = 9;
-const MODES = ['passenger', 'parcel', 'cargo', 'parcelOrders'];
+
+const MODES = ['passenger', 'parcel', 'cargo', 'parcelOrders', 'rides'];
 
 const elements = {
     form: document.getElementById('search-form'),
@@ -109,7 +110,7 @@ function writeUrlState() {
         }
     }
     const query = params.toString();
-    const target = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    const target = `${window.location.pathname}${query ? '?' + query : ''}${window.location.hash}`;
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (target !== current) history.pushState({ search: true }, '', target);
 }
@@ -235,6 +236,7 @@ function cargoCard(cargo) {
             h('span', { class: 'feed-card__budget' }, h('span', { class: 'sg-muted', i18n: 'card.budget' }), moneyEl(cargo.budget, 'strong')),
             h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=cargo&id=${cargo.id}`, i18n: 'card.details' })));
 }
+
 
 function directionSearchHref(direction, target = {}) {
     const fromName = direction.from.localityName || direction.from.localityKey;
@@ -396,6 +398,34 @@ function parcelOrderCard(order) {
             h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=parcel&id=${order.id}`, i18n: 'card.details' })));
 }
 
+
+function rideCard(ride) {
+    return h('article', { class: 'sg-card feed-card' },
+        h('div', { class: 'feed-card__top' },
+            h('span', { class: 'sg-chip sg-chip--dark', i18n: 'card.ride' }),
+            h('span', { class: 'feed-card__flag' }, icon('receiver', 0.8), h('span', { i18n: `contactMethod.${ride.contactMethod}` }))),
+        routeTitle(ride.from, ride.to),
+        h('ul', { class: 'sg-meta' },
+            h('li', {}, icon('calendar', 0.85), dateTimeEl(ride.departureAt)),
+            h('li', {}, icon('users', 0.85), h('span', { i18n: 'card.passengers', i18nParams: { count: ride.passengers } })),
+            h('li', {}, icon('bag', 0.85), h('span', { i18n: ride.baggage ? 'card.withBaggage' : 'card.noBaggage' }))),
+        h('div', { class: 'feed-card__person' }, avatar(ride.passenger.name), h('span', { text: ride.passenger.name })),
+        h('div', { class: 'feed-card__footer' },
+            ride.desiredPrice
+                ? h('span', { class: 'feed-card__price' }, moneyEl(ride.desiredPrice), h('span', { i18n: 'card.perPassenger' }))
+                : h('span', { class: 'feed-card__price feed-card__price--muted', i18n: 'card.priceNotSet' }),
+            h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=ride&id=${ride.id}`, i18n: 'card.details' })));
+}
+
+const FETCHERS = {
+    passenger: params => services.searchTrips(params),
+    parcel: params => services.searchTrips(params),
+    cargo: params => services.searchCargo(params),
+    rides: params => services.searchRideRequests(params)
+};
+const RENDERERS = { passenger: tripCard, parcel: tripCard, cargo: cargoCard, rides: rideCard };
+const PUBLISH_TYPES = { passenger: 'trip', parcel: 'trip', cargo: 'cargo', rides: 'ride' };
+
 function buildQuery(page) {
     const params = { page, size: PAGE_SIZE };
     if (search.mode === 'parcelOrders') {
@@ -404,7 +434,12 @@ function buildQuery(page) {
         if (search.filters?.date) params.date = search.filters.date;
         return params;
     }
-    if (search.mode !== 'cargo') params.mode = search.mode;
+    if (search.mode === 'passenger' || search.mode === 'parcel') params.mode = search.mode;
+
+
+
+
+
     if (search.filters) {
         params.fromLocalityKey = search.filters.from.localityKey;
         params.toLocalityKey = search.filters.to.localityKey;
@@ -424,7 +459,9 @@ function buildQuery(page) {
 
 function emptyAction() {
     if (!search.filters) {
-        const type = search.mode === 'cargo' ? 'cargo' : search.mode === 'parcelOrders' ? 'parcel' : 'trip';
+        const type = PUBLISH_TYPES[search.mode]
+            || (search.mode === 'parcelOrders' ? 'parcel' : 'trip');
+
         return h('a', { class: 'sg-btn sg-btn--primary', href: `/create.html?type=${type}`, i18n: `feed.empty.publish.${type}` });
     }
     return h('button', { type: 'button', class: 'sg-btn sg-btn--outline', i18n: 'search.reset', on: { click: resetSearch } });
@@ -438,8 +475,12 @@ async function loadResults({ append = false } = {}) {
         renderState(elements.results, 'loading');
     }
     try {
-        const fetcher = search.mode === 'cargo' ? services.searchCargo : search.mode === 'parcelOrders' ? services.searchParcelOrders : services.searchTrips;
+        const fetcher = FETCHERS[search.mode]
+            || (search.mode === 'parcelOrders'
+                ? params => services.searchParcelOrders(params)
+                : params => services.searchTrips(params));
         const data = await fetcher(buildQuery(page));
+
         if (token !== search.token) return;
         search.page = data.page;
         search.total = data.totalElements;
@@ -456,7 +497,10 @@ async function loadResults({ append = false } = {}) {
             });
             return;
         }
-        const render = search.mode === 'cargo' ? cargoCard : search.mode === 'parcelOrders' ? parcelOrderCard : tripCard;
+
+        const render = RENDERERS[search.mode]
+            || (search.mode === 'parcelOrders' ? parcelOrderCard : tripCard);
+
         elements.results.append(...data.items.map(render));
         loadRatings(elements.results);
         search.loaded += data.items.length;
@@ -729,11 +773,13 @@ function cargoReviews(cargo) {
 
 async function loadPublications() {
     const params = { scope: myScope };
-    const [trips, cargo, parcels] = await Promise.all([
+    const [trips, cargo, parcels, rides] = await Promise.all([
         loadAllPages(services.myTrips, params),
         loadAllPages(services.myCargo, params),
-        loadAllPages(services.myParcelOrders)
+        loadAllPages(services.myParcelOrders),
+        loadAllPages(services.myRideRequests)
     ]);
+
 
     const rows = [
         ...trips.items.map(trip => ({
@@ -759,6 +805,14 @@ async function loadPublications() {
                 priceKey: 'my.budget', price: item.budget, note: item.category,
                 href: `/details.html?type=parcel&id=${item.id}`
             })
+        })),
+        ...rides.items.map(ride => ({
+            createdAt: ride.createdAt,
+            row: myRow({
+                kind: 'ride', typeKey: 'my.types.ride', status: ride.status, route: ride, departureAt: ride.departureAt,
+                priceKey: 'my.pricePerPassenger', price: ride.desiredPrice,
+                href: `/details.html?type=ride&id=${ride.id}`
+            })
         }))
     ];
 
@@ -783,31 +837,31 @@ async function loadRequests() {
         const trip = trips.get(item.tripId);
         if (!trip) continue;
         rows.push({ createdAt: item.createdAt, row: myRow({
-            kind: 'passenger', typeKey: 'my.types.passenger', status: item.status, route: trip, departureAt: trip.departureAt,
-            priceKey: 'my.price', price: item.agreedPrice || trip.pricePerPassenger, note: trip.driver.name,
-            href: `/details.html?type=trip&id=${trip.id}`,
-            reviews: reviewWidget('passenger', item.id, item, trip.driver)
-        }) });
+                kind: 'passenger', typeKey: 'my.types.passenger', status: item.status, route: trip, departureAt: trip.departureAt,
+                priceKey: 'my.price', price: item.agreedPrice || trip.pricePerPassenger, note: trip.driver.name,
+                href: `/details.html?type=trip&id=${trip.id}`,
+                reviews: reviewWidget('passenger', item.id, item, trip.driver)
+            }) });
     }
     for (const item of parcels.items) {
         const trip = trips.get(item.tripId);
         if (!trip) continue;
         rows.push({ createdAt: item.createdAt, row: myRow({
-            kind: 'parcel', typeKey: 'my.types.parcel', status: item.status, route: trip, departureAt: trip.departureAt,
-            priceKey: 'my.price', price: item.price, note: item.description,
-            href: `/details.html?type=trip&id=${trip.id}`,
-            reviews: reviewWidget('parcel', item.id, item, trip.driver)
-        }) });
+                kind: 'parcel', typeKey: 'my.types.parcel', status: item.status, route: trip, departureAt: trip.departureAt,
+                priceKey: 'my.price', price: item.price, note: item.description,
+                href: `/details.html?type=trip&id=${trip.id}`,
+                reviews: reviewWidget('parcel', item.id, item, trip.driver)
+            }) });
     }
     for (const item of offers.items) {
         const parent = cargo.get(item.cargoRequestId);
         if (!parent) continue;
         rows.push({ createdAt: item.createdAt, row: myRow({
-            kind: 'offer', typeKey: 'my.types.offer', status: item.status, route: parent, departureAt: parent.departureAt,
-            priceKey: 'my.offeredPrice', price: item.price, note: parent.cargoType,
-            href: `/details.html?type=cargo&id=${parent.id}`,
-            reviews: item.status === 'ACCEPTED' ? reviewWidget('cargo', parent.id, item, parent.client) : null
-        }) });
+                kind: 'offer', typeKey: 'my.types.offer', status: item.status, route: parent, departureAt: parent.departureAt,
+                priceKey: 'my.offeredPrice', price: item.price, note: parent.cargoType,
+                href: `/details.html?type=cargo&id=${parent.id}`,
+                reviews: item.status === 'ACCEPTED' ? reviewWidget('cargo', parent.id, item, parent.client) : null
+            }) });
     }
     return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(item => item.row);
 }
