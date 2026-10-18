@@ -144,3 +144,162 @@ test('Поиск сохраняет фильтры, считает быстры�
     await expect(page.locator('#search-max-price-field')).toBeHidden();
     await noOverflow(page);
 });
+
+
+test('Блоки главной загружаются независимо, ошибка направлений не ломает страницу @home-blocks', async ({ scenario }) => {
+    const passenger = await scenario.actor('Пассажир');
+    const page = passenger.page;
+    await page.route('**/api/directions/popular', route => route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'service_unavailable' })
+    }));
+
+    const tripsResponse = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/trips' && url.searchParams.get('size') === '6';
+    });
+    const cargoResponse = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/cargo-requests' && url.searchParams.get('size') === '6';
+    });
+    await open(passenger, '/');
+    expect((await tripsResponse).status()).toBe(200);
+    expect((await cargoResponse).status()).toBe(200);
+
+    await expect(page.locator('#home-directions .sg-state--error')).toBeVisible();
+    await expect(page.locator('#home-trips')).toBeVisible();
+    await expect(page.locator('#home-cargo')).toBeVisible();
+    await expect(page.locator('#panel-feed')).toBeHidden();
+    await expect(page.locator('#results .feed-card')).toHaveCount(0);
+    const tabsAreBeforeHomeBlocks = await page.evaluate(() => {
+        const tabs = document.querySelector('.feed-tabs');
+        const home = document.querySelector('#home-sections');
+        return Boolean(tabs.compareDocumentPosition(home) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(tabsAreBeforeHomeBlocks).toBe(true);
+    await noOverflow(page);
+});
+
+test('Популярное направление открывает поиск с заполненными пунктами и ближайшей датой @popular-direction-search', async ({ scenario }) => {
+    const passenger = await scenario.actor('Пассажир');
+    const page = passenger.page;
+    await page.route('**/api/directions/popular', route => route.fulfill({
+        json: {
+            items: [{
+                from: { localityKey: 'kg:bishkek', localityName: 'Бишкек' },
+                to: { localityKey: 'kg:naryn', localityName: 'Нарын' },
+                publicationCount: 5
+            }, {
+                from: { localityKey: 'kg:bishkek', localityName: 'Бишкек' },
+                to: { localityKey: 'kg:bishkek', localityName: 'Бишкек' },
+                publicationCount: 3
+            }]
+        }
+    }));
+
+    const today = await page.evaluate(() => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    const departureAfterTomorrow = await page.evaluate(day => {
+        const value = new Date(`${day}T00:00:00.000Z`);
+        value.setUTCDate(value.getUTCDate() + 2);
+        return value.toISOString().slice(0, 10);
+    }, today);
+    const tomorrow = await page.evaluate(day => {
+        const value = new Date(`${day}T00:00:00.000Z`);
+        value.setUTCDate(value.getUTCDate() + 1);
+        return value.toISOString().slice(0, 10);
+    }, today);
+    const matchesRouteWithoutDate = url => url.searchParams.has('fromLocalityKey')
+        && url.searchParams.has('toLocalityKey') && !url.searchParams.has('date');
+    const nearestDateFor = url => url.searchParams.get('toLocalityKey') === 'kg:naryn'
+        ? tomorrow : departureAfterTomorrow;
+    await page.route('**/api/trips?**', async route => {
+        const url = new URL(route.request().url());
+        if (!matchesRouteWithoutDate(url)) return route.continue();
+        if (url.searchParams.get('mode') === 'passenger') {
+            return route.fulfill({ json: {
+                    items: [{ departureAt: `${nearestDateFor(url)}T15:00:00+06:00` }],
+                    page: 0, size: 1, totalElements: 1
+                } });
+        }
+        return route.fulfill({ json: { items: [], page: 0, size: 1, totalElements: 0 } });
+    });
+    await page.route('**/api/cargo-requests?**', async route => {
+        const url = new URL(route.request().url());
+        if (!matchesRouteWithoutDate(url)) return route.continue();
+        return route.fulfill({ json: { items: [], page: 0, size: 1, totalElements: 0 } });
+    });
+
+    await open(passenger, '/');
+    const direction = page.locator('.feed-direction-card').first();
+    await expect(direction).toBeVisible();
+    const cardStyle = await direction.evaluate(element => ({
+        radius: getComputedStyle(element).borderTopLeftRadius,
+        routeWrap: getComputedStyle(element.querySelector('.feed-direction-card__route span')).overflowWrap
+    }));
+    expect(cardStyle.radius).not.toBe('0px');
+    expect(cardStyle.routeWrap).toBe('break-word');
+    await noOverflow(page);
+
+    const searchResponse = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/trips'
+            && url.searchParams.get('fromLocalityKey') === 'kg:bishkek'
+            && url.searchParams.get('toLocalityKey') === 'kg:naryn'
+            && url.searchParams.get('date') === tomorrow;
+    });
+    await direction.click();
+    expect((await searchResponse).status()).toBe(200);
+    await expect(page.locator('#search-from')).toHaveValue('Бишкек');
+    await expect(page.locator('#search-to')).toHaveValue('Нарын');
+    await expect(page.locator('#search-date')).toHaveValue(tomorrow);
+    await expect(page.locator('[data-mode="passenger"]')).toHaveAttribute('aria-checked', 'true');
+    await noOverflow(page);
+
+    await page.goBack();
+    const sameTownDirection = page.locator('.feed-direction-card[aria-label="Бишкек → Бишкек"]');
+    await expect(sameTownDirection).toBeVisible();
+    const sameTownSearchResponse = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/trips'
+            && url.searchParams.get('fromLocalityKey') === 'kg:bishkek'
+            && url.searchParams.get('toLocalityKey') === 'kg:bishkek'
+            && url.searchParams.get('date') === departureAfterTomorrow;
+    });
+    await sameTownDirection.click();
+    expect((await sameTownSearchResponse).status()).toBe(200);
+    await expect(page.locator('#search-from')).toHaveValue('Бишкек');
+    await expect(page.locator('#search-to')).toHaveValue('Бишкек');
+    await expect(page.locator('#search-date')).toHaveValue(departureAfterTomorrow);
+});
+
+test('Сброс поиска возвращает все блоки главной и очищает URL @search-reset-home', async ({ scenario }) => {
+    const passenger = await scenario.actor('Пассажир');
+    const page = passenger.page;
+    const today = await page.evaluate(() => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    const date = await page.evaluate(day => {
+        const value = new Date(`${day}T00:00:00.000Z`);
+        value.setUTCDate(value.getUTCDate() + 1);
+        return value.toISOString().slice(0, 10);
+    }, today);
+    const params = new URLSearchParams({
+        mode: 'passenger',
+        fromKey: 'kg:bishkek', fromLabel: 'Бишкек', fromName: 'Бишкек',
+        toKey: 'kg:naryn', toLabel: 'Нарын', toName: 'Нарын',
+        date
+    });
+    await open(passenger, `/?${params.toString()}`);
+    await expect(page.locator('#search-reset')).toBeVisible();
+    await page.locator('#search-reset').click();
+
+    await expect(page).toHaveURL(/\/$/);
+    expect(new URL(page.url()).searchParams.has('mode')).toBe(false);
+    await expect(page.locator('#panel-feed')).toBeHidden();
+    await expect(page.locator('#panel-my')).toBeHidden();
+    await expect(page.locator('#home-sections')).toBeVisible();
+    await expect(page.locator('#home-trips')).toBeVisible();
+    await expect(page.locator('#home-cargo')).toBeVisible();
+    await expect(page.locator('#home-directions')).toBeVisible();
+    await expect(page.locator('#search-reset')).toBeHidden();
+    await noOverflow(page);
+});

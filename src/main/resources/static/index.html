@@ -103,13 +103,40 @@
         </div>
     </section>
 
-    <section class="sg-container feed-body">
+    <section class="sg-container feed-tabbar">
         <div class="sg-segmented feed-tabs" role="tablist" data-i18n-aria="feed.sections">
             <button type="button" class="sg-segmented__option" role="tab" id="tab-feed" aria-controls="panel-feed" aria-selected="true" data-tab="feed" data-i18n="feed.tabs.feed"></button>
             <button type="button" class="sg-segmented__option" role="tab" id="tab-my" aria-controls="panel-my" aria-selected="false" data-tab="my" data-i18n="feed.tabs.my"></button>
         </div>
+    </section>
 
-        <div id="panel-feed" role="tabpanel" aria-labelledby="tab-feed">
+    <section class="sg-container feed-home" id="home-sections" data-i18n-aria="home.sections">
+        <section class="feed-home-section" aria-labelledby="home-trips-title">
+            <div class="feed-home-section__head">
+                <h2 id="home-trips-title" data-i18n="home.tripsTitle"></h2>
+                <a class="sg-btn sg-btn--ghost sg-btn--sm" href="/?mode=passenger" data-i18n="home.all"></a>
+            </div>
+            <div class="feed-grid" id="home-trips" aria-live="polite"></div>
+        </section>
+
+        <section class="feed-home-section" aria-labelledby="home-cargo-title">
+            <div class="feed-home-section__head">
+                <h2 id="home-cargo-title" data-i18n="home.cargoTitle"></h2>
+                <a class="sg-btn sg-btn--ghost sg-btn--sm" href="/?mode=cargo" data-i18n="home.all"></a>
+            </div>
+            <div class="feed-grid" id="home-cargo" aria-live="polite"></div>
+        </section>
+
+        <section class="feed-home-section" aria-labelledby="home-directions-title">
+            <div class="feed-home-section__head">
+                <h2 id="home-directions-title" data-i18n="home.popularTitle"></h2>
+            </div>
+            <div class="feed-directions" id="home-directions" aria-live="polite"></div>
+        </section>
+    </section>
+
+    <section class="sg-container feed-body">
+        <div id="panel-feed" role="tabpanel" aria-labelledby="tab-feed" hidden>
             <div class="feed-results__head">
                 <div>
                     <h2 id="results-title"></h2>

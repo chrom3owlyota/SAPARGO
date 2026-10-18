@@ -31,6 +31,7 @@ const serverServices = {
     addVehicle: vehicle => post('/api/account/vehicle', vehicle),
 
     searchPlaces: (q, language) => apiRequest(query('/api/maps/places', { q, language })),
+    popularDirections: () => apiRequest('/api/directions/popular'),
 
     searchTrips: params => apiRequest(query('/api/trips', params)),
     getTrip: id => apiRequest(`/api/trips/${id}`),

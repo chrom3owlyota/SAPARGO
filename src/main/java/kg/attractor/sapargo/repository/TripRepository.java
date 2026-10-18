@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.repository;
 
 import jakarta.persistence.LockModeType;
+import kg.attractor.sapargo.dto.PopularDirectionCount;
 import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import kg.attractor.sapargo.models.enums.TripStatus;
@@ -20,6 +21,20 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface TripRepository extends JpaRepository<Trip, UUID> {
+
+    @Query("""
+        select new kg.attractor.sapargo.dto.PopularDirectionCount(
+            t.from.localityKey, max(coalesce(t.from.localityName, t.from.label)),
+            t.to.localityKey, max(coalesce(t.to.localityName, t.to.label)), count(t))
+        from Trip t
+        where t.status = :status and t.createdAt >= :since
+          and t.from.localityKey is not null and trim(t.from.localityKey) <> ''
+          and t.to.localityKey is not null and trim(t.to.localityKey) <> ''
+        group by t.from.localityKey, t.to.localityKey
+        """)
+    List<PopularDirectionCount> findPopularDirections(
+            @Param("status") TripStatus status,
+            @Param("since") OffsetDateTime since);
 
     @EntityGraph(attributePaths = {"driver", "vehicle"})
     List<Trip> findAllByOrderByDepartureAtAsc();
