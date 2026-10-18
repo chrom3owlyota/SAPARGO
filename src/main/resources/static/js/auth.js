@@ -5,9 +5,9 @@ import {
     h, runBusy, clearFieldErrors, showFieldError, handleFormError, showFormAlert, notify, notifyError,
     normalizePhone, isValidPhone, readQuery
 } from './ui.js';
+import { vehicleFields, readVehicle, validateVehicle } from './vehicle-form.js';
 import { demoAccounts, DEMO_PASSWORD } from './demo/demo-api.js';
 
-const CARGO_TYPES = ['PORTER', 'GAZELLE', 'TRUCK'];
 const MODES = ['login', 'register', 'vehicle'];
 
 const query = readQuery();
@@ -34,72 +34,10 @@ function safeNext(fallback = '/') {
 }
 
 function mountVehicleFields() {
-    const template = document.getElementById('vehicle-fields');
     document.querySelectorAll('[data-vehicle-slot]').forEach(slot => {
         const prefix = slot.dataset.vehicleSlot;
-        const idPrefix = prefix ? 'register-vehicle' : 'vehicle';
-        const fragment = template.content.cloneNode(true);
-        fragment.querySelectorAll('[data-name]').forEach(control => {
-            control.name = `${prefix}${control.dataset.name}`;
-            control.id = `${idPrefix}-${control.dataset.name}`;
-        });
-        fragment.querySelectorAll('[data-for]').forEach(label => {
-            label.htmlFor = `${idPrefix}-${label.dataset.for}`;
-        });
-        slot.replaceWith(fragment);
+        slot.replaceWith(vehicleFields(prefix, prefix ? 'register-vehicle' : 'vehicle'));
     });
-    document.querySelectorAll('[data-name="type"]').forEach(select => {
-        select.addEventListener('change', () => toggleCargoFields(select.closest('form')));
-    });
-}
-
-function toggleCargoFields(form) {
-    const type = form.querySelector('[data-name="type"]').value;
-    const cargo = CARGO_TYPES.includes(type);
-    form.querySelectorAll('[data-cargo-only]').forEach(field => {
-        field.hidden = !cargo;
-        field.querySelectorAll('input, select').forEach(control => {
-            control.required = cargo;
-        });
-    });
-}
-
-function readVehicle(form, prefix) {
-    const value = name => form.elements[`${prefix}${name}`].value.trim();
-    const type = value('type');
-    const cargo = CARGO_TYPES.includes(type);
-    return {
-        type,
-        brand: value('brand'),
-        model: value('model'),
-        color: value('color'),
-        licensePlate: value('licensePlate').toUpperCase(),
-        passengerCapacity: value('passengerCapacity') === '' ? '' : Number(value('passengerCapacity')),
-        loadCapacityKg: cargo ? value('loadCapacityKg') : null,
-        bodyType: cargo ? value('bodyType') : null
-    };
-}
-
-function validateVehicle(form, vehicle, prefix) {
-    let valid = true;
-    const invalid = (name, code) => {
-        showFieldError(form, `${prefix}${name}`, code);
-        valid = false;
-    };
-    if (!vehicle.type) invalid('type', 'required');
-    ['brand', 'model', 'licensePlate', 'color'].forEach(name => {
-        if (!vehicle[name]) invalid(name, 'required');
-    });
-    if (vehicle.passengerCapacity === '') invalid('passengerCapacity', 'required');
-    else if (!Number.isInteger(vehicle.passengerCapacity) || vehicle.passengerCapacity < 0 || vehicle.passengerCapacity > 60) {
-        invalid('passengerCapacity', 'out_of_range');
-    }
-    if (CARGO_TYPES.includes(vehicle.type)) {
-        if (!vehicle.loadCapacityKg) invalid('loadCapacityKg', 'required');
-        else if (!(Number(vehicle.loadCapacityKg) > 0)) invalid('loadCapacityKg', 'out_of_range');
-        if (!vehicle.bodyType) invalid('bodyType', 'required');
-    }
-    return valid;
 }
 
 function validatePassword(form, password, confirmation) {

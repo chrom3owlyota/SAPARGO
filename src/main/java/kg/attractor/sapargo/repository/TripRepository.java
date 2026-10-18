@@ -16,6 +16,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -68,4 +69,11 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     @EntityGraph(attributePaths = {"driver", "vehicle"})
     Page<Trip> findByDriver_Id(UUID ownerId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"driver", "vehicle"})
+    Page<Trip> findByDriver_IdAndStatusIn(UUID driverId, Collection<TripStatus> statuses, Pageable pageable);
+
+    long countByDriver_IdAndStatus(UUID driverId, TripStatus status);
+
+    boolean existsByVehicle_IdAndStatusAndDepartureAtAfter(UUID vehicleId, TripStatus status, OffsetDateTime now);
 }

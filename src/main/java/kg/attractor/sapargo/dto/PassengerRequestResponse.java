@@ -12,5 +12,7 @@ public record PassengerRequestResponse(
         PassengerRequestStatus status,
         String agreedPrice,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        boolean canReview,
+        ReviewResponse myReview
 ) {}

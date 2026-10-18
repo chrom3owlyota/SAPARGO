@@ -11,7 +11,7 @@ import java.time.OffsetDateTime;
 import java.util.*;
 
 public interface PassengerRequestRepository extends JpaRepository<PassengerRequest, UUID> {
-    @EntityGraph(attributePaths = {"trip", "passenger"})
+    @EntityGraph(attributePaths = {"trip", "trip.driver", "passenger"})
     List<PassengerRequest> findAllByOrderByIdDesc();
     boolean existsByTrip_IdAndPassenger_IdAndStatusIn(UUID tripId, UUID passengerId, List<PassengerRequestStatus> statuses);
     long countByTrip_IdAndStatus(UUID tripId, PassengerRequestStatus status);
@@ -25,10 +25,13 @@ public interface PassengerRequestRepository extends JpaRepository<PassengerReque
             @Param("statuses") Collection<PassengerRequestStatus> statuses);
     @Query("select p.trip.id from PassengerRequest p where p.id = :id")
     Optional<UUID> findTripIdById(@Param("id") UUID id);
-    @EntityGraph(attributePaths = {"trip", "passenger"})
+    @EntityGraph(attributePaths = {"trip", "trip.driver", "passenger"})
     Page<PassengerRequest> findByTrip_Id(UUID tripId, Pageable pageable);
-    @EntityGraph(attributePaths = {"trip", "passenger"})
+    @EntityGraph(attributePaths = {"trip", "trip.driver", "passenger"})
     Page<PassengerRequest> findByPassenger_Id(UUID passengerId, Pageable pageable);
+    @EntityGraph(attributePaths = {"trip", "trip.driver", "passenger"})
+    Page<PassengerRequest> findByPassenger_IdAndStatusIn(UUID passengerId,
+            Collection<PassengerRequestStatus> statuses, Pageable pageable);
     List<PassengerRequest> findByTrip_IdAndStatusIn(UUID tripId, Collection<PassengerRequestStatus> statuses);
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update PassengerRequest p set p.status = :closed, p.updatedAt = :now "

@@ -86,11 +86,26 @@ public class PublicationService {
 
     public TripResponse getTrip(UUID id) { return tripResponse(trips.findById(id).orElseThrow(OfferMapper::notFound)); }
     public CargoRequestResponse getCargo(UUID id) { return cargoResponse(cargo.findById(id).orElseThrow(OfferMapper::notFound)); }
-    public PageResponse<TripResponse> myTrips(int page, int size) {
-        return tripPage(trips.findByDriver_Id(users.getCurrentUser().getId(), pageRequest(page, size)));
+    public PageResponse<TripResponse> myTrips(MyScope scope, int page, int size) {
+        UUID driverId = users.getCurrentUser().getId();
+        Pageable pageable = pageRequest(page, size);
+        if (scope == null) return tripPage(trips.findByDriver_Id(driverId, pageable));
+        List<TripStatus> statuses = scope == MyScope.ACTIVE
+                ? List.of(TripStatus.PUBLISHED)
+                : List.of(TripStatus.COMPLETED, TripStatus.CANCELLED);
+        return tripPage(trips.findByDriver_IdAndStatusIn(driverId, statuses, pageable));
     }
-    public PageResponse<CargoRequestResponse> myCargo(int page, int size) {
-        return toPage(cargo.findByClient_Id(users.getCurrentUser().getId(), pageRequest(page, size)), this::cargoResponse);
+    public PageResponse<CargoRequestResponse> myCargo(MyScope scope, int page, int size) {
+        UUID clientId = users.getCurrentUser().getId();
+        Pageable pageable = pageRequest(page, size);
+        OffsetDateTime now = OffsetDateTime.now();
+        Page<CargoRequest> result;
+        if (scope == null) result = cargo.findByClient_Id(clientId, pageable);
+        else if (scope == MyScope.ACTIVE) result = cargo.findActiveByClient(clientId, CargoRequestStatus.OPEN,
+                CargoRequestStatus.DRIVER_SELECTED, now, pageable);
+        else result = cargo.findHistoryByClient(clientId, CargoRequestStatus.OPEN,
+                CargoRequestStatus.DRIVER_SELECTED, now, pageable);
+        return toPage(result, this::cargoResponse);
     }
 
     @Transactional

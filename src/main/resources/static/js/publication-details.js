@@ -1,3 +1,4 @@
+import { ratingBadge, loadRatings, reviewWidget, mountReviews } from './reviews.js';
 import { initPage, setAccount, loginHref } from './layout.js';
 import { showSavedRoute } from './map.js';
 import { services, loadAllPages } from './services.js';
@@ -46,7 +47,9 @@ function hint(key, params, tone = '') {
 }
 
 function personRow(user, extra) {
-    return h('div', { class: 'details-person' }, avatar(user.name), h('div', {}, h('strong', { text: user.name }), extra || null));
+    const name = h('a', { class: 'details-person__name', href: `/user.html?id=${encodeURIComponent(user.id)}` },
+        h('strong', { text: user.name }));
+    return h('div', { class: 'details-person' }, avatar(user.name), h('div', {}, name, ratingBadge(user), extra || null));
 }
 
 function actionButton(labelKey, variant, handler, { confirmKey, successKey, block = false } = {}) {
@@ -203,6 +206,7 @@ function passengerPanel(trip, requests) {
     }
     const last = mine[0];
     if (last) append(panel, h('div', { class: 'details-status' }, statusBadge('passenger', last.status), hint(`details.passenger.status.${last.status}`)));
+    if (last?.status === 'COMPLETED') append(panel, reviewWidget('passenger', last.id, last, trip.driver));
     if (trip.offeredSeats === 0) {
         append(panel, hint('details.passenger.noPassengers'));
     } else if (!trip.acceptingRequests) {
@@ -218,7 +222,7 @@ function passengerPanel(trip, requests) {
     return panel;
 }
 
-function parcelItem(parcel, { asDriver }) {
+function parcelItem(parcel, { asDriver, driver }) {
     const actions = h('div', { class: 'details-item__actions' });
     if (asDriver && parcel.status === 'WAITING_PRICE') {
         const form = h('form', { class: 'details-inline-form', novalidate: true },
@@ -246,6 +250,7 @@ function parcelItem(parcel, { asDriver }) {
         append(actions, actionButton('details.parcel.cancel', 'outline', () => services.cancelParcel(parcel.id),
             { confirmKey: 'details.parcel.cancelConfirm', successKey: 'details.parcel.cancelled' }));
     }
+    if (parcel.status === 'COMPLETED') append(actions, reviewWidget('parcel', parcel.id, parcel, asDriver ? parcel.sender : driver));
     return h('li', { class: 'details-item' },
         h('div', { class: 'details-item__head' },
             asDriver ? personRow(parcel.sender) : h('span', { class: 'sg-muted', i18n: 'details.parcel.yourRequest' }),
@@ -259,7 +264,7 @@ function parcelItem(parcel, { asDriver }) {
 function parcelPanel(trip, parcels) {
     const mine = parcels.filter(item => item.tripId === trip.id);
     const panel = section('details.parcel.title');
-    if (mine.length) append(panel, h('ul', { class: 'details-list' }, mine.map(parcel => parcelItem(parcel, { asDriver: false }))));
+    if (mine.length) append(panel, h('ul', { class: 'details-list' }, mine.map(parcel => parcelItem(parcel, { asDriver: false, driver: trip.driver }))));
     const hasActive = mine.some(item => ACTIVE_PARCEL.includes(item.status));
     if (!trip.acceptingRequests) {
         if (!mine.length) append(panel, closedHint(false, trip.status));
@@ -327,6 +332,7 @@ function driverPassengerList(trip, requests) {
                 actionButton('details.manage.cancelPassenger', 'outline', () => services.cancelPassenger(request.id),
                     { confirmKey: 'details.manage.cancelPassengerConfirm', successKey: 'details.manage.passengerCancelled' }));
         }
+        if (request.status === 'COMPLETED') append(actions, reviewWidget('passenger', request.id, request, request.passenger));
         return h('li', { class: 'details-item' },
             h('div', { class: 'details-item__head' },
                 personRow(request.passenger, h('span', { class: 'sg-muted details-person__sub' }, h('span', { i18n: 'details.manage.requestedAt' }), ' ', dateTimeEl(request.createdAt))),
@@ -429,6 +435,7 @@ function offerCard(offer, cargo, { asClient }) {
             { confirmKey: 'details.offers.acceptConfirm', successKey: 'details.offers.accepted' }));
     }
     if (offer.status === 'ACCEPTED' && ['DRIVER_SELECTED', 'COMPLETED'].includes(cargo.status)) append(actions, contactsButton(() => services.offerContacts(offer.id)));
+    if (offer.status === 'ACCEPTED' && cargo.status === 'COMPLETED') append(actions, reviewWidget('cargo', cargo.id, offer, asClient ? offer.driver : cargo.client));
     const below = Number(offer.price) <= Number(cargo.budget);
     return h('li', { class: `details-item details-offer${offer.status === 'ACCEPTED' ? ' is-selected' : ''}` },
         h('div', { class: 'details-item__head' },
@@ -582,6 +589,8 @@ async function reload({ initial = false } = {}) {
         root.removeAttribute('aria-busy');
         translate(root);
         restoreValues(kept);
+        mountReviews(root);
+        loadRatings(root);
     } catch (error) {
         if (token !== loadToken) return;
         if (!initial) {

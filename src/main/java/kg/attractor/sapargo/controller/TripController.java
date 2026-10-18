@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.controller;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.service.impl.PublicationService;
@@ -52,9 +53,9 @@ public class TripController {
     }
 
     @GetMapping("/api/my/trips")
-    public PageResponse<TripResponse> mine(@RequestParam(defaultValue = "0") int page,
-                                           @RequestParam(defaultValue = "20") int size) {
-        return publications.myTrips(page, size);
+    public PageResponse<TripResponse> mine(@RequestParam(required = false) String scope,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return publications.myTrips(MyScope.parse(scope), page, size);
     }
 
     @PostMapping("/api/trips/{id}/cancel")
@@ -107,3 +108,5 @@ public class TripController {
         return new ApiException(HttpStatus.BAD_REQUEST, "invalid_request", Map.of());
     }
 }
+
+

@@ -2,6 +2,7 @@ package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.CargoOfferCreateRequest;
 import kg.attractor.sapargo.dto.CargoOfferResponse;
+import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.TransportContactsResponse;
 import kg.attractor.sapargo.exception.ApiException;
@@ -16,8 +17,10 @@ import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.CargoOfferService;
 import kg.attractor.sapargo.service.UserService;
+import kg.attractor.sapargo.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +29,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.EnumSet;
 import java.util.UUID;
+import java.util.List;
 
 import static kg.attractor.sapargo.service.impl.OfferMapper.conflict;
 import static kg.attractor.sapargo.service.impl.OfferMapper.forbidden;
@@ -35,7 +39,6 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.notFound;
 import static kg.attractor.sapargo.service.impl.OfferMapper.pageRequest;
 import static kg.attractor.sapargo.service.impl.OfferMapper.toContacts;
 import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
-import static kg.attractor.sapargo.service.impl.OfferMapper.toResponse;
 import static kg.attractor.sapargo.service.impl.OfferMapper.trimToNull;
 
 @Service
@@ -44,25 +47,27 @@ public class CargoOfferServiceImpl implements CargoOfferService {
     private final CargoRequestRepository cargoRequestRepository;
     private final VehicleRepository vehicleRepository;
     private final UserService userService;
+    private final ReviewService reviewService;
     private final Clock clock;
 
     @Autowired
     public CargoOfferServiceImpl(CargoOfferRepository cargoOfferRepository,
                                  CargoRequestRepository cargoRequestRepository,
                                  VehicleRepository vehicleRepository,
-                                 UserService userService) {
-        this(cargoOfferRepository, cargoRequestRepository, vehicleRepository, userService, Clock.systemUTC());
+                                 UserService userService, ReviewService reviewService) {
+        this(cargoOfferRepository, cargoRequestRepository, vehicleRepository, userService, reviewService, Clock.systemUTC());
     }
 
     CargoOfferServiceImpl(CargoOfferRepository cargoOfferRepository,
                           CargoRequestRepository cargoRequestRepository,
                           VehicleRepository vehicleRepository,
-                          UserService userService,
+                          UserService userService, ReviewService reviewService,
                           Clock clock) {
         this.cargoOfferRepository = cargoOfferRepository;
         this.cargoRequestRepository = cargoRequestRepository;
         this.vehicleRepository = vehicleRepository;
         this.userService = userService;
+        this.reviewService = reviewService;
         this.clock = clock;
     }
 
@@ -99,7 +104,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         offer.setPrice(money(request.price()));
         offer.setComment(trimToNull(request.comment()));
         offer.setStatus(CargoOfferStatus.PENDING);
-        return toResponse(cargoOfferRepository.saveAndFlush(offer));
+        return response(cargoOfferRepository.saveAndFlush(offer));
     }
 
     @Override
@@ -113,17 +118,29 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         cargoOfferRepository.closeExpired(OffsetDateTime.now(clock), CargoOfferStatus.PENDING,
                 CargoOfferStatus.NOT_SELECTED, CargoRequestStatus.OPEN);
         Page<CargoOffer> result = cargoOfferRepository.findByCargoRequest_Id(cargoRequestId, pageRequest(page, size));
-        return toPage(result, OfferMapper::toResponse);
+        var states = reviewService.offerStates(result.getContent(), user);
+        return toPage(result, offer -> OfferMapper.toResponse(offer, states.get(offer.getId())));
     }
 
     @Override
     @Transactional
-    public PageResponse<CargoOfferResponse> findMine(int page, int size) {
+    public PageResponse<CargoOfferResponse> findMine(MyScope scope, int page, int size) {
         User user = userService.getCurrentUser();
+        Pageable pageable = pageRequest(page, size);
         cargoOfferRepository.closeExpired(OffsetDateTime.now(clock), CargoOfferStatus.PENDING,
                 CargoOfferStatus.NOT_SELECTED, CargoRequestStatus.OPEN);
-        Page<CargoOffer> result = cargoOfferRepository.findByVehicle_Owner_Id(user.getId(), pageRequest(page, size));
-        return toPage(result, OfferMapper::toResponse);
+        Page<CargoOffer> result;
+        if (scope == null) {
+            result = cargoOfferRepository.findByVehicle_Owner_Id(user.getId(), pageable);
+        } else if (scope == MyScope.ACTIVE) {
+            result = cargoOfferRepository.findActiveByOwner(user.getId(), CargoOfferStatus.PENDING,
+                    CargoOfferStatus.ACCEPTED, CargoRequestStatus.DRIVER_SELECTED, pageable);
+        } else {
+            result = cargoOfferRepository.findHistoryByOwner(user.getId(), CargoOfferStatus.PENDING,
+                    CargoOfferStatus.ACCEPTED, CargoRequestStatus.DRIVER_SELECTED, pageable);
+        }
+        var states = reviewService.offerStates(result.getContent(), user);
+        return toPage(result, offer -> OfferMapper.toResponse(offer, states.get(offer.getId())));
     }
 
     @Override
@@ -136,7 +153,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         }
         markNotSelectedIfExpired(offer);
         cargoOfferRepository.flush();
-        return toResponse(offer);
+        return response(offer);
     }
 
     @Override
@@ -149,7 +166,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             throw forbidden();
         }
         if (offer.getStatus() == CargoOfferStatus.ACCEPTED) {
-            return toResponse(offer);
+            return response(offer);
         }
         if (cargo.getStatus() == CargoRequestStatus.DRIVER_SELECTED) {
             throw conflict("driver_already_selected");
@@ -171,7 +188,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             }
         }
         cargoOfferRepository.flush();
-        return toResponse(offer);
+        return response(offer);
     }
 
     @Override
@@ -183,7 +200,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             throw forbidden();
         }
         if (offer.getStatus() == CargoOfferStatus.WITHDRAWN) {
-            return toResponse(offer);
+            return response(offer);
         }
         markNotSelectedIfExpired(offer);
         cargoOfferRepository.flush();
@@ -191,7 +208,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             throw conflict("invalid_state");
         }
         offer.setStatus(CargoOfferStatus.WITHDRAWN);
-        return toResponse(cargoOfferRepository.saveAndFlush(offer));
+        return response(cargoOfferRepository.saveAndFlush(offer));
     }
 
     @Override
@@ -210,6 +227,11 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             throw conflict("contacts_unavailable");
         }
         return toContacts(cargo.getClient(), offer.getVehicle().getOwner(), offer.getVehicle());
+    }
+
+    private CargoOfferResponse response(CargoOffer offer) {
+        var state = reviewService.offerStates(List.of(offer), userService.getCurrentUser()).get(offer.getId());
+        return OfferMapper.toResponse(offer, state);
     }
 
     private CargoOffer loadForChange(UUID id, User user) {

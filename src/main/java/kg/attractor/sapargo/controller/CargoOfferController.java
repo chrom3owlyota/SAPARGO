@@ -3,6 +3,7 @@ package kg.attractor.sapargo.controller;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.CargoOfferCreateRequest;
 import kg.attractor.sapargo.dto.CargoOfferResponse;
+import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.TransportContactsResponse;
 import kg.attractor.sapargo.service.CargoOfferService;
@@ -41,9 +42,10 @@ public class CargoOfferController {
     }
 
     @GetMapping("/my/cargo-offers")
-    public PageResponse<CargoOfferResponse> findMine(@RequestParam(defaultValue = "0") int page,
+    public PageResponse<CargoOfferResponse> findMine(@RequestParam(required = false) String scope,
+                                                     @RequestParam(defaultValue = "0") int page,
                                                      @RequestParam(defaultValue = "20") int size) {
-        return cargoOfferService.findMine(page, size);
+        return cargoOfferService.findMine(MyScope.parse(scope), page, size);
     }
 
     @GetMapping("/cargo-offers/{id}")

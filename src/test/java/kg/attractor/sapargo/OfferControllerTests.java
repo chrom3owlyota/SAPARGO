@@ -87,7 +87,7 @@ class OfferControllerTests {
     @Test
     @WithMockUser
     void moneyIsReturnedAsString() throws Exception {
-        when(parcelRequestService.findMine(0, 20)).thenReturn(new PageResponse<>(
+        when(parcelRequestService.findMine(null, 0, 20)).thenReturn(new PageResponse<>(
                 List.of(parcel("300.00", ParcelRequestStatus.CONFIRMED)), 0, 20, 1));
 
         mvc.perform(get("/api/my/parcel-requests"))
@@ -112,6 +112,6 @@ class OfferControllerTests {
         OffsetDateTime now = OffsetDateTime.parse("2026-10-08T12:00:00+06:00");
         return new ParcelRequestResponse(UUID.randomUUID(), UUID.randomUUID(),
                 new UserSummaryResponse(UUID.randomUUID(), "Клиент"),
-                "Коробка с одеждой, 3 кг", new BigDecimal(price), status, now, now);
+                "Коробка с одеждой, 3 кг", new BigDecimal(price), status, now, now, false, null);
     }
 }

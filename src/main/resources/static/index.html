@@ -6,6 +6,7 @@
     <title>SaparGO</title>
     <link rel="stylesheet" href="/vendor/uikit/uikit.min.css">
     <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/reviews.css">
     <link rel="stylesheet" href="/css/feed.css">
     <script src="/vendor/uikit/uikit.min.js" defer></script>
     <script src="/vendor/uikit/uikit-icons.min.js" defer></script>
@@ -163,6 +164,10 @@
                     <span class="sg-icon" uk-icon="icon: plus" aria-hidden="true"></span>
                     <span data-i18n="nav.publish"></span>
                 </a>
+            </div>
+            <div class="sg-segmented my-scope" role="tablist" data-i18n-aria="my.scopeLabel">
+                <button type="button" class="sg-segmented__option is-active" role="tab" aria-selected="true" aria-controls="my-list" data-my-scope="active" data-i18n="my.scope.active"></button>
+                <button type="button" class="sg-segmented__option" role="tab" aria-selected="false" aria-controls="my-list" data-my-scope="history" data-i18n="my.scope.history"></button>
             </div>
             <div class="my-list" id="my-list" aria-live="polite"></div>
         </div>

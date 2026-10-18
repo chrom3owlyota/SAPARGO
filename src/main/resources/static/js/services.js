@@ -13,6 +13,7 @@ function query(path, params = {}) {
 
 const post = (path, body) => apiRequest(path, { method: 'POST', body });
 const patch = (path, body) => apiRequest(path, { method: 'PATCH', body });
+const put = (path, body) => apiRequest(path, { method: 'PUT', body });
 
 const serverServices = {
     async getAccount() {
@@ -29,6 +30,9 @@ const serverServices = {
     updatePhone: phone => patch('/api/account/phone', { phone }),
     updateLanguage: language => patch('/api/account/language', { language }),
     addVehicle: vehicle => post('/api/account/vehicle', vehicle),
+    updateName: name => patch('/api/account/name', { name }),
+    updateVehicle: vehicle => put('/api/account/vehicle', vehicle),
+    getPublicProfile: id => apiRequest(`/api/users/${encodeURIComponent(id)}`),
 
     searchPlaces: (q, language) => apiRequest(query('/api/maps/places', { q, language })),
     popularDirections: () => apiRequest('/api/directions/popular'),

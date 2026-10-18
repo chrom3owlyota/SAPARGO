@@ -58,4 +58,32 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
 
     @EntityGraph(attributePaths = "client")
     Page<CargoRequest> findByClient_Id(UUID ownerId, Pageable pageable);
+
+    @EntityGraph(attributePaths = "client")
+    @Query(value = """
+        select c from CargoRequest c
+        where c.client.id = :clientId
+          and (c.status = :selected or (c.status = :open and c.departureAt > :now))
+        """, countQuery = """
+        select count(c) from CargoRequest c
+        where c.client.id = :clientId
+          and (c.status = :selected or (c.status = :open and c.departureAt > :now))
+        """)
+    Page<CargoRequest> findActiveByClient(@Param("clientId") UUID clientId, @Param("open") CargoRequestStatus open,
+            @Param("selected") CargoRequestStatus selected, @Param("now") OffsetDateTime now, Pageable pageable);
+
+    @EntityGraph(attributePaths = "client")
+    @Query(value = """
+        select c from CargoRequest c
+        where c.client.id = :clientId
+          and not (c.status = :selected or (c.status = :open and c.departureAt > :now))
+        """, countQuery = """
+        select count(c) from CargoRequest c
+        where c.client.id = :clientId
+          and not (c.status = :selected or (c.status = :open and c.departureAt > :now))
+        """)
+    Page<CargoRequest> findHistoryByClient(@Param("clientId") UUID clientId, @Param("open") CargoRequestStatus open,
+            @Param("selected") CargoRequestStatus selected, @Param("now") OffsetDateTime now, Pageable pageable);
+
+    long countByClient_IdAndStatus(UUID clientId, CargoRequestStatus status);
 }

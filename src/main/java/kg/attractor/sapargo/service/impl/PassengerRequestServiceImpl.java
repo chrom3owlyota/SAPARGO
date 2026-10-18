@@ -6,7 +6,9 @@ import kg.attractor.sapargo.models.*;
 import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.*;
 import kg.attractor.sapargo.service.*;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
@@ -19,12 +21,14 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
     private final PassengerRequestRepository passengerRequestRepository;
     private final TripRepository tripRepository;
     private final UserService userService;
+    private final ReviewService reviewService;
 
     public PassengerRequestServiceImpl(PassengerRequestRepository passengerRequestRepository,
-                                       TripRepository tripRepository, UserService userService) {
+                                       TripRepository tripRepository, UserService userService, ReviewService reviewService) {
         this.passengerRequestRepository = passengerRequestRepository;
         this.tripRepository = tripRepository;
         this.userService = userService;
+        this.reviewService = reviewService;
     }
 
     @Override
@@ -57,15 +61,24 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         Trip trip = tripRepository.findById(tripId).orElseThrow(OfferMapper::notFound);
         if (!isDriver(trip, user)) throw forbidden();
         closeExpired();
-        return toPage(passengerRequestRepository.findByTrip_Id(tripId, pageRequest(page, size)), this::response);
+        return responses(passengerRequestRepository.findByTrip_Id(tripId, pageRequest(page, size)), user);
     }
 
     @Override
     @Transactional
-    public PageResponse<PassengerRequestResponse> findMine(int page, int size) {
+    public PageResponse<PassengerRequestResponse> findMine(MyScope scope, int page, int size) {
         User user = userService.getCurrentUser();
+        Pageable pageable = pageRequest(page, size);
         closeExpired();
-        return toPage(passengerRequestRepository.findByPassenger_Id(user.getId(), pageRequest(page, size)), this::response);
+        if (scope == null) {
+            return responses(passengerRequestRepository.findByPassenger_Id(user.getId(), pageable), user);
+        }
+        List<PassengerRequestStatus> statuses = scope == MyScope.ACTIVE
+                ? List.of(PassengerRequestStatus.PENDING, PassengerRequestStatus.CONFIRMED)
+                : List.of(PassengerRequestStatus.COMPLETED, PassengerRequestStatus.CANCELLED,
+                        PassengerRequestStatus.REJECTED, PassengerRequestStatus.CLOSED);
+        return responses(passengerRequestRepository.findByPassenger_IdAndStatusIn(user.getId(), statuses, pageable),
+                user);
     }
 
     @Override
@@ -178,9 +191,19 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         return response(passengerRequestRepository.saveAndFlush(request));
     }
 
+    private PageResponse<PassengerRequestResponse> responses(Page<PassengerRequest> page, User user) {
+        var states = reviewService.passengerStates(page.getContent(), user);
+        return toPage(page, request -> response(request, states.get(request.getId())));
+    }
+
     private PassengerRequestResponse response(PassengerRequest request) {
+        var state = reviewService.passengerStates(List.of(request), userService.getCurrentUser()).get(request.getId());
+        return response(request, state);
+    }
+
+    private PassengerRequestResponse response(PassengerRequest request, ReviewStateResponse review) {
         return new PassengerRequestResponse(request.getId(), request.getTrip().getId(), toSummary(request.getPassenger()),
                 request.getStatus(), request.getAgreedPrice() == null ? null : request.getAgreedPrice().toPlainString(),
-                toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()));
+                toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()), review.canReview(), review.myReview());
     }
 }

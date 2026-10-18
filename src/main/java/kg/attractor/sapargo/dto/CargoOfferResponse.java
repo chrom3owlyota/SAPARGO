@@ -17,6 +17,8 @@ public record CargoOfferResponse(
         String comment,
         CargoOfferStatus status,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        boolean canReview,
+        ReviewResponse myReview
 ) {
 }

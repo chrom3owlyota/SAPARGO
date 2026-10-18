@@ -1,3 +1,4 @@
+import { ratingBadge, loadRatings, reviewWidget, mountReviews, participantReviews } from './reviews.js';
 import { initPage, loginHref } from './layout.js';
 import { loadAllPages, services } from './services.js';
 import { setText, translate, t } from './i18n.js';
@@ -42,6 +43,7 @@ const elements = {
 const search = { mode: 'passenger', filters: null, page: 0, loaded: 0, total: 0, token: 0, showResults: false };
 let account = null;
 let myTab = 'publications';
+let myScope = window.location.hash === '#my-history' ? 'history' : 'active';
 let myToken = 0;
 
 function readUrlState() {
@@ -182,7 +184,7 @@ function tripCard(trip) {
                 ? h('li', {}, icon('bag', 0.85), h('span', { i18n: 'card.parcelsOnly' }))
                 : h('li', {}, icon('users', 0.85), h('span', { i18n: 'card.seatsFree', i18nParams: { count: trip.availableSeats } })),
             trip.allowsBaggage ? h('li', {}, icon('check', 0.85), h('span', { i18n: 'card.baggageAllowed' })) : null),
-        h('div', { class: 'feed-card__person' }, avatar(trip.driver.name), h('span', { text: trip.driver.name })),
+        h('div', { class: 'feed-card__person' }, avatar(trip.driver.name), h('span', { text: trip.driver.name }), ratingBadge(trip.driver)),
         h('div', { class: 'feed-card__footer' },
             parcelsOnly
                 ? h('span', { class: 'feed-card__price feed-card__price--muted', i18n: 'card.priceByAgreement' })
@@ -407,6 +409,7 @@ async function loadResults({ append = false } = {}) {
         }
         const render = search.mode === 'cargo' ? cargoCard : tripCard;
         elements.results.append(...data.items.map(render));
+        loadRatings(elements.results);
         search.loaded += data.items.length;
         elements.loadMore.hidden = search.loaded >= search.total;
     } catch (error) {
@@ -578,10 +581,26 @@ function selectTab(tab) {
     });
     elements.panelFeed.hidden = isMy || !search.showResults;
     elements.panelMy.hidden = !isMy;
+    syncMyHash();
     elements.homeSections.hidden = isMy || search.showResults;
-    const hash = isMy ? '#my' : '';
-    if (window.location.hash !== hash) history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
     if (isMy) loadMy();
+}
+
+function isMyHash() {
+    return window.location.hash === '#my' || window.location.hash === '#my-history';
+}
+
+function syncMyHash() {
+    const hash = elements.panelMy.hidden ? '' : (myScope === 'history' ? '#my-history' : '#my');
+    if (window.location.hash !== hash) history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+}
+
+function applyMyScope() {
+    document.querySelectorAll('[data-my-scope]').forEach(item => {
+        const active = item.dataset.myScope === myScope;
+        item.setAttribute('aria-selected', String(active));
+        item.classList.toggle('is-active', active);
+    });
 }
 
 function bindTabs() {
@@ -595,10 +614,22 @@ function bindTabs() {
         });
         loadMy();
     }));
-    window.addEventListener('hashchange', () => selectTab(window.location.hash === '#my' ? 'my' : 'feed'));
+    document.querySelectorAll('[data-my-scope]').forEach(button => button.addEventListener('click', () => {
+        if (myScope === button.dataset.myScope) return;
+        myScope = button.dataset.myScope;
+        applyMyScope();
+        syncMyHash();
+        loadMy();
+    }));
+    window.addEventListener('hashchange', () => {
+        if (window.location.hash === '#my-history') myScope = 'history';
+        else if (window.location.hash === '#my') myScope = 'active';
+        applyMyScope();
+        selectTab(isMyHash() ? 'my' : 'feed');
+    });
 }
 
-function myRow({ kind, typeKey, status, route, departureAt, priceKey, price, note, href }) {
+function myRow({ kind, typeKey, status, route, departureAt, priceKey, price, note, href, reviews }) {
     return h('article', { class: 'sg-card my-row' },
         h('div', { class: 'my-row__status' }, statusBadge(kind, status), h('span', { class: 'sg-muted', i18n: typeKey })),
         h('div', { class: 'my-row__main' },
@@ -609,18 +640,43 @@ function myRow({ kind, typeKey, status, route, departureAt, priceKey, price, not
         h('div', { class: 'my-row__price' },
             price ? h('span', { class: 'sg-muted', i18n: priceKey }) : null,
             price ? moneyEl(price, 'strong') : h('span', { class: 'sg-muted', i18n: 'my.noPrice' })),
-        h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm my-row__open', href, i18n: 'my.open' }));
+        h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm my-row__open', href, i18n: 'my.open' }),
+        reviews ? h('div', { class: 'my-row__reviews' }, reviews) : null);
+}
+
+function tripReviews(trip) {
+    if (trip.status !== 'COMPLETED') return null;
+    return participantReviews(async () => {
+        const [passengers, parcels] = await Promise.all([
+            loadAllPages(params => services.tripPassengerRequests(trip.id, params)),
+            loadAllPages(params => services.tripParcelRequests(trip.id, params))
+        ]);
+        return [
+            ...passengers.items.map(item => ({ type: 'passenger', id: item.id, state: item, recipient: item.passenger })),
+            ...parcels.items.map(item => ({ type: 'parcel', id: item.id, state: item, recipient: item.sender }))
+        ];
+    });
+}
+
+function cargoReviews(cargo) {
+    if (cargo.status !== 'COMPLETED') return null;
+    return participantReviews(async () => {
+        const offers = await loadAllPages(params => services.cargoOffers(cargo.id, params));
+        return offers.items.filter(item => item.status === 'ACCEPTED')
+            .map(item => ({ type: 'cargo', id: cargo.id, state: item, recipient: item.driver }));
+    });
 }
 
 async function loadPublications() {
-    const [trips, cargo] = await Promise.all([loadAllPages(services.myTrips), loadAllPages(services.myCargo)]);
+    const params = { scope: myScope };
+    const [trips, cargo] = await Promise.all([loadAllPages(services.myTrips, params), loadAllPages(services.myCargo, params)]);
     const rows = [
         ...trips.items.map(trip => ({
             createdAt: trip.createdAt,
             row: myRow({
                 kind: 'trip', typeKey: 'my.types.trip', status: trip.status, route: trip, departureAt: trip.departureAt,
                 priceKey: 'my.pricePerPassenger', price: trip.pricePerPassenger,
-                href: `/details.html?type=trip&id=${trip.id}`
+                href: `/details.html?type=trip&id=${trip.id}`, reviews: tripReviews(trip)
             })
         })),
         ...cargo.items.map(item => ({
@@ -628,7 +684,7 @@ async function loadPublications() {
             row: myRow({
                 kind: 'cargo', typeKey: 'my.types.cargo', status: item.status, route: item, departureAt: item.departureAt,
                 priceKey: 'my.budget', price: item.budget, note: item.cargoType,
-                href: `/details.html?type=cargo&id=${item.id}`
+                href: `/details.html?type=cargo&id=${item.id}`, reviews: cargoReviews(item)
             })
         }))
     ];
@@ -642,8 +698,10 @@ async function loadParents(ids, fetcher) {
 }
 
 async function loadRequests() {
+    const params = { scope: myScope };
     const [passenger, parcels, offers] = await Promise.all([
-        loadAllPages(services.myPassengerRequests), loadAllPages(services.myParcelRequests), loadAllPages(services.myCargoOffers)
+        loadAllPages(services.myPassengerRequests, params), loadAllPages(services.myParcelRequests, params),
+        loadAllPages(services.myCargoOffers, params)
     ]);
     const trips = await loadParents([...passenger.items, ...parcels.items].map(item => item.tripId), services.getTrip);
     const cargo = await loadParents(offers.items.map(item => item.cargoRequestId), services.getCargo);
@@ -652,28 +710,31 @@ async function loadRequests() {
         const trip = trips.get(item.tripId);
         if (!trip) continue;
         rows.push({ createdAt: item.createdAt, row: myRow({
-                kind: 'passenger', typeKey: 'my.types.passenger', status: item.status, route: trip, departureAt: trip.departureAt,
-                priceKey: 'my.price', price: item.agreedPrice || trip.pricePerPassenger, note: trip.driver.name,
-                href: `/details.html?type=trip&id=${trip.id}`
-            }) });
+            kind: 'passenger', typeKey: 'my.types.passenger', status: item.status, route: trip, departureAt: trip.departureAt,
+            priceKey: 'my.price', price: item.agreedPrice || trip.pricePerPassenger, note: trip.driver.name,
+            href: `/details.html?type=trip&id=${trip.id}`,
+            reviews: reviewWidget('passenger', item.id, item, trip.driver)
+        }) });
     }
     for (const item of parcels.items) {
         const trip = trips.get(item.tripId);
         if (!trip) continue;
         rows.push({ createdAt: item.createdAt, row: myRow({
-                kind: 'parcel', typeKey: 'my.types.parcel', status: item.status, route: trip, departureAt: trip.departureAt,
-                priceKey: 'my.price', price: item.price, note: item.description,
-                href: `/details.html?type=trip&id=${trip.id}`
-            }) });
+            kind: 'parcel', typeKey: 'my.types.parcel', status: item.status, route: trip, departureAt: trip.departureAt,
+            priceKey: 'my.price', price: item.price, note: item.description,
+            href: `/details.html?type=trip&id=${trip.id}`,
+            reviews: reviewWidget('parcel', item.id, item, trip.driver)
+        }) });
     }
     for (const item of offers.items) {
         const parent = cargo.get(item.cargoRequestId);
         if (!parent) continue;
         rows.push({ createdAt: item.createdAt, row: myRow({
-                kind: 'offer', typeKey: 'my.types.offer', status: item.status, route: parent, departureAt: parent.departureAt,
-                priceKey: 'my.offeredPrice', price: item.price, note: parent.cargoType,
-                href: `/details.html?type=cargo&id=${parent.id}`
-            }) });
+            kind: 'offer', typeKey: 'my.types.offer', status: item.status, route: parent, departureAt: parent.departureAt,
+            priceKey: 'my.offeredPrice', price: item.price, note: parent.cargoType,
+            href: `/details.html?type=cargo&id=${parent.id}`,
+            reviews: item.status === 'ACCEPTED' ? reviewWidget('cargo', parent.id, item, parent.client) : null
+        }) });
     }
     return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(item => item.row);
 }
@@ -692,6 +753,14 @@ async function loadMy() {
         const rows = myTab === 'publications' ? await loadPublications() : await loadRequests();
         if (token !== myToken) return;
         elements.myList.removeAttribute('aria-busy');
+        if (!rows.length && myScope === 'history') {
+            renderState(elements.myList, 'empty', {
+                icon: 'history',
+                titleKey: myTab === 'publications' ? 'my.empty.historyPublicationsTitle' : 'my.empty.historyRequestsTitle',
+                textKey: 'my.empty.historyText'
+            });
+            return;
+        }
         if (!rows.length) {
             const publications = myTab === 'publications';
             renderState(elements.myList, 'empty', {
@@ -705,6 +774,7 @@ async function loadMy() {
             return;
         }
         elements.myList.replaceChildren(...rows);
+        mountReviews(elements.myList);
         translate(elements.myList);
     } catch (error) {
         if (token !== myToken) return;
@@ -718,16 +788,15 @@ document.addEventListener('sapargo:language', () => {
 
 async function start() {
     readUrlState();
-    account = await initPage({ active: window.location.hash === '#my' ? 'my' : 'home' });
+    account = await initPage({ active: isMyHash() ? 'my' : 'home' });
     applyMode();
     fillFormFromFilters();
     bindSearch();
     bindTabs();
     resultsHeading();
     document.querySelector('[data-my-tab="publications"]').classList.add('is-active');
-    selectTab(window.location.hash === '#my' ? 'my' : 'feed');
-    if (search.showResults) loadResults();
-    loadHomeSections();
+    applyMyScope();
+    selectTab(isMyHash() ? 'my' : 'feed');
 }
 
 start();

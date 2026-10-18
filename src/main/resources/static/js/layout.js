@@ -59,10 +59,11 @@ function accountMenuItems() {
         h('li', { class: 'sg-menu__head' },
             h('strong', { text: account.name }),
             h('span', { class: 'sg-muted', text: account.email })),
+        h('li', {}, h('a', { href: '/profile.html' }, icon('user'), h('span', { i18n: 'nav.profile' }))),
         h('li', {}, h('a', { href: '/#my' }, icon('list'), h('span', { i18n: 'nav.my' })))
     ];
     if (!account.vehicle) {
-        items.push(h('li', {}, h('a', { href: '/auth.html?mode=vehicle' }, icon('plus-circle'), h('span', { i18n: 'nav.addVehicle' }))));
+        items.push(h('li', {}, h('a', { href: '/profile.html#vehicle' }, icon('plus-circle'), h('span', { i18n: 'nav.addVehicle' }))));
     }
     const logoutButton = h('button', { type: 'button', class: 'sg-menu__button' }, icon('sign-out'), h('span', { i18n: 'nav.logout' }));
     logoutButton.addEventListener('click', () => doLogout(logoutButton));
@@ -101,7 +102,9 @@ function header(active) {
                 logo(),
                 h('nav', { class: 'sg-offcanvas__nav', 'data-i18n-aria': 'nav.main', 'aria-label': 'Навигация' },
                     NAV_ITEMS.map(item => h('a', { class: `sg-offcanvas__link${item.key === active ? ' is-active' : ''}`, href: item.href },
-                        icon(item.icon), h('span', { i18n: item.i18n })))),
+                        icon(item.icon), h('span', { i18n: item.i18n }))),
+                    account ? h('a', { class: `sg-offcanvas__link${active === 'profile' ? ' is-active' : ''}`, href: '/profile.html' },
+                        icon('user'), h('span', { i18n: 'nav.profile' })) : null),
                 languageSwitch('sg-offcanvas__lang'))));
 }
 

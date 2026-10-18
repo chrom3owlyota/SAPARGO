@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.ParcelCreateRequest;
 import kg.attractor.sapargo.dto.ParcelRequestResponse;
@@ -15,8 +16,10 @@ import kg.attractor.sapargo.repository.ParcelRequestRepository;
 import kg.attractor.sapargo.repository.TripRepository;
 import kg.attractor.sapargo.service.ParcelRequestService;
 import kg.attractor.sapargo.service.UserService;
+import kg.attractor.sapargo.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,8 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.List;
 
 import static kg.attractor.sapargo.service.impl.OfferMapper.conflict;
 import static kg.attractor.sapargo.service.impl.OfferMapper.forbidden;
@@ -35,7 +40,6 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.notFound;
 import static kg.attractor.sapargo.service.impl.OfferMapper.pageRequest;
 import static kg.attractor.sapargo.service.impl.OfferMapper.toContacts;
 import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
-import static kg.attractor.sapargo.service.impl.OfferMapper.toResponse;
 
 @Service
 public class ParcelRequestServiceImpl implements ParcelRequestService {
@@ -47,22 +51,24 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
     private final ParcelRequestRepository parcelRequestRepository;
     private final TripRepository tripRepository;
     private final UserService userService;
+    private final ReviewService reviewService;
     private final Clock clock;
 
     @Autowired
     public ParcelRequestServiceImpl(ParcelRequestRepository parcelRequestRepository,
                                     TripRepository tripRepository,
-                                    UserService userService) {
-        this(parcelRequestRepository, tripRepository, userService, Clock.systemUTC());
+                                    UserService userService, ReviewService reviewService) {
+        this(parcelRequestRepository, tripRepository, userService, reviewService, Clock.systemUTC());
     }
 
     ParcelRequestServiceImpl(ParcelRequestRepository parcelRequestRepository,
                              TripRepository tripRepository,
-                             UserService userService,
+                             UserService userService, ReviewService reviewService,
                              Clock clock) {
         this.parcelRequestRepository = parcelRequestRepository;
         this.tripRepository = tripRepository;
         this.userService = userService;
+        this.reviewService = reviewService;
         this.clock = clock;
     }
 
@@ -90,7 +96,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         parcel.setSender(sender);
         parcel.setDescription(request.description().trim());
         parcel.setStatus(ParcelRequestStatus.WAITING_PRICE);
-        return toResponse(parcelRequestRepository.saveAndFlush(parcel));
+        return response(parcelRequestRepository.saveAndFlush(parcel));
     }
 
     @Override
@@ -103,16 +109,29 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         }
         parcelRequestRepository.closeExpired(OffsetDateTime.now(clock), WAITING, ParcelRequestStatus.CLOSED);
         Page<ParcelRequest> result = parcelRequestRepository.findByTrip_Id(tripId, pageRequest(page, size));
-        return toPage(result, OfferMapper::toResponse);
+        var states = reviewService.parcelStates(result.getContent(), user);
+        return toPage(result, parcel -> OfferMapper.toResponse(parcel, states.get(parcel.getId())));
     }
 
     @Override
     @Transactional
-    public PageResponse<ParcelRequestResponse> findMine(int page, int size) {
+    public PageResponse<ParcelRequestResponse> findMine(MyScope scope, int page, int size) {
         User user = userService.getCurrentUser();
+        Pageable pageable = pageRequest(page, size);
         parcelRequestRepository.closeExpired(OffsetDateTime.now(clock), WAITING, ParcelRequestStatus.CLOSED);
-        Page<ParcelRequest> result = parcelRequestRepository.findBySender_Id(user.getId(), pageRequest(page, size));
-        return toPage(result, OfferMapper::toResponse);
+        Page<ParcelRequest> result;
+        if (scope == null) {
+            result = parcelRequestRepository.findBySender_Id(user.getId(), pageable);
+        } else {
+            List<ParcelRequestStatus> statuses = scope == MyScope.ACTIVE
+                    ? List.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED,
+                            ParcelRequestStatus.CONFIRMED)
+                    : List.of(ParcelRequestStatus.COMPLETED, ParcelRequestStatus.CANCELLED,
+                            ParcelRequestStatus.REJECTED, ParcelRequestStatus.CLOSED);
+            result = parcelRequestRepository.findBySender_IdAndStatusIn(user.getId(), statuses, pageable);
+        }
+        var states = reviewService.parcelStates(result.getContent(), user);
+        return toPage(result, parcel -> OfferMapper.toResponse(parcel, states.get(parcel.getId())));
     }
 
     @Override
@@ -125,7 +144,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         }
         closeIfExpired(parcel);
         parcelRequestRepository.flush();
-        return toResponse(parcel);
+        return response(parcel);
     }
 
     @Override
@@ -155,7 +174,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
             throw forbidden();
         }
         if (parcel.getStatus() == ParcelRequestStatus.CONFIRMED) {
-            return toResponse(parcel);
+            return response(parcel);
         }
         ensureStillOpen(parcel);
         if (parcel.getStatus() != ParcelRequestStatus.PRICE_OFFERED) {
@@ -172,7 +191,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         User user = userService.getCurrentUser();
         ParcelRequest parcel = loadForChange(id, user);
         if (parcel.getStatus() == ParcelRequestStatus.REJECTED) {
-            return toResponse(parcel);
+            return response(parcel);
         }
         ensureStillOpen(parcel);
 
@@ -194,7 +213,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         User user = userService.getCurrentUser();
         ParcelRequest parcel = loadForChange(id, user);
         if (parcel.getStatus() == ParcelRequestStatus.CANCELLED) {
-            return toResponse(parcel);
+            return response(parcel);
         }
         ensureStillOpen(parcel);
 
@@ -225,6 +244,11 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         return toContacts(parcel.getSender(), trip.getDriver(), trip.getVehicle());
     }
 
+    private ParcelRequestResponse response(ParcelRequest parcel) {
+        var state = reviewService.parcelStates(List.of(parcel), userService.getCurrentUser()).get(parcel.getId());
+        return OfferMapper.toResponse(parcel, state);
+    }
+
     private ParcelRequest loadForChange(UUID id, User user) {
         UUID tripId = parcelRequestRepository.findTripIdById(id).orElseThrow(OfferMapper::notFound);
         tripRepository.findByIdForUpdate(tripId).orElseThrow(OfferMapper::notFound);
@@ -236,7 +260,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
     }
 
     private ParcelRequestResponse save(ParcelRequest parcel) {
-        return toResponse(parcelRequestRepository.saveAndFlush(parcel));
+        return response(parcelRequestRepository.saveAndFlush(parcel));
     }
 
     private void ensureStillOpen(ParcelRequest parcel) {

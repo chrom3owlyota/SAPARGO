@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 010-reviews
+      author: Yan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              CREATE TABLE reviews (
+                id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+                author_id UUID NOT NULL REFERENCES users(id),
+                recipient_id UUID NOT NULL REFERENCES users(id),
+                passenger_request_id UUID REFERENCES passenger_requests(id),
+                parcel_request_id UUID REFERENCES parcel_requests(id),
+                cargo_request_id UUID REFERENCES cargo_requests(id),
+                rating SMALLINT NOT NULL,
+                text VARCHAR(1000),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_reviews_rating CHECK (rating BETWEEN 1 AND 5),
+                CONSTRAINT ck_reviews_participants CHECK (author_id <> recipient_id),
+                CONSTRAINT ck_reviews_target CHECK (num_nonnulls(passenger_request_id, parcel_request_id, cargo_request_id) = 1),
+                CONSTRAINT uq_reviews_passenger UNIQUE (author_id, passenger_request_id),
+                CONSTRAINT uq_reviews_parcel UNIQUE (author_id, parcel_request_id),
+                CONSTRAINT uq_reviews_cargo UNIQUE (author_id, cargo_request_id)
+              );
+              CREATE INDEX ix_reviews_recipient_created ON reviews (recipient_id, created_at DESC, id DESC);
