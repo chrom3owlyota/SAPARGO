@@ -30,6 +30,9 @@
             <button type="button" class="sg-segmented__option" role="tab" data-type="cargo" aria-controls="cargo-form">
                 <span data-i18n="create.cargo.tab"></span>
             </button>
+            <button type="button" class="sg-segmented__option" role="tab" data-type="parcel" aria-controls="parcel-form">
+                <span data-i18n="create.parcel.tab"></span>
+            </button>
         </div>
 
         <div id="create-guard"></div>
@@ -234,6 +237,80 @@
                     <div class="create-actions">
                         <a class="sg-btn sg-btn--ghost" href="/" data-i18n="common.cancel"></a>
                         <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="create.cargo.submit"></span></button>
+                    </div>
+                </form>
+                <form class="create-form" id="parcel-form" novalidate hidden>
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">1</span><span data-i18n="create.sections.route"></span></h2>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="parcel-from" data-i18n="search.from"></label>
+                                <input class="sg-input" id="parcel-from" name="from" data-field="from.label" type="text" required data-i18n-placeholder="create.placeholders.tripFrom">
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="parcel-to" data-i18n="search.to"></label>
+                                <input class="sg-input" id="parcel-to" name="to" data-field="to.label" type="text" required data-i18n-placeholder="create.placeholders.tripTo">
+                            </div>
+                        </div>
+                        <div class="create-map" id="parcel-map"></div>
+                    </section>
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">2</span><span data-i18n="create.parcel.contents"></span></h2>
+                        <div class="sg-field">
+                            <label class="sg-label" for="parcel-category" data-i18n="fields.parcelCategory"></label>
+                            <select class="sg-select" id="parcel-category" name="category" required>
+                                <option value="" data-i18n="create.parcel.chooseCategory"></option>
+                                <option value="DOCUMENTS" data-i18n="parcelCategory.DOCUMENTS"></option>
+                                <option value="CLOTHES" data-i18n="parcelCategory.CLOTHES"></option>
+                                <option value="PHONE" data-i18n="parcelCategory.PHONE"></option>
+                                <option value="PARTS" data-i18n="parcelCategory.PARTS"></option>
+                                <option value="BOX" data-i18n="parcelCategory.BOX"></option>
+                                <option value="FOOD" data-i18n="parcelCategory.FOOD"></option>
+                                <option value="OTHER" data-i18n="parcelCategory.OTHER"></option>
+                            </select>
+                        </div>
+                        <div class="sg-field">
+                            <label class="sg-label" for="parcel-description" data-i18n="fields.parcelDescription"></label>
+                            <textarea class="sg-textarea" id="parcel-description" name="description" maxlength="1000" required data-i18n-placeholder="create.parcel.descriptionPlaceholder"></textarea>
+                            <p class="sg-hint create-counter" data-counter-for="parcel-description"></p>
+                        </div>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="parcel-weight" data-i18n="fields.weightKg"></label>
+                                <input class="sg-input" id="parcel-weight" name="weightKg" type="number" inputmode="decimal" min="0.001" max="999999999.999" step="0.001" required>
+                                <p class="sg-hint" data-i18n="create.parcel.weightHint"></p>
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="parcel-dimensions"><span data-i18n="fields.parcelDimensions"></span> <span class="sg-label__optional" data-i18n="fields.optional"></span></label>
+                                <input class="sg-input" id="parcel-dimensions" name="dimensions" type="text" maxlength="200" data-i18n-placeholder="create.parcel.dimensionsPlaceholder">
+                            </div>
+                        </div>
+                    </section>
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title"><span class="create-section__num">3</span><span data-i18n="create.parcel.dateBudget"></span></h2>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="parcel-date" data-i18n="fields.date"></label>
+                                <input class="sg-input" id="parcel-date" name="date" type="date" required>
+                                <p class="sg-hint" data-i18n="create.parcel.dateHint"></p>
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="parcel-budget" data-i18n="fields.budget"></label>
+                                <input class="sg-input" id="parcel-budget" name="budget" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" required>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="sg-card create-section" data-phone-section hidden>
+                        <h2 class="create-section__title"><span data-i18n="create.sections.phone"></span></h2>
+                        <div class="sg-field">
+                            <label class="sg-label" for="parcel-phone" data-i18n="fields.phone"></label>
+                            <input class="sg-input" id="parcel-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" data-i18n-placeholder="placeholders.phone">
+                            <p class="sg-hint" data-i18n="create.parcel.phoneHint"></p>
+                        </div>
+                    </section>
+                    <div class="create-actions">
+                        <a class="sg-btn sg-btn--ghost" href="/" data-i18n="common.cancel"></a>
+                        <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="create.parcel.submit"></span></button>
                     </div>
                 </form>
             </div>

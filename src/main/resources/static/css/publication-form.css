@@ -1,4 +1,5 @@
 .create-switch { max-width: 520px; margin-bottom: 24px; }
+.create-switch .sg-segmented__option { min-width: 0; overflow-wrap: anywhere; }
 
 .create-layout { display: grid; gap: 24px; align-items: start; }
 

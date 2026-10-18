@@ -16,7 +16,7 @@ const ACTIVE_OFFER = ['PENDING', 'ACCEPTED'];
 const root = document.getElementById('details-root');
 const notice = document.getElementById('details-notice');
 const query = readQuery();
-const type = query.get('type') === 'cargo' ? 'cargo' : 'trip';
+const type = ['cargo', 'parcel'].includes(query.get('type')) ? query.get('type') : 'trip';
 const id = query.get('id') || '';
 
 let account = null;
@@ -560,6 +560,40 @@ async function renderCargo(cargo) {
     return [main, aside];
 }
 
+function renderParcelOrder(order) {
+    const isAuthor = account?.id === order.sender.id;
+    const main = h('div', { class: 'details-main' },
+        h('article', { class: 'sg-card details-card' },
+            h('div', { class: 'details-head' },
+                h('div', { class: 'details-head__chips' },
+                    h('span', { class: 'sg-chip', i18n: 'card.parcelOrder' }),
+                    statusBadge('parcelOrder', order.status),
+                    isAuthor ? h('span', { class: 'sg-chip', i18n: 'details.yours' }) : null),
+                routeTitle(order.from, order.to, 'h1', 'sg-route details-head__route'),
+                h('p', { class: 'details-head__meta sg-muted' }, icon('calendar', 0.85), dateTimeEl(`${order.date}T12:00:00+06:00`, 'date'))),
+            mapBlock(order.from, order.to),
+            h('dl', { class: 'details-info' },
+                infoRow('search.from', h('span', { text: order.from.label })),
+                infoRow('search.to', h('span', { text: order.to.label })),
+                infoRow('fields.parcelCategory', h('span', { i18n: `parcelCategory.${order.category}` })),
+                infoRow('fields.weightKg', h('span', { dataset: { number: order.weightKg }, text: formatNumber(order.weightKg, 3) })),
+                infoRow('fields.parcelDimensions', h('span', { text: order.dimensions || '—' })),
+                infoRow('fields.budget', moneyEl(order.budget)))),
+        section('fields.parcelDescription', h('p', { class: 'details-comment', text: order.description })));
+    const actions = section('details.parcelOrder.state',
+        closedHint(order.active, order.status),
+        order.active ? hint('details.parcelOrder.searching') : null);
+    if (isAuthor && order.active) {
+        append(actions, actionButton('details.parcelOrder.cancel', 'danger', () => services.cancelParcelOrder(order.id),
+            { confirmKey: 'details.parcelOrder.cancelConfirm', successKey: 'details.parcelOrder.cancelled', block: true }));
+    }
+    const sender = section('details.parcelOrder.sender', personRow(order.sender));
+    if (isAuthor && account.phone) {
+        append(sender, h('dl', { class: 'details-info' }, infoRow('fields.phone', h('span', { text: account.phone }))));
+    }
+    return [main, h('aside', { class: 'details-aside' }, actions, sender)];
+}
+
 function keepValues() {
     const values = {};
     root.querySelectorAll('[data-keep]').forEach(control => {
@@ -579,8 +613,10 @@ async function reload({ initial = false } = {}) {
     const kept = keepValues();
     if (initial) renderState(root, 'loading');
     try {
-        const publication = type === 'cargo' ? await services.getCargo(id) : await services.getTrip(id);
-        const [main, aside] = type === 'cargo' ? await renderCargo(publication) : await renderTrip(publication);
+        const fetchers = { trip: services.getTrip, cargo: services.getCargo, parcel: services.getParcelOrder };
+        const renderers = { trip: renderTrip, cargo: renderCargo, parcel: renderParcelOrder };
+        const publication = await fetchers[type](id);
+        const [main, aside] = await renderers[type](publication);
         if (token !== loadToken) return;
         const layout = h('div', { class: 'details-layout' }, main, aside);
         unmountRoute();
@@ -619,7 +655,8 @@ function showCreatedNotice() {
 
 async function start() {
     account = await initPage({ active: 'home' });
-    setText(document.getElementById('crumb-current'), type === 'cargo' ? 'details.crumbCargo' : 'details.crumbTrip');
+    const crumbs = { trip: 'details.crumbTrip', cargo: 'details.crumbCargo', parcel: 'details.crumbParcel' };
+    setText(document.getElementById('crumb-current'), crumbs[type]);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
         renderState(root, 'error', {
             titleKey: 'details.notFoundTitle', textKey: 'details.notFoundText',

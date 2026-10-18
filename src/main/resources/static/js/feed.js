@@ -9,7 +9,7 @@ import {
 import { bindPlaceInput, getPlace, setPlace } from './place-input.js';
 
 const PAGE_SIZE = 9;
-const MODES = ['passenger', 'parcel', 'cargo'];
+const MODES = ['passenger', 'parcel', 'cargo', 'parcelOrders'];
 
 const elements = {
     form: document.getElementById('search-form'),
@@ -53,6 +53,21 @@ function readUrlState() {
     search.filters = null;
     search.showResults = params.has('mode') || (params.has('fromKey') && params.has('toKey') && params.has('date'));
 
+    if (search.mode === 'parcelOrders') {
+        const fromKey = params.get('fromKey');
+        const toKey = params.get('toKey');
+        const date = params.get('date');
+        if (fromKey || toKey || date) {
+            search.filters = {
+                from: fromKey ? { label: params.get('fromLabel') || '', localityKey: fromKey, localityName: params.get('fromName') || params.get('fromLabel') || '' } : null,
+                to: toKey ? { label: params.get('toLabel') || '', localityKey: toKey, localityName: params.get('toName') || params.get('toLabel') || '' } : null,
+                date: date || '',
+                vehicleType: ''
+            };
+        }
+        return;
+    }
+
     if (params.get('fromKey') && params.get('toKey') && params.get('date')) {
         const vehicleType = params.get('vehicleType') || '';
         const validVehicleTypes = search.mode === 'cargo'
@@ -76,13 +91,17 @@ function writeUrlState() {
     params.set('mode', search.mode);
     if (search.filters) {
         const { from, to, date, vehicleType, minSeats, maxPrice } = search.filters;
-        params.set('fromKey', from.localityKey);
-        params.set('fromLabel', from.label);
-        params.set('fromName', from.localityName);
-        params.set('toKey', to.localityKey);
-        params.set('toLabel', to.label);
-        params.set('toName', to.localityName);
-        params.set('date', date);
+        if (from?.localityKey) {
+            params.set('fromKey', from.localityKey);
+            params.set('fromLabel', from.label || '');
+            params.set('fromName', from.localityName || from.label || '');
+        }
+        if (to?.localityKey) {
+            params.set('toKey', to.localityKey);
+            params.set('toLabel', to.label || '');
+            params.set('toName', to.localityName || to.label || '');
+        }
+        if (date) params.set('date', date);
         if (vehicleType) params.set('vehicleType', vehicleType);
         if (search.mode === 'passenger') {
             if (minSeats !== undefined && minSeats !== null && minSeats !== '') params.set('minSeats', minSeats);
@@ -123,7 +142,7 @@ function applyMode() {
     });
     elements.minSeatsField.hidden = search.mode !== 'passenger';
     elements.maxPriceField.hidden = search.mode !== 'passenger';
-    elements.vehicleField.hidden = false;
+    elements.vehicleField.hidden = search.mode === 'parcelOrders';
     elements.form.classList.toggle('feed-search--cargo', search.mode === 'cargo');
     refreshVehicleOptions();
 }
@@ -147,9 +166,9 @@ function fillFormFromFilters() {
         return;
     }
     const { from, to, date, vehicleType, minSeats, maxPrice } = search.filters;
-    if (from.label) setPlace(elements.from, from);
-    if (to.label) setPlace(elements.to, to);
-    elements.date.value = date;
+    if (from?.label) setPlace(elements.from, from);
+    if (to?.label) setPlace(elements.to, to);
+    elements.date.value = date || '';
     elements.minSeats.value = minSeats || '';
     elements.maxPrice.value = maxPrice || '';
     elements.vehicle.value = vehicleType || '';
@@ -160,9 +179,17 @@ function resultsHeading() {
     elements.reset.hidden = !search.filters;
     if (search.filters) {
         const { from, to, date } = search.filters;
-        elements.title.removeAttribute('data-i18n');
-        elements.title.textContent = `${from.localityName || from.label} → ${to.localityName || to.label}`;
-        elements.subtitle.replaceChildren(dateTimeEl(`${date}T12:00:00+06:00`, 'date', 'span'));
+        if (from && to) {
+            elements.title.removeAttribute('data-i18n');
+            elements.title.textContent = `${from.localityName || from.label} → ${to.localityName || to.label}`;
+        } else {
+            setText(elements.title, `feed.titles.${search.mode}`);
+        }
+        if (date) {
+            elements.subtitle.replaceChildren(dateTimeEl(`${date}T12:00:00+06:00`, 'date', 'span'));
+        } else {
+            setText(elements.subtitle, `feed.subtitles.${search.mode}`);
+        }
         return;
     }
     setText(elements.title, `feed.titles.${search.mode}`);
@@ -201,7 +228,7 @@ function cargoCard(cargo) {
         routeTitle(cargo.from, cargo.to, 'p', 'sg-route sg-route--sm'),
         h('ul', { class: 'sg-meta' },
             h('li', {}, icon('calendar', 0.85), dateTimeEl(cargo.departureAt)),
-            h('li', {}, icon('location', 0.85), h('span', { text: `${cargo.from.label} → ${cargo.to.label}` })),
+            h('li', {}, icon('location', 0.85), h('span', { text: `${cargo.from.label} в†’ ${cargo.to.label}` })),
             h('li', {}, icon('database', 0.85), h('span', { i18n: 'card.weight', i18nParams: { weight: formatNumber(cargo.weightKg, 3) } }))),
         h('div', { class: 'feed-card__person' }, avatar(cargo.client.name), h('span', { text: cargo.client.name })),
         h('div', { class: 'feed-card__footer' },
@@ -279,7 +306,7 @@ function popularDirectionCard(direction) {
     return h('a', {
             class: 'feed-direction-card',
             href: directionSearchHref(direction),
-            'aria-label': `${fromName} → ${toName}`,
+            'aria-label': `${fromName} в†’ ${toName}`,
             on: { click: event => openPopularDirection(event, direction) }
         },
         h('span', { class: 'feed-direction-card__route' },
@@ -353,8 +380,30 @@ function loadHomeSections() {
     void loadHomeDirections();
 }
 
+function parcelOrderCard(order) {
+    return h('article', { class: 'sg-card feed-card' },
+        h('div', { class: 'feed-card__top' },
+            h('span', { class: 'sg-chip', i18n: 'card.parcelOrder' }),
+            statusBadge('parcelOrder', order.status)),
+        routeTitle(order.from, order.to),
+        h('ul', { class: 'sg-meta' },
+            h('li', {}, icon('calendar', 0.85), dateTimeEl(`${order.date}T12:00:00+06:00`, 'date')),
+            h('li', {}, icon('bag', 0.85), h('span', { i18n: `parcelCategory.${order.category}` })),
+            h('li', {}, icon('database', 0.85), h('span', { i18n: 'card.weight', i18nParams: { weight: formatNumber(order.weightKg, 3) } }))),
+        h('div', { class: 'feed-card__person' }, avatar(order.sender.name), h('span', { text: order.sender.name })),
+        h('div', { class: 'feed-card__footer' },
+            h('span', { class: 'feed-card__budget' }, h('span', { class: 'sg-muted', i18n: 'card.budget' }), moneyEl(order.budget, 'strong')),
+            h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=parcel&id=${order.id}`, i18n: 'card.details' })));
+}
+
 function buildQuery(page) {
     const params = { page, size: PAGE_SIZE };
+    if (search.mode === 'parcelOrders') {
+        if (search.filters?.from?.localityKey) params.fromLocalityKey = search.filters.from.localityKey;
+        if (search.filters?.to?.localityKey) params.toLocalityKey = search.filters.to.localityKey;
+        if (search.filters?.date) params.date = search.filters.date;
+        return params;
+    }
     if (search.mode !== 'cargo') params.mode = search.mode;
     if (search.filters) {
         params.fromLocalityKey = search.filters.from.localityKey;
@@ -375,7 +424,7 @@ function buildQuery(page) {
 
 function emptyAction() {
     if (!search.filters) {
-        const type = search.mode === 'cargo' ? 'cargo' : 'trip';
+        const type = search.mode === 'cargo' ? 'cargo' : search.mode === 'parcelOrders' ? 'parcel' : 'trip';
         return h('a', { class: 'sg-btn sg-btn--primary', href: `/create.html?type=${type}`, i18n: `feed.empty.publish.${type}` });
     }
     return h('button', { type: 'button', class: 'sg-btn sg-btn--outline', i18n: 'search.reset', on: { click: resetSearch } });
@@ -389,7 +438,7 @@ async function loadResults({ append = false } = {}) {
         renderState(elements.results, 'loading');
     }
     try {
-        const fetcher = search.mode === 'cargo' ? services.searchCargo : services.searchTrips;
+        const fetcher = search.mode === 'cargo' ? services.searchCargo : search.mode === 'parcelOrders' ? services.searchParcelOrders : services.searchTrips;
         const data = await fetcher(buildQuery(page));
         if (token !== search.token) return;
         search.page = data.page;
@@ -407,7 +456,7 @@ async function loadResults({ append = false } = {}) {
             });
             return;
         }
-        const render = search.mode === 'cargo' ? cargoCard : tripCard;
+        const render = search.mode === 'cargo' ? cargoCard : search.mode === 'parcelOrders' ? parcelOrderCard : tripCard;
         elements.results.append(...data.items.map(render));
         loadRatings(elements.results);
         search.loaded += data.items.length;
@@ -441,15 +490,21 @@ function readForm() {
     const from = getPlace(elements.from);
     const to = getPlace(elements.to);
     const date = elements.date.value;
+    const optional = search.mode === 'parcelOrders';
     const minSeats = search.mode === 'passenger' ? elements.minSeats.value.trim() : '';
     const maxPrice = search.mode === 'passenger' ? elements.maxPrice.value.trim() : '';
 
-    if (!elements.from.value.trim()) invalid('from', 'required');
-    else if (!from) invalid('from', 'choose_place');
-    if (!elements.to.value.trim()) invalid('to', 'required');
-    else if (!to) invalid('to', 'choose_place');
-    if (!date) invalid('date', 'required');
-    else if (date < todayKey()) invalid('date', 'must_be_future');
+    if (!elements.from.value.trim()) {
+        if (!optional) invalid('from', 'required');
+    } else if (!from) invalid('from', 'choose_place');
+
+    if (!elements.to.value.trim()) {
+        if (!optional) invalid('to', 'required');
+    } else if (!to) invalid('to', 'choose_place');
+
+    if (!date) {
+        if (!optional) invalid('date', 'required');
+    } else if (date < todayKey()) invalid('date', 'must_be_future');
 
     if (minSeats) {
         if (!/^[0-9]+$/.test(minSeats)) invalid('minSeats', 'invalid');
@@ -505,7 +560,12 @@ function bindSearch() {
         event.preventDefault();
         const filters = readForm();
         if (!filters) return;
-        search.filters = filters;
+        const hasFilters = Boolean(
+            filters.from || filters.to || filters.date ||
+            (search.mode === 'cargo' && filters.vehicleType) ||
+            (search.mode === 'passenger' && (filters.minSeats || filters.maxPrice))
+        );
+        search.filters = hasFilters ? filters : null;
         selectTab('feed');
         runSearch();
     });
@@ -629,13 +689,13 @@ function bindTabs() {
     });
 }
 
-function myRow({ kind, typeKey, status, route, departureAt, priceKey, price, note, href, reviews }) {
+function myRow({ kind, typeKey, status, route, departureAt, date, priceKey, price, note, href, reviews }) {
     return h('article', { class: 'sg-card my-row' },
         h('div', { class: 'my-row__status' }, statusBadge(kind, status), h('span', { class: 'sg-muted', i18n: typeKey })),
         h('div', { class: 'my-row__main' },
             routeTitle(route.from, route.to, 'h3', 'sg-route sg-route--sm'),
             h('p', { class: 'my-row__meta sg-muted' },
-                icon('calendar', 0.8), dateTimeEl(departureAt),
+                icon('calendar', 0.8), date ? dateTimeEl(`${date}T12:00:00+06:00`, 'date') : dateTimeEl(departureAt),
                 note ? h('span', { class: 'my-row__note', text: note }) : null)),
         h('div', { class: 'my-row__price' },
             price ? h('span', { class: 'sg-muted', i18n: priceKey }) : null,
@@ -669,7 +729,12 @@ function cargoReviews(cargo) {
 
 async function loadPublications() {
     const params = { scope: myScope };
-    const [trips, cargo] = await Promise.all([loadAllPages(services.myTrips, params), loadAllPages(services.myCargo, params)]);
+    const [trips, cargo, parcels] = await Promise.all([
+        loadAllPages(services.myTrips, params),
+        loadAllPages(services.myCargo, params),
+        loadAllPages(services.myParcelOrders)
+    ]);
+
     const rows = [
         ...trips.items.map(trip => ({
             createdAt: trip.createdAt,
@@ -686,11 +751,19 @@ async function loadPublications() {
                 priceKey: 'my.budget', price: item.budget, note: item.cargoType,
                 href: `/details.html?type=cargo&id=${item.id}`, reviews: cargoReviews(item)
             })
+        })),
+        ...parcels.items.map(item => ({
+            createdAt: item.createdAt,
+            row: myRow({
+                kind: 'parcelOrder', typeKey: 'my.types.parcelOrder', status: item.status, route: item, date: item.date,
+                priceKey: 'my.budget', price: item.budget, note: item.category,
+                href: `/details.html?type=parcel&id=${item.id}`
+            })
         }))
     ];
-    return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(item => item.row);
-}
 
+    return rows.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).map(item => item.row);
+}
 async function loadParents(ids, fetcher) {
     const unique = [...new Set(ids)];
     const entries = await Promise.all(unique.map(async id => [id, await fetcher(id)]));
