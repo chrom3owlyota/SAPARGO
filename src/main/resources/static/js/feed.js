@@ -923,7 +923,17 @@ async function start() {
     resultsHeading();
     document.querySelector('[data-my-tab="publications"]').classList.add('is-active');
     applyMyScope();
-    selectTab(isMyHash() ? 'my' : 'feed');
+
+    const myPage = isMyHash();
+    selectTab(myPage ? 'my' : 'feed');
+
+    if (!myPage) {
+        if (search.showResults) {
+            loadResults();
+        } else {
+            loadHomeSections();
+        }
+    }
 }
 
 start();
