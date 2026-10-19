@@ -1,0 +1,68 @@
+name: sapargo-mentor
+
+services:
+  credentials:
+    image: alpine:3.22
+    restart: "no"
+    network_mode: none
+    volumes:
+      - credentials:/run/secrets
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ ! -s /run/secrets/spring.datasource.password ]; then
+          umask 077
+          od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > /run/secrets/password.tmp
+          mv /run/secrets/password.tmp /run/secrets/spring.datasource.password
+        fi
+        chmod 0444 /run/secrets/spring.datasource.password
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sapargo
+      POSTGRES_USER: sapargo
+      POSTGRES_PASSWORD_FILE: /run/secrets/spring.datasource.password
+      TZ: Asia/Bishkek
+    volumes:
+      - database:/var/lib/postgresql
+      - credentials:/run/secrets:ro
+    depends_on:
+      credentials:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sapargo", "-d", "sapargo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  app:
+    image: sapargo:local
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/sapargo
+      DB_USERNAME: sapargo
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      SPRING_PROFILES_ACTIVE: mentor
+      TZ: Asia/Bishkek
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - credentials:/run/secrets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "3", "http://localhost:8080/auth.html"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+volumes:
+  database:
+  credentials:

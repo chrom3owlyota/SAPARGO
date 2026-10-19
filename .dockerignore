@@ -1,0 +1,10 @@
+**
+!.mvn/
+!.mvn/**
+!mvnw
+!pom.xml
+!src/
+!src/**
+**/application-local.*
+**/.env
+**/.env.*
