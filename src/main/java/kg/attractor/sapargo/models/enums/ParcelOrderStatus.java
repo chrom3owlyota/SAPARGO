@@ -1,5 +1,5 @@
 package kg.attractor.sapargo.models.enums;
 
 public enum ParcelOrderStatus {
-    OPEN, CANCELLED
+    OPEN, DRIVER_SELECTED, COMPLETED, CANCELLED
 }
