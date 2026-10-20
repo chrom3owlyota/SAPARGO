@@ -20,6 +20,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import kg.attractor.sapargo.repository.RideOfferRepository;
+import kg.attractor.sapargo.models.RideOffer;
+import kg.attractor.sapargo.models.enums.RideOfferStatus;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -33,7 +36,6 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.conflict;
 import static kg.attractor.sapargo.service.impl.OfferMapper.forbidden;
 import static kg.attractor.sapargo.service.impl.OfferMapper.hasPhone;
 import static kg.attractor.sapargo.service.impl.OfferMapper.money;
-import static kg.attractor.sapargo.service.impl.OfferMapper.notFound;
 import static kg.attractor.sapargo.service.impl.OfferMapper.pageRequest;
 import static kg.attractor.sapargo.service.impl.OfferMapper.toBishkek;
 import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
@@ -46,16 +48,18 @@ public class RideRequestServiceImpl implements RideRequestService {
     private static final int MAX_KEY_LENGTH = 100;
 
     private final RideRequestRepository rideRequests;
+    private final RideOfferRepository rideOffers;
     private final UserService users;
     private final Clock clock;
 
     @Autowired
-    public RideRequestServiceImpl(RideRequestRepository rideRequests, UserService users) {
-        this(rideRequests, users, Clock.systemUTC());
+    public RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users) {
+        this(rideRequests,rideOffers, users, Clock.systemUTC());
     }
 
-    RideRequestServiceImpl(RideRequestRepository rideRequests, UserService users, Clock clock) {
+    RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users, Clock clock) {
         this.rideRequests = rideRequests;
+        this.rideOffers = rideOffers;
         this.users = users;
         this.clock = clock;
     }
@@ -107,17 +111,82 @@ public class RideRequestServiceImpl implements RideRequestService {
         return toPage(rideRequests.findByPassenger_Id(passenger.getId(), pageRequest(page, size)), this::response);
     }
 
+
     @Override
     @Transactional
     public RideRequestResponse cancel(UUID id) {
         User user = users.getCurrentUser();
-        RideRequest ride = rideRequests.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
-        if (!ride.getPassenger().getId().equals(user.getId())) throw forbidden();
-        if (ride.getStatus() == RideRequestStatus.CANCELLED) return response(ride);
-        if (!isActive(ride)) throw conflict("publication_closed");
+        RideRequest ride = rideRequests.findByIdForUpdate(id)
+                .orElseThrow(OfferMapper::notFound);
+
+        boolean passenger = ride.getPassenger().getId().equals(user.getId());
+
+        RideOffer acceptedOffer = rideOffers
+                .findByRideRequestIdAndStatus(ride.getId(), RideOfferStatus.ACCEPTED)
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        boolean selectedDriver = acceptedOffer != null
+                && acceptedOffer.getDriver().getId().equals(user.getId());
+
+        if (!passenger && !selectedDriver) {
+            throw forbidden();
+        }
+
+        if (ride.getStatus() == RideRequestStatus.CANCELLED) {
+            return response(ride);
+        }
+
+        if (ride.getStatus() == RideRequestStatus.COMPLETED) {
+            throw conflict("invalid_state");
+        }
+
+
+        if (ride.getStatus() == RideRequestStatus.OPEN
+                && !ride.getDepartureAt().isAfter(now())) {
+            throw conflict("publication_closed");
+        }
+
+        if (ride.getStatus() != RideRequestStatus.OPEN
+                && ride.getStatus() != RideRequestStatus.DRIVER_SELECTED) {
+            throw conflict("publication_closed");
+        }
+
         ride.setStatus(RideRequestStatus.CANCELLED);
         return response(rideRequests.saveAndFlush(ride));
     }
+
+    @Transactional
+    @Override
+    public RideRequestResponse complete(UUID id) {
+        User user = users.getCurrentUser();
+        RideRequest ride = rideRequests.findByIdForUpdate(id)
+                .orElseThrow(OfferMapper::notFound);
+
+        RideOffer acceptedOffer = rideOffers
+                .findByRideRequestIdAndStatus(ride.getId(), RideOfferStatus.ACCEPTED)
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        if (acceptedOffer == null
+                || !acceptedOffer.getDriver().getId().equals(user.getId())) {
+            throw forbidden();
+        }
+
+        if (ride.getStatus() == RideRequestStatus.COMPLETED) {
+            return response(ride);
+        }
+
+        if (ride.getStatus() != RideRequestStatus.DRIVER_SELECTED) {
+            throw conflict("invalid_state");
+        }
+
+        ride.setStatus(RideRequestStatus.COMPLETED);
+        return response(rideRequests.saveAndFlush(ride));
+    }
+
 
     private RideRequestResponse response(RideRequest ride) {
         return new RideRequestResponse(ride.getId(), toSummary(ride.getPassenger()), location(ride.getFrom()),
