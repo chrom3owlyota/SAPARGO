@@ -1,0 +1,30 @@
+package kg.attractor.sapargo.dto;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import kg.attractor.sapargo.models.enums.FreeTransportMode;
+import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
+import kg.attractor.sapargo.models.enums.FreeTransportStatus;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+public record FreeTransportResponse(
+        UUID id,
+        UserSummaryResponse driver,
+        PublicVehicleResponse vehicle,
+        FreeTransportMode mode,
+        LocationResponse from,
+        LocationResponse to,
+        LocationResponse area,
+        OffsetDateTime availableFrom,
+        OffsetDateTime availableUntil,
+        String conditions,
+        FreeTransportPriceUnit priceUnit,
+        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal price,
+        FreeTransportStatus status,
+        boolean active,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt
+) {
+}

@@ -1,0 +1,244 @@
+package kg.attractor.sapargo.service.impl;
+
+import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.models.FreeTransport;
+import kg.attractor.sapargo.models.Location;
+import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.enums.FreeTransportMode;
+import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
+import kg.attractor.sapargo.models.enums.FreeTransportStatus;
+import kg.attractor.sapargo.models.enums.VehicleType;
+import kg.attractor.sapargo.repository.FreeTransportRepository;
+import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.FreeTransportService;
+import kg.attractor.sapargo.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static kg.attractor.sapargo.service.impl.OfferMapper.*;
+
+@Service
+@Transactional(readOnly = true)
+public class FreeTransportServiceImpl implements FreeTransportService {
+    private static final BigDecimal MAX_PRICE = new BigDecimal("9999999999.99");
+    private static final ZoneOffset BISHKEK_OFFSET = ZoneOffset.ofHours(6);
+
+    private final FreeTransportRepository transports;
+    private final VehicleRepository vehicles;
+    private final UserService users;
+    private final Clock clock;
+
+    @Autowired
+    public FreeTransportServiceImpl(FreeTransportRepository transports, VehicleRepository vehicles,
+                                    UserService users) {
+        this(transports, vehicles, users, Clock.systemUTC());
+    }
+
+    FreeTransportServiceImpl(FreeTransportRepository transports, VehicleRepository vehicles,
+                             UserService users, Clock clock) {
+        this.transports = transports;
+        this.vehicles = vehicles;
+        this.users = users;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public FreeTransportResponse create(FreeTransportCreateRequest request) {
+        User driver = users.getCurrentUser();
+        Vehicle vehicle = vehicles.findByOwner_Id(driver.getId())
+                .orElseThrow(() -> conflict("vehicle_required"));
+        if (!hasPhone(driver)) throw conflict("phone_required");
+        OffsetDateTime now = now();
+        validate(request, now);
+
+        FreeTransport transport = new FreeTransport();
+        transport.setDriver(driver);
+        transport.setVehicle(vehicle);
+        transport.setMode(request.mode());
+        transport.setFrom(location(request.from()));
+        transport.setTo(location(request.to()));
+        transport.setArea(location(request.area()));
+        transport.setAvailableFrom(request.availableFrom());
+        transport.setAvailableUntil(request.availableUntil());
+        transport.setConditions(trimToNull(request.conditions()));
+        transport.setPriceUnit(request.priceUnit());
+        transport.setPrice(request.price() == null ? null : money(request.price()));
+        return response(transports.saveAndFlush(transport), now);
+    }
+
+    @Override
+    public FreeTransportResponse findById(UUID id) {
+        return response(transports.findById(id).orElseThrow(OfferMapper::notFound), now());
+    }
+
+    @Override
+    public PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey,
+            String toLocalityKey, String areaLocalityKey, LocalDate date, VehicleType vehicleType,
+            int page, int size) {
+        pageRequest(page, size);
+        String fromKey = key(fromLocalityKey);
+        String toKey = key(toLocalityKey);
+        String areaKey = key(areaLocalityKey);
+        boolean routeFilter = fromKey != null || toKey != null;
+        if (areaKey != null && routeFilter || mode == FreeTransportMode.ROUTE && areaKey != null
+                || mode == FreeTransportMode.AREA && routeFilter) {
+            throw invalidRequest();
+        }
+        FreeTransportMode filterMode = mode != null ? mode
+                : areaKey != null ? FreeTransportMode.AREA : routeFilter ? FreeTransportMode.ROUTE : null;
+        OffsetDateTime now = now();
+        if (date != null && date.isBefore(now.atZoneSameInstant(BISHKEK).toLocalDate())) {
+            return new PageResponse<>(List.of(), page, size, 0);
+        }
+
+        Specification<FreeTransport> filter = activeAt(now);
+        if (filterMode != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("mode"), filterMode));
+        if (fromKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("from").get("localityKey"), fromKey));
+        if (toKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("to").get("localityKey"), toKey));
+        if (areaKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("area").get("localityKey"), areaKey));
+        if (vehicleType != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("vehicle").get("type"), vehicleType));
+        if (date != null) {
+            OffsetDateTime start;
+            OffsetDateTime end;
+            try {
+                start = date.atStartOfDay(BISHKEK).toOffsetDateTime();
+                end = date.plusDays(1).atStartOfDay(BISHKEK).toOffsetDateTime();
+            } catch (DateTimeException exception) {
+                throw invalidRequest();
+            }
+            filter = filter.and((root, query, cb) -> cb.and(
+                    cb.lessThan(root.<OffsetDateTime>get("availableFrom"), end),
+                    cb.greaterThan(root.<OffsetDateTime>get("availableUntil"), start)));
+        }
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("availableFrom"), Sort.Order.asc("id")));
+        return toPage(transports.findAll(filter, pageable), transport -> response(transport, now));
+    }
+
+    @Override
+    public PageResponse<FreeTransportResponse> findMine(MyScope scope, int page, int size) {
+        var pageable = pageRequest(page, size);
+        UUID driverId = users.getCurrentUser().getId();
+        OffsetDateTime now = now();
+        Specification<FreeTransport> filter = (root, query, cb) -> cb.equal(root.get("driver").get("id"), driverId);
+        if (scope == MyScope.ACTIVE) filter = filter.and(activeAt(now));
+        if (scope == MyScope.HISTORY) filter = filter.and((root, query, cb) -> cb.or(
+                cb.notEqual(root.get("status"), FreeTransportStatus.OPEN),
+                cb.lessThanOrEqualTo(root.<OffsetDateTime>get("availableUntil"), now)));
+        return toPage(transports.findAll(filter, pageable), transport -> response(transport, now));
+    }
+
+    @Override
+    @Transactional
+    public FreeTransportResponse withdraw(UUID id) {
+        UUID driverId = users.getCurrentUser().getId();
+        FreeTransport transport = transports.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+        if (!transport.getDriver().getId().equals(driverId)) throw forbidden();
+        OffsetDateTime now = now();
+        if (transport.getStatus() == FreeTransportStatus.WITHDRAWN) return response(transport, now);
+        if (!isActive(transport, now)) throw conflict("publication_closed");
+        transport.setStatus(FreeTransportStatus.WITHDRAWN);
+        transports.flush();
+        return response(transport, now);
+    }
+
+    private static void validate(FreeTransportCreateRequest request, OffsetDateTime now) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (request.mode() == null) errors.put("mode", "required");
+        if (request.mode() == FreeTransportMode.ROUTE) {
+            if (request.from() == null) errors.put("from", "required");
+            if (request.to() == null) errors.put("to", "required");
+            if (request.area() != null) errors.put("area", "invalid");
+        } else if (request.mode() == FreeTransportMode.AREA) {
+            if (request.area() == null) errors.put("area", "required");
+            if (request.from() != null) errors.put("from", "invalid");
+            if (request.to() != null) errors.put("to", "invalid");
+        }
+        validateTime("availableFrom", request.availableFrom(), errors);
+        validateTime("availableUntil", request.availableUntil(), errors);
+        if (request.availableFrom() != null && request.availableUntil() != null
+                && !errors.containsKey("availableUntil")) {
+            if (!request.availableUntil().isAfter(request.availableFrom())) errors.put("availableUntil", "invalid");
+            else if (!request.availableUntil().isAfter(now)) errors.put("availableUntil", "must_be_future");
+        }
+        if (request.conditions() != null && request.conditions().length() > 1000) errors.put("conditions", "invalid_length");
+        if (request.priceUnit() == null) errors.put("priceUnit", "required");
+        else if (request.priceUnit() == FreeTransportPriceUnit.NEGOTIABLE) {
+            if (request.price() != null) errors.put("price", "invalid");
+        } else if (request.price() == null) errors.put("price", "required");
+        else if (request.price().signum() < 0 || request.price().compareTo(MAX_PRICE) > 0) errors.put("price", "out_of_range");
+        else if (request.price().scale() > 2) errors.put("price", "invalid_precision");
+        if (!errors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", errors);
+    }
+
+    private static void validateTime(String field, OffsetDateTime value, Map<String, String> errors) {
+        if (value == null) errors.put(field, "required");
+        else if (!value.getOffset().equals(BISHKEK_OFFSET)) errors.put(field, "invalid");
+    }
+
+    private static Specification<FreeTransport> activeAt(OffsetDateTime now) {
+        return (root, query, cb) -> cb.and(cb.equal(root.get("status"), FreeTransportStatus.OPEN),
+                cb.greaterThan(root.<OffsetDateTime>get("availableUntil"), now));
+    }
+
+    private static boolean isActive(FreeTransport transport, OffsetDateTime now) {
+        return transport.getStatus() == FreeTransportStatus.OPEN && transport.getAvailableUntil().isAfter(now);
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.now(clock);
+    }
+
+    private static String key(String value) {
+        String key = trimToNull(value);
+        if (key != null && key.length() > 100) throw invalidRequest();
+        return key;
+    }
+
+    private static ApiException invalidRequest() {
+        return new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+    }
+
+    private static Location location(LocationRequest request) {
+        if (request == null) return null;
+        Location location = new Location();
+        location.setLabel(request.label().trim());
+        location.setLatitude(request.latitude());
+        location.setLongitude(request.longitude());
+        location.setLocalityKey(request.localityKey().trim());
+        location.setLocalityName(request.localityName().trim());
+        return location;
+    }
+
+    private static LocationResponse location(Location value) {
+        return value == null ? null : new LocationResponse(value.getLabel(), value.getLatitude(),
+                value.getLongitude(), value.getLocalityKey(), value.getLocalityName());
+    }
+
+    private static FreeTransportResponse response(FreeTransport transport, OffsetDateTime now) {
+        return new FreeTransportResponse(transport.getId(), toSummary(transport.getDriver()),
+                toPublicVehicle(transport.getVehicle()), transport.getMode(), location(transport.getFrom()),
+                location(transport.getTo()), location(transport.getArea()), toBishkek(transport.getAvailableFrom()),
+                toBishkek(transport.getAvailableUntil()), transport.getConditions(), transport.getPriceUnit(),
+                transport.getPrice() == null ? null : money(transport.getPrice()), transport.getStatus(),
+                isActive(transport, now), toBishkek(transport.getCreatedAt()), toBishkek(transport.getUpdatedAt()));
+    }
+}

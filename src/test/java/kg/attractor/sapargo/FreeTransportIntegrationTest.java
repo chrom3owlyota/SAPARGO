@@ -1,0 +1,326 @@
+package kg.attractor.sapargo;
+
+import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.enums.*;
+import kg.attractor.sapargo.repository.RoleRepository;
+import kg.attractor.sapargo.repository.UserRepository;
+import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.FreeTransportService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class FreeTransportIntegrationTest {
+    private static final ZoneId BISHKEK = ZoneId.of("Asia/Bishkek");
+    @Autowired FreeTransportService transports;
+    @Autowired UserRepository users;
+    @Autowired VehicleRepository vehicles;
+    @Autowired RoleRepository roles;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    private final List<UUID> testUsers = new ArrayList<>();
+    private final String key = "free-test:" + UUID.randomUUID();
+
+    @AfterEach
+    void cleanup() {
+        SecurityContextHolder.clearContext();
+        for (UUID id : testUsers) {
+            jdbc.update("delete from free_transports where driver_id = ?", id);
+            jdbc.update("delete from vehicles where owner_id = ?", id);
+            jdbc.update("delete from user_roles where user_id = ?", id);
+            jdbc.update("delete from users where id = ?", id);
+        }
+    }
+
+    @Test
+    void httpCreatesReloadsAndFindsBothPublicationModesWithoutContacts() throws Exception {
+        User driver = createUser(true, "+996700123456");
+        for (FreeTransportMode mode : FreeTransportMode.values()) {
+            var request = request(mode, day(3), day(5));
+            String body = mvc.perform(post("/api/free-transports").with(user(driver.getEmail())).with(csrf())
+                            .contentType("application/json").content(json.writeValueAsString(request)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.driver.id").value(driver.getId().toString()))
+                    .andExpect(jsonPath("$.driver.phone").doesNotExist())
+                    .andExpect(jsonPath("$.vehicle.licensePlate").doesNotExist())
+                    .andReturn().getResponse().getContentAsString();
+            UUID id = UUID.fromString(json.readTree(body).path("id").asString());
+            var loaded = transports.findById(id);
+            assertEquals(mode, loaded.mode());
+            assertEquals(day(3), loaded.availableFrom());
+            assertEquals(day(5), loaded.availableUntil());
+            assertEquals("Мебель", loaded.conditions());
+            assertEquals(VehicleType.PORTER, loaded.vehicle().type());
+            assertTrue(loaded.active());
+            assertNotNull(loaded.createdAt());
+            if (mode == FreeTransportMode.AREA) {
+                assertNull(loaded.price());
+                assertNull(loaded.from());
+                assertNull(loaded.to());
+                assertEquals(key, loaded.area().localityKey());
+            } else {
+                assertEquals(new BigDecimal("2000.00"), loaded.price());
+                assertNull(loaded.area());
+            }
+            mvc.perform(get("/api/free-transports/" + id)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.driver.email").doesNotExist())
+                    .andExpect(jsonPath("$.driver.phone").doesNotExist())
+                    .andExpect(jsonPath("$.vehicle.licensePlate").doesNotExist());
+            String filter = mode == FreeTransportMode.AREA ? "areaLocalityKey" : "fromLocalityKey";
+            mvc.perform(get("/api/free-transports").param(filter, key).param("date", day(4).toLocalDate().toString())
+                            .param("vehicleType", "PORTER")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalElements").value(1))
+                    .andExpect(jsonPath("$.items[0].id").value(id.toString()));
+        }
+    }
+
+    @Test
+    void searchUsesIntervalIntersectionAndCombinesGeographyAndVehicleFilters() {
+        User driver = createUser(true, "+996700123456");
+        var route = create(driver, FreeTransportMode.ROUTE, day(3).plusHours(23), day(5));
+        var area = create(driver, FreeTransportMode.AREA, day(3), day(5));
+        var result = transports.search(null, " " + key + " ", key + ":to", null,
+                day(4).toLocalDate(), VehicleType.PORTER, 0, 20);
+        assertEquals(1, result.totalElements());
+        assertEquals(route.id(), result.items().get(0).id());
+        assertEquals(1, transports.search(null, key, null, null, day(3).toLocalDate(), null, 0, 20).totalElements());
+        assertEquals(0, transports.search(null, key, null, null, day(5).toLocalDate(), null, 0, 20).totalElements());
+        assertEquals(0, transports.search(null, key, null, null, day(2).toLocalDate(), null, 0, 20).totalElements());
+        assertEquals(0, transports.search(null, key, "other", null, null, null, 0, 20).totalElements());
+        assertEquals(0, transports.search(null, key, null, null, null, VehicleType.CAR, 0, 20).totalElements());
+        var areas = transports.search(FreeTransportMode.AREA, null, null, key, day(4).toLocalDate(), null, 0, 20);
+        assertEquals(1, areas.totalElements());
+        assertEquals(area.id(), areas.items().get(0).id());
+        assertEquals(0, transports.search(null, key, null, null, LocalDate.now(BISHKEK).minusDays(1), null, 0, 20).totalElements());
+    }
+
+    @Test
+    void withdrawnAndExpiredStayInOwnerHistoryButLeaveSearch() {
+        User driver = createUser(true, "+996700123456");
+        User other = createUser(false, "+996700654321");
+        var active = create(driver, FreeTransportMode.ROUTE, day(3), day(4));
+        var removed = create(driver, FreeTransportMode.ROUTE, day(3), day(4));
+        var expired = create(driver, FreeTransportMode.ROUTE, day(3), day(4));
+        as(driver, () -> transports.withdraw(removed.id()));
+        expire(expired.id());
+        var results = transports.search(null, key, null, null, null, null, 0, 20);
+        assertEquals(1, results.totalElements());
+        assertEquals(active.id(), results.items().get(0).id());
+        assertEquals(3, as(driver, () -> transports.findMine(null, 0, 20)).totalElements());
+        assertEquals(1, as(driver, () -> transports.findMine(MyScope.ACTIVE, 0, 20)).totalElements());
+        assertEquals(2, as(driver, () -> transports.findMine(MyScope.HISTORY, 0, 20)).totalElements());
+        assertEquals(0, as(other, () -> transports.findMine(null, 0, 20)).totalElements());
+        assertEquals(FreeTransportStatus.OPEN, transports.findById(expired.id()).status());
+        assertFalse(transports.findById(expired.id()).active());
+        assertEquals("publication_closed", assertThrows(ApiException.class,
+                () -> as(driver, () -> transports.withdraw(expired.id()))).getCode());
+    }
+
+    @Test
+    void equalStartTimesHaveStablePagesAndAccurateTotals() {
+        User driver = createUser(true, "+996700123456");
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < 3; i++) ids.add(create(driver, FreeTransportMode.ROUTE, day(3), day(4)).id());
+        ids.sort(Comparator.comparing(UUID::toString));
+        for (int page = 0; page < 3; page++) {
+            var result = transports.search(null, key, null, null, null, null, page, 1);
+            assertEquals(3, result.totalElements());
+            assertEquals(ids.get(page), result.items().get(0).id());
+        }
+        assertTrue(transports.search(null, key, null, null, null, null, 3, 1).items().isEmpty());
+    }
+
+    @Test
+    void authorOnlyWithdrawalIsIdempotentEvenAfterExpiry() throws Exception {
+        User driver = createUser(true, "+996700123456");
+        User other = createUser(false, "+996700654321");
+        var created = create(driver, FreeTransportMode.AREA, day(3), day(4));
+        mvc.perform(post("/api/free-transports/" + created.id() + "/withdraw")
+                        .with(user(other.getEmail())).with(csrf()))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("forbidden"));
+        var first = as(driver, () -> transports.withdraw(created.id()));
+        var repeated = as(driver, () -> transports.withdraw(created.id()));
+        assertEquals(first.updatedAt(), repeated.updatedAt());
+        expire(created.id());
+        assertEquals(first.updatedAt(), as(driver, () -> transports.withdraw(created.id())).updatedAt());
+        mvc.perform(post("/api/free-transports/" + created.id() + "/withdraw")
+                        .with(user(other.getEmail())).with(csrf())).andExpect(status().isForbidden());
+        assertEquals("WITHDRAWN", jdbc.queryForObject("select status from free_transports where id = ?", String.class, created.id()));
+    }
+
+    @Test
+    void simultaneousWithdrawalsReturnTheSameCommittedState() throws Exception {
+        User driver = createUser(true, "+996700123456");
+        var created = create(driver, FreeTransportMode.ROUTE, day(3), day(4));
+        var pool = Executors.newFixedThreadPool(2);
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        Callable<String> withdraw = () -> {
+            ready.countDown();
+            assertTrue(start.await(10, TimeUnit.SECONDS));
+            return mvc.perform(post("/api/free-transports/" + created.id() + "/withdraw")
+                            .with(user(driver.getEmail())).with(csrf())).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("WITHDRAWN"))
+                    .andReturn().getResponse().getContentAsString();
+        };
+        try {
+            var first = pool.submit(withdraw);
+            var second = pool.submit(withdraw);
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+            var one = json.readTree(first.get(20, TimeUnit.SECONDS));
+            var two = json.readTree(second.get(20, TimeUnit.SECONDS));
+            assertEquals(one.path("updatedAt"), two.path("updatedAt"));
+            assertEquals(one.path("id"), two.path("id"));
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+        }
+        assertEquals(1, as(driver, () -> transports.findMine(MyScope.HISTORY, 0, 20)).totalElements());
+        assertEquals(0, transports.search(null, key, null, null, null, null, 0, 20).totalElements());
+    }
+
+    @Test
+    void invalidCreatesDoNotPersistAndValidRequestStillWorks() throws Exception {
+        User client = createUser(false, "+996700123456");
+        User noPhone = createUser(true, null);
+        User driver = createUser(true, "+996700654321");
+        String valid = json.writeValueAsString(request(FreeTransportMode.ROUTE, day(3), day(4)));
+        mvc.perform(post("/api/free-transports").with(user(client.getEmail())).with(csrf())
+                        .contentType("application/json").content(valid))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("vehicle_required"));
+        mvc.perform(post("/api/free-transports").with(user(noPhone.getEmail())).with(csrf())
+                        .contentType("application/json").content(valid))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("phone_required"));
+        var bad = request(FreeTransportMode.ROUTE, day(3), day(2));
+        mvc.perform(post("/api/free-transports").with(user(driver.getEmail())).with(csrf())
+                        .contentType("application/json").content(json.writeValueAsString(bad)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.availableUntil").value("invalid"));
+        var wrongOffset = request(FreeTransportMode.ROUTE, day(3).withOffsetSameInstant(java.time.ZoneOffset.UTC), day(4));
+        mvc.perform(post("/api/free-transports").with(user(driver.getEmail())).with(csrf())
+                        .contentType("application/json").content(json.writeValueAsString(wrongOffset)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.availableFrom").value("invalid"));
+        assertEquals(0, as(driver, () -> transports.findMine(null, 0, 20)).totalElements());
+        mvc.perform(post("/api/free-transports").with(user(driver.getEmail())).with(csrf())
+                        .contentType("application/json").content(valid)).andExpect(status().isCreated());
+        mvc.perform(get("/api/free-transports/" + UUID.randomUUID()))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("not_found"));
+    }
+
+    @Test
+    void databaseConstraintsRejectInconsistentModesPricesAndPeriods() {
+        User driver = createUser(true, "+996700123456");
+        var route = create(driver, FreeTransportMode.ROUTE, day(3), day(4));
+        var area = create(driver, FreeTransportMode.AREA, day(3), day(4));
+        var persistedRoute = transports.findById(route.id());
+        var persistedArea = transports.findById(area.id());
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update free_transports set mode = 'AREA' where id = ?", route.id()));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update free_transports set available_until = available_from where id = ?", route.id()));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update free_transports set price = -1 where id = ?", route.id()));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update free_transports set price = 1 where id = ?", area.id()));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update free_transports set area_latitude = 91 where id = ?", area.id()));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update free_transports set area_locality_key = null where id = ?", area.id()));
+        assertEquals(persistedRoute, transports.findById(route.id()));
+        assertEquals(persistedArea, transports.findById(area.id()));
+    }
+
+    private FreeTransportResponse create(User driver, FreeTransportMode mode, OffsetDateTime start, OffsetDateTime end) {
+        return as(driver, () -> transports.create(request(mode, start, end)));
+    }
+
+    private FreeTransportCreateRequest request(FreeTransportMode mode, OffsetDateTime start, OffsetDateTime end) {
+        LocationRequest from = new LocationRequest(" Бишкек ", new BigDecimal("42.87"), new BigDecimal("74.59"), key, "Бишкек");
+        LocationRequest to = new LocationRequest("Нарын", new BigDecimal("41.43"), new BigDecimal("75.99"), key + ":to", "Нарын");
+        boolean route = mode == FreeTransportMode.ROUTE;
+        return new FreeTransportCreateRequest(mode, route ? from : null, route ? to : null, route ? null : from,
+                start, end, " Мебель ", route ? FreeTransportPriceUnit.PER_TRIP : FreeTransportPriceUnit.NEGOTIABLE,
+                route ? new BigDecimal("2000") : null);
+    }
+
+    private User createUser(boolean withVehicle, String phone) {
+        User user = new User();
+        user.setName("Free transport test");
+        user.setEmail("free-transport-" + UUID.randomUUID() + "@example.com");
+        user.setPassword("unused-test-hash");
+        user.setPhone(phone);
+        user.addRole(roles.findByRoleName(RoleName.CLIENT).orElseThrow());
+        if (withVehicle) user.addRole(roles.findByRoleName(RoleName.DRIVER).orElseThrow());
+        user = users.saveAndFlush(user);
+        testUsers.add(user.getId());
+        if (withVehicle) {
+            Vehicle vehicle = new Vehicle();
+            vehicle.setOwner(user);
+            vehicle.setType(VehicleType.PORTER);
+            vehicle.setBrand("Hyundai");
+            vehicle.setModel("Porter");
+            vehicle.setColor("White");
+            vehicle.setLicensePlate("FREE-" + UUID.randomUUID().toString().substring(0, 8));
+            vehicle.setPassengerCapacity(2);
+            vehicle.setLoadCapacityKg(new BigDecimal("1000"));
+            vehicle.setBodyType(BodyType.CLOSED);
+            vehicles.saveAndFlush(vehicle);
+        }
+        return user;
+    }
+
+    private void expire(UUID id) {
+        jdbc.update("update free_transports set available_from = ?, available_until = ? where id = ?",
+                OffsetDateTime.now(BISHKEK).minusHours(2), OffsetDateTime.now(BISHKEK).minusHours(1), id);
+    }
+
+    private static OffsetDateTime day(int offset) {
+        return LocalDate.now(BISHKEK).plusDays(offset).atStartOfDay(BISHKEK).toOffsetDateTime();
+    }
+
+    private static <T> T as(User user, Supplier<T> action) {
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user.getEmail(), null, List.of()));
+        SecurityContextHolder.setContext(context);
+        try {
+            return action.get();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+}
