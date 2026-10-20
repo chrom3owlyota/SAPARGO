@@ -8,5 +8,7 @@ public record TripResponse(UUID id, UserSummaryResponse driver, PublicVehicleRes
         LocationResponse from, LocationResponse to, OffsetDateTime departureAt,
         int offeredSeats, int availableSeats,
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal pricePerPassenger,
-        boolean allowsParcels, boolean allowsBaggage, String comment, TripStatus status,
+                           boolean allowsParcels, boolean allowsBaggage,
+                           boolean allowsPickupAtAddress, String pickupArea, boolean allowsSmallCargo,
+                           String comment, TripStatus status,
         boolean acceptingRequests, OffsetDateTime createdAt, OffsetDateTime updatedAt) {}
