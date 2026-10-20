@@ -147,5 +147,48 @@ class TripServiceImplTest {
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
         verify(tripRepository, never()).save(any(Trip.class));
     }
+    @Test
+    void shouldSavePickupAreaAndSmallCargo() {
+        when(userService.getCurrentUser()).thenReturn(driver);
+        when(vehicleService.findByOwnerId(driver.getId())).thenReturn(vehicle);
+        when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        Trip result = tripService.create(withExtras(true, "  Асанбай, 7 микрорайон  ", true, true));
+
+        assertTrue(result.isAllowsPickupAtAddress());
+        assertEquals("Асанбай, 7 микрорайон", result.getPickupArea());
+        assertTrue(result.isAllowsSmallCargo());
+    }
+
+    @Test
+    void shouldDropPickupAreaWithoutPickupFlag() {
+        when(userService.getCurrentUser()).thenReturn(driver);
+        when(vehicleService.findByOwnerId(driver.getId())).thenReturn(vehicle);
+        when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Trip result = tripService.create(withExtras(false, "Асанбай", false, true));
+
+        assertFalse(result.isAllowsPickupAtAddress());
+        assertNull(result.getPickupArea());
+        assertFalse(result.isAllowsSmallCargo());
+    }
+
+    @Test
+    void shouldRejectSmallCargoWithoutParcels() {
+        when(userService.getCurrentUser()).thenReturn(driver);
+        when(vehicleService.findByOwnerId(driver.getId())).thenReturn(vehicle);
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> tripService.create(withExtras(false, null, true, false)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("requires_parcels", exception.getFieldErrors().get("allowsSmallCargo"));
+        verify(tripRepository, never()).save(any(Trip.class));
+    }
+
+    private TripCreateRequest withExtras(boolean pickup, String area, boolean smallCargo, boolean parcels) {
+        return new TripCreateRequest(request.vehicleId(), request.from(), request.to(), request.departureAt(),
+                request.offeredSeats(), parcels, request.allowsBaggage(), request.comment(),
+                request.pricePerPassenger(), pickup, area, smallCargo);
+    }
 }
