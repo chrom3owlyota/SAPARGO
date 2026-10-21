@@ -43,12 +43,12 @@ public record TripCreateRequest(
         @DecimalMin("0.00")
         BigDecimal pricePerPassenger,
 
-        boolean allowsPickupAtAddress,
+        Boolean allowsPickupAtAddress,
 
         @Size(max = 200)
         String pickupArea,
 
-        boolean allowsSmallCargo
+        Boolean allowsSmallCargo
 ) {
         public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
                                  Integer offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
