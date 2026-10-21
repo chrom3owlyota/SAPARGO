@@ -185,7 +185,10 @@ function tripInfo(trip) {
             : h('span', { i18n: 'card.parcelsOnly' })),
         infoRow('fields.pricePerPassenger', trip.pricePerPassenger ? moneyEl(trip.pricePerPassenger) : h('span', { text: '—' })),
         infoRow('fields.allowsBaggage', yesNo(trip.allowsBaggage)),
-        infoRow('fields.allowsParcels', yesNo(trip.allowsParcels)));
+        infoRow('fields.allowsParcels', yesNo(trip.allowsParcels)),
+        infoRow('fields.allowsSmallCargo', yesNo(trip.allowsSmallCargo)),
+        infoRow('fields.allowsPickupAtAddress', yesNo(trip.allowsPickupAtAddress)),
+        trip.pickupArea ? infoRow('fields.pickupArea', h('span', { text: trip.pickupArea })) : null);
 }
 
 function closedHint(open, status) {
@@ -427,9 +430,9 @@ function cargoInfo(cargo) {
         infoRow('fields.cargoType', h('span', { text: cargo.cargoType })),
         infoRow('fields.weightKg', h('span', { i18n: 'card.weight', i18nParams: { weight: formatNumber(cargo.weightKg, 3) } })),
         infoRow('fields.dimensions', h('span', { text: cargo.dimensions })),
+        infoRow('fields.loaders', h('span', { i18n: `loaders.${cargo.loaders ?? 0}` })),
         infoRow('fields.budget', moneyEl(cargo.budget)));
 }
-
 function offerCard(offer, cargo, { asClient }) {
     const vehicle = offer.vehicle;
     const actions = h('div', { class: 'details-item__actions' });
