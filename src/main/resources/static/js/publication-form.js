@@ -7,8 +7,9 @@ import {
 } from './ui.js';
 import { showSavedRoute } from './map.js';
 import { bindPlaceInput, getPlace } from './place-input.js';
+import { bindFreeTransportForm, collectFreeTransport, renderFreeTransportPreview, renderFreeTransportMap } from './free-transport.js';
 
-const TYPES = ['trip', 'cargo', 'parcel', 'ride'];
+const TYPES = ['trip', 'cargo', 'parcel', 'ride', 'free-transport'];
 const forms = Object.fromEntries(
     TYPES.map(kind => [kind, document.getElementById(`${kind}-form`)])
 );
@@ -24,6 +25,7 @@ const routeViews = new Map();
 
 function renderMap(form) {
     const key = formType(form);
+    if (key === 'free-transport') return renderFreeTransportMap(form);
 
     const container = document.getElementById(`${key}-map`);
     const from = getPlace(form.elements.from), to = getPlace(form.elements.to);
@@ -88,8 +90,8 @@ function applyGuard() {
             h('a', { class: 'sg-btn sg-btn--primary', href: loginHref(), i18n: 'nav.login' }));
         return;
     }
-    if (type === 'trip' && !account.vehicle) {
-        const next = encodeURIComponent('/create.html?type=trip');
+    if (['trip', 'free-transport'].includes(type) && !account.vehicle) {
+        const next = encodeURIComponent(`/create.html?type=${type}`);
         guardState('create.guards.vehicleTitle', 'create.guards.vehicleText',
             h('a', { class: 'sg-btn sg-btn--primary', href: `/auth.html?mode=vehicle&next=${next}`, i18n: 'nav.addVehicle' }));
         return;
@@ -248,6 +250,7 @@ function renderPreview() {
     if (type === 'trip') renderTripPreview();
 else if (type === 'cargo') renderCargoPreview();
     else if (type === 'parcel') renderParcelPreview();
+    else if (type === 'free-transport') renderFreeTransportPreview(preview, forms[type], account);
     else renderRidePreview();
 
 
@@ -385,6 +388,7 @@ function collectRide() {
 }
 
 const COLLECTORS = {
+    'free-transport': () => collectFreeTransport(forms['free-transport'], account),
     trip: collectTrip,
     cargo: collectCargo,
     parcel: collectParcel,
@@ -392,6 +396,7 @@ const COLLECTORS = {
 };
 
 const CREATORS = {
+    'free-transport': body => services.createFreeTransport(body),
     trip: body => services.createTrip(body),
     cargo: body => services.createCargo(body),
     parcel: body => services.createParcelOrder(body),
@@ -446,7 +451,8 @@ function bindForms() {
     for (const form of Object.values(forms)) {
         bindPlaceInput(form.elements.from, { onChange: renderPreview });
         bindPlaceInput(form.elements.to, { onChange: renderPreview });
-        form.elements.date.min = todayKey();
+        if (formType(form) === 'free-transport') bindFreeTransportForm(form, renderPreview);
+        else form.elements.date.min = todayKey();
         form.addEventListener('input', renderPreview);
         form.addEventListener('change', renderPreview);
         form.addEventListener('submit', submit);
@@ -473,3 +479,4 @@ async function start() {
 }
 
 start();
+

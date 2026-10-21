@@ -372,3 +372,12 @@
     .feed-mode .sg-icon, .feed-publish__card .sg-icon { grid-row: span 2; }
     .feed-mode__text { font-size: 0.8rem; }
 }
+
+
+@media (min-width: 680px) {
+    .feed-search.feed-search--free { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .feed-search--free > .sg-field { grid-column: auto; }
+    .feed-search--free > .sg-field:has(#search-free-mode) { grid-column: 1 / -1; }
+    .feed-search--free .feed-search__swap { grid-column: auto; align-self: center; margin-top: 20px; }
+    .feed-search--free .feed-search__submit { grid-column: 1 / -1; margin-top: 0; }
+}

@@ -3,6 +3,7 @@ import { h, icon, avatar, notify, notifyError, runBusy, renderState } from './ui
 import { services, isDemo } from './services.js';
 
 const NAV_ITEMS = [
+    { key: 'create-free-transport', href: '/create.html?type=free-transport', i18n: 'freeTransport.publish', icon: 'nut' },
     { key: 'home', href: '/', i18n: 'nav.home', icon: 'home' },
     { key: 'my', href: '/#my', i18n: 'nav.my', icon: 'list' },
     { key: 'create-trip', href: '/create.html?type=trip', i18n: 'nav.createTrip', icon: 'location' },
@@ -236,3 +237,4 @@ export function setAccount(next) {
 }
 
 export { loginHref };
+

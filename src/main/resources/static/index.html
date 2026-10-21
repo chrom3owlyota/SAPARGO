@@ -24,6 +24,11 @@
                 <div class="feed-hero__group">
                     <p class="feed-hero__label" id="modes-label" data-i18n="feed.lookingFor"></p>
                     <div class="feed-modes" role="radiogroup" aria-labelledby="modes-label">
+                        <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="freeTransport">
+                            <span class="sg-icon" uk-icon="icon: nut; ratio: 1.2" aria-hidden="true"></span>
+                            <span class="feed-mode__title" data-i18n="freeTransport.title"></span>
+                            <span class="feed-mode__text" data-i18n="freeTransport.searchLead"></span>
+                        </button>
                         <button type="button" class="feed-mode" role="radio" aria-checked="true" data-mode="passenger">
                             <span class="sg-icon" uk-icon="icon: user; ratio: 1.2" aria-hidden="true"></span>
                             <span class="feed-mode__title" data-i18n="feed.modes.passenger.title"></span>
@@ -56,6 +61,11 @@
                 <div class="feed-hero__group">
                     <p class="feed-hero__label" data-i18n="feed.publishLabel"></p>
                     <div class="feed-publish">
+                        <a class="feed-publish__card" href="/create.html?type=free-transport" id="publish-free-transport">
+                            <span class="sg-icon" uk-icon="icon: nut; ratio: 1.2" aria-hidden="true"></span>
+                            <span class="feed-mode__title" data-i18n="freeTransport.publish"></span>
+                            <span class="feed-mode__text" data-i18n="freeTransport.publishLead"></span>
+                        </a>
                         <a class="feed-publish__card" href="/create.html?type=ride">
                             <span class="sg-icon" uk-icon="icon: user; ratio: 1.2" aria-hidden="true"></span>
                             <span class="feed-mode__title" data-i18n="feed.publish.ride.title"></span>
@@ -81,6 +91,18 @@
             </div>
 
             <form class="feed-search" id="search-form" novalidate>
+                <div class="sg-field" hidden>
+                    <label class="sg-label" for="search-free-mode" data-i18n="freeTransport.mode"></label>
+                    <select class="sg-select" id="search-free-mode" name="freeMode">
+                        <option value="" data-i18n="freeTransport.anyMode"></option>
+                        <option value="ROUTE" data-i18n="freeTransport.modes.ROUTE"></option>
+                        <option value="AREA" data-i18n="freeTransport.modes.AREA"></option>
+                    </select>
+                </div>
+                <div class="sg-field" hidden>
+                    <label class="sg-label" for="search-free-area" data-i18n="freeTransport.area"></label>
+                    <input class="sg-input" id="search-free-area" name="area" type="text" maxlength="200" data-i18n-placeholder="search.placePlaceholder">
+                </div>
                 <div class="sg-field feed-search__from">
                     <label class="sg-label" for="search-from" data-i18n="search.from"></label>
                     <div class="sg-input-icon">
@@ -198,3 +220,4 @@
 <div id="site-footer"></div>
 </body>
 </html>
+

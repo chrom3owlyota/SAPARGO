@@ -38,6 +38,11 @@ const serverServices = {
     popularDirections: () => apiRequest('/api/directions/popular'),
 
     searchTrips: params => apiRequest(query('/api/trips', params)),
+    searchFreeTransports: params => apiRequest(query('/api/free-transports', params)),
+    getFreeTransport: id => apiRequest(`/api/free-transports/${id}`),
+    createFreeTransport: body => post('/api/free-transports', body),
+    myFreeTransports: params => apiRequest(query('/api/my/free-transports', params)),
+    withdrawFreeTransport: id => post(`/api/free-transports/${id}/withdraw`),
     getTrip: id => apiRequest(`/api/trips/${id}`),
     createTrip: body => post('/api/trips', body),
     myTrips: params => apiRequest(query('/api/my/trips', params)),
@@ -101,3 +106,4 @@ export async function loadAllPages(loader, params = {}) {
     }
     return { items };
 }
+

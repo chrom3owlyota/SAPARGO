@@ -282,6 +282,31 @@ export function initRoutePicker(container, options = {}) {
 
 const savedViews = new WeakMap();
 
+export function showSavedPlace(container, place) {
+    savedViews.get(container)?.();
+    const wrapper = element('div', 'map-details');
+    const mapEl = element('div', 'map-canvas');
+    const messageEl = element('p', 'map-message');
+    messageEl.hidden = true;
+    messageEl.setAttribute('role', 'alert');
+    wrapper.append(element('h3', 'map-details__title', t('freeTransport.area')),
+        element('p', 'map-points', place.label), mapEl, messageEl);
+    container.replaceChildren(wrapper);
+    const map = createMap(mapEl, messageEl);
+    if (!map) return;
+    pointMarker(place, t('freeTransport.area'), ROUTE_COLOR).addTo(map);
+    map.setView([place.latitude, place.longitude], 12);
+    let disposed = false;
+    const destroy = () => {
+        if (disposed) return;
+        disposed = true;
+        map.remove();
+        savedViews.delete(container);
+    };
+    savedViews.set(container, destroy);
+    return destroy;
+}
+
 export function showSavedRoute(container, from, to) {
     savedViews.get(container)?.();
     const wrapper = element('div', 'map-details');
@@ -324,3 +349,4 @@ export function showSavedRoute(container, from, to) {
     savedViews.set(container, destroy);
     return destroy;
 }
+

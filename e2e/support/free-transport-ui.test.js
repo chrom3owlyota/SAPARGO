@@ -1,0 +1,253 @@
+const { createServer } = require('node:http');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { test, before, after } = require('node:test');
+const { chromium, expect } = require('@playwright/test');
+
+const root = path.resolve(__dirname, '../../src/main/resources/static');
+const id = '11111111-1111-4111-8111-111111111111';
+const from = { label: 'Бишкек', localityName: 'Бишкек', localityKey: 'kg:bishkek', latitude: 42.8746, longitude: 74.5698 };
+const to = { label: 'Каракол', localityName: 'Каракол', localityKey: 'kg:karakol', latitude: 42.4907, longitude: 78.3936 };
+const vehicle = { id: 'vehicle', type: 'PORTER', brand: 'Hyundai', model: 'Porter', color: 'Белый', passengerCapacity: 2, loadCapacityKg: '1000.000', bodyType: 'OPEN' };
+const driver = { id: 'driver', name: 'Водитель' };
+const account = { ...driver, email: 'driver@example.test', phone: '+996700123456', language: 'ru', vehicle: { ...vehicle, licensePlate: '01ABC123' } };
+const item = { id, driver, vehicle, mode: 'ROUTE', from, to, area: null, availableFrom: '2099-10-21T10:00:00+06:00', availableUntil: '2099-10-21T18:00:00+06:00', conditions: 'Помогу с погрузкой', priceUnit: 'PER_TRIP', price: '1500', status: 'OPEN', active: true, createdAt: '2026-10-21T10:00:00+06:00' };
+const data = (items, page = 0, totalElements = items.length) => ({ items, page, size: 9, totalElements });
+let browser, base;
+const server = createServer(async (req, res) => {
+    try {
+        const pathname = new URL(req.url, 'http://localhost').pathname;
+        const file = path.join(root, pathname === '/' ? 'index.html' : pathname);
+        const content = await fs.readFile(file);
+        const type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }[path.extname(file)] || 'application/octet-stream';
+        res.writeHead(200, { 'Content-Type': type });
+        res.end(content);
+    } catch {
+        res.writeHead(404);
+        res.end();
+    }
+});
+before(async () => {
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${server.address().port}`;
+    browser = await chromium.launch({ headless: true, executablePath: process.env.E2E_CHROMIUM_PATH, args: ['--disable-gpu'] });
+});
+after(async () => {
+    await browser?.close();
+    await new Promise(resolve => server.close(resolve));
+});
+
+async function open(t, url, options = {}) {
+    const page = await browser.newPage({ viewport: { width: options.width || 1280, height: 800 }, timezoneId: 'America/Los_Angeles' });
+    page.setDefaultTimeout(6000);
+    const state = { account: options.guest ? null : { ...account, ...options.account }, item: { ...item, ...options.item }, requests: [], errors: [], unknown: [] };
+    page.on('pageerror', error => state.errors.push(error.message));
+    await page.route('https://**', route => route.abort());
+    await page.route('**/api/**', async route => {
+        const req = route.request(), url = new URL(req.url()), p = url.pathname;
+        state.requests.push({ path: p, method: req.method(), query: Object.fromEntries(url.searchParams), body: req.postData() ? req.postDataJSON() : null });
+        if (options.routes?.[p]) return options.routes[p](route, state);
+        if (p === '/api/account') return route.fulfill(state.account ? { json: state.account } : { status: 401, json: { code: 'authentication_required' } });
+        if (p === '/api/csrf') return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'free-ui' } });
+        if (p === '/api/account/language' || p === '/api/account/phone') {
+            Object.assign(state.account, req.postDataJSON());
+            return route.fulfill({ json: state.account });
+        }
+        if (p === '/api/maps/places') return route.fulfill({ json: { items: [url.searchParams.get('q').includes('Каракол') ? to : from] } });
+        if (p === '/api/maps/route') return route.fulfill({ status: 503, json: { code: 'map_unavailable' } });
+        if (p === '/api/free-transports' && req.method() === 'POST') {
+            state.item = { ...state.item, ...req.postDataJSON() };
+            return route.fulfill({ status: 201, json: state.item });
+        }
+        if (p === '/api/free-transports') return route.fulfill({ json: data(state.item.active ? [state.item] : []) });
+        if (p === '/api/my/free-transports') {
+            const scope = url.searchParams.get('scope');
+            return route.fulfill({ json: data(state.account?.id === driver.id && (scope === 'active' ? state.item.active : !state.item.active) ? [state.item] : []) });
+        }
+        if (p === `/api/free-transports/${id}`) return route.fulfill({ json: state.item });
+        if (p === `/api/free-transports/${id}/withdraw`) {
+            state.item = { ...state.item, active: false, status: 'WITHDRAWN' };
+            return route.fulfill({ json: state.item });
+        }
+        if (['/api/trips', '/api/cargo-requests', '/api/parcel-orders', '/api/ride-requests', '/api/directions/popular', '/api/my/trips', '/api/my/cargo-requests', '/api/my/parcel-orders', '/api/my/ride-requests'].includes(p)) return route.fulfill({ json: data([]) });
+        state.unknown.push(`${req.method()} ${p}`);
+        return route.fulfill({ status: 404, json: { code: 'not_found' } });
+    });
+    t.after(async () => {
+        await page.close();
+        assert.deepEqual(state.errors, []);
+        assert.deepEqual(state.unknown, []);
+    });
+    await page.goto(base + url);
+    await expect(page.locator('body')).toHaveClass(/is-ready/);
+    return { page, state };
+}
+
+async function choose(page, selector, label) {
+    await page.locator(selector).fill(label);
+    const field = page.locator(selector).locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," sg-field ")][1]');
+    await field.locator('.sg-place-search > button').click();
+    await field.locator('.sg-place-choice').click();
+}
+async function fillForm(page, mode = 'ROUTE') {
+    await page.locator('#free-mode').selectOption(mode);
+    if (mode === 'AREA') await choose(page, '#free-area', from.label);
+    else {
+        await choose(page, '#free-from', from.label);
+        await choose(page, '#free-to', to.label);
+    }
+    await page.locator('#free-start').fill('2099-10-21T10:00');
+    await page.locator('#free-end').fill('2099-10-21T18:00');
+    await page.locator('#free-conditions').fill(item.conditions);
+    await page.locator('#free-price').fill('1500');
+}
+async function noOverflow(page) {
+    const sizes = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth }));
+    assert.ok(sizes.width <= sizes.viewport + 1, JSON.stringify(sizes));
+}
+const submit = page => page.locator('#free-transport-form [type="submit"]').click();
+
+for (const language of ['ru', 'ky']) for (const width of [1280, 360]) {
+    test(`Маршрут: публикация, поиск, мои, снятие; ${language}, ${width}px`, async t => {
+        const { page, state } = await open(t, '/', { width, account: { language } });
+        await page.locator('#publish-free-transport').click();
+        await fillForm(page);
+        await expect(page.locator('#free-transport-map .map-info')).toContainText(/недоступен|жеткиликсиз/);
+        await noOverflow(page);
+        await submit(page);
+        await expect(page.locator('.details-layout')).toBeVisible();
+        assert.equal(state.item.availableFrom, item.availableFrom);
+        assert.equal(state.item.area, null);
+        await expect(page.locator('.details-comment')).toHaveText(item.conditions);
+        await expect(page.locator('#details-root')).not.toContainText(account.phone);
+        await expect(page.locator('#details-root')).not.toContainText(account.vehicle.licensePlate);
+        await noOverflow(page);
+        await page.goto(base + '/?mode=freeTransport');
+        await expect(page.locator('#results .feed-card')).toHaveCount(1);
+        await choose(page, '#search-from', from.label);
+        await page.locator('#search-vehicle').selectOption('PORTER');
+        await page.locator('#search-submit').click();
+        await expect.poll(() => state.requests.some(r => r.path === '/api/free-transports' && r.query.fromLocalityKey === from.localityKey && r.query.vehicleType === 'PORTER')).toBe(true);
+        await page.reload();
+        await expect(page.locator('#search-from')).toHaveValue(from.label);
+        await expect(page.locator('#search-vehicle')).toHaveValue('PORTER');
+        await noOverflow(page);
+        await page.locator('[data-tab="my"]').click();
+        await expect(page.locator('#my-list a[href*="type=free-transport"]')).toHaveCount(1);
+        await page.locator('#my-list a[href*="type=free-transport"]').click();
+        await page.locator('[data-i18n="freeTransport.withdraw"]').click();
+        await page.locator('.uk-modal.uk-open .uk-button-primary').click();
+        await expect(page.locator('[data-i18n="status.freeTransport.WITHDRAWN"]')).toBeVisible();
+        await expect(page.locator('[data-i18n="freeTransport.withdraw"]')).toHaveCount(0);
+        await page.goto(base + '/?mode=freeTransport');
+        await expect(page.locator('#results .sg-state--empty')).toBeVisible();
+        await page.locator('[data-tab="my"]').click();
+        await expect(page.locator('#my-list a[href*="type=free-transport"]')).toHaveCount(0);
+        await page.locator('[data-my-scope="history"]').click();
+        await expect(page.locator('#my-list [data-i18n="status.freeTransport.WITHDRAWN"]')).toBeVisible();
+        await noOverflow(page);
+    });
+}
+
+test('Район, договорная цена и поиск после перезагрузки', async t => {
+    const { page, state } = await open(t, '/create.html?type=free-transport', { width: 360, account: { language: 'ky' } });
+    await fillForm(page, 'AREA');
+    await page.locator('#free-price-unit').selectOption('NEGOTIABLE');
+    await expect(page.locator('#free-price')).toBeHidden();
+    await expect(page.locator('#free-from')).toBeHidden();
+    await expect(page.locator('#free-transport-map .leaflet-overlay-pane path')).toHaveCount(1);
+    await submit(page);
+    await expect(page.locator('.details-layout')).toBeVisible();
+    assert.equal(state.item.price, null);
+    assert.equal(state.item.from, null);
+    assert.deepEqual(state.item.area, from);
+    assert.equal(state.requests.filter(r => r.path === '/api/maps/route').length, 0);
+    await page.goto(base + '/?mode=freeTransport');
+    await page.locator('#search-free-mode').selectOption('AREA');
+    await choose(page, '#search-free-area', from.label);
+    await page.locator('#search-date').fill('2099-10-21');
+    await page.locator('#search-submit').click();
+    await expect.poll(() => state.requests.some(r => r.query.mode === 'AREA' && r.query.areaLocalityKey === from.localityKey && !r.query.fromLocalityKey)).toBe(true);
+    await page.reload();
+    await expect(page.locator('#search-free-mode')).toHaveValue('AREA');
+    await expect(page.locator('#search-free-area')).toHaveValue(from.label);
+    await expect(page.locator('#search-from')).toBeHidden();
+    await page.locator('[data-mode="passenger"]').click();
+    await expect(page.locator('#search-from')).toBeVisible();
+    await expect(page.locator('#search-free-area')).toBeHidden();
+    await expect(page.locator('#results .sg-state--empty')).toBeVisible();
+    await noOverflow(page);
+});
+
+test('Телефон, ошибки полей и смена языка сохраняют черновик', async t => {
+    const { page, state } = await open(t, '/create.html?type=free-transport', { account: { phone: null } });
+    await fillForm(page);
+    await page.locator('#free-end').fill('2099-10-21T09:00');
+    await submit(page);
+    await expect(page.locator('#free-end')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#free-phone')).toHaveAttribute('aria-invalid', 'true');
+    await page.locator('.sg-footer__lang [data-language="ky"]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ky');
+    await expect(page.locator('#free-conditions')).toHaveValue(item.conditions);
+    await expect(page.locator('#free-from')).toHaveValue(from.label);
+    await page.locator('#free-mode').selectOption('AREA');
+    await page.locator('#free-mode').selectOption('ROUTE');
+    await expect(page.locator('#free-from')).toHaveValue(from.label);
+    await page.locator('#free-end').fill('2099-10-21T18:00');
+    await page.locator('#free-phone').fill('+996700123456');
+    await submit(page);
+    await expect(page.locator('.details-layout')).toBeVisible();
+    assert.deepEqual(state.requests.filter(r => ['/api/account/phone', '/api/free-transports'].includes(r.path) && r.method !== 'GET').map(r => r.path), ['/api/account/phone', '/api/free-transports']);
+});
+
+for (const [name, options, guard] of [['гость', { guest: true }, 'login'], ['без машины', { account: { vehicle: null } }, 'vehicle']]) {
+    test(`Форма: ${name}`, async t => {
+        const { page } = await open(t, '/create.html?type=free-transport', options);
+        await expect(page.locator('#free-transport-form')).toBeHidden();
+        const href = new URL(await page.locator('#create-guard a').getAttribute('href'), base);
+        assert.equal(href.searchParams.get('mode'), guard);
+        assert.equal(href.searchParams.get('next'), '/create.html?type=free-transport');
+    });
+}
+
+for (const [name, options] of [['гость', { guest: true }], ['другой водитель', { account: { id: 'other' } }], ['истёкший период', { item: { active: false } }]]) {
+    test(`Снять объявление нельзя: ${name}`, async t => {
+        const { page } = await open(t, `/details.html?type=free-transport&id=${id}`, options);
+        await expect(page.locator('.details-layout')).toBeVisible();
+        await expect(page.locator('[data-i18n="freeTransport.withdraw"]')).toHaveCount(0);
+        if (options.item) await expect(page.locator('[data-i18n="status.freeTransport.EXPIRED"]')).toBeVisible();
+    });
+}
+
+test('Ошибка публикации сохраняет форму и допускает повтор', async t => {
+    let fail = true;
+    const { page } = await open(t, '/create.html?type=free-transport', { routes: {
+        '/api/free-transports': (route, state) => {
+            if (fail) return route.fulfill({ status: 500, json: { code: 'internal_error' } });
+            state.item = { ...state.item, ...route.request().postDataJSON() };
+            return route.fulfill({ status: 201, json: state.item });
+        }
+    } });
+    await fillForm(page);
+    await submit(page);
+    await expect(page.locator('#free-transport-form .sg-form-alert')).toBeVisible();
+    await expect(page.locator('#free-conditions')).toHaveValue(item.conditions);
+    await expect(page.locator('#free-transport-form [type="submit"]')).toBeEnabled();
+    fail = false;
+    await submit(page);
+    await expect(page.locator('.details-layout')).toBeVisible();
+});
+
+test('Истечение периода при снятии обновляет статус и действия', async t => {
+    const { page } = await open(t, `/details.html?type=free-transport&id=${id}`, { routes: {
+        [`/api/free-transports/${id}/withdraw`]: (route, state) => {
+            state.item.active = false;
+            return route.fulfill({ status: 409, json: { code: 'publication_closed' } });
+        }
+    } });
+    await page.locator('[data-i18n="freeTransport.withdraw"]').click();
+    await page.locator('.uk-modal.uk-open .uk-button-primary').click();
+    await expect(page.locator('[data-i18n="status.freeTransport.EXPIRED"]')).toBeVisible();
+    await expect(page.locator('[data-i18n="freeTransport.withdraw"]')).toHaveCount(0);
+});

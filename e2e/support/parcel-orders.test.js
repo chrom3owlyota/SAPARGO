@@ -78,7 +78,7 @@ async function open(t, url, options = {}) {
             state.order = { ...state.order, status: 'CANCELLED', active: false };
             return route.fulfill({ json: state.order });
         }
-        if (['/api/trips', '/api/cargo-requests', '/api/my/trips', '/api/my/cargo-requests'].includes(p)) return route.fulfill({ json: data([]) });
+        if (['/api/trips', '/api/cargo-requests', '/api/my/trips', '/api/my/cargo-requests', '/api/my/ride-requests', '/api/my/free-transports', '/api/directions/popular'].includes(p)) return route.fulfill({ json: data([]) });
         state.unknown.push(`${req.method()} ${p}`);
         return route.fulfill({ status: 404, json: { code: 'not_found' } });
     });
@@ -360,3 +360,4 @@ test('Истечение даты между открытием страницы
     await expect(page.locator('[data-i18n="details.closedByTime"]')).toBeVisible();
     await expect(page.locator('.details-head [data-i18n="status.parcelOrder.OPEN"]')).toBeVisible();
 });
+
