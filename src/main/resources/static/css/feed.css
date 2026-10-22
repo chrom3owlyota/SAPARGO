@@ -344,6 +344,7 @@
 
 .my-row__status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .my-row__main { display: grid; gap: 6px; min-width: 0; }
+.my-row__description { white-space: pre-line; overflow-wrap: anywhere; }
 .my-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.9rem; }
 .my-row__note { overflow-wrap: anywhere; }
 .my-row__note::before { content: '·'; margin-right: 8px; }

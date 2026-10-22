@@ -292,7 +292,7 @@ export function freeTransportRequestMyRow(request, transport, account) {
             h('span', { class: 'sg-muted', i18n: 'freeTransport.requests.title' })),
         h('div', { class: 'my-row__main' }, locationTitle(transport, 'h3', 'sg-route sg-route--sm'),
             h('p', {}, dateTimeEl(`${request.date}T12:00:00+06:00`, 'date'), ' · ', other.name),
-            h('p', { class: 'details-comment', text: request.description })),
+            h('p', { class: 'my-row__description', text: request.description })),
         h('div', { class: 'my-row__price' }, priceLabel(transport)),
         h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm my-row__open',
             href: `/details.html?type=free-transport&id=${transport.id}#request-${request.id}`, i18n: 'my.open' }));
