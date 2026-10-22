@@ -11,7 +11,7 @@ const from = { label: 'Бишкек', localityName: 'Бишкек', localityKey:
 const to = { label: 'Каракол', localityName: 'Каракол', localityKey: 'kg:karakol', latitude: 42.4907, longitude: 78.3936 };
 const vehicle = { id: 'vehicle', type: 'PORTER', brand: 'Hyundai', model: 'Porter', color: 'Белый', passengerCapacity: 2, loadCapacityKg: '1000.000', bodyType: 'OPEN' };
 const driver = { id: 'driver', name: 'Водитель' };
-const account = { ...driver, email: 'driver@example.test', phone: '+996700123456', language: 'ru', vehicle: { ...vehicle, licensePlate: '01ABC123' } };
+const account = { ...driver, roles: ['CLIENT', 'DRIVER'], email: 'driver@example.test', phone: '+996700123456', language: 'ru', vehicle: { ...vehicle, licensePlate: '01ABC123' } };
 const item = { id, driver, vehicle, mode: 'ROUTE', from, to, area: null, availableFrom: '2099-10-21T10:00:00+06:00', availableUntil: '2099-10-21T18:00:00+06:00', conditions: 'Помогу с погрузкой', priceUnit: 'PER_TRIP', price: '1500', status: 'OPEN', active: true, createdAt: '2026-10-21T10:00:00+06:00' };
 const data = (items, page = 0, totalElements = items.length) => ({ items, page, size: 9, totalElements });
 let browser, base;
@@ -65,6 +65,7 @@ async function open(t, url, options = {}) {
             const scope = url.searchParams.get('scope');
             return route.fulfill({ json: data(state.account?.id === driver.id && (scope === 'active' ? state.item.active : !state.item.active) ? [state.item] : []) });
         }
+        if (p === `/api/free-transports/${id}/requests` || p === '/api/my/free-transport-requests') return route.fulfill({ json: data([]) });
         if (p === `/api/free-transports/${id}`) return route.fulfill({ json: state.item });
         if (p === `/api/free-transports/${id}/withdraw`) {
             state.item = { ...state.item, active: false, status: 'WITHDRAWN' };
@@ -250,4 +251,76 @@ test('Истечение периода при снятии обновляет �
     await page.locator('.uk-modal.uk-open .uk-button-primary').click();
     await expect(page.locator('[data-i18n="status.freeTransport.EXPIRED"]')).toBeVisible();
     await expect(page.locator('[data-i18n="freeTransport.withdraw"]')).toHaveCount(0);
+});
+
+const client = { id: 'client', name: 'Клиент' };
+const transportRequest = { id: 'request', freeTransportId: id, client, date: '2099-10-21', description: 'Стол и два стула', comment: 'Второй этаж', status: 'PENDING', createdAt: item.createdAt };
+for (const language of ['ru', 'ky']) {
+    test(`Запрос клиента: ошибка, повтор, отмена; ${language}, 360px`, async t => {
+        let saved = null, attempts = 0;
+        const { page, state } = await open(t, `/details.html?type=free-transport&id=${id}`, {
+            width: 360, account: { ...client, language, roles: ['CLIENT'], vehicle: null },
+            routes: {
+                '/api/my/free-transport-requests': route => route.fulfill({ json: data(saved ? [saved] : []) }),
+                [`/api/free-transports/${id}/requests`]: route => {
+                    if (++attempts === 1) return route.fulfill({ status: 503, json: { code: 'internal_error' } });
+                    saved = { ...transportRequest, ...route.request().postDataJSON() };
+                    return route.fulfill({ status: 201, json: saved });
+                },
+                '/api/free-transport-requests/request/cancel': route => {
+                    saved.status = 'CANCELLED';
+                    return route.fulfill({ json: saved });
+                }
+            }
+        });
+        await page.locator('#free-request-date').fill(transportRequest.date);
+        await page.locator('#free-request-description').fill(transportRequest.description);
+        await page.locator('#free-request-comment').fill(transportRequest.comment);
+        const submitRequest = page.locator('.free-transport-request-form [type="submit"]');
+        await submitRequest.click();
+        await expect(page.locator('.free-transport-request-form .sg-alert')).toBeVisible();
+        await expect(page.locator('#free-request-description')).toHaveValue(transportRequest.description);
+        await submitRequest.click();
+        await expect(page.locator('[data-i18n="status.freeTransportRequest.PENDING"]')).toBeVisible();
+        await expect(page.locator('.free-transport-request-form')).toHaveCount(0);
+        await expect(page.locator('[data-i18n="freeTransport.requests.accept"]')).toHaveCount(0);
+        await expect(page.locator('[data-i18n="details.contacts.show"]')).toHaveCount(0);
+        assert.equal(state.requests.filter(r => r.path.endsWith('/requests') && r.method === 'POST').length, 2);
+        await noOverflow(page);
+        await page.locator('[data-i18n="freeTransport.requests.cancel"]').click();
+        await page.locator('.uk-modal.uk-open .uk-button-primary').click();
+        await expect(page.locator('[data-i18n="status.freeTransportRequest.CANCELLED"]')).toBeVisible();
+        await expect(page.locator('.free-transport-request-form')).toBeVisible();
+    });
+}
+
+test('Водитель принимает и завершает заказ, объявление уходит с главной', async t => {
+    const request = { ...transportRequest };
+    const { page } = await open(t, '/', { routes: {
+        [`/api/free-transports/${id}/requests`]: route => route.fulfill({ json: data([request]) }),
+        '/api/free-transport-requests/request/accept': (route, state) => {
+            request.status = 'ACCEPTED';
+            state.item.status = 'BOOKED';
+            state.item.active = false;
+            return route.fulfill({ json: request });
+        },
+        '/api/free-transport-requests/request/complete': (route, state) => {
+            request.status = 'COMPLETED';
+            state.item.status = 'COMPLETED';
+            return route.fulfill({ json: request });
+        }
+    } });
+    await expect(page.locator('#home-free-transports .feed-card')).toHaveCount(1);
+    await page.locator('#home-free-transports a').click();
+    await page.locator('[data-i18n="freeTransport.requests.accept"]').click();
+    await page.locator('.uk-modal.uk-open .uk-button-primary').click();
+    await expect(page.locator('[data-i18n="status.freeTransportRequest.ACCEPTED"]')).toBeVisible();
+    await expect(page.locator('[data-i18n="freeTransport.requests.accept"]')).toHaveCount(0);
+    await page.goto(base + '/');
+    await expect(page.locator('#home-free-transports .feed-card')).toHaveCount(0);
+    await page.goto(base + `/details.html?type=free-transport&id=${id}`);
+    await page.locator('[data-i18n="freeTransport.requests.complete"]').click();
+    await page.locator('.uk-modal.uk-open .uk-button-primary').click();
+    await expect(page.locator('[data-i18n="status.freeTransportRequest.COMPLETED"]')).toBeVisible();
+    await expect(page.locator('[data-i18n="status.freeTransport.COMPLETED"]')).toBeVisible();
 });

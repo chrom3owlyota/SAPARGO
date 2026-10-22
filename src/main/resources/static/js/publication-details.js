@@ -664,7 +664,9 @@ const LOADERS = {
 };
 
 const RENDERERS = {
-    'free-transport': item => renderFreeTransportDetails(item, { account, actionButton }),
+    'free-transport': item => renderFreeTransportDetails(item, {
+        account, actionButton, contactsButton, requestPhone, reload, loginHref: loginHref()
+    }),
     trip: renderTrip,
     cargo: renderCargo,
     parcel: renderParcelOrder,

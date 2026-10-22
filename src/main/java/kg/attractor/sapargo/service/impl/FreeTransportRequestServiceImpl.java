@@ -1,0 +1,252 @@
+package kg.attractor.sapargo.service.impl;
+
+import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.models.FreeTransport;
+import kg.attractor.sapargo.models.FreeTransportRequest;
+import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.enums.FreeTransportRequestStatus;
+import kg.attractor.sapargo.models.enums.FreeTransportStatus;
+import kg.attractor.sapargo.models.enums.RoleName;
+import kg.attractor.sapargo.repository.FreeTransportRepository;
+import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
+import kg.attractor.sapargo.service.FreeTransportRequestService;
+import kg.attractor.sapargo.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static kg.attractor.sapargo.models.enums.FreeTransportRequestStatus.*;
+import static kg.attractor.sapargo.service.impl.OfferMapper.*;
+
+@Service
+@Transactional(readOnly = true)
+public class FreeTransportRequestServiceImpl implements FreeTransportRequestService {
+    private final FreeTransportRequestRepository requests;
+    private final FreeTransportRepository transports;
+    private final UserService users;
+    private final Clock clock;
+
+    @Autowired
+    public FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
+            FreeTransportRepository transports, UserService users) {
+        this(requests, transports, users, Clock.systemUTC());
+    }
+
+    FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
+            FreeTransportRepository transports, UserService users, Clock clock) {
+        this.requests = requests;
+        this.transports = transports;
+        this.users = users;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public FreeTransportRequestResponse create(UUID transportId, FreeTransportRequestCreateRequest body) {
+        User client = users.getCurrentUser();
+        if (client.getRoles().stream().noneMatch(role -> role.getRoleName() == RoleName.CLIENT)) throw forbidden();
+        if (!hasPhone(client)) throw conflict("phone_required");
+        FreeTransport transport = transports.findByIdForUpdate(transportId).orElseThrow(OfferMapper::notFound);
+        if (isDriver(transport, client)) throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
+        OffsetDateTime now = now();
+        ensureOpen(transport, now);
+        validate(body, transport, now);
+        requests.closePastDates(transportId, PENDING, CLOSED, today(now), now);
+        if (requests.existsByFreeTransport_IdAndClient_IdAndStatusIn(transportId, client.getId(),
+                List.of(PENDING, ACCEPTED))) throw conflict("duplicate_request");
+
+        FreeTransportRequest request = new FreeTransportRequest();
+        request.setFreeTransport(transport);
+        request.setClient(client);
+        request.setDate(body.date());
+        request.setDescription(body.description().trim());
+        request.setComment(trimToNull(body.comment()));
+        return response(requests.saveAndFlush(request), now);
+    }
+
+    @Override
+    public PageResponse<FreeTransportRequestResponse> findByTransport(UUID transportId, int page, int size) {
+        var pageable = pageRequest(page, size);
+        FreeTransport transport = transports.findById(transportId).orElseThrow(OfferMapper::notFound);
+        if (!isDriver(transport, users.getCurrentUser())) throw forbidden();
+        OffsetDateTime now = now();
+        Specification<FreeTransportRequest> filter = (root, query, cb) ->
+                cb.equal(root.get("freeTransport").get("id"), transportId);
+        return toPage(requests.findAll(filter, pageable), request -> response(request, now));
+    }
+
+    @Override
+    public PageResponse<FreeTransportRequestResponse> findMine(MyScope scope, UUID transportId, int page, int size) {
+        var pageable = pageRequest(page, size);
+        UUID userId = users.getCurrentUser().getId();
+        OffsetDateTime now = now();
+        Specification<FreeTransportRequest> filter = (root, query, cb) -> cb.or(
+                cb.equal(root.get("client").get("id"), userId),
+                cb.equal(root.get("freeTransport").get("driver").get("id"), userId));
+        if (transportId != null) filter = filter.and((root, query, cb) ->
+                cb.equal(root.get("freeTransport").get("id"), transportId));
+        if (scope == MyScope.ACTIVE) filter = filter.and(activeAt(now));
+        if (scope == MyScope.HISTORY) filter = filter.and(Specification.not(activeAt(now)));
+        return toPage(requests.findAll(filter, pageable), request -> response(request, now));
+    }
+
+    @Override
+    @Transactional
+    public FreeTransportRequestResponse accept(UUID id) {
+        User driver = users.getCurrentUser();
+        FreeTransportRequest request = loadForChange(id, driver);
+        FreeTransport transport = request.getFreeTransport();
+        if (!isDriver(transport, driver)) throw forbidden();
+        OffsetDateTime now = now();
+        if (request.getStatus() == ACCEPTED) return response(request, now);
+        ensurePending(request, now);
+        ensureOpen(transport, now);
+        if (!hasPhone(driver) || !hasPhone(request.getClient())) throw conflict("phone_required");
+        request.setStatus(ACCEPTED);
+        transport.setStatus(FreeTransportStatus.BOOKED);
+        requests.saveAndFlush(request);
+        requests.closePending(transport.getId(), PENDING, CLOSED, now);
+        return response(request, now);
+    }
+
+    @Override
+    @Transactional
+    public FreeTransportRequestResponse reject(UUID id) {
+        User driver = users.getCurrentUser();
+        FreeTransportRequest request = loadForChange(id, driver);
+        if (!isDriver(request.getFreeTransport(), driver)) throw forbidden();
+        OffsetDateTime now = now();
+        if (request.getStatus() == REJECTED) return response(request, now);
+        ensurePending(request, now);
+        request.setStatus(REJECTED);
+        return response(requests.saveAndFlush(request), now);
+    }
+
+    @Override
+    @Transactional
+    public FreeTransportRequestResponse cancel(UUID id) {
+        FreeTransportRequest request = loadForChange(id, users.getCurrentUser());
+        OffsetDateTime now = now();
+        if (request.getStatus() == CANCELLED) return response(request, now);
+        FreeTransportRequestStatus status = effectiveStatus(request, now);
+        if (status != PENDING && status != ACCEPTED) throw conflict("invalid_state");
+        if (status == ACCEPTED) request.getFreeTransport().setStatus(FreeTransportStatus.WITHDRAWN);
+        request.setStatus(CANCELLED);
+        return response(requests.saveAndFlush(request), now);
+    }
+
+    @Override
+    @Transactional
+    public FreeTransportRequestResponse complete(UUID id) {
+        User driver = users.getCurrentUser();
+        FreeTransportRequest request = loadForChange(id, driver);
+        if (!isDriver(request.getFreeTransport(), driver)) throw forbidden();
+        OffsetDateTime now = now();
+        if (request.getStatus() == COMPLETED) return response(request, now);
+        if (request.getStatus() != ACCEPTED) throw conflict("invalid_state");
+        request.setStatus(COMPLETED);
+        request.getFreeTransport().setStatus(FreeTransportStatus.COMPLETED);
+        return response(requests.saveAndFlush(request), now);
+    }
+
+    @Override
+    public TransportContactsResponse getContacts(UUID id) {
+        FreeTransportRequest request = requests.findById(id).orElseThrow(OfferMapper::notFound);
+        checkParticipant(request, users.getCurrentUser());
+        if (request.getStatus() != ACCEPTED && request.getStatus() != COMPLETED) {
+            throw conflict("contacts_unavailable");
+        }
+        FreeTransport transport = request.getFreeTransport();
+        return toContacts(request.getClient(), transport.getDriver(), transport.getVehicle());
+    }
+
+    private FreeTransportRequest loadForChange(UUID id, User user) {
+        UUID transportId = requests.findFreeTransportIdById(id).orElseThrow(OfferMapper::notFound);
+        transports.findByIdForUpdate(transportId).orElseThrow(OfferMapper::notFound);
+        FreeTransportRequest request = requests.findById(id).orElseThrow(OfferMapper::notFound);
+        checkParticipant(request, user);
+        return request;
+    }
+
+    private static void checkParticipant(FreeTransportRequest request, User user) {
+        if (!request.getClient().getId().equals(user.getId()) && !isDriver(request.getFreeTransport(), user)) {
+            throw notFound();
+        }
+    }
+
+    private static boolean isDriver(FreeTransport transport, User user) {
+        return transport.getDriver().getId().equals(user.getId());
+    }
+
+    private static void ensureOpen(FreeTransport transport, OffsetDateTime now) {
+        if (transport.getStatus() != FreeTransportStatus.OPEN || !transport.getAvailableUntil().isAfter(now)) {
+            throw conflict("publication_closed");
+        }
+    }
+
+    private static void ensurePending(FreeTransportRequest request, OffsetDateTime now) {
+        if (effectiveStatus(request, now) != PENDING) throw conflict("invalid_state");
+    }
+
+    private static void validate(FreeTransportRequestCreateRequest body, FreeTransport transport, OffsetDateTime now) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (body.date() == null) errors.put("date", "required");
+        else if (body.date().isBefore(today(now))) errors.put("date", "date_not_past");
+        else {
+            try {
+                OffsetDateTime start = body.date().atStartOfDay(BISHKEK).toOffsetDateTime();
+                OffsetDateTime end = body.date().plusDays(1).atStartOfDay(BISHKEK).toOffsetDateTime();
+                if (!transport.getAvailableFrom().isBefore(end) || !transport.getAvailableUntil().isAfter(start)) {
+                    errors.put("date", "outside_availability");
+                }
+            } catch (DateTimeException exception) {
+                errors.put("date", "invalid");
+            }
+        }
+        if (body.description() == null || body.description().isBlank()) errors.put("description", "required");
+        else if (body.description().length() > 1000) errors.put("description", "too_long");
+        if (body.comment() != null && body.comment().length() > 1000) errors.put("comment", "too_long");
+        if (!errors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", errors);
+    }
+
+    private static Specification<FreeTransportRequest> activeAt(OffsetDateTime now) {
+        return (root, query, cb) -> cb.or(cb.equal(root.get("status"), ACCEPTED),
+                cb.and(cb.equal(root.get("status"), PENDING),
+                        cb.equal(root.get("freeTransport").get("status"), FreeTransportStatus.OPEN),
+                        cb.greaterThan(root.get("freeTransport").get("availableUntil"), now),
+                        cb.greaterThanOrEqualTo(root.<LocalDate>get("date"), today(now))));
+    }
+
+    private static FreeTransportRequestStatus effectiveStatus(FreeTransportRequest request, OffsetDateTime now) {
+        FreeTransport transport = request.getFreeTransport();
+        if (request.getStatus() == PENDING && (transport.getStatus() != FreeTransportStatus.OPEN
+                || !transport.getAvailableUntil().isAfter(now) || request.getDate().isBefore(today(now)))) return CLOSED;
+        return request.getStatus();
+    }
+
+    private static LocalDate today(OffsetDateTime now) {
+        return now.atZoneSameInstant(BISHKEK).toLocalDate();
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.now(clock);
+    }
+
+    private static FreeTransportRequestResponse response(FreeTransportRequest request, OffsetDateTime now) {
+        return new FreeTransportRequestResponse(request.getId(), request.getFreeTransport().getId(),
+                toSummary(request.getClient()), request.getDate(), request.getDescription(), request.getComment(),
+                effectiveStatus(request, now), toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()));
+    }
+}

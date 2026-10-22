@@ -120,3 +120,10 @@
 
 .details-person__name { color: var(--sg-ink); text-decoration: none; }
 .details-person__name:hover { color: var(--sg-primary); text-decoration: underline; }
+
+.free-transport-request-form { display: grid; gap: 16px; margin-top: 20px; }
+.free-transport-request { display: grid; gap: 12px; padding: 20px 0; border-bottom: 1px solid var(--sg-border); min-width: 0; }
+.free-transport-request p { margin: 0; overflow-wrap: anywhere; }
+.free-transport-request-head, .free-transport-request-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.free-transport-request-head { justify-content: space-between; }
+.free-transport-request-head a { overflow-wrap: anywhere; min-width: 0; }

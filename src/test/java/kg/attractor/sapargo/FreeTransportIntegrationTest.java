@@ -9,6 +9,7 @@ import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.UserRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.FreeTransportService;
+import kg.attractor.sapargo.service.FreeTransportRequestService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class FreeTransportIntegrationTest {
     private static final ZoneId BISHKEK = ZoneId.of("Asia/Bishkek");
     @Autowired FreeTransportService transports;
+    @Autowired FreeTransportRequestService requests;
     @Autowired UserRepository users;
     @Autowired VehicleRepository vehicles;
     @Autowired RoleRepository roles;
@@ -59,6 +61,7 @@ class FreeTransportIntegrationTest {
     void cleanup() {
         SecurityContextHolder.clearContext();
         for (UUID id : testUsers) {
+            jdbc.update("delete from free_transport_requests where client_id = ? or free_transport_id in (select id from free_transports where driver_id = ?)", id, id);
             jdbc.update("delete from free_transports where driver_id = ?", id);
             jdbc.update("delete from vehicles where owner_id = ?", id);
             jdbc.update("delete from user_roles where user_id = ?", id);
@@ -263,6 +266,174 @@ class FreeTransportIntegrationTest {
                 "update free_transports set area_locality_key = null where id = ?", area.id()));
         assertEquals(persistedRoute, transports.findById(route.id()));
         assertEquals(persistedArea, transports.findById(area.id()));
+    }
+
+    @Test
+    void acceptedRequestLeavesSearchClosesOthersAndSurvivesWithdrawalAndExpiry() {
+        User driver = createUser(true, "+996700123456");
+        User first = createUser(false, "+996700123457");
+        User second = createUser(false, "+996700123458");
+        var transport = create(driver, FreeTransportMode.AREA, day(1), day(3));
+        var chosen = send(first, transport.id());
+        var other = send(second, transport.id());
+        assertEquals(1, transports.findByDriver(driver.getId(), 0, 20).totalElements());
+        assertEquals(FreeTransportRequestStatus.ACCEPTED, as(driver, () -> requests.accept(chosen.id())).status());
+        assertEquals(FreeTransportRequestStatus.ACCEPTED, as(driver, () -> requests.accept(chosen.id())).status());
+        assertFalse(transports.findById(transport.id()).active());
+        assertEquals(0, transports.findByDriver(driver.getId(), 0, 20).totalElements());
+        assertEquals(FreeTransportRequestStatus.CLOSED,
+                as(second, () -> requests.findMine(MyScope.HISTORY, transport.id(), 0, 20)).items().get(0).status());
+        assertEquals(other.id(), as(second, () -> requests.findMine(MyScope.HISTORY, transport.id(), 0, 20)).items().get(0).id());
+        as(driver, () -> transports.withdraw(transport.id()));
+        expire(transport.id());
+        assertEquals(1, as(first, () -> requests.findMine(MyScope.ACTIVE, transport.id(), 0, 20)).totalElements());
+        assertEquals(driver.getPhone(), as(first, () -> requests.getContacts(chosen.id())).driver().phone());
+        assertEquals(FreeTransportRequestStatus.COMPLETED, as(driver, () -> requests.complete(chosen.id())).status());
+        assertEquals(FreeTransportStatus.COMPLETED, transports.findById(transport.id()).status());
+        assertEquals(0, as(first, () -> requests.findMine(MyScope.ACTIVE, transport.id(), 0, 20)).totalElements());
+        assertEquals(1, as(first, () -> requests.findMine(MyScope.HISTORY, transport.id(), 0, 20)).totalElements());
+        assertEquals(FreeTransportRequestStatus.COMPLETED, as(driver, () -> requests.complete(chosen.id())).status());
+    }
+
+    @Test
+    void rejectionAllowsNewRequestAndDriverCanCancelAcceptedOrder() {
+        User driver = createUser(true, "+996700123456");
+        User client = createUser(false, "+996700123457");
+        var transport = create(driver, FreeTransportMode.AREA, day(1), day(3));
+        var request = send(client, transport.id());
+        assertEquals(FreeTransportRequestStatus.REJECTED, as(driver, () -> requests.reject(request.id())).status());
+        assertEquals(FreeTransportRequestStatus.REJECTED, as(driver, () -> requests.reject(request.id())).status());
+        assertTrue(transports.findById(transport.id()).active());
+        var next = send(client, transport.id());
+        as(driver, () -> requests.accept(next.id()));
+        assertEquals(FreeTransportRequestStatus.CANCELLED, as(driver, () -> requests.cancel(next.id())).status());
+        assertEquals(FreeTransportStatus.WITHDRAWN, transports.findById(transport.id()).status());
+    }
+
+    @Test
+    void cancellationDoesNotReopenBookedTransportAndRemovesContacts() {
+        User driver = createUser(true, "+996700123456");
+        User client = createUser(false, "+996700123457");
+        var transport = create(driver, FreeTransportMode.AREA, day(1), day(3));
+        var request = send(client, transport.id());
+        assertEquals(FreeTransportRequestStatus.CANCELLED, as(client, () -> requests.cancel(request.id())).status());
+        assertTrue(transports.findById(transport.id()).active());
+        var next = send(client, transport.id());
+        as(driver, () -> requests.accept(next.id()));
+        assertEquals(FreeTransportRequestStatus.CANCELLED, as(client, () -> requests.cancel(next.id())).status());
+        assertEquals(FreeTransportRequestStatus.CANCELLED, as(driver, () -> requests.cancel(next.id())).status());
+        assertEquals(FreeTransportStatus.WITHDRAWN, transports.findById(transport.id()).status());
+        assertEquals("contacts_unavailable", assertThrows(ApiException.class,
+                () -> as(client, () -> requests.getContacts(next.id()))).getCode());
+        assertThrows(ApiException.class, () -> as(driver, () -> requests.complete(next.id())));
+        assertThrows(ApiException.class, () -> send(client, transport.id()));
+    }
+
+    @Test
+    void pendingRequestsCloseOnWithdrawalExpiryAndPastRequestedDate() {
+        User driver = createUser(true, "+996700123456");
+        User client = createUser(false, "+996700123457");
+        for (String reason : List.of("withdraw", "expire", "past-date")) {
+            var transport = create(driver, FreeTransportMode.AREA, day(1), day(3));
+            var request = send(client, transport.id());
+            if (reason.equals("withdraw")) as(driver, () -> transports.withdraw(transport.id()));
+            if (reason.equals("expire")) expire(transport.id());
+            if (reason.equals("past-date")) jdbc.update("update free_transport_requests set requested_date = ? where id = ?",
+                    day(-1).toLocalDate(), request.id());
+            assertEquals(0, as(client, () -> requests.findMine(MyScope.ACTIVE, transport.id(), 0, 20)).totalElements());
+            assertEquals(FreeTransportRequestStatus.CLOSED,
+                    as(client, () -> requests.findMine(MyScope.HISTORY, transport.id(), 0, 20)).items().get(0).status());
+            assertThrows(ApiException.class, () -> as(driver, () -> requests.accept(request.id())));
+            if (reason.equals("past-date")) assertNotEquals(request.id(), send(client, transport.id()).id());
+        }
+    }
+
+    @Test
+    void requestValidationAndAccessAreEnforcedOverHttp() throws Exception {
+        User driver = createUser(true, "+996700123456");
+        User client = createUser(false, "+996700123457");
+        User outsider = createUser(false, "+996700123458");
+        User noPhone = createUser(false, null);
+        var transport = create(driver, FreeTransportMode.AREA, day(1), day(3));
+        String url = "/api/free-transports/" + transport.id() + "/requests";
+        var body = new FreeTransportRequestCreateRequest(day(2).toLocalDate(), "Стол и два стула", null);
+        String valid = json.writeValueAsString(body);
+        mvc.perform(post(url).with(csrf()).contentType("application/json").content(valid)).andExpect(status().isUnauthorized());
+        mvc.perform(post(url).with(user(client.getEmail())).contentType("application/json").content(valid)).andExpect(status().isForbidden());
+        mvc.perform(post(url).with(user(driver.getEmail())).with(csrf()).contentType("application/json").content(valid))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("self_request"));
+        mvc.perform(post(url).with(user(noPhone.getEmail())).with(csrf()).contentType("application/json").content(valid))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("phone_required"));
+        for (LocalDate date : List.of(day(0).toLocalDate(), day(3).toLocalDate())) {
+            mvc.perform(post(url).with(user(client.getEmail())).with(csrf()).contentType("application/json")
+                            .content(json.writeValueAsString(new FreeTransportRequestCreateRequest(date, "Стол", null))))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.date").value("outside_availability"));
+        }
+        mvc.perform(post(url).with(user(client.getEmail())).with(csrf()).contentType("application/json")
+                        .content(json.writeValueAsString(new FreeTransportRequestCreateRequest(day(2).toLocalDate(), "я".repeat(1001), null))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.description").value("too_long"));
+        mvc.perform(post(url).with(user(client.getEmail())).with(csrf()).contentType("application/json").content(valid))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.client.phone").doesNotExist())
+                .andExpect(jsonPath("$.client.email").doesNotExist());
+        mvc.perform(post(url).with(user(client.getEmail())).with(csrf()).contentType("application/json").content(valid))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("duplicate_request"));
+        var request = as(client, () -> requests.findMine(null, transport.id(), 0, 20)).items().get(0);
+        String actions = "/api/free-transport-requests/" + request.id();
+        mvc.perform(get(url).with(user(client.getEmail()))).andExpect(status().isForbidden());
+        for (String action : List.of("accept", "reject", "complete")) {
+            mvc.perform(post(actions + "/" + action).with(user(client.getEmail())).with(csrf())).andExpect(status().isForbidden());
+        }
+        mvc.perform(post(actions + "/cancel").with(user(outsider.getEmail())).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(get(actions + "/contacts").with(user(client.getEmail()))).andExpect(status().isConflict());
+        as(driver, () -> requests.accept(request.id()));
+        mvc.perform(get(actions + "/contacts").with(user(outsider.getEmail()))).andExpect(status().isNotFound());
+        mvc.perform(get(actions + "/contacts").with(user(client.getEmail()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.driver.phone").value(driver.getPhone()));
+        mvc.perform(get("/api/users/" + driver.getId() + "/free-transports")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void concurrentAcceptsChooseExactlyOneRequest() throws Exception {
+        User driver = createUser(true, "+996700123456");
+        User first = createUser(false, "+996700123457");
+        User second = createUser(false, "+996700123458");
+        var transport = create(driver, FreeTransportMode.AREA, day(1), day(3));
+        var requestIds = List.of(send(first, transport.id()).id(), send(second, transport.id()).id());
+        var pool = Executors.newFixedThreadPool(2);
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        try {
+            var futures = requestIds.stream().map(id -> pool.submit(() -> {
+                ready.countDown();
+                assertTrue(start.await(5, TimeUnit.SECONDS));
+                try {
+                    as(driver, () -> requests.accept(id));
+                    return true;
+                } catch (ApiException exception) {
+                    assertEquals(409, exception.getStatus().value());
+                    return false;
+                }
+            })).toList();
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            start.countDown();
+            int accepted = 0;
+            for (var future : futures) if (future.get(15, TimeUnit.SECONDS)) accepted++;
+            assertEquals(1, accepted);
+            var states = as(driver, () -> requests.findByTransport(transport.id(), 0, 20)).items()
+                    .stream().map(FreeTransportRequestResponse::status).toList();
+            assertEquals(1, states.stream().filter(status -> status == FreeTransportRequestStatus.ACCEPTED).count());
+            assertEquals(1, states.stream().filter(status -> status == FreeTransportRequestStatus.CLOSED).count());
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+        }
+    }
+
+    private FreeTransportRequestResponse send(User client, UUID transportId) {
+        return as(client, () -> requests.create(transportId,
+                new FreeTransportRequestCreateRequest(day(2).toLocalDate(), "Стол и два стула", "Помощь с погрузкой")));
     }
 
     private FreeTransportResponse create(User driver, FreeTransportMode mode, OffsetDateTime start, OffsetDateTime end) {

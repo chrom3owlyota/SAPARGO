@@ -7,7 +7,7 @@ import {
     showFieldError, formatNumber, todayKey, addDaysKey, errorKey
 } from './ui.js';
 import { bindPlaceInput, getPlace, setPlace } from './place-input.js';
-import { freeTransportCard, freeTransportMyRow, syncFreeTransportSearch, collectFreeTransportSearch, freeTransportQuery } from './free-transport.js';
+import { freeTransportCard, freeTransportMyRow, freeTransportRequestMyRow, syncFreeTransportSearch, collectFreeTransportSearch, freeTransportQuery } from './free-transport.js';
 
 const PAGE_SIZE = 9;
 
@@ -19,6 +19,7 @@ const elements = {
     homeSections: document.getElementById('home-sections'),
     homeTrips: document.getElementById('home-trips'),
     homeCargo: document.getElementById('home-cargo'),
+    homeFreeTransports: document.getElementById('home-free-transports'),
     homeDirections: document.getElementById('home-directions'),
     from: document.getElementById('search-from'),
     to: document.getElementById('search-to'),
@@ -389,6 +390,19 @@ async function loadHomeCargo() {
     }
 }
 
+async function loadHomeFreeTransports() {
+    renderState(elements.homeFreeTransports, 'loading');
+    try {
+        const result = await services.searchFreeTransports({ page: 0, size: 6 });
+        showHomeCards(elements.homeFreeTransports, result.items || [], freeTransportCard);
+    } catch (error) {
+        renderState(elements.homeFreeTransports, 'error', {
+            textKey: error?.code ? errorKey(error) : 'states.errorText',
+            onRetry: loadHomeFreeTransports
+        });
+    }
+}
+
 async function loadHomeDirections() {
     renderState(elements.homeDirections, 'loading');
     try {
@@ -411,6 +425,7 @@ async function loadHomeDirections() {
 function loadHomeSections() {
     void loadHomeTrips();
     void loadHomeCargo();
+    void loadHomeFreeTransports();
     void loadHomeDirections();
 }
 
@@ -881,13 +896,16 @@ async function loadParents(ids, fetcher) {
 
 async function loadRequests() {
     const params = { scope: myScope };
-    const [passenger, parcels, offers] = await Promise.all([
+    const [passenger, parcels, offers, freeRequests] = await Promise.all([
         loadAllPages(services.myPassengerRequests, params), loadAllPages(services.myParcelRequests, params),
-        loadAllPages(services.myCargoOffers, params)
+        loadAllPages(services.myCargoOffers, params), loadAllPages(services.myFreeTransportRequests, params)
     ]);
     const trips = await loadParents([...passenger.items, ...parcels.items].map(item => item.tripId), services.getTrip);
     const cargo = await loadParents(offers.items.map(item => item.cargoRequestId), services.getCargo);
-    const rows = [];
+    const freeTransports = await loadParents(freeRequests.items.map(item => item.freeTransportId), services.getFreeTransport);
+    const rows = freeRequests.items.map(item => ({
+        createdAt: item.createdAt, row: freeTransportRequestMyRow(item, freeTransports.get(item.freeTransportId), account)
+    }));
     for (const item of passenger.items) {
         const trip = trips.get(item.tripId);
         if (!trip) continue;

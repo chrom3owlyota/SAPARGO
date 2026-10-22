@@ -78,7 +78,7 @@ async function open(t, url, options = {}) {
             state.order = { ...state.order, status: 'CANCELLED', active: false };
             return route.fulfill({ json: state.order });
         }
-        if (['/api/trips', '/api/cargo-requests', '/api/my/trips', '/api/my/cargo-requests', '/api/my/ride-requests', '/api/my/free-transports', '/api/directions/popular'].includes(p)) return route.fulfill({ json: data([]) });
+        if (['/api/free-transports', '/api/trips', '/api/cargo-requests', '/api/my/trips', '/api/my/cargo-requests', '/api/my/ride-requests', '/api/my/free-transports', '/api/directions/popular'].includes(p)) return route.fulfill({ json: data([]) });
         state.unknown.push(`${req.method()} ${p}`);
         return route.fulfill({ status: 404, json: { code: 'not_found' } });
     });

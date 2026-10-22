@@ -1,5 +1,5 @@
 package kg.attractor.sapargo.models.enums;
 
 public enum FreeTransportStatus {
-    OPEN, WITHDRAWN
+    OPEN, BOOKED, WITHDRAWN, COMPLETED
 }

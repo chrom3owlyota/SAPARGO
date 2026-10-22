@@ -76,3 +76,7 @@
 .public-profile__stat span { color: var(--sg-muted); font-size: 0.88rem; }
 
 .public-profile__reviews { display: grid; gap: 10px; }
+
+.public-profile__transports { display: grid; gap: 20px; min-width: 0; }
+.public-profile__transports h2 { margin: 0; }
+.public-profile__transports .feed-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }

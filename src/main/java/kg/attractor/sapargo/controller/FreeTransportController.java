@@ -59,4 +59,10 @@ public class FreeTransportController {
     public FreeTransportResponse withdraw(@PathVariable UUID id) {
         return transports.withdraw(id);
     }
+
+    @GetMapping("/api/users/{id}/free-transports")
+    public PageResponse<FreeTransportResponse> forDriver(@PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return transports.findByDriver(id, page, size);
+    }
 }

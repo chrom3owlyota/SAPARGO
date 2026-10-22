@@ -1,8 +1,9 @@
 import { initPage, getAccount } from './layout.js';
 import { services } from './services.js';
 import { translate } from './i18n.js';
+import { freeTransportCard } from './free-transport.js';
 import { reviewList } from './reviews.js';
-import { h, icon, avatar, dateTimeEl, renderState, readQuery, formatNumber } from './ui.js';
+import { h, icon, avatar, dateTimeEl, renderState, readQuery, formatNumber, runBusy } from './ui.js';
 
 const root = document.getElementById('public-profile');
 const userId = readQuery().get('id');
@@ -36,11 +37,39 @@ function render(profile) {
                 stat(String(profile.completedTransports), 'publicProfile.completed'),
                 h('div', { class: 'public-profile__stat' }, h('strong', {}, rating), h('span', { i18n: 'publicProfile.rating' })),
                 stat(String(profile.reviewsCount), 'publicProfile.reviewsCount'))),
+        freeTransportsSection(profile.id),
         h('section', { class: 'sg-card sg-card--pad public-profile__reviews' },
             h('h2', { i18n: 'publicProfile.reviewsTitle' }),
             reviewList(profile.id)));
     translate(root);
     document.title = `${profile.name} · SaparGO`;
+}
+
+function freeTransportsSection(driverId) {
+    const list = h('div', { class: 'feed-grid' });
+    const more = h('button', { type: 'button', class: 'sg-btn sg-btn--outline', i18n: 'feed.loadMore', hidden: true });
+    const message = h('div');
+    const section = h('section', { class: 'public-profile__transports' },
+        h('h2', { i18n: 'freeTransport.title' }), list, message, more);
+    let page = 0;
+    async function loadPage() {
+        renderState(message, 'loading');
+        try {
+            const result = await services.driverFreeTransports(driverId, { page, size: 6 });
+            list.append(...result.items.map(freeTransportCard));
+            message.replaceChildren();
+            message.removeAttribute('aria-busy');
+            more.hidden = (page + 1) * result.size >= result.totalElements;
+            page++;
+            if (!result.totalElements) renderState(message, 'empty', { titleKey: 'home.noOffers' });
+            translate(section);
+        } catch {
+            renderState(message, 'error', { onRetry: () => runBusy(more, loadPage) });
+        }
+    }
+    more.addEventListener('click', () => runBusy(more, loadPage));
+    void loadPage();
+    return section;
 }
 
 async function load() {

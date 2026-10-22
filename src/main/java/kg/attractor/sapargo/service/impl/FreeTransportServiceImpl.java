@@ -11,6 +11,8 @@ import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
 import kg.attractor.sapargo.models.enums.FreeTransportStatus;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.FreeTransportRepository;
+import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
+import kg.attractor.sapargo.models.enums.FreeTransportRequestStatus;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.FreeTransportService;
 import kg.attractor.sapargo.service.UserService;
@@ -44,19 +46,21 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     private final FreeTransportRepository transports;
     private final VehicleRepository vehicles;
     private final UserService users;
+    private final FreeTransportRequestRepository requests;
     private final Clock clock;
 
     @Autowired
     public FreeTransportServiceImpl(FreeTransportRepository transports, VehicleRepository vehicles,
-                                    UserService users) {
-        this(transports, vehicles, users, Clock.systemUTC());
+                                    UserService users, FreeTransportRequestRepository requests) {
+        this(transports, vehicles, users, requests, Clock.systemUTC());
     }
 
     FreeTransportServiceImpl(FreeTransportRepository transports, VehicleRepository vehicles,
-                             UserService users, Clock clock) {
+                             UserService users, FreeTransportRequestRepository requests, Clock clock) {
         this.transports = transports;
         this.vehicles = vehicles;
         this.users = users;
+        this.requests = requests;
         this.clock = clock;
     }
 
@@ -147,6 +151,17 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     }
 
     @Override
+    public PageResponse<FreeTransportResponse> findByDriver(UUID driverId, int page, int size) {
+        pageRequest(page, size);
+        users.findById(driverId);
+        OffsetDateTime now = now();
+        Specification<FreeTransport> filter = activeAt(now).and((root, query, cb) ->
+                cb.equal(root.get("driver").get("id"), driverId));
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("availableFrom"), Sort.Order.asc("id")));
+        return toPage(transports.findAll(filter, pageable), transport -> response(transport, now));
+    }
+
+    @Override
     @Transactional
     public FreeTransportResponse withdraw(UUID id) {
         UUID driverId = users.getCurrentUser().getId();
@@ -154,9 +169,12 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         if (!transport.getDriver().getId().equals(driverId)) throw forbidden();
         OffsetDateTime now = now();
         if (transport.getStatus() == FreeTransportStatus.WITHDRAWN) return response(transport, now);
-        if (!isActive(transport, now)) throw conflict("publication_closed");
+        if (!isActive(transport, now) && transport.getStatus() != FreeTransportStatus.BOOKED) {
+            throw conflict("publication_closed");
+        }
         transport.setStatus(FreeTransportStatus.WITHDRAWN);
         transports.flush();
+        requests.closePending(id, FreeTransportRequestStatus.PENDING, FreeTransportRequestStatus.CLOSED, now);
         return response(transport, now);
     }
 

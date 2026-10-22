@@ -21,5 +21,7 @@ public interface FreeTransportService {
 
     PageResponse<FreeTransportResponse> findMine(MyScope scope, int page, int size);
 
+    PageResponse<FreeTransportResponse> findByDriver(UUID driverId, int page, int size);
+
     FreeTransportResponse withdraw(UUID id);
 }

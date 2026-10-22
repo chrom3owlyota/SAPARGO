@@ -8,6 +8,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.FreeTransportRepository;
+import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,13 +39,15 @@ class FreeTransportServiceImplTest {
     @Mock FreeTransportRepository transports;
     @Mock VehicleRepository vehicles;
     @Mock UserService users;
+    @Mock FreeTransportRequestRepository requests;
     private FreeTransportServiceImpl service;
     private User driver;
     private Vehicle vehicle;
 
     @BeforeEach
     void setup() {
-        service = new FreeTransportServiceImpl(transports, vehicles, users, Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
+        service = new FreeTransportServiceImpl(transports, vehicles, users, requests,
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
         driver = new User();
         driver.setId(UUID.randomUUID());
         driver.setName("Driver");

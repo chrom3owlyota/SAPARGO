@@ -107,7 +107,7 @@ export function refreshFormatted(root = document) {
 document.addEventListener('sapargo:translate', event => refreshFormatted(event.detail.root));
 
 const STATUS_TONES = {
-    PUBLISHED: 'active', OPEN: 'active', PENDING: 'waiting', WAITING_PRICE: 'waiting', PRICE_OFFERED: 'waiting',
+    BOOKED: 'waiting', PUBLISHED: 'active', OPEN: 'active', PENDING: 'waiting', WAITING_PRICE: 'waiting', PRICE_OFFERED: 'waiting',
     CONFIRMED: 'success', ACCEPTED: 'success', DRIVER_SELECTED: 'success', COMPLETED: 'neutral',
     CANCELLED: 'muted', REJECTED: 'danger', NOT_SELECTED: 'muted', WITHDRAWN: 'muted', CLOSED: 'muted'
 };

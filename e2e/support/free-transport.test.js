@@ -3,11 +3,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-let collect, search, query;
+let collect, search, query, collectRequest;
 before(async () => {
     globalThis.document = new EventTarget();
     const module = await import('../../src/main/resources/static/js/free-transport.js');
     collect = module.collectFreeTransport;
+    collectRequest = module.collectFreeTransportRequest;
     search = module.collectFreeTransportSearch;
     query = module.freeTransportQuery;
 });
@@ -106,5 +107,25 @@ test('Новые подписи доступны на обоих языках б
         assert.ok(dictionary.create['free-transport'].success);
         assert.ok(dictionary.status.freeTransport.EXPIRED);
         assert.ok(dictionary.fieldErrors.period_order);
+    }
+});
+
+function requestForm(values = {}) {
+    return { elements: Object.fromEntries(Object.entries({ date: '2099-10-21', description: ' Стол ', comment: ' ', ...values })
+        .map(([name, value]) => [name, { value }])) };
+}
+const availability = { availableFrom: '2099-10-21T10:00:00+06:00', availableUntil: '2099-10-23T00:00:00+06:00' };
+test('Запрос: дата пересекает период, полночь окончания не входит в него', () => {
+    for (const date of ['2099-10-21', '2099-10-22']) assert.deepEqual(collectRequest(requestForm({ date }), availability).errors, {});
+    for (const date of ['2099-10-20', '2099-10-23']) assert.deepEqual(collectRequest(requestForm({ date }), availability).errors, { date: 'outside_availability' });
+    assert.deepEqual(collectRequest(requestForm({ date: '2020-01-01' }), availability).errors, { date: 'date_not_past' });
+    assert.deepEqual(collectRequest(requestForm({ date: '' }), availability).errors, { date: 'required' });
+});
+test('Запрос: описание обязательно, комментарий необязателен, оба ограничены', () => {
+    assert.deepEqual(collectRequest(requestForm(), availability).body, { date: '2099-10-21', description: 'Стол', comment: null });
+    assert.deepEqual(collectRequest(requestForm({ description: ' ' }), availability).errors, { description: 'required' });
+    for (const field of ['description', 'comment']) {
+        assert.deepEqual(collectRequest(requestForm({ [field]: 'я'.repeat(1000) }), availability).errors, {});
+        assert.deepEqual(collectRequest(requestForm({ [field]: 'я'.repeat(1001) }), availability).errors, { [field]: 'too_long' });
     }
 });
