@@ -4,8 +4,8 @@ import { showSavedPlace, showSavedRoute } from './map.js';
 import { services } from './services.js';
 
 const formMaps = new WeakMap();
-const localTime = value => value ? `${value.length === 16 ? value + ':00' : value}+06:00` : '';
-const moneyValid = value => /^\d{1,10}(\.\d{1,2})?$/.test(value);
+const toBishkekDateTime = value => value ? `${value.length === 16 ? value + ':00' : value}+06:00` : '';
+const isValidPrice = value => /^\d{1,10}(\.\d{1,2})?$/.test(value);
 
 export function syncFreeTransportForm(form) {
     const area = form.elements.mode.value === 'AREA';
@@ -34,17 +34,18 @@ export function collectFreeTransport(form, account) {
         if (!input.value.trim()) invalid(name, 'required');
         else if (!points[name]) invalid(name, 'choose_place');
     }
-    const availableFrom = localTime(form.elements.availableFrom.value);
-    const availableUntil = localTime(form.elements.availableUntil.value);
-    const start = Date.parse(availableFrom), end = Date.parse(availableUntil);
-    if (!Number.isFinite(start)) invalid('availableFrom', 'required');
-    if (!Number.isFinite(end)) invalid('availableUntil', 'required');
-    else if (end <= Date.now()) invalid('availableUntil', 'must_be_future');
-    else if (end <= start) invalid('availableUntil', 'period_order');
+    const availableFrom = toBishkekDateTime(form.elements.availableFrom.value);
+    const availableUntil = toBishkekDateTime(form.elements.availableUntil.value);
+    const startTimestamp = Date.parse(availableFrom);
+    const endTimestamp = Date.parse(availableUntil);
+    if (!Number.isFinite(startTimestamp)) invalid('availableFrom', 'required');
+    if (!Number.isFinite(endTimestamp)) invalid('availableUntil', 'required');
+    else if (endTimestamp <= Date.now()) invalid('availableUntil', 'must_be_future');
+    else if (endTimestamp <= startTimestamp) invalid('availableUntil', 'period_order');
     const priceUnit = form.elements.priceUnit.value;
     const price = priceUnit === 'NEGOTIABLE' ? null : form.elements.price.value.trim();
     if (!['PER_TRIP', 'PER_HOUR', 'NEGOTIABLE'].includes(priceUnit)) invalid('priceUnit', 'required');
-    if (price !== null && !moneyValid(price)) invalid('price', price ? 'invalid_money' : 'required');
+    if (price !== null && !isValidPrice(price)) invalid('price', price ? 'invalid_money' : 'required');
     const conditions = form.elements.conditions.value.trim();
     if (conditions.length > 1000) invalid('conditions', 'invalid_length');
     if (!account.phone) {
@@ -80,7 +81,7 @@ function locationTitle(item, tag = 'h3', className = 'sg-route') {
 
 function priceLabel(item) {
     if (item.priceUnit === 'NEGOTIABLE') return h('span', { i18n: 'freeTransport.priceUnits.NEGOTIABLE' });
-    if (item.price === null || item.price === undefined || !moneyValid(String(item.price))) {
+    if (item.price === null || item.price === undefined || !isValidPrice(String(item.price))) {
         return h('span', { class: 'sg-muted', i18n: 'freeTransport.noPrice' });
     }
     return h('span', {}, moneyEl(item.price), ' ', h('span', { i18n: `freeTransport.priceSuffix.${item.priceUnit}` }));
@@ -107,7 +108,8 @@ export function renderFreeTransportPreview(container, form, account) {
         mode: form.elements.mode.value,
         from: { label: form.elements.from.value || '…' }, to: { label: form.elements.to.value || '…' },
         area: { label: form.elements.area.value || '…' },
-        availableFrom: localTime(form.elements.availableFrom.value), availableUntil: localTime(form.elements.availableUntil.value),
+        availableFrom: toBishkekDateTime(form.elements.availableFrom.value),
+        availableUntil: toBishkekDateTime(form.elements.availableUntil.value),
         priceUnit: form.elements.priceUnit.value, price: form.elements.price.value
     };
     container.replaceChildren(
