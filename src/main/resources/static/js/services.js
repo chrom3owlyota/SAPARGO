@@ -86,7 +86,31 @@ const serverServices = {
     myCargoOffers: params => apiRequest(query('/api/my/cargo-offers', params)),
     acceptOffer: id => post(`/api/cargo-offers/${id}/accept`),
     withdrawOffer: id => post(`/api/cargo-offers/${id}/withdraw`),
-    offerContacts: id => apiRequest(`/api/cargo-offers/${id}/contacts`)
+    offerContacts: id => apiRequest(`/api/cargo-offers/${id}/contacts`),
+
+    sendRideOffer: (rideRequestId, body) =>
+        post(`/api/ride-requests/${rideRequestId}/offers`, body),
+
+    rideOffers: (rideRequestId, params) =>
+        apiRequest(query(`/api/ride-requests/${rideRequestId}/offers`, params)),
+
+    myRideOffers: params =>
+        apiRequest(query('/api/my/ride-offers', params)),
+
+    getRideOffer: id =>
+        apiRequest(`/api/ride-offers/${id}`),
+
+    acceptRideOffer: id =>
+        post(`/api/ride-offers/${id}/accept`),
+
+    withdrawRideOffer: id =>
+        post(`/api/ride-offers/${id}/withdraw`),
+
+    rideRequestContacts: id =>
+        apiRequest(`/api/ride-requests/${id}/contacts`),
+
+    completeRideRequest: id =>
+        post(`/api/ride-requests/${id}/complete`)
 };
 
 export const services = serverServices;
