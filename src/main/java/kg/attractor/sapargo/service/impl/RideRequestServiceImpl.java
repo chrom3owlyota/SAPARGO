@@ -153,6 +153,11 @@ public class RideRequestServiceImpl implements RideRequestService {
             throw conflict("publication_closed");
         }
 
+        if (acceptedOffer != null) {
+            acceptedOffer.setStatus(RideOfferStatus.CANCELLED);
+            rideOffers.save(acceptedOffer);
+        }
+
         ride.setStatus(RideRequestStatus.CANCELLED);
         return response(rideRequests.saveAndFlush(ride));
     }

@@ -215,7 +215,8 @@
       "PENDING": "Ожидает выбора",
       "ACCEPTED": "Принято",
       "NOT_SELECTED": "Не выбрано",
-      "WITHDRAWN": "Отозвано"
+      "WITHDRAWN": "Отозвано",
+      "CANCELLED": "Отменено"
     },
     "parcelOrder": {
       "OPEN": "Ищет водителя",

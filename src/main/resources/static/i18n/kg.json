@@ -211,7 +211,8 @@
       "PENDING": "Тандоону күтүүдө",
       "ACCEPTED": "Кабыл алынды",
       "NOT_SELECTED": "Тандалган жок",
-      "WITHDRAWN": "Чакырылып алынды"
+      "WITHDRAWN": "Чакырылып алынды",
+      "CANCELLED": "Жокко чыгарылды"
     },
 
     "parcelOrder": {

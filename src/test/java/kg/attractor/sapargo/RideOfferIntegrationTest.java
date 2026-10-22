@@ -195,6 +195,116 @@ class RideOfferIntegrationTest {
     }
 
     @Test
+    void driverMustHavePhoneToCreateOffer() {
+        User passenger = account("+996700100029");
+        User driverWithoutPhone = account(null);
+        vehicle(driverWithoutPhone);
+        UUID requestId = createRequest(passenger);
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> createOffer(driverWithoutPhone, requestId, "500.00")
+        );
+
+        assertEquals("phone_required", error.getCode());
+        assertEquals(0, rideOffers.findByRideRequestId(
+                requestId,
+                org.springframework.data.domain.PageRequest.of(0, 20)
+        ).getTotalElements());
+    }
+
+    @Test
+    void driverMustHaveVehicleToCreateOffer() {
+        User passenger = account("+996700100039");
+        User driverWithoutVehicle = account("+996700100038");
+        UUID requestId = createRequest(passenger);
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> createOffer(driverWithoutVehicle, requestId, "500.00")
+        );
+
+        assertEquals("vehicle_required", error.getCode());
+        assertEquals(0, rideOffers.findByRideRequestId(
+                requestId,
+                org.springframework.data.domain.PageRequest.of(0, 20)
+        ).getTotalElements());
+    }
+
+    @Test
+    void newOffersAreRejectedAfterPassengerSelectsDriver() {
+        User passenger = account("+996700100049");
+        User selectedDriver = account("+996700100048");
+        User otherDriver = account("+996700100047");
+        vehicle(selectedDriver);
+        vehicle(otherDriver);
+
+        UUID requestId = createRequest(passenger);
+        UUID selectedOfferId = createOffer(selectedDriver, requestId, "500.00");
+        as(passenger, () -> rideOfferService.accept(selectedOfferId));
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> createOffer(otherDriver, requestId, "600.00")
+        );
+
+        assertEquals("publication_closed", error.getCode());
+        assertEquals(1, rideOffers.findByRideRequestId(
+                requestId,
+                org.springframework.data.domain.PageRequest.of(0, 20)
+        ).getTotalElements());
+    }
+
+
+
+    @Test
+    void selectedDriverCancellingRideCancelsAcceptedOffer() {
+        User passenger = account("+996700100061");
+        User driver = account("+996700100062");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+        as(passenger, () -> rideOfferService.accept(offerId));
+
+        assertEquals(
+                RideOfferStatus.ACCEPTED,
+                rideOffers.findById(offerId).orElseThrow().getStatus()
+        );
+
+        as(driver, () -> rideRequestService.cancel(requestId));
+
+        RideRequest request = rideRequests.findById(requestId).orElseThrow();
+        RideOffer offer = rideOffers.findById(offerId).orElseThrow();
+
+        assertEquals(RideRequestStatus.CANCELLED, request.getStatus());
+        assertEquals(RideOfferStatus.CANCELLED, offer.getStatus());
+    }
+
+
+    @Test
+    void passengerCancellingRideCancelsAcceptedOffer() {
+        User passenger = account("+996700100071");
+        User driver = account("+996700100072");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+
+        as(passenger, () -> rideOfferService.accept(offerId));
+
+        as(passenger, () -> rideRequestService.cancel(requestId));
+
+        RideRequest request = rideRequests.findById(requestId).orElseThrow();
+        RideOffer offer = rideOffers.findById(offerId).orElseThrow();
+
+        assertEquals(RideRequestStatus.CANCELLED, request.getStatus());
+        assertEquals(RideOfferStatus.CANCELLED, offer.getStatus());
+    }
+
+
+
+    @Test
     void passengerCannotOfferOnOwnRequest() {
         User passenger = account("+996700100031");
         UUID requestId = createRequest(passenger);
