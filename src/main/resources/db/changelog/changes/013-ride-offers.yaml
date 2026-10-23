@@ -1,0 +1,83 @@
+databaseChangeLog:
+  - changeSet:
+      id: 013-ride-offers
+      author: Maks
+      changes:
+        - createTable:
+            tableName: ride_offers
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+              - column:
+                  name: ride_request_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_ride_offers_ride_request
+                    references: ride_requests(id)
+              - column:
+                  name: driver_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_ride_offers_driver
+                    references: users(id)
+              - column:
+                  name: price
+                  type: numeric(12,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: comment
+                  type: varchar(1000)
+              - column:
+                  name: status
+                  type: varchar(20)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+
+        - createIndex:
+            tableName: ride_offers
+            indexName: ix_ride_offers_request_status
+            columns:
+              - column:
+                  name: ride_request_id
+              - column:
+                  name: status
+              - column:
+                  name: created_at
+
+        - createIndex:
+            tableName: ride_offers
+            indexName: ix_ride_offers_driver_status
+            columns:
+              - column:
+                  name: driver_id
+              - column:
+                  name: status
+              - column:
+                  name: created_at
+
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE ride_offers
+              ADD CONSTRAINT ck_ride_offers_price CHECK (price >= 0);

@@ -57,6 +57,14 @@ const serverServices = {
     createParcelOrder: body => post('/api/parcel-orders', body),
     myParcelOrders: params => apiRequest(query('/api/my/parcel-orders', params)),
     cancelParcelOrder: id => post(`/api/parcel-orders/${id}/cancel`),
+    sendParcelOffer: (parcelOrderId, body) => post(`/api/parcel-orders/${parcelOrderId}/offers`, body),
+    parcelOffers: (parcelOrderId, params) => apiRequest(query(`/api/parcel-orders/${parcelOrderId}/offers`, params)),
+    myParcelOffers: params => apiRequest(query('/api/my/parcel-offers', params)),
+    getParcelOffer: id => apiRequest(`/api/parcel-offers/${id}`),
+    acceptParcelOffer: id => post(`/api/parcel-offers/${id}/accept`),
+    withdrawParcelOffer: id => post(`/api/parcel-offers/${id}/withdraw`),
+    parcelOfferContacts: id => apiRequest(`/api/parcel-offers/${id}/contacts`),
+    completeParcelOrder: id => post(`/api/parcel-orders/${id}/complete`),
 
     searchRideRequests: params => apiRequest(query('/api/ride-requests', params)),
     getRideRequest: id => apiRequest(`/api/ride-requests/${id}`),
@@ -86,7 +94,31 @@ const serverServices = {
     myCargoOffers: params => apiRequest(query('/api/my/cargo-offers', params)),
     acceptOffer: id => post(`/api/cargo-offers/${id}/accept`),
     withdrawOffer: id => post(`/api/cargo-offers/${id}/withdraw`),
-    offerContacts: id => apiRequest(`/api/cargo-offers/${id}/contacts`)
+    offerContacts: id => apiRequest(`/api/cargo-offers/${id}/contacts`),
+
+    sendRideOffer: (rideRequestId, body) =>
+        post(`/api/ride-requests/${rideRequestId}/offers`, body),
+
+    rideOffers: (rideRequestId, params) =>
+        apiRequest(query(`/api/ride-requests/${rideRequestId}/offers`, params)),
+
+    myRideOffers: params =>
+        apiRequest(query('/api/my/ride-offers', params)),
+
+    getRideOffer: id =>
+        apiRequest(`/api/ride-offers/${id}`),
+
+    acceptRideOffer: id =>
+        post(`/api/ride-offers/${id}/accept`),
+
+    withdrawRideOffer: id =>
+        post(`/api/ride-offers/${id}/withdraw`),
+
+    rideRequestContacts: id =>
+        apiRequest(`/api/ride-requests/${id}/contacts`),
+
+    completeRideRequest: id =>
+        post(`/api/ride-requests/${id}/complete`)
 };
 
 export const services = serverServices;

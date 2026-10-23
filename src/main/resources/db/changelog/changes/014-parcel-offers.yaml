@@ -1,0 +1,104 @@
+databaseChangeLog:
+  - changeSet:
+      id: 014-parcel-offers
+      author: Almuhamed
+      changes:
+        - createTable:
+            tableName: parcel_offers
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: parcel_order_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_parcel_offers_order
+                    references: parcel_orders(id)
+              - column:
+                  name: vehicle_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_parcel_offers_vehicle
+                    references: vehicles(id)
+              - column:
+                  name: price
+                  type: numeric(12,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: pickup_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: comment
+                  type: varchar(1000)
+              - column:
+                  name: status
+                  type: varchar(30)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: parcel_offers
+            indexName: ix_parcel_offers_order_created
+            columns:
+              - column:
+                  name: parcel_order_id
+              - column:
+                  name: created_at
+              - column:
+                  name: id
+        - createIndex:
+            tableName: parcel_offers
+            indexName: ix_parcel_offers_vehicle_created
+            columns:
+              - column:
+                  name: vehicle_id
+              - column:
+                  name: created_at
+              - column:
+                  name: id
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE parcel_offers
+              ADD CONSTRAINT ck_parcel_offers_price CHECK (price >= 0),
+              ADD CONSTRAINT ck_parcel_offers_status
+              CHECK (status IN ('PENDING', 'ACCEPTED', 'NOT_SELECTED', 'WITHDRAWN'));
+        - sql:
+            dbms: postgresql
+            sql: >
+              CREATE UNIQUE INDEX ux_parcel_offers_single_selected
+              ON parcel_offers (parcel_order_id) WHERE status = 'ACCEPTED';
+        - sql:
+            dbms: postgresql
+            sql: >
+              CREATE UNIQUE INDEX ux_parcel_offers_one_active_driver
+              ON parcel_offers (parcel_order_id, vehicle_id)
+              WHERE status IN ('PENDING', 'ACCEPTED');
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE parcel_orders
+              ADD CONSTRAINT ck_parcel_orders_status
+              CHECK (status IN ('OPEN', 'DRIVER_SELECTED', 'COMPLETED', 'CANCELLED'));
