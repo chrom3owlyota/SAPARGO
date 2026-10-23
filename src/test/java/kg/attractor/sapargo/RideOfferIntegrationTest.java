@@ -145,6 +145,34 @@ class RideOfferIntegrationTest {
     }
 
     @Test
+    void onlyPassengerCanViewOffersForRideRequest() {
+        User passenger = account("+996700100161");
+        User driver = account("+996700100162");
+        User outsider = account("+996700100163");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        createOffer(driver, requestId, "500.00");
+
+        var offers = as(
+                passenger,
+                () -> rideOfferService.findByRideRequest(requestId, 0, 20)
+        );
+
+        assertEquals(1, offers.totalElements());
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> as(
+                        outsider,
+                        () -> rideOfferService.findByRideRequest(requestId, 0, 20)
+                )
+        );
+
+        assertEquals("forbidden", error.getCode());
+    }
+
+    @Test
     void contactsAreUnavailableBeforeSelectionAndForbiddenToOutsiders() {
         User passenger = account("+996700100011");
         User driver = account("+996700100012");
