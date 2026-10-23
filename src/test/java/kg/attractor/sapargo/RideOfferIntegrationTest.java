@@ -525,6 +525,102 @@ class RideOfferIntegrationTest {
         }
     }
 
+
+
+    @Test
+    void driverCanWithdrawPendingOffer() {
+        User passenger = account("+996700100121");
+        User driver = account("+996700100122");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+
+        RideOfferResponse withdrawn = as(
+                driver,
+                () -> rideOfferService.withdraw(offerId)
+        );
+
+        assertEquals(RideOfferStatus.WITHDRAWN, withdrawn.status());
+        assertEquals(
+                RideOfferStatus.WITHDRAWN,
+                rideOffers.findById(offerId).orElseThrow().getStatus()
+        );
+    }
+
+    @Test
+    void repeatedWithdrawalDoesNotChangeOfferStatus() {
+        User passenger = account("+996700100131");
+        User driver = account("+996700100132");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+
+        as(driver, () -> rideOfferService.withdraw(offerId));
+        var offerBefore = rideOffers.findById(offerId).orElseThrow();
+        var updatedAtBefore = offerBefore.getUpdatedAt();
+
+        RideOfferResponse repeated = as(
+                driver,
+                () -> rideOfferService.withdraw(offerId)
+        );
+
+        var offerAfter = rideOffers.findById(offerId).orElseThrow();
+
+        assertEquals(RideOfferStatus.WITHDRAWN, repeated.status());
+        assertEquals(RideOfferStatus.WITHDRAWN, offerAfter.getStatus());
+        assertEquals(updatedAtBefore, offerAfter.getUpdatedAt());
+    }
+
+    @Test
+    void driverCannotWithdrawAnotherDriversOffer() {
+        User passenger = account("+996700100141");
+        User driver = account("+996700100142");
+        User outsiderDriver = account("+996700100143");
+        vehicle(driver);
+        vehicle(outsiderDriver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> as(
+                        outsiderDriver,
+                        () -> rideOfferService.withdraw(offerId)
+                )
+        );
+
+        assertEquals("forbidden", error.getCode());
+        assertEquals(
+                RideOfferStatus.PENDING,
+                rideOffers.findById(offerId).orElseThrow().getStatus()
+        );
+    }
+
+    @Test
+    void acceptedOfferCannotBeWithdrawn() {
+        User passenger = account("+996700100151");
+        User driver = account("+996700100152");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+        as(passenger, () -> rideOfferService.accept(offerId));
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> as(driver, () -> rideOfferService.withdraw(offerId))
+        );
+
+        assertEquals("invalid_state", error.getCode());
+        assertEquals(
+                RideOfferStatus.ACCEPTED,
+                rideOffers.findById(offerId).orElseThrow().getStatus()
+        );
+    }
+
     @Test
     void selectedDriverCanCompleteRideAndRepeatedCompletionIsIdempotent() {
         User passenger = account("+996700100081");
