@@ -826,12 +826,15 @@ async function loadParents(ids, fetcher) {
 
 async function loadRequests() {
     const params = { scope: myScope };
-    const [passenger, parcels, offers] = await Promise.all([
+    const [passenger, parcels, offers, parcelOffers] = await Promise.all([
         loadAllPages(services.myPassengerRequests, params), loadAllPages(services.myParcelRequests, params),
-        loadAllPages(services.myCargoOffers, params)
+        loadAllPages(services.myCargoOffers, params), loadAllPages(services.myParcelOffers, params)
     ]);
-    const trips = await loadParents([...passenger.items, ...parcels.items].map(item => item.tripId), services.getTrip);
-    const cargo = await loadParents(offers.items.map(item => item.cargoRequestId), services.getCargo);
+    const [trips, cargo, parcelOrders] = await Promise.all([
+        loadParents([...passenger.items, ...parcels.items].map(item => item.tripId), services.getTrip),
+        loadParents(offers.items.map(item => item.cargoRequestId), services.getCargo),
+        loadParents(parcelOffers.items.map(item => item.parcelOrderId), services.getParcelOrder)
+    ]);
     const rows = [];
     for (const item of passenger.items) {
         const trip = trips.get(item.tripId);
@@ -861,6 +864,15 @@ async function loadRequests() {
                 priceKey: 'my.offeredPrice', price: item.price, note: parent.cargoType,
                 href: `/details.html?type=cargo&id=${parent.id}`,
                 reviews: item.status === 'ACCEPTED' ? reviewWidget('cargo', parent.id, item, parent.client) : null
+            }) });
+    }
+    for (const item of parcelOffers.items) {
+        const parent = parcelOrders.get(item.parcelOrderId);
+        if (!parent) continue;
+        rows.push({ createdAt: item.createdAt, row: myRow({
+                kind: 'parcelOffer', typeKey: 'my.types.parcelOffer', status: item.status, route: parent, date: parent.date,
+                priceKey: 'my.offeredPrice', price: item.price, note: parent.description,
+                href: `/details.html?type=parcel&id=${parent.id}`
             }) });
     }
     return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(item => item.row);
