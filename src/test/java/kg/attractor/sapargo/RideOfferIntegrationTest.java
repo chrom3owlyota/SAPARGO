@@ -303,6 +303,37 @@ class RideOfferIntegrationTest {
     }
 
 
+    @Test
+    void repeatedPassengerCancellationDoesNotChangeRideOrAcceptedOffer() {
+        User passenger = account("+996700100111");
+        User driver = account("+996700100112");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+        as(passenger, () -> rideOfferService.accept(offerId));
+
+        as(passenger, () -> rideRequestService.cancel(requestId));
+
+        var requestBefore = rideRequests.findById(requestId).orElseThrow();
+        var offerBefore = rideOffers.findById(offerId).orElseThrow();
+
+        var requestUpdatedAt = requestBefore.getUpdatedAt();
+        var offerUpdatedAt = offerBefore.getUpdatedAt();
+
+        as(passenger, () -> rideRequestService.cancel(requestId));
+
+        var requestAfter = rideRequests.findById(requestId).orElseThrow();
+        var offerAfter = rideOffers.findById(offerId).orElseThrow();
+
+        assertEquals(RideRequestStatus.CANCELLED, requestAfter.getStatus());
+        assertEquals(RideOfferStatus.CANCELLED, offerAfter.getStatus());
+        assertEquals(requestUpdatedAt, requestAfter.getUpdatedAt());
+        assertEquals(offerUpdatedAt, offerAfter.getUpdatedAt());
+    }
+
+
+
 
     @Test
     void passengerCannotOfferOnOwnRequest() {
