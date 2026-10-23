@@ -465,83 +465,38 @@ RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`
 
 Предложения водителей, выбор водителя, раскрытие контактов, завершение, подбор поездок, уведомления и чат в этап 1 не входят.
 
-## 15. Предложения водителей по заявкам «Мне нужно ехать», этап 2 (#35)
 
-Создание, поиск и базовая отмена `RideRequest` описаны в разделе 14. Здесь описаны предложения водителей и дальнейший цикл заказа.
+## 15. Дополнительные поля поездки и грузовой заявки (#48)
 
-### API
+Закрывают пункты ТЗ 7, 8 и 33: водитель указывает все возможности одной поездки, клиент — нужны ли грузчики. Миграция `016-trip-cargo-extras` только добавляет колонки со значениями по умолчанию, существующие данные не меняются.
 
-| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
-|---|---|---|---|
-| POST `/api/ride-requests/{rideRequestId}/offers` | Водитель с телефоном и автомобилем; `RideOfferCreateRequest` | 201 `RideOfferResponse`, `PENDING` | 400 `validation_failed`; 403 `self_request`; 409 `duplicate_offer`, `publication_closed`, `phone_required`, `vehicle_required` |
-| GET `/api/ride-requests/{rideRequestId}/offers` | Только автор заявки; `page`, `size` | 200 страница `RideOfferResponse` | 401 `authentication_required`; 403 `forbidden`; 404 `not_found` |
-| GET `/api/my/ride-offers` | Вошедший водитель; `page`, `size` | 200 страница собственных `RideOfferResponse` | 401 `authentication_required`; 400 `invalid_request` |
-| GET `/api/ride-offers/{id}` | Водитель — автор предложения или автор заявки | 200 `RideOfferResponse` | 401 `authentication_required`; 403 `forbidden`; 404 `not_found` |
-| POST `/api/ride-offers/{id}/accept` | Только автор заявки; без тела | 200 `RideOfferResponse`, `ACCEPTED` | 403 `forbidden`; 404 `not_found`; 409 `driver_already_selected`, `invalid_state` |
-| POST `/api/ride-offers/{id}/withdraw` | Только автор предложения; без тела | 200 `RideOfferResponse`, `WITHDRAWN` | 403 `forbidden`; 404 `not_found`; 409 `invalid_state` |
-| GET `/api/ride-requests/{id}/contacts` | Автор заявки и выбранный водитель | 200 `RideRequestContactsResponse` | 403 `forbidden`; 404 `not_found`; 409 `invalid_state` |
-| POST `/api/ride-requests/{id}/cancel` | Автор заявки или выбранный водитель; без тела | 200 `RideRequestResponse`, `CANCELLED` | 403 `forbidden`; 404 `not_found`; 409 `invalid_state` |
-| POST `/api/ride-requests/{id}/complete` | Только выбранный водитель; без тела | 200 `RideRequestResponse`, `COMPLETED` | 403 `forbidden`; 404 `not_found`; 409 `invalid_state` |
-
-Для изменяющих запросов требуются сессия и CSRF. ID автора заявки и водителя берутся из сессии, а не из тела запроса. Все списки используют формат и пагинацию из раздела 1.
-
-### Создание предложения
-
-`RideOfferCreateRequest`:
+Новые поля `TripCreateRequest`:
 
 | Поле | Правило |
-|---|---|
-| `price` | Обязательно; цена за одного пассажира в KGS, строка от `0.00` до `9999999999.99`, не более двух знаков после точки |
-| `comment` | Необязательно; условия поездки, до 1000 символов |
+| --- | --- |
+| `allowsPickupAtAddress` | Необязательно; boolean, по умолчанию false. «Могу забрать пассажира по адресу» |
+| `pickupArea` | Необязательно; до 200 символов, уточнение района или ориентира. Сохраняется только при allowsPickupAtAddress=true, иначе игнорируется и хранится null. Пустая строка сохраняется как null |
+| `allowsSmallCargo` | Необязательно; boolean, по умолчанию false. «Могу взять небольшой груз». Допустимо только при allowsParcels=true: небольшой груз оформляется запросом на посылку (описание прототипа, 5.1) |
 
-Пример запроса:
+Новое поле `CargoRequestCreateRequest`:
+
+| Поле | Правило |
+| --- | --- |
+| `loaders` | Необязательно; целое 0–3: 0 — не нужны, 1, 2, 3 — «3 и больше». null или отсутствие поля — 0 |
+
+Ответы: `TripResponse` дополнен полями `allowsPickupAtAddress`, `pickupArea` (строка или null), `allowsSmallCargo`; `CargoRequestResponse` — полем `loaders`. Поездки и грузовые заявки, созданные до миграции, возвращают false, null и 0.
+
+Пример фрагмента запроса поездки:
 
 ```json
 {
-  "price": "800.00",
-  "comment": "Выезд утром, багаж помещается"
+  "allowsParcels": true,
+  "allowsSmallCargo": true,
+  "allowsPickupAtAddress": true,
+  "pickupArea": "Асанбай, 7 микрорайон"
 }
 ```
 
-`RideOfferResponse` содержит:
+Ошибки полей — по разделу 9: allowsSmallCargo=true без allowsParcels — 400 validation_failed с `allowsSmallCargo: requires_parcels`; pickupArea длиннее 200 — `pickupArea: invalid_length`; loaders вне 0–3 — `loaders: out_of_range`. В базе те же правила закреплены ограничениями CHECK.
 
-- `id`, `rideRequestId`;
-- `driver` — `UserSummaryResponse`;
-- `vehicle` — `PublicVehicleResponse`;
-- `price`, `comment`;
-- `status`, `createdAt`, `updatedAt`.
-
-До выбора водителя госномер и контакты в ответ предложения не включаются.
-
-### Статусы и правила
-
-**RideRequest:**
-
-- `OPEN` — ищет водителя;
-- `DRIVER_SELECTED` — водитель выбран;
-- `COMPLETED` — поездка завершена;
-- `CANCELLED` — заказ отменён.
-
-Допустимые переходы: `OPEN` → `DRIVER_SELECTED` или `CANCELLED`; `DRIVER_SELECTED` → `COMPLETED` или `CANCELLED`.
-
-**RideOffer:**
-
-- `PENDING` — ожидает;
-- `ACCEPTED` — принято;
-- `NOT_SELECTED` — не выбрано;
-- `WITHDRAWN` — отозвано;
-- `CANCELLED` — отменено вместе с заявкой.
-
-Предложение может создать только другой пользователь, у которого есть телефон и автомобиль. Нельзя предлагать цену по собственной, отменённой, завершённой или прошедшей заявке. У водителя может быть только одно действующее предложение по одной заявке.
-
-При выборе водителя заявка получает `DRIVER_SELECTED`, выбранное предложение — `ACCEPTED`, остальные `PENDING` — `NOT_SELECTED`. Выбор выполняется атомарно: при одновременном выборе разных водителей только один запрос успешен, остальные получают `409 driver_already_selected`. После выбора новые предложения не принимаются.
-
-Водитель может отозвать только своё предложение со статусом `PENDING`. Повторный отзыв уже отозванного предложения не меняет запись.
-
-Контакты сторон, включая телефоны и госномер автомобиля, доступны только автору заявки и выбранному водителю после выбора. Посторонним и до выбора контакты не выдаются.
-
-Отменить заказ может автор заявки или выбранный водитель. Завершить — только выбранный водитель. При отмене заявки принятое предложение получает статус `CANCELLED`. Повторная отмена уже отменённого заказа и повторное завершение завершённого заказа возвращают 200 с текущим состоянием без изменения записи. Завершённый или отменённый заказ нельзя перевести в другое состояние.
-
-Ошибки используют общий формат из раздела 9: `{"status":409,"code":"driver_already_selected","fieldErrors":{}}`. Ошибки валидации возвращаются с `400 validation_failed`; некорректный JSON или UUID — с `400 invalid_request`.
-
-Интерфейс RU/KY, уведомления, чат и подбор существующих поездок в этот раздел API не входят.
+Поиск (второй этап задачи): в `GET /api/trips` с `mode=parcel` добавляется необязательный параметр `smallCargo=true` — выдаются только поездки с allowsSmallCargo=true. Без параметра выдача не меняется: все поездки с allowsParcels=true. Параметр с `mode=passenger` или значение, отличное от true, — 400 invalid_request. Карточки поездок показывают отметки «Небольшой груз» и «Заберу по адресу», карточки грузовых заявок — число грузчиков, если оно больше 0.

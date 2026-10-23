@@ -196,7 +196,9 @@ public class PublicationService {
                 location(trip.getFrom()), location(trip.getTo()), toBishkek(trip.getDepartureAt()),
                 trip.getOfferedSeats(), Math.max(0, trip.getOfferedSeats() - (int) reserved),
                 trip.getPricePerPassenger() == null ? null : money(trip.getPricePerPassenger()),
-                trip.isAllowsParcels(), trip.isAllowsBaggage(), trip.getComment(), trip.getStatus(),
+                trip.isAllowsParcels(), trip.isAllowsBaggage(),
+                trip.isAllowsPickupAtAddress(), trip.getPickupArea(), trip.isAllowsSmallCargo(),
+                trip.getComment(), trip.getStatus(),
                 trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now()),
                 toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()));
     }
@@ -204,7 +206,8 @@ public class PublicationService {
         return new CargoRequestResponse(request.getId(), toSummary(request.getClient()),
                 location(request.getFrom()), location(request.getTo()), toBishkek(request.getDepartureAt()),
                 request.getVehicleType(), request.getCargoType(), request.getWeightKg().setScale(3),
-                request.getDimensions(), money(request.getBudget()), request.getComment(), request.getStatus(),
+                request.getDimensions(), money(request.getBudget()), request.getComment(), request.getLoaders(),
+                request.getStatus(),
                 request.getStatus() == CargoRequestStatus.OPEN && request.getDepartureAt().isAfter(OffsetDateTime.now()),
                 toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()));
     }
