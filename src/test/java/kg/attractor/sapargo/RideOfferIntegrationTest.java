@@ -493,4 +493,82 @@ class RideOfferIntegrationTest {
             SecurityContextHolder.setContext(previous);
         }
     }
+
+    @Test
+    void selectedDriverCanCompleteRideAndRepeatedCompletionIsIdempotent() {
+        User passenger = account("+996700100081");
+        User driver = account("+996700100082");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+        as(passenger, () -> rideOfferService.accept(offerId));
+
+        RideRequestResponse completed = as(
+                driver,
+                () -> rideRequestService.complete(requestId)
+        );
+
+        assertEquals(RideRequestStatus.COMPLETED, completed.status());
+        assertEquals(
+                RideRequestStatus.COMPLETED,
+                rideRequests.findById(requestId).orElseThrow().getStatus()
+        );
+
+        RideRequestResponse repeated = as(
+                driver,
+                () -> rideRequestService.complete(requestId)
+        );
+
+        assertEquals(RideRequestStatus.COMPLETED, repeated.status());
+        assertEquals(
+                RideRequestStatus.COMPLETED,
+                rideRequests.findById(requestId).orElseThrow().getStatus()
+        );
+    }
+
+    @Test
+    void outsiderCannotCompleteRide() {
+        User passenger = account("+996700100091");
+        User driver = account("+996700100092");
+        User outsider = account("+996700100093");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+        as(passenger, () -> rideOfferService.accept(offerId));
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> as(outsider, () -> rideRequestService.complete(requestId))
+        );
+
+        assertEquals("forbidden", error.getCode());
+        assertEquals(
+                RideRequestStatus.DRIVER_SELECTED,
+                rideRequests.findById(requestId).orElseThrow().getStatus()
+        );
+    }
+
+    @Test
+    void passengerCannotCompleteRide() {
+        User passenger = account("+996700100101");
+        User driver = account("+996700100102");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+        as(passenger, () -> rideOfferService.accept(offerId));
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> as(passenger, () -> rideRequestService.complete(requestId))
+        );
+
+        assertEquals("forbidden", error.getCode());
+        assertEquals(
+                RideRequestStatus.DRIVER_SELECTED,
+                rideRequests.findById(requestId).orElseThrow().getStatus()
+        );
+    }
 }
