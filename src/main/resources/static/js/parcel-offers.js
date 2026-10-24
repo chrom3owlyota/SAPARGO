@@ -71,17 +71,18 @@ async function showContacts(container, offerId) {
 function offerCard(offer, order, isAuthor, onReload) {
     const selected = offer.status === 'ACCEPTED';
     const card = h('article', {
-        class: `details-item details-offer${selected ? ' details-offer--selected' : ''}`
-    },
-    h('div', { class: 'details-item__head' },
-        h('div', { class: 'details-item__text' },
-            h('strong', { text: offer.driver.name }),
-            h('div', { class: 'sg-muted details-person__sub', text: `${offer.vehicle.brand} ${offer.vehicle.model}` }),
-            h('div', { class: 'sg-muted details-person__sub' }, icon('calendar', 0.8), ' ', dateTimeEl(offer.pickupAt))),
-        h('div', { class: 'details-offer__price' },
-            moneyEl(offer.price, 'strong'),
-            statusBadge('parcelOffer', offer.status))),
-    offer.comment ? h('p', { class: 'details-item__text', text: offer.comment }) : null);
+            class: `details-item details-offer${selected ? ' details-offer--selected' : ''}`
+        },
+        selected ? h('p', { class: 'details-hint details-offer__selected-label', i18n: 'details.parcelOffer.selectedTitle' }) : null,
+        h('div', { class: 'details-item__head' },
+            h('div', { class: 'details-item__text' },
+                h('strong', { text: offer.driver.name }),
+                h('div', { class: 'sg-muted details-person__sub', text: `${offer.vehicle.brand} ${offer.vehicle.model}` }),
+                h('div', { class: 'sg-muted details-person__sub' }, icon('calendar', 0.8), ' ', dateTimeEl(offer.pickupAt))),
+            h('div', { class: 'details-offer__price' },
+                moneyEl(offer.price, 'strong'),
+                statusBadge('parcelOffer', offer.status))),
+        offer.comment ? h('p', { class: 'details-item__text', text: offer.comment }) : null);
 
     const actions = h('div', { class: 'details-item__actions' });
     if (isAuthor && offer.status === 'PENDING' && order.status === 'OPEN' && order.active) {
@@ -97,7 +98,19 @@ function offerCard(offer, order, isAuthor, onReload) {
     return card;
 }
 
-function createOfferForm(order, account, onReload) {
+function bishkekDateTimeValue(timestamp) {
+    // Keep the wall-clock value independent from the visitor's browser timezone.
+    const bishkek = new Date(timestamp + (6 * 60 * 60 * 1000));
+    const pad = value => String(value).padStart(2, '0');
+    return `${bishkek.getUTCFullYear()}-${pad(bishkek.getUTCMonth() + 1)}-${pad(bishkek.getUTCDate())}T${pad(bishkek.getUTCHours())}:${pad(bishkek.getUTCMinutes())}`;
+}
+
+function minimumPickupValue() {
+    // datetime-local has minute precision; round up to the next minute in Bishkek time.
+    return bishkekDateTimeValue(Math.floor(Date.now() / 60000) * 60000 + 60000);
+}
+
+function createOfferForm(order, onReload) {
     const form = h('form', { class: 'sg-form details-parcel-offer-form', novalidate: true },
         h('div', { class: 'sg-field' },
             h('label', { class: 'sg-label', for: 'parcel-offer-price', i18n: 'details.parcelOffer.price' }),
@@ -112,14 +125,12 @@ function createOfferForm(order, account, onReload) {
         h('button', { type: 'submit', class: 'sg-btn sg-btn--primary sg-btn--block' }, h('span', { i18n: 'details.parcelOffer.send' })));
 
     const pickupInput = form.elements.pickupAt;
-    const now = new Date();
-    const minPickup = new Date(now.getTime() + (6 * 60 * 60 * 1000) + (60 * 1000));
-    const minDay = minPickup.toISOString().slice(0, 10);
-    const minTime = minPickup.toISOString().slice(11, 16);
-    pickupInput.min = `${minDay}T${minTime}`;
+    const minPickup = minimumPickupValue();
+    const minDay = minPickup.slice(0, 10);
+    const minTime = minPickup.slice(11, 16);
+    pickupInput.min = minPickup;
     pickupInput.max = `${order.date}T23:59`;
-    const defaultPickupDay = order.date < minDay ? minDay : order.date;
-    pickupInput.value = `${defaultPickupDay}T${defaultPickupDay === minDay ? minTime : '10:00'}`;
+    pickupInput.value = order.date === minDay ? `${minDay}T${minTime}` : `${order.date}T10:00`;
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
@@ -134,6 +145,14 @@ function createOfferForm(order, account, onReload) {
         if (!pickupValue) {
             showFieldError(form, 'pickupAt', 'required');
             form.elements.pickupAt.focus();
+            return;
+        }
+        const currentMinimum = minimumPickupValue();
+        const latestPickup = `${order.date}T23:59`;
+        pickupInput.min = currentMinimum;
+        if (pickupValue < currentMinimum || pickupValue > latestPickup) {
+            showFieldError(form, 'pickupAt', 'must_be_future');
+            pickupInput.focus();
             return;
         }
         await runBusy(form.querySelector('[type="submit"]'), async () => {
@@ -206,7 +225,9 @@ export async function renderParcelOffers(order, account, onReload) {
             : hint('details.parcelOffer.noOffers');
         panels.push(panel('details.parcelOffer.offersTitle', list));
     } else {
-        const canOffer = order.status === 'OPEN' && order.active;
+        const earliestPickup = minimumPickupValue();
+        const latestPickup = `${order.date}T23:59`;
+        const canOffer = order.status === 'OPEN' && order.active && earliestPickup <= latestPickup;
         if (ownOffer && ownOffer.status === 'PENDING') {
             const yourOffer = panel('details.parcelOffer.yourOffer',
                 h('div', { class: 'details-status' }, statusBadge('parcelOffer', ownOffer.status)),
@@ -240,11 +261,15 @@ export async function renderParcelOffers(order, account, onReload) {
                 append(formPanel, hint('details.parcelOffer.needVehicle'),
                     h('a', { class: 'sg-btn sg-btn--outline sg-btn--block', href: '/profile.html', i18n: 'nav.profile' }));
             } else {
-                append(formPanel, createOfferForm(order, account, onReload));
+                append(formPanel, createOfferForm(order, onReload));
             }
             panels.push(formPanel);
         } else if (!canOffer && order.status === 'OPEN') {
-            panels.push(panel('details.parcelOffer.formTitle', hint('details.parcelOffer.notAvailable', 'is-warning')));
+            panels.push(panel('details.parcelOffer.formTitle', hint(
+                order.status === 'OPEN' && order.active
+                    ? 'details.parcelOffer.pickupWindowUnavailable'
+                    : 'details.parcelOffer.notAvailable',
+                'is-warning')));
         }
     }
     return panels;
