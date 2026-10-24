@@ -161,6 +161,7 @@ public class RideOfferServiceImpl implements RideOfferService {
                             RideRequestStatus.OPEN,
                             RideRequestStatus.DRIVER_SELECTED
                     ),
+                    OffsetDateTime.now(clock),
                     pageable
             );
         } else {
@@ -175,6 +176,7 @@ public class RideOfferServiceImpl implements RideOfferService {
                             RideRequestStatus.CANCELLED,
                             RideRequestStatus.COMPLETED
                     ),
+                    OffsetDateTime.now(clock),
                     pageable
             );
         }

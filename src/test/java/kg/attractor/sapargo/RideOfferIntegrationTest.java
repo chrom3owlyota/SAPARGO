@@ -32,6 +32,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import kg.attractor.sapargo.dto.MyScope;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -209,6 +210,40 @@ class RideOfferIntegrationTest {
         );
         assertDoesNotThrow(
                 () -> as(passenger, () -> rideOfferService.getContacts(requestId))
+        );
+    }
+
+    @Test
+    void expiredRideOfferMovesFromActiveToHistory() {
+        User passenger = account("+996700100181");
+        User driver = account("+996700100182");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+
+        RideRequest request = rideRequests.findById(requestId).orElseThrow();
+        request.setDepartureAt(OffsetDateTime.now(ZoneOffset.ofHours(6)).minusHours(1));
+        rideRequests.saveAndFlush(request);
+
+        var active = as(
+                driver,
+                () -> rideOfferService.findMine(MyScope.ACTIVE, 0, 20)
+        );
+
+        var history = as(
+                driver,
+                () -> rideOfferService.findMine(MyScope.HISTORY, 0, 20)
+        );
+
+        assertTrue(
+                active.items().stream().noneMatch(offer -> offer.id().equals(offerId)),
+                "Предложение с прошедшим временем отправления не должно быть активным"
+        );
+
+        assertTrue(
+                history.items().stream().anyMatch(offer -> offer.id().equals(offerId)),
+                "Предложение с прошедшим временем отправления должно отображаться в истории"
         );
     }
 

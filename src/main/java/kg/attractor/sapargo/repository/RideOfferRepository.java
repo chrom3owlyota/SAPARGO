@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -57,32 +58,36 @@ public interface RideOfferRepository extends JpaRepository<RideOffer, UUID> {
     );
 
     @Query("""
-        select o from RideOffer o
-        where o.driver.id = :driverId
-          and o.status in :activeOfferStatuses
-          and o.rideRequest.status in :activeRequestStatuses
-        order by o.createdAt desc, o.id desc
-        """)
+    select o from RideOffer o
+    where o.driver.id = :driverId
+      and o.status in :activeOfferStatuses
+      and o.rideRequest.status in :activeRequestStatuses
+      and o.rideRequest.departureAt > :now
+    order by o.createdAt desc, o.id desc
+    """)
     Page<RideOffer> findActiveByDriver(
             @Param("driverId") UUID driverId,
             @Param("activeOfferStatuses") Collection<RideOfferStatus> activeOfferStatuses,
             @Param("activeRequestStatuses") Collection<RideRequestStatus> activeRequestStatuses,
+            @Param("now") OffsetDateTime now,
             Pageable pageable
     );
 
     @Query("""
-        select o from RideOffer o
-        where o.driver.id = :driverId
-          and (
-              o.status in :historyOfferStatuses
-              or o.rideRequest.status in :historyRequestStatuses
-          )
-        order by o.createdAt desc, o.id desc
-        """)
+    select o from RideOffer o
+    where o.driver.id = :driverId
+      and (
+          o.status in :historyOfferStatuses
+          or o.rideRequest.status in :historyRequestStatuses
+          or o.rideRequest.departureAt <= :now
+      )
+    order by o.createdAt desc, o.id desc
+    """)
     Page<RideOffer> findHistoryByDriver(
             @Param("driverId") UUID driverId,
             @Param("historyOfferStatuses") Collection<RideOfferStatus> historyOfferStatuses,
             @Param("historyRequestStatuses") Collection<RideRequestStatus> historyRequestStatuses,
+            @Param("now") OffsetDateTime now,
             Pageable pageable
     );
 
