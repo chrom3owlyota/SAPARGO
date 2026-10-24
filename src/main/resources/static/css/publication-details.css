@@ -126,6 +126,12 @@
     background: var(--sg-success-bg);
 }
 
+.details-offer__selected-label {
+    margin: 0 0 8px;
+    color: var(--sg-success);
+    font-weight: 750;
+}
+
 .details-parcel-offer-form { display: grid; gap: 14px; min-width: 0; }
 .details-parcel-offer-form textarea { min-height: 88px; resize: vertical; }
 .details-parcel-offer-form .sg-field__hint { margin: 6px 0 0; color: var(--sg-muted); font-size: 0.83rem; }
