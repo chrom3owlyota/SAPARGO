@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import kg.attractor.sapargo.models.enums.RideRequestStatus;
 
 import java.util.Collection;
 import java.util.List;
@@ -52,6 +53,36 @@ public interface RideOfferRepository extends JpaRepository<RideOffer, UUID> {
         """)
     Page<RideOffer> findByDriverId(
             @Param("driverId") UUID driverId,
+            Pageable pageable
+    );
+
+    @Query("""
+        select o from RideOffer o
+        where o.driver.id = :driverId
+          and o.status in :activeOfferStatuses
+          and o.rideRequest.status in :activeRequestStatuses
+        order by o.createdAt desc, o.id desc
+        """)
+    Page<RideOffer> findActiveByDriver(
+            @Param("driverId") UUID driverId,
+            @Param("activeOfferStatuses") Collection<RideOfferStatus> activeOfferStatuses,
+            @Param("activeRequestStatuses") Collection<RideRequestStatus> activeRequestStatuses,
+            Pageable pageable
+    );
+
+    @Query("""
+        select o from RideOffer o
+        where o.driver.id = :driverId
+          and (
+              o.status in :historyOfferStatuses
+              or o.rideRequest.status in :historyRequestStatuses
+          )
+        order by o.createdAt desc, o.id desc
+        """)
+    Page<RideOffer> findHistoryByDriver(
+            @Param("driverId") UUID driverId,
+            @Param("historyOfferStatuses") Collection<RideOfferStatus> historyOfferStatuses,
+            @Param("historyRequestStatuses") Collection<RideRequestStatus> historyRequestStatuses,
             Pageable pageable
     );
 

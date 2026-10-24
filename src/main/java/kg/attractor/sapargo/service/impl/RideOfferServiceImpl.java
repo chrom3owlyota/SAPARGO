@@ -145,9 +145,39 @@ public class RideOfferServiceImpl implements RideOfferService {
     ) {
         User user = users.getCurrentUser();
 
-        Page<RideOffer> result = offers.findByDriverId(
-                user.getId(), pageRequest(page, size)
-        );
+        Page<RideOffer> result;
+        var pageable = pageRequest(page, size);
+
+        if (scope == null) {
+            result = offers.findByDriverId(user.getId(), pageable);
+        } else if (scope == MyScope.ACTIVE) {
+            result = offers.findActiveByDriver(
+                    user.getId(),
+                    EnumSet.of(
+                            RideOfferStatus.PENDING,
+                            RideOfferStatus.ACCEPTED
+                    ),
+                    EnumSet.of(
+                            RideRequestStatus.OPEN,
+                            RideRequestStatus.DRIVER_SELECTED
+                    ),
+                    pageable
+            );
+        } else {
+            result = offers.findHistoryByDriver(
+                    user.getId(),
+                    EnumSet.of(
+                            RideOfferStatus.NOT_SELECTED,
+                            RideOfferStatus.WITHDRAWN,
+                            RideOfferStatus.CANCELLED
+                    ),
+                    EnumSet.of(
+                            RideRequestStatus.CANCELLED,
+                            RideRequestStatus.COMPLETED
+                    ),
+                    pageable
+            );
+        }
 
         return toPage(result, this::response);
     }
