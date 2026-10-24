@@ -10,3 +10,14 @@ databaseChangeLog:
             path: demo-data.sql
             relativeToChangelogFile: true
             encoding: UTF-8
+
+  - changeSet:
+      id: mentor-demo-002-free-transport
+      author: Yan
+      dbms: postgresql
+      changes:
+        - sqlFile:
+            path: free-transport-demo.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+
