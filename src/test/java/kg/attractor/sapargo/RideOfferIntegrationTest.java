@@ -202,6 +202,14 @@ class RideOfferIntegrationTest {
         assertDoesNotThrow(
                 () -> as(passenger, () -> rideOfferService.getContacts(requestId))
         );
+
+        as(driver, () -> rideRequestService.complete(requestId));
+        assertDoesNotThrow(
+                () -> as(driver, () -> rideOfferService.getContacts(requestId))
+        );
+        assertDoesNotThrow(
+                () -> as(passenger, () -> rideOfferService.getContacts(requestId))
+        );
     }
 
     @Test
@@ -330,6 +338,69 @@ class RideOfferIntegrationTest {
         assertEquals(RideOfferStatus.CANCELLED, offer.getStatus());
     }
 
+
+    @Test
+    void repeatedSelectedDriverCancellationIsIdempotentAndOtherDriversRemainForbidden() {
+        User passenger = account("+996700100113");
+        User selectedDriver = account("+996700100114");
+        User otherDriver = account("+996700100115");
+        vehicle(selectedDriver);
+        vehicle(otherDriver);
+
+        UUID requestId = createRequest(passenger);
+        UUID selectedOfferId = createOffer(selectedDriver, requestId, "500.00");
+        UUID otherOfferId = createOffer(otherDriver, requestId, "600.00");
+        as(passenger, () -> rideOfferService.accept(selectedOfferId));
+        as(selectedDriver, () -> rideRequestService.cancel(requestId));
+
+        RideRequest requestBefore = rideRequests.findById(requestId).orElseThrow();
+        RideOffer selectedOfferBefore = rideOffers.findById(selectedOfferId).orElseThrow();
+        var requestUpdatedAt = requestBefore.getUpdatedAt();
+        var offerUpdatedAt = selectedOfferBefore.getUpdatedAt();
+
+        RideRequestResponse repeated = as(
+                selectedDriver,
+                () -> rideRequestService.cancel(requestId)
+        );
+
+        assertEquals(RideRequestStatus.CANCELLED, repeated.status());
+        assertEquals(requestUpdatedAt,
+                rideRequests.findById(requestId).orElseThrow().getUpdatedAt());
+        assertEquals(RideOfferStatus.CANCELLED,
+                rideOffers.findById(selectedOfferId).orElseThrow().getStatus());
+        assertEquals(offerUpdatedAt,
+                rideOffers.findById(selectedOfferId).orElseThrow().getUpdatedAt());
+        assertEquals(RideOfferStatus.NOT_SELECTED,
+                rideOffers.findById(otherOfferId).orElseThrow().getStatus());
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> as(otherDriver, () -> rideRequestService.cancel(requestId))
+        );
+        assertEquals("forbidden", error.getCode());
+    }
+
+    @Test
+    void cancellingOpenRequestClosesPendingOffersAsNotSelected() {
+        User passenger = account("+996700100116");
+        User firstDriver = account("+996700100117");
+        User secondDriver = account("+996700100118");
+        vehicle(firstDriver);
+        vehicle(secondDriver);
+
+        UUID requestId = createRequest(passenger);
+        UUID firstOfferId = createOffer(firstDriver, requestId, "500.00");
+        UUID secondOfferId = createOffer(secondDriver, requestId, "600.00");
+
+        as(passenger, () -> rideRequestService.cancel(requestId));
+
+        assertEquals(RideRequestStatus.CANCELLED,
+                rideRequests.findById(requestId).orElseThrow().getStatus());
+        assertEquals(RideOfferStatus.NOT_SELECTED,
+                rideOffers.findById(firstOfferId).orElseThrow().getStatus());
+        assertEquals(RideOfferStatus.NOT_SELECTED,
+                rideOffers.findById(secondOfferId).orElseThrow().getStatus());
+    }
 
     @Test
     void repeatedPassengerCancellationDoesNotChangeRideOrAcceptedOffer() {

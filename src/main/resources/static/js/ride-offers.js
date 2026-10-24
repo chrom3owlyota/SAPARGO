@@ -122,7 +122,8 @@ export function createRideOffers(dependencies) {
             ));
         }
 
-        if (offer.status === 'ACCEPTED' && ride.status === 'DRIVER_SELECTED') {
+        if (offer.status === 'ACCEPTED'
+            && ['DRIVER_SELECTED', 'COMPLETED'].includes(ride.status)) {
             append(actions, contactsButton(() => services.rideRequestContacts(ride.id)));
         }
 
@@ -268,7 +269,8 @@ export function createRideOffers(dependencies) {
                 ))
         );
 
-        if (isAuthor && ['OPEN', 'DRIVER_SELECTED'].includes(ride.status)) {
+        if (isAuthor && (ride.status === 'DRIVER_SELECTED'
+            || (ride.status === 'OPEN' && ride.active))) {
             append(panel, actionButton(
                 'rideOffers.cancel',
                 'danger',

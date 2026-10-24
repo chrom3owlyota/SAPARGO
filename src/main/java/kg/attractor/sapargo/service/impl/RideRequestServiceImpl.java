@@ -121,6 +121,22 @@ public class RideRequestServiceImpl implements RideRequestService {
 
         boolean passenger = ride.getPassenger().getId().equals(user.getId());
 
+        if (ride.getStatus() == RideRequestStatus.CANCELLED) {
+            if (passenger) {
+                return response(ride);
+            }
+
+            boolean previouslySelectedDriver = rideOffers
+                    .findByRideRequestIdAndStatus(ride.getId(), RideOfferStatus.CANCELLED)
+                    .stream()
+                    .anyMatch(offer -> offer.getDriver().getId().equals(user.getId()));
+
+            if (previouslySelectedDriver) {
+                return response(ride);
+            }
+            throw forbidden();
+        }
+
         RideOffer acceptedOffer = rideOffers
                 .findByRideRequestIdAndStatus(ride.getId(), RideOfferStatus.ACCEPTED)
                 .stream()
@@ -132,10 +148,6 @@ public class RideRequestServiceImpl implements RideRequestService {
 
         if (!passenger && !selectedDriver) {
             throw forbidden();
-        }
-
-        if (ride.getStatus() == RideRequestStatus.CANCELLED) {
-            return response(ride);
         }
 
         if (ride.getStatus() == RideRequestStatus.COMPLETED) {
@@ -156,6 +168,12 @@ public class RideRequestServiceImpl implements RideRequestService {
         if (acceptedOffer != null) {
             acceptedOffer.setStatus(RideOfferStatus.CANCELLED);
             rideOffers.save(acceptedOffer);
+        }
+
+        for (RideOffer pendingOffer : rideOffers.findByRideRequestIdAndStatus(
+                ride.getId(), RideOfferStatus.PENDING)) {
+            pendingOffer.setStatus(RideOfferStatus.NOT_SELECTED);
+            rideOffers.save(pendingOffer);
         }
 
         ride.setStatus(RideRequestStatus.CANCELLED);

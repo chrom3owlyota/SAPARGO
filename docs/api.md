@@ -479,7 +479,7 @@ RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`
 | GET `/api/ride-offers/{id}` | Водитель — автор предложения или автор заявки | 200 `RideOfferResponse` | 401 `authentication_required`; 403 `forbidden`; 404 `not_found` |
 | POST `/api/ride-offers/{id}/accept` | Только автор заявки; без тела | 200 `RideOfferResponse`, `ACCEPTED` | 403 `forbidden`; 404 `not_found`; 409 `driver_already_selected`, `invalid_state` |
 | POST `/api/ride-offers/{id}/withdraw` | Только автор предложения; без тела | 200 `RideOfferResponse`, `WITHDRAWN` | 403 `forbidden`; 404 `not_found`; 409 `invalid_state` |
-| GET `/api/ride-requests/{id}/contacts` | Автор заявки и выбранный водитель | 200 `RideRequestContactsResponse` | 403 `forbidden`; 404 `not_found`; 409 `invalid_state` |
+| GET `/api/ride-requests/{id}/contacts` | Автор заявки и выбранный водитель, после выбора и до/после завершения | 200 `RideRequestContactsResponse` | 403 `forbidden`; 404 `not_found`; 409 `contacts_unavailable`, `vehicle_required` |
 | POST `/api/ride-requests/{id}/cancel` | Автор заявки или выбранный водитель; без тела | 200 `RideRequestResponse`, `CANCELLED` | 403 `forbidden`; 404 `not_found`; 409 `invalid_state` |
 | POST `/api/ride-requests/{id}/complete` | Только выбранный водитель; без тела | 200 `RideRequestResponse`, `COMPLETED` | 403 `forbidden`; 404 `not_found`; 409 `invalid_state` |
 
@@ -522,7 +522,7 @@ RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`
 - `COMPLETED` — поездка завершена;
 - `CANCELLED` — заказ отменён.
 
-Допустимые переходы: `OPEN` → `DRIVER_SELECTED` или `CANCELLED`; `DRIVER_SELECTED` → `COMPLETED` или `CANCELLED`.
+Допустимые переходы: `OPEN` → `DRIVER_SELECTED` или `CANCELLED`; `DRIVER_SELECTED` → `COMPLETED` или `CANCELLED`. Повторная отмена возвращает текущее состояние без изменения записи только автору заявки или водителю, выбранному до отмены. При отмене заявки в состоянии `OPEN` все ожидающие предложения переводятся в `NOT_SELECTED`; при отмене после выбора выбранное предложение переводится в `CANCELLED`, а остальные предложения остаются `NOT_SELECTED`.
 
 **RideOffer:**
 
