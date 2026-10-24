@@ -1,4 +1,5 @@
 import { ratingBadge, loadRatings, reviewWidget, mountReviews } from './reviews.js';
+import { returnTripBlock } from './return-trip.js';
 import { initPage, setAccount, loginHref } from './layout.js';
 import { showSavedRoute } from './map.js';
 import { services, loadAllPages } from './services.js';
@@ -403,6 +404,7 @@ async function renderTrip(trip) {
         append(aside, manageTripPanel(trip));
         append(main, driverPassengerList(trip, passengers.items));
         if (trip.allowsParcels || parcels.items.length) append(main, driverParcelList(trip, parcels.items));
+                if (trip.status === 'COMPLETED') append(main, returnTripBlock({ from: trip.from, to: trip.to, account }));
     } else if (!account) {
         append(aside, guestPanel('details.guest.trip'));
     } else {
@@ -553,6 +555,8 @@ async function renderCargo(cargo) {
         const offers = await loadAllPages(params => services.cargoOffers(cargo.id, params));
         append(aside, manageCargoPanel(cargo));
         append(main, clientOffersPanel(cargo, offers.items));
+                const selected = offers.items.some(item => item.cargoRequestId === cargo.id && item.status === 'ACCEPTED');
+                if (cargo.status === 'COMPLETED' && selected) append(main, returnTripBlock({ from: cargo.from, to: cargo.to, account }));
     } else if (!account) {
         append(aside, guestPanel('details.guest.cargo'));
     } else {
