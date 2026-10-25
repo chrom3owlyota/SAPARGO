@@ -67,6 +67,13 @@ public class TripServiceImpl implements TripService {
             );
         }
 
+        boolean pickupAtAddress = Boolean.TRUE.equals(request.allowsPickupAtAddress());
+        boolean smallCargo = Boolean.TRUE.equals(request.allowsSmallCargo());
+
+        if (smallCargo && !request.allowsParcels()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", java.util.Map.of("allowsSmallCargo", "requires_parcels"));
+        }
+
         if (request.offeredSeats() > 0 && request.pricePerPassenger() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", java.util.Map.of("pricePerPassenger", "required"));
         }
@@ -79,6 +86,9 @@ public class TripServiceImpl implements TripService {
         trip.setOfferedSeats(request.offeredSeats());
         trip.setAllowsParcels(request.allowsParcels());
         trip.setAllowsBaggage(request.allowsBaggage());
+        trip.setAllowsPickupAtAddress(pickupAtAddress);
+        trip.setPickupArea(pickupAtAddress ? OfferMapper.trimToNull(request.pickupArea()) : null);
+        trip.setAllowsSmallCargo(smallCargo);
         trip.setComment(OfferMapper.trimToNull(request.comment()));
         trip.setPricePerPassenger(request.offeredSeats() == 0 ? null : OfferMapper.money(request.pricePerPassenger()));
 

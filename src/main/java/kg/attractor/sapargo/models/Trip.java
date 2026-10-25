@@ -104,6 +104,15 @@ public class Trip {
     @Column(name = "allows_baggage", nullable = false)
     private boolean allowsBaggage;
 
+    @Column(name = "allows_pickup_at_address", nullable = false)
+    private boolean allowsPickupAtAddress;
+
+    @Column(name = "pickup_area", length = 200)
+    private String pickupArea;
+
+    @Column(name = "allows_small_cargo", nullable = false)
+    private boolean allowsSmallCargo;
+
     @Column(length = 1000)
     private String comment;
 

@@ -144,5 +144,31 @@ class CargoRequestServiceImplTest {
         verify(cargoRequestRepository, never())
                 .save(any(CargoRequest.class));
     }
+    @Test
+    void shouldSaveLoaders() {
+        when(userService.getCurrentUser()).thenReturn(client);
+        when(cargoRequestRepository.save(any(CargoRequest.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
+        CargoRequest result = cargoRequestService.create(withLoaders(2));
+
+        assertEquals(2, result.getLoaders());
+    }
+
+    @Test
+    void shouldUseNoLoadersByDefault() {
+        when(userService.getCurrentUser()).thenReturn(client);
+        when(cargoRequestRepository.save(any(CargoRequest.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        CargoRequest result = cargoRequestService.create(request);
+
+        assertEquals(0, result.getLoaders());
+    }
+
+    private CargoRequestCreateRequest withLoaders(Integer loaders) {
+        return new CargoRequestCreateRequest(request.from(), request.to(), request.departureAt(),
+                request.cargoType(), request.vehicleType(), request.weightKg(), request.dimensions(),
+                request.budget(), request.comment(), loaders);
+    }
 }

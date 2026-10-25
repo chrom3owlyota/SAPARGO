@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 016-trip-cargo-extras
+      author: Argen
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE trips
+                ADD COLUMN allows_pickup_at_address BOOLEAN NOT NULL DEFAULT FALSE,
+                ADD COLUMN pickup_area VARCHAR(200),
+                ADD COLUMN allows_small_cargo BOOLEAN NOT NULL DEFAULT FALSE;
+              ALTER TABLE trips
+                ADD CONSTRAINT ck_trips_pickup_area CHECK (allows_pickup_at_address OR pickup_area IS NULL),
+                ADD CONSTRAINT ck_trips_small_cargo CHECK (NOT allows_small_cargo OR allows_parcels);
+              ALTER TABLE cargo_requests
+                ADD COLUMN loaders INTEGER NOT NULL DEFAULT 0,
+                ADD CONSTRAINT ck_cargo_requests_loaders CHECK (loaders BETWEEN 0 AND 3);
