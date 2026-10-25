@@ -109,6 +109,22 @@
                                 <input type="checkbox" name="allowsBaggage" id="trip-baggage" checked>
                                 <span><span data-i18n="fields.allowsBaggage"></span><small data-i18n="create.hints.baggage"></small></span>
                             </label>
+                            <label class="sg-check">
+                                <input type="checkbox" name="allowsSmallCargo" id="trip-small-cargo" disabled>
+                                <span><span data-i18n="fields.allowsSmallCargo"></span><small data-i18n="create.hints.smallCargo"></small></span>
+                            </label>
+                            <label class="sg-check">
+                                <input type="checkbox" name="allowsPickupAtAddress" id="trip-pickup">
+                                <span><span data-i18n="fields.allowsPickupAtAddress"></span><small data-i18n="create.hints.pickupAtAddress"></small></span>
+                            </label>
+                        </div>
+                        <div class="sg-field" id="trip-pickup-area-field" hidden>
+                            <label class="sg-label" for="trip-pickup-area">
+                                <span data-i18n="fields.pickupArea"></span>
+                                <span class="sg-label__optional" data-i18n="fields.optional"></span>
+                            </label>
+                            <input class="sg-input" id="trip-pickup-area" name="pickupArea" type="text" maxlength="200" data-i18n-placeholder="create.placeholders.pickupArea">
+                            <p class="sg-hint" data-i18n="create.hints.pickupArea"></p>
                         </div>
                     </section>
 
@@ -205,6 +221,16 @@
                                 <label class="sg-label" for="cargo-dimensions" data-i18n="fields.dimensions"></label>
                                 <textarea class="sg-textarea" id="cargo-dimensions" name="dimensions" maxlength="1000" required data-i18n-placeholder="create.placeholders.dimensions"></textarea>
                                 <p class="sg-hint" data-i18n="create.hints.dimensions"></p>
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="cargo-loaders" data-i18n="fields.loaders"></label>
+                                <select class="sg-select" id="cargo-loaders" name="loaders">
+                                    <option value="0" data-i18n="loaders.0"></option>
+                                    <option value="1" data-i18n="loaders.1"></option>
+                                    <option value="2" data-i18n="loaders.2"></option>
+                                    <option value="3" data-i18n="loaders.3"></option>
+                                </select>
+                                <p class="sg-hint" data-i18n="create.hints.loaders"></p>
                             </div>
                         </div>
                     </section>
