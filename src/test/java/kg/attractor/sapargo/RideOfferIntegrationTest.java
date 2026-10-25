@@ -32,6 +32,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import kg.attractor.sapargo.dto.MyScope;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -202,6 +203,48 @@ class RideOfferIntegrationTest {
         assertDoesNotThrow(
                 () -> as(passenger, () -> rideOfferService.getContacts(requestId))
         );
+
+        as(driver, () -> rideRequestService.complete(requestId));
+        assertDoesNotThrow(
+                () -> as(driver, () -> rideOfferService.getContacts(requestId))
+        );
+        assertDoesNotThrow(
+                () -> as(passenger, () -> rideOfferService.getContacts(requestId))
+        );
+    }
+
+    @Test
+    void expiredRideOfferMovesFromActiveToHistory() {
+        User passenger = account("+996700100181");
+        User driver = account("+996700100182");
+        vehicle(driver);
+
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+
+        RideRequest request = rideRequests.findById(requestId).orElseThrow();
+        request.setDepartureAt(OffsetDateTime.now(ZoneOffset.ofHours(6)).minusHours(1));
+        rideRequests.saveAndFlush(request);
+
+        var active = as(
+                driver,
+                () -> rideOfferService.findMine(MyScope.ACTIVE, 0, 20)
+        );
+
+        var history = as(
+                driver,
+                () -> rideOfferService.findMine(MyScope.HISTORY, 0, 20)
+        );
+
+        assertTrue(
+                active.items().stream().noneMatch(offer -> offer.id().equals(offerId)),
+                "Предложение с прошедшим временем отправления не должно быть активным"
+        );
+
+        assertTrue(
+                history.items().stream().anyMatch(offer -> offer.id().equals(offerId)),
+                "Предложение с прошедшим временем отправления должно отображаться в истории"
+        );
     }
 
     @Test
@@ -330,6 +373,69 @@ class RideOfferIntegrationTest {
         assertEquals(RideOfferStatus.CANCELLED, offer.getStatus());
     }
 
+
+    @Test
+    void repeatedSelectedDriverCancellationIsIdempotentAndOtherDriversRemainForbidden() {
+        User passenger = account("+996700100113");
+        User selectedDriver = account("+996700100114");
+        User otherDriver = account("+996700100115");
+        vehicle(selectedDriver);
+        vehicle(otherDriver);
+
+        UUID requestId = createRequest(passenger);
+        UUID selectedOfferId = createOffer(selectedDriver, requestId, "500.00");
+        UUID otherOfferId = createOffer(otherDriver, requestId, "600.00");
+        as(passenger, () -> rideOfferService.accept(selectedOfferId));
+        as(selectedDriver, () -> rideRequestService.cancel(requestId));
+
+        RideRequest requestBefore = rideRequests.findById(requestId).orElseThrow();
+        RideOffer selectedOfferBefore = rideOffers.findById(selectedOfferId).orElseThrow();
+        var requestUpdatedAt = requestBefore.getUpdatedAt();
+        var offerUpdatedAt = selectedOfferBefore.getUpdatedAt();
+
+        RideRequestResponse repeated = as(
+                selectedDriver,
+                () -> rideRequestService.cancel(requestId)
+        );
+
+        assertEquals(RideRequestStatus.CANCELLED, repeated.status());
+        assertEquals(requestUpdatedAt,
+                rideRequests.findById(requestId).orElseThrow().getUpdatedAt());
+        assertEquals(RideOfferStatus.CANCELLED,
+                rideOffers.findById(selectedOfferId).orElseThrow().getStatus());
+        assertEquals(offerUpdatedAt,
+                rideOffers.findById(selectedOfferId).orElseThrow().getUpdatedAt());
+        assertEquals(RideOfferStatus.NOT_SELECTED,
+                rideOffers.findById(otherOfferId).orElseThrow().getStatus());
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> as(otherDriver, () -> rideRequestService.cancel(requestId))
+        );
+        assertEquals("forbidden", error.getCode());
+    }
+
+    @Test
+    void cancellingOpenRequestClosesPendingOffersAsNotSelected() {
+        User passenger = account("+996700100116");
+        User firstDriver = account("+996700100117");
+        User secondDriver = account("+996700100118");
+        vehicle(firstDriver);
+        vehicle(secondDriver);
+
+        UUID requestId = createRequest(passenger);
+        UUID firstOfferId = createOffer(firstDriver, requestId, "500.00");
+        UUID secondOfferId = createOffer(secondDriver, requestId, "600.00");
+
+        as(passenger, () -> rideRequestService.cancel(requestId));
+
+        assertEquals(RideRequestStatus.CANCELLED,
+                rideRequests.findById(requestId).orElseThrow().getStatus());
+        assertEquals(RideOfferStatus.NOT_SELECTED,
+                rideOffers.findById(firstOfferId).orElseThrow().getStatus());
+        assertEquals(RideOfferStatus.NOT_SELECTED,
+                rideOffers.findById(secondOfferId).orElseThrow().getStatus());
+    }
 
     @Test
     void repeatedPassengerCancellationDoesNotChangeRideOrAcceptedOffer() {

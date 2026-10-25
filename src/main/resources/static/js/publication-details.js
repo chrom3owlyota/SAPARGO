@@ -1,4 +1,5 @@
 import { ratingBadge, loadRatings, reviewWidget, mountReviews } from './reviews.js';
+import { createRideOffers } from './ride-offers.js';
 import { initPage, setAccount, loginHref } from './layout.js';
 import { showSavedRoute } from './map.js';
 import { renderParcelOffers } from './parcel-offers.js';
@@ -601,331 +602,30 @@ async function renderParcelOrder(order) {
     return [main, h('aside', { class: 'details-aside' }, sender, ...offerPanels)];
 }
 
-function rideInfo(ride) {
-    return h('dl', { class: 'details-info' },
-        infoRow('search.from', h('span', { text: ride.from.label })),
-        infoRow('search.to', h('span', { text: ride.to.label })),
-        infoRow('details.departure', dateTimeEl(ride.departureAt)),
-        infoRow('fields.passengers', h('span', { text: String(ride.passengers) })),
-        infoRow('fields.baggage', yesNo(ride.baggage)),
-        infoRow('fields.desiredPrice', ride.desiredPrice ? moneyEl(ride.desiredPrice) : h('span', { i18n: 'card.priceNotSet' })),
-        infoRow('fields.contactMethod', h('span', { i18n: `contactMethod.${ride.contactMethod}` })));
-}
-
-
-function rideOfferForm(ride) {
-    const form = h('form', { class: 'sg-form', novalidate: true },
-        h('div', { class: 'sg-field' },
-            h('label', {
-                class: 'sg-label',
-                for: 'ride-offer-price',
-                i18n: 'fields.price'
-            }),
-            h('input', {
-                class: 'sg-input',
-                id: 'ride-offer-price',
-                name: 'price',
-                type: 'number',
-                inputmode: 'decimal',
-                min: '0',
-                step: '0.01',
-                'data-keep': 'ride-offer-price'
-            })),
-        h('div', { class: 'sg-field' },
-            h('label', {
-                class: 'sg-label',
-                for: 'ride-offer-comment',
-                i18n: 'fields.comment'
-            }),
-            h('textarea', {
-                class: 'sg-textarea',
-                id: 'ride-offer-comment',
-                name: 'comment',
-                maxlength: '1000',
-                'data-keep': 'ride-offer-comment'
-            })),
-        h('button', {
-            type: 'submit',
-            class: 'sg-btn sg-btn--primary sg-btn--block'
-        }, h('span', { i18n: 'details.ride.sendOffer' }))
-    );
-
-    form.addEventListener('submit', event => submitInline(event, form, () => {
-        const price = form.elements.price.value.trim();
-
-        if (!price) {
-            return { errors: { price: 'required' } };
-        }
-
-        if (!moneyValid(price)) {
-            return { errors: { price: 'invalid_money' } };
-        }
-
-        const comment = form.elements.comment.value.trim() || null;
-
-        return {
-            action: withPhone(() => services.sendRideOffer(ride.id, {
-                price,
-                comment
-            })),
-            successKey: 'details.ride.offerSent'
-        };
-    }));
-
-    return form;
-}
-
-
-
-function rideOfferCard(offer, ride, { asPassenger }) {
-    const actions = h('div', { class: 'details-item__actions' });
-
-    if (asPassenger && offer.status === 'PENDING' && ride.status === 'OPEN' && ride.active) {
-        append(actions, actionButton(
-            'details.ride.acceptOffer',
-            'primary',
-            () => services.acceptRideOffer(offer.id),
-            {
-                confirmKey: 'details.ride.acceptConfirm',
-                successKey: 'details.ride.accepted'
-            }
-        ));
-    }
-
-    if (!asPassenger && offer.status === 'PENDING' && ride.status === 'OPEN' && ride.active) {
-        append(actions, actionButton(
-            'details.ride.withdrawOffer',
-            'danger',
-            () => services.withdrawRideOffer(offer.id),
-            {
-                confirmKey: 'details.ride.withdrawConfirm',
-                successKey: 'details.ride.withdrawn'
-            }
-        ));
-    }
-
-    if (offer.status === 'ACCEPTED' && ride.status === 'DRIVER_SELECTED') {
-        append(actions, contactsButton(() => services.rideRequestContacts(ride.id)));
-    }
-
-    const vehicle = offer.vehicle;
-
-    return h('li', {
-            class: `details-item details-offer${offer.status === 'ACCEPTED' ? ' is-selected' : ''}`
-        },
-        h('div', { class: 'details-item__head' },
-            asPassenger
-                ? personRow(offer.driver, h('span', {
-                        class: 'sg-muted details-person__sub'
-                    },
-                    vehicle
-                        ? `${vehicle.brand} ${vehicle.model} · `
-                        : '',
-                    vehicle
-                        ? h('span', { i18n: `vehicleType.${vehicle.type}` })
-                        : null
-                ))
-                : h('span', {
-                    class: 'sg-muted details-person__sub',
-                    i18n: 'details.ride.yourOffer'
-                }),
-            h('div', { class: 'details-offer__price' },
-                moneyEl(offer.price, 'strong'),
-                statusBadge('offer', offer.status)
-            )
-        ),
-        offer.comment
-            ? h('p', { class: 'details-item__text', text: offer.comment })
-            : null,
-        actions.childElementCount ? actions : null
-    );
-}
-
-function passengerRideOffersPanel(ride, offers) {
-    const panel = section(
-        null,
-        h('h2', {
-            class: 'details-panel__title',
-            i18n: 'details.ride.offersTitle',
-            i18nParams: { count: offers.length }
-        })
-    );
-
-    if (!offers.length) {
-        append(panel, hint('details.ride.noOffers'));
-        return panel;
-    }
-
-    const sorted = [...offers].sort(
-        (a, b) => Number(a.price) - Number(b.price)
-    );
-
-    append(panel, h('ul', { class: 'details-list' },
-        sorted.map(offer => rideOfferCard(offer, ride, { asPassenger: true }))
-    ));
-
-    return panel;
-}
-
-function driverRideOfferPanel(ride, offers) {
-    const mine = offers.filter(offer => offer.rideRequestId === ride.id);
-    const active = mine.find(offer => offer.status === 'PENDING' || offer.status === 'ACCEPTED');
-    const panel = section('details.ride.driverOffersTitle');
-
-    if (active) {
-        append(panel,
-            h('ul', { class: 'details-list' },
-                rideOfferCard(active, ride, { asPassenger: false })
-            )
-        );
-
-        if (active.status === 'ACCEPTED' && ride.status === 'DRIVER_SELECTED') {
-            append(panel,
-                actionButton(
-                    'details.ride.complete',
-                    'dark',
-                    () => services.completeRideRequest(ride.id),
-                    {
-                        confirmKey: 'details.ride.completeConfirm',
-                        successKey: 'details.ride.completed',
-                        block: true
-                    }
-                ),
-                actionButton(
-                    'details.ride.cancel',
-                    'danger',
-                    () => services.cancelRideRequest(ride.id),
-                    {
-                        confirmKey: 'details.ride.cancelConfirm',
-                        successKey: 'details.ride.cancelled',
-                        block: true
-                    }
-                )
-            );
-        }
-
-        return panel;
-    }
-
-    if (mine.length) {
-        const last = mine[0];
-        append(panel,
-            h('div', { class: 'details-status' },
-                statusBadge('offer', last.status)
-            )
-        );
-    }
-
-    if (ride.status !== 'OPEN' || !ride.active) {
-        append(panel, hint('details.ride.offersClosed'));
-        return panel;
-    }
-
-    if (!account.vehicle) {
-        const next = encodeURIComponent(`/details.html?type=ride&id=${ride.id}`);
-        append(panel,
-            hint('details.offers.needVehicle'),
-            h('a', {
-                class: 'sg-btn sg-btn--primary sg-btn--block',
-                href: `/auth.html?mode=vehicle&next=${next}`,
-                i18n: 'nav.addVehicle'
-            })
-        );
-        return panel;
-    }
-
-    append(panel, rideOfferForm(ride));
-    return panel;
-}
-
-
-
-function rideStatePanel(ride, isAuthor) {
-    const panel = section('details.ride.title',
-        ride.desiredPrice
-            ? h('p', { class: 'details-price' },
-                moneyEl(ride.desiredPrice, 'strong'),
-                h('span', {
-                    class: 'sg-muted',
-                    i18n: 'details.passenger.perSeat'
-                }))
-            : null,
-        h('div', { class: 'details-status' },
-            statusBadge('ride', ride.status),
-            hint(
-                ride.status === 'OPEN' && !ride.active
-                    ? 'details.closedByTime'
-                    : `details.ride.status.${ride.status}`,
-                null,
-                ride.status === 'OPEN' && !ride.active
-                    ? 'is-warning'
-                    : ''
-            )));
-
-    if (isAuthor && ['OPEN', 'DRIVER_SELECTED'].includes(ride.status)) {
-        append(panel, actionButton(
-            'details.ride.cancel',
-            'danger',
-            () => services.cancelRideRequest(ride.id),
-            {
-                confirmKey: 'details.ride.cancelConfirm',
-                successKey: 'details.ride.cancelled',
-                block: true
-            }
-        ));
-    }
-
-    return panel;
-}
-
-
 async function renderRide(ride) {
-    const isAuthor = Boolean(account && ride.passenger.id === account.id);
+    const rideOffers = createRideOffers({
+        getAccount: () => account,
+        services,
+        loadAllPages,
+        personRow,
+        section,
+        hint,
+        actionButton,
+        contactsButton,
+        append,
+        submitInline,
+        withPhone,
+        moneyValid,
+        routeTitle,
+        icon,
+        dateTimeEl,
+        infoRow,
+        yesNo,
+        guestPanel,
+        mapBlock
+    });
 
-    const main = h('div', { class: 'details-main' },
-        h('article', { class: 'sg-card details-card' },
-            h('div', { class: 'details-head' },
-                h('div', { class: 'details-head__chips' },
-                    h('span', { class: 'sg-chip sg-chip--dark', i18n: 'card.ride' }),
-                    statusBadge('ride', ride.status),
-                    isAuthor ? h('span', { class: 'sg-chip', i18n: 'details.yours' }) : null),
-                routeTitle(ride.from, ride.to, 'h1', 'sg-route details-head__route'),
-                h('p', { class: 'details-head__meta sg-muted' },
-                    icon('calendar', 0.85),
-                    dateTimeEl(ride.departureAt))),
-            mapBlock(ride.from, ride.to),
-            rideInfo(ride)),
-        ride.comment
-            ? section('details.passengerComment',
-                h('p', { class: 'details-comment', text: ride.comment }))
-            : null);
-
-    const aside = h('aside', { class: 'details-aside' },
-        rideStatePanel(ride, isAuthor));
-
-    if (isAuthor) {
-        const offers = await loadAllPages(
-            params => services.rideOffers(ride.id, params)
-        );
-
-        append(main, passengerRideOffersPanel(ride, offers.items));
-    } else if (!account) {
-        append(aside, guestPanel('details.guest.ride'));
-    } else {
-        const offers = await loadAllPages(services.myRideOffers);
-
-        append(aside, driverRideOfferPanel(ride, offers.items));
-    }
-
-    append(aside,
-        section('details.passengerAuthor',
-            personRow(ride.passenger,
-                h('span', {
-                    class: 'sg-muted details-person__sub',
-                    i18n: 'details.ride.contactsHidden'
-                }))));
-
-    return [main, aside];
+    return rideOffers.renderRide(ride);
 }
 
 
@@ -1028,6 +728,3 @@ async function start() {
 }
 
 start();
-
-
-

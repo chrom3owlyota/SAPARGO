@@ -1,4 +1,4 @@
-import { ratingBadge, loadRatings, reviewWidget, mountReviews, participantReviews } from './reviews.js';
+﻿import { ratingBadge, loadRatings, reviewWidget, mountReviews, participantReviews } from './reviews.js';
 import { initPage, loginHref } from './layout.js';
 import { loadAllPages, services } from './services.js';
 import { setText, translate, t } from './i18n.js';
@@ -229,7 +229,7 @@ function cargoCard(cargo) {
         routeTitle(cargo.from, cargo.to, 'p', 'sg-route sg-route--sm'),
         h('ul', { class: 'sg-meta' },
             h('li', {}, icon('calendar', 0.85), dateTimeEl(cargo.departureAt)),
-            h('li', {}, icon('location', 0.85), h('span', { text: `${cargo.from.label} в†’ ${cargo.to.label}` })),
+            h('li', {}, icon('location', 0.85), h('span', { text: `${cargo.from.label} → ${cargo.to.label}` })),
             h('li', {}, icon('database', 0.85), h('span', { i18n: 'card.weight', i18nParams: { weight: formatNumber(cargo.weightKg, 3) } }))),
         h('div', { class: 'feed-card__person' }, avatar(cargo.client.name), h('span', { text: cargo.client.name })),
         h('div', { class: 'feed-card__footer' },
@@ -308,7 +308,7 @@ function popularDirectionCard(direction) {
     return h('a', {
             class: 'feed-direction-card',
             href: directionSearchHref(direction),
-            'aria-label': `${fromName} в†’ ${toName}`,
+            'aria-label': `${fromName} → ${toName}`,
             on: { click: event => openPopularDirection(event, direction) }
         },
         h('span', { class: 'feed-direction-card__route' },
@@ -329,6 +329,7 @@ function showHomeCards(container, items, renderCard) {
         return;
     }
     container.replaceChildren(...items.map(renderCard));
+    translate(container);
 }
 
 async function loadHomeTrips() {
@@ -368,6 +369,7 @@ async function loadHomeDirections() {
             return;
         }
         elements.homeDirections.replaceChildren(...items.map(popularDirectionCard));
+        translate(elements.homeDirections);
     } catch (error) {
         renderState(elements.homeDirections, 'error', {
             textKey: error?.code ? errorKey(error) : 'states.errorText',
@@ -826,14 +828,31 @@ async function loadParents(ids, fetcher) {
 
 async function loadRequests() {
     const params = { scope: myScope };
-    const [passenger, parcels, offers, parcelOffers] = await Promise.all([
-        loadAllPages(services.myPassengerRequests, params), loadAllPages(services.myParcelRequests, params),
-        loadAllPages(services.myCargoOffers, params), loadAllPages(services.myParcelOffers, params)
+    const [passenger, parcels, offers, rideOffers, parcelOffers] = await Promise.all([
+        loadAllPages(services.myPassengerRequests, params),
+        loadAllPages(services.myParcelRequests, params),
+        loadAllPages(services.myCargoOffers, params),
+        loadAllPages(services.myRideOffers, params),
+        loadAllPages(services.myParcelOffers, params)
     ]);
-    const [trips, cargo, parcelOrders] = await Promise.all([
-        loadParents([...passenger.items, ...parcels.items].map(item => item.tripId), services.getTrip),
-        loadParents(offers.items.map(item => item.cargoRequestId), services.getCargo),
-        loadParents(parcelOffers.items.map(item => item.parcelOrderId), services.getParcelOrder)
+
+    const [trips, cargo, rideRequests, parcelOrders] = await Promise.all([
+        loadParents(
+            [...passenger.items, ...parcels.items].map(item => item.tripId),
+            services.getTrip
+        ),
+        loadParents(
+            offers.items.map(item => item.cargoRequestId),
+            services.getCargo
+        ),
+        loadParents(
+            rideOffers.items.map(item => item.rideRequestId),
+            services.getRideRequest
+        ),
+        loadParents(
+            parcelOffers.items.map(item => item.parcelOrderId),
+            services.getParcelOrder
+        )
     ]);
     const rows = [];
     for (const item of passenger.items) {
@@ -866,14 +885,48 @@ async function loadRequests() {
                 reviews: item.status === 'ACCEPTED' ? reviewWidget('cargo', parent.id, item, parent.client) : null
             }) });
     }
+
+
+
+
+    for (const item of rideOffers.items) {
+        const parent = rideRequests.get(item.rideRequestId);
+        if (!parent) continue;
+
+        rows.push({
+            createdAt: item.createdAt,
+            row: myRow({
+                kind: 'offer',
+                typeKey: 'my.types.rideOffer',
+                status: item.status,
+                route: parent,
+                departureAt: parent.departureAt,
+                priceKey: 'my.offeredPrice',
+                price: item.price,
+                note: item.comment || parent.passenger?.name,
+                href: `/details.html?type=ride&id=${parent.id}`
+            })
+        });
+    }
+
     for (const item of parcelOffers.items) {
         const parent = parcelOrders.get(item.parcelOrderId);
         if (!parent) continue;
-        rows.push({ createdAt: item.createdAt, row: myRow({
-                kind: 'parcelOffer', typeKey: 'my.types.parcelOffer', status: item.status, route: parent, date: parent.date,
-                priceKey: 'my.offeredPrice', price: item.price, note: parent.description,
+
+        rows.push({
+            createdAt: item.createdAt,
+            row: myRow({
+                kind: 'parcelOffer',
+                typeKey: 'my.types.parcelOffer',
+                status: item.status,
+                route: parent,
+                date: parent.date,
+                priceKey: 'my.offeredPrice',
+                price: item.price,
+                note: parent.description,
                 href: `/details.html?type=parcel&id=${parent.id}`
-            }) });
+            })
+        });
     }
     return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(item => item.row);
 }
@@ -922,6 +975,9 @@ async function loadMy() {
 }
 
 document.addEventListener('sapargo:language', () => {
+    translate(document);
+    refreshVehicleOptions();
+
     if (search.filters) resultsHeading();
 });
 
