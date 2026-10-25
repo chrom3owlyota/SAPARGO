@@ -65,6 +65,7 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         cargoRequest.setDimensions(request.dimensions().trim());
         cargoRequest.setBudget(OfferMapper.money(request.budget()));
         cargoRequest.setComment(OfferMapper.trimToNull(request.comment()));
+        cargoRequest.setLoaders(request.loaders() == null ? 0 : request.loaders());
 
         return cargoRequestRepository.save(cargoRequest);
     }

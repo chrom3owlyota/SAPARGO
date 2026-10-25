@@ -10,12 +10,104 @@ const NAV_ITEMS = [
     { key: 'create-parcel', href: '/create.html?type=parcel', i18n: 'nav.createParcel', icon: 'bag' }
 ];
 
+const PUBLISH_ITEMS = [
+    { type: 'ride', icon: 'user' },
+    { type: 'parcel', icon: 'bag' },
+    { type: 'trip', icon: 'location' },
+    { type: 'cargo', icon: 'album' }
+];
+
 let account = null;
 
 function languageSwitch(extraClass = '') {
     return h('div', { class: `sg-lang ${extraClass}`, role: 'group', 'data-i18n-aria': 'language.label', 'aria-label': 'Язык' },
         h('button', { type: 'button', class: 'sg-lang__option', dataset: { language: 'ky' }, lang: 'ky', text: 'КЫР', 'aria-pressed': 'false' }),
         h('button', { type: 'button', class: 'sg-lang__option', dataset: { language: 'ru' }, lang: 'ru', text: 'РУС', 'aria-pressed': 'false' }));
+}
+
+function layoutSwitch(extraClass = '') {
+    const choices = window.sapargoLayout?.choices || [];
+    return h('div', { class: `sg-segmented sg-layout-switch ${extraClass}`, role: 'group', 'data-i18n-aria': 'layout.label', 'aria-label': 'Версия сайта' },
+        choices.map(choice => h('button', {
+            type: 'button',
+            class: 'sg-segmented__option',
+            dataset: { layoutChoice: choice },
+            i18n: `layout.${choice}`,
+            'aria-pressed': 'false'
+        })));
+}
+
+function syncLayoutSwitches() {
+    const choice = window.sapargoLayout?.getChoice();
+    document.querySelectorAll('button[data-layout-choice]').forEach(button => {
+        const active = button.dataset.layoutChoice === choice;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+    });
+}
+
+function bindLayoutSwitches() {
+    document.addEventListener('click', event => {
+        const button = event.target.closest('button[data-layout-choice]');
+        if (!button) return;
+        window.sapargoLayout?.setChoice(button.dataset.layoutChoice);
+        syncLayoutSwitches();
+    });
+    document.addEventListener('sapargo:layout', syncLayoutSwitches);
+    syncLayoutSwitches();
+}
+
+function publishSheet() {
+    const sheet = h('dialog', { class: 'sg-sheet', id: 'sg-publish-sheet', 'aria-labelledby': 'sg-publish-sheet-title' },
+        h('div', { class: 'sg-sheet__body' },
+            h('span', { class: 'sg-sheet__grab', 'aria-hidden': 'true' }),
+            h('div', { class: 'sg-sheet__head' },
+                h('h2', { class: 'sg-sheet__title', id: 'sg-publish-sheet-title', i18n: 'nav.publishSheet' }),
+                h('button', { type: 'button', class: 'sg-icon-btn', 'data-sheet-close': '', 'data-i18n-aria': 'common.close', 'aria-label': 'Закрыть' }, icon('close'))),
+            h('nav', { class: 'sg-sheet__list', 'data-i18n-aria': 'nav.publish', 'aria-label': 'Разместить' },
+                PUBLISH_ITEMS.map(item => h('a', { class: 'sg-sheet__item', href: `/create.html?type=${item.type}` },
+                    h('span', { class: 'sg-sheet__icon' }, icon(item.icon)),
+                    h('span', { class: 'sg-sheet__text' },
+                        h('strong', { i18n: `feed.publish.${item.type}.title` }),
+                        h('span', { i18n: `feed.publish.${item.type}.text` })),
+                    icon('chevron-right'))))));
+    sheet.addEventListener('click', event => {
+        if (event.target === sheet || event.target.closest('[data-sheet-close]')) sheet.close();
+    });
+    return sheet;
+}
+
+function focusSearch() {
+    const form = document.getElementById('search-form');
+    if (!form) return false;
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('search-from')?.focus({ preventScroll: true });
+    return true;
+}
+
+function bottomNav(active) {
+    const sheet = publishSheet();
+    const link = (key, href, i18n, iconName) => h('a', {
+        class: `sg-bottom-nav__link${key === active ? ' is-active' : ''}`,
+        href,
+        'aria-current': key === active ? 'page' : null
+    }, icon(iconName), h('span', { i18n }));
+    const search = link('search', '/#search', 'nav.search', 'search');
+    search.addEventListener('click', event => {
+        if (window.location.pathname === '/' && focusSearch()) event.preventDefault();
+    });
+    const publish = h('button', { type: 'button', class: 'sg-bottom-nav__publish', 'data-i18n-aria': 'nav.publish', 'aria-label': 'Разместить', 'aria-haspopup': 'dialog' }, icon('plus', 1.2));
+    publish.addEventListener('click', () => sheet.showModal());
+    return h('div', { class: 'sg-bottom' },
+        h('nav', { class: 'sg-bottom-nav', 'data-i18n-aria': 'nav.main', 'aria-label': 'Навигация' },
+            link('home', '/', 'nav.home', 'home'),
+            search,
+            publish,
+            link('my', '/#my', 'nav.my', 'list'),
+            account
+                ? link('profile', '/profile.html', 'nav.profile', 'user')
+                : link('login', loginHref(), 'nav.login', 'sign-in')),
+        sheet);
 }
 
 function logo() {
@@ -106,7 +198,9 @@ function header(active) {
                         icon(item.icon), h('span', { i18n: item.i18n }))),
                     account ? h('a', { class: `sg-offcanvas__link${active === 'profile' ? ' is-active' : ''}`, href: '/profile.html' },
                         icon('user'), h('span', { i18n: 'nav.profile' })) : null),
-                languageSwitch('sg-offcanvas__lang'))));
+                languageSwitch('sg-offcanvas__lang'),
+                h('p', { class: 'sg-offcanvas__label', i18n: 'layout.label' }),
+                layoutSwitch('sg-offcanvas__layout'))));
 }
 
 function footer() {
@@ -126,7 +220,9 @@ function footer() {
                         h('li', {}, h('a', { href: '/create.html?type=parcel', i18n: 'nav.createParcel' })))),
                 h('div', {},
                     h('h2', { class: 'sg-footer__title', i18n: 'language.label' }),
-                    languageSwitch('sg-footer__lang'))),
+                    languageSwitch('sg-footer__lang'),
+                    h('h2', { class: 'sg-footer__title sg-footer__title--spaced', i18n: 'layout.label' }),
+                    layoutSwitch('sg-footer__layout'))),
             demo,
             h('p', { class: 'sg-footer__copy', text: '© 2026 SaparGo' })));
 }
@@ -216,9 +312,12 @@ export async function initPage({ active } = {}) {
     if (account?.language && account.language !== getLanguage()) await setLanguage(account.language);
     headerSlot?.replaceWith(header(active));
     footerSlot?.replaceWith(footer());
+    document.body.append(bottomNav(active));
     translate(document);
     syncLanguageWithAccount();
+    bindLayoutSwitches();
     document.body.classList.add('is-ready');
+    if (window.location.hash === '#search') requestAnimationFrame(focusSearch);
     return account;
 }
 

@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 014-ride-offers-active-unique
+      author: Maks
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: >
+              CREATE UNIQUE INDEX uq_ride_offers_active_driver_request
+              ON ride_offers (ride_request_id, driver_id)
+              WHERE status = 'PENDING';

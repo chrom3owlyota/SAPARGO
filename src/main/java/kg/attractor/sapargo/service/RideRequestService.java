@@ -3,6 +3,7 @@ package kg.attractor.sapargo.service;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.RideRequestCreateRequest;
 import kg.attractor.sapargo.dto.RideRequestResponse;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -14,4 +15,7 @@ public interface RideRequestService {
     RideRequestResponse findById(UUID id);
     PageResponse<RideRequestResponse> findMine(int page, int size);
     RideRequestResponse cancel(UUID id);
+
+    @Transactional
+    RideRequestResponse complete(UUID id);
 }

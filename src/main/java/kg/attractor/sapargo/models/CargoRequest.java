@@ -111,6 +111,9 @@ public class CargoRequest {
     @Column(length = 1000)
     private String comment;
 
+    @Column(nullable = false)
+    private int loaders;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private CargoRequestStatus status = CargoRequestStatus.OPEN;

@@ -10,5 +10,5 @@ public record CargoRequestResponse(UUID id, UserSummaryResponse client,
         VehicleType vehicleType, String cargoType,
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal weightKg,
         String dimensions, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal budget,
-        String comment, CargoRequestStatus status, boolean acceptingOffers,
+        String comment, int loaders, CargoRequestStatus status, boolean acceptingOffers,
         OffsetDateTime createdAt, OffsetDateTime updatedAt) {}

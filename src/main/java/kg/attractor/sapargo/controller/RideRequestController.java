@@ -52,4 +52,10 @@ public class RideRequestController {
     public RideRequestResponse cancel(@PathVariable UUID id) {
         return rideRequests.cancel(id);
     }
+
+
+    @PostMapping("/api/ride-requests/{id}/complete")
+    public RideRequestResponse complete(@PathVariable UUID id) {
+        return rideRequests.complete(id);
+    }
 }

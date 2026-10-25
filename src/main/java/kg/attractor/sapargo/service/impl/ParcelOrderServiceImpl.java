@@ -11,12 +11,16 @@ import kg.attractor.sapargo.models.ParcelOrder;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.repository.ParcelOrderRepository;
+import kg.attractor.sapargo.repository.ParcelOfferRepository;
+import kg.attractor.sapargo.models.ParcelOffer;
+import kg.attractor.sapargo.models.enums.ParcelOfferStatus;
 import kg.attractor.sapargo.service.ParcelOrderService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -28,10 +32,17 @@ import java.util.UUID;
 public class ParcelOrderServiceImpl implements ParcelOrderService {
     private final ParcelOrderRepository orders;
     private final UserService users;
+    private final ParcelOfferRepository offers;
 
-    public ParcelOrderServiceImpl(ParcelOrderRepository orders, UserService users) {
+    @Autowired
+    public ParcelOrderServiceImpl(ParcelOrderRepository orders, ParcelOfferRepository offers, UserService users) {
         this.orders = orders;
+        this.offers = offers;
         this.users = users;
+    }
+
+    ParcelOrderServiceImpl(ParcelOrderRepository orders, UserService users) {
+        this(orders, null, users);
     }
 
     @Override
@@ -84,19 +95,31 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
     @Override
     @Transactional
     public ParcelOrderResponse cancel(UUID id) {
-        UUID senderId = users.getCurrentUser().getId();
+        User actor = users.getCurrentUser();
         ParcelOrder order = orders.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
-        if (!order.getSender().getId().equals(senderId)) {
+        boolean isSender = order.getSender().getId().equals(actor.getId());
+        ParcelOffer selected = offers == null ? null : offers.findByParcelOrder_IdAndStatus(
+                order.getId(), ParcelOfferStatus.ACCEPTED).stream().findFirst().orElse(null);
+        boolean isSelectedDriver = selected != null && selected.getVehicle().getOwner().getId().equals(actor.getId());
+        if (!isSender && !isSelectedDriver) {
             throw OfferMapper.forbidden();
         }
         LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
         if (order.getStatus() == ParcelOrderStatus.CANCELLED) {
             return toResponse(order, today);
         }
-        if (!isActive(order, today)) {
+        if (order.getStatus() == ParcelOrderStatus.COMPLETED) {
+            throw OfferMapper.conflict("invalid_state");
+        }
+        if (order.getStatus() == ParcelOrderStatus.OPEN && !isActive(order, today)) {
             throw OfferMapper.conflict("publication_closed");
         }
         order.setStatus(ParcelOrderStatus.CANCELLED);
+        if (offers != null) {
+            for (ParcelOffer pending : offers.findByParcelOrder_IdAndStatus(order.getId(), ParcelOfferStatus.PENDING)) {
+                pending.setStatus(ParcelOfferStatus.NOT_SELECTED);
+            }
+        }
         orders.flush();
         return toResponse(order, today);
     }

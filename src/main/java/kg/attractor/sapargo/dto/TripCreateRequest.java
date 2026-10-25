@@ -41,6 +41,19 @@ public record TripCreateRequest(
 
         @jakarta.validation.constraints.Digits(integer = 10, fraction = 2)
         @DecimalMin("0.00")
-        BigDecimal pricePerPassenger
+        BigDecimal pricePerPassenger,
+
+        Boolean allowsPickupAtAddress,
+
+        @Size(max = 200)
+        String pickupArea,
+
+        Boolean allowsSmallCargo
 ) {
+        public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
+                                 Integer offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
+                                 BigDecimal pricePerPassenger) {
+                this(vehicleId, from, to, departureAt, offeredSeats, allowsParcels, allowsBaggage, comment,
+                        pricePerPassenger, false, null, false);
+        }
 }
