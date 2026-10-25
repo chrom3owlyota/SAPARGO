@@ -1,6 +1,8 @@
 import { ratingBadge, loadRatings, reviewWidget, mountReviews } from './reviews.js';
+import { createRideOffers } from './ride-offers.js';
 import { initPage, setAccount, loginHref } from './layout.js';
 import { showSavedRoute } from './map.js';
+import { renderParcelOffers } from './parcel-offers.js';
 import { services, loadAllPages } from './services.js';
 import { setText, translate } from './i18n.js';
 import {
@@ -200,7 +202,7 @@ function passengerPanel(trip, requests) {
     const panel = section('details.passenger.title',
         trip.offeredSeats > 0 ? h('p', { class: 'details-price' }, moneyEl(trip.pricePerPassenger, 'strong'), h('span', { class: 'sg-muted', i18n: 'details.passenger.perSeat' })) : null);
     if (active) {
-        append(panel, 
+        append(panel,
             h('div', { class: 'details-status' }, statusBadge('passenger', active.status), hint(`details.passenger.status.${active.status}`)),
             active.status === 'CONFIRMED' ? contactsButton(() => services.passengerContacts(active.id)) : null,
             actionButton('details.passenger.cancel', 'danger', () => services.cancelPassenger(active.id),
@@ -217,7 +219,7 @@ function passengerPanel(trip, requests) {
     } else if (trip.availableSeats === 0) {
         append(panel, hint('details.passenger.noSeats', null, 'is-warning'));
     } else {
-        append(panel, 
+        append(panel,
             hint('details.passenger.howItWorks'),
             actionButton('details.passenger.send', 'primary', withPhone(() => services.sendPassengerRequest(trip.id)),
                 { successKey: 'details.passenger.sent', block: true }));
@@ -243,7 +245,7 @@ function parcelItem(parcel, { asDriver, driver }) {
             { confirmKey: 'details.parcel.rejectConfirm', successKey: 'details.parcel.rejected' }));
     }
     if (!asDriver && parcel.status === 'PRICE_OFFERED') {
-        append(actions, 
+        append(actions,
             actionButton('details.parcel.accept', 'primary', () => services.acceptParcel(parcel.id), { successKey: 'details.parcel.accepted' }),
             actionButton('details.parcel.decline', 'danger', () => services.rejectParcel(parcel.id),
                 { confirmKey: 'details.parcel.declineConfirm', successKey: 'details.parcel.declined' }));
@@ -325,7 +327,7 @@ function driverPassengerList(trip, requests) {
     append(panel, h('ul', { class: 'details-list' }, requests.map(request => {
         const actions = h('div', { class: 'details-item__actions' });
         if (request.status === 'PENDING' && trip.acceptingRequests) {
-            append(actions, 
+            append(actions,
                 actionButton('details.manage.confirm', 'primary', () => services.confirmPassenger(request.id), { successKey: 'details.manage.confirmed' }),
                 actionButton('details.manage.reject', 'danger', () => services.rejectPassenger(request.id),
                     { confirmKey: 'details.manage.rejectConfirm', successKey: 'details.manage.rejected' }));
@@ -443,9 +445,9 @@ function offerCard(offer, cargo, { asClient }) {
     return h('li', { class: `details-item details-offer${offer.status === 'ACCEPTED' ? ' is-selected' : ''}` },
         h('div', { class: 'details-item__head' },
             asClient ? personRow(offer.driver, h('span', { class: 'sg-muted details-person__sub' },
-                `${vehicle.brand} ${vehicle.model} · `, h('span', { i18n: `vehicleType.${vehicle.type}` }),
-                vehicle.bodyType ? h('span', {}, ' · ', h('span', { i18n: `bodyType.${vehicle.bodyType}` })) : null,
-                vehicle.loadCapacityKg ? h('span', { i18n: 'details.offers.load', i18nParams: { weight: formatNumber(vehicle.loadCapacityKg, 3) } }) : null))
+                    `${vehicle.brand} ${vehicle.model} · `, h('span', { i18n: `vehicleType.${vehicle.type}` }),
+                    vehicle.bodyType ? h('span', {}, ' · ', h('span', { i18n: `bodyType.${vehicle.bodyType}` })) : null,
+                    vehicle.loadCapacityKg ? h('span', { i18n: 'details.offers.load', i18nParams: { weight: formatNumber(vehicle.loadCapacityKg, 3) } }) : null))
                 : h('span', { class: 'sg-muted', i18n: 'details.offers.yourOffer' }),
             h('div', { class: 'details-offer__price' }, moneyEl(offer.price, 'strong'), statusBadge('offer', offer.status))),
         offer.comment ? h('p', { class: 'details-item__text', text: offer.comment }) : null,
@@ -568,7 +570,7 @@ async function renderCargo(cargo) {
 
 
 
-function renderParcelOrder(order) {
+async function renderParcelOrder(order) {
     const isAuthor = account?.id === order.sender.id;
     const main = h('div', { class: 'details-main' },
         h('article', { class: 'sg-card details-card' },
@@ -588,68 +590,41 @@ function renderParcelOrder(order) {
                 infoRow('fields.parcelDimensions', h('span', { text: order.dimensions || '—' })),
                 infoRow('fields.budget', moneyEl(order.budget)))),
         section('fields.parcelDescription', h('p', { class: 'details-comment', text: order.description })));
-    const actions = section('details.parcelOrder.state',
-        closedHint(order.active, order.status),
-        order.active ? hint('details.parcelOrder.searching') : null);
-    if (isAuthor && order.active) {
-        append(actions, actionButton('details.parcelOrder.cancel', 'danger', () => services.cancelParcelOrder(order.id),
-            { confirmKey: 'details.parcelOrder.cancelConfirm', successKey: 'details.parcelOrder.cancelled', block: true }));
-    }
+
     const sender = section('details.parcelOrder.sender', personRow(order.sender));
     if (isAuthor && account.phone) {
         append(sender, h('dl', { class: 'details-info' }, infoRow('fields.phone', h('span', { text: account.phone }))));
     }
-    return [main, h('aside', { class: 'details-aside' }, actions, sender)];
-}
-
-function rideInfo(ride) {
-    return h('dl', { class: 'details-info' },
-        infoRow('search.from', h('span', { text: ride.from.label })),
-        infoRow('search.to', h('span', { text: ride.to.label })),
-        infoRow('details.departure', dateTimeEl(ride.departureAt)),
-        infoRow('fields.passengers', h('span', { text: String(ride.passengers) })),
-        infoRow('fields.baggage', yesNo(ride.baggage)),
-        infoRow('fields.desiredPrice', ride.desiredPrice ? moneyEl(ride.desiredPrice) : h('span', { i18n: 'card.priceNotSet' })),
-        infoRow('fields.contactMethod', h('span', { i18n: `contactMethod.${ride.contactMethod}` })));
-}
-
-function rideStatePanel(ride, isAuthor) {
-    const panel = section('details.ride.title',
-        ride.desiredPrice
-            ? h('p', { class: 'details-price' }, moneyEl(ride.desiredPrice, 'strong'), h('span', { class: 'sg-muted', i18n: 'details.passenger.perSeat' }))
-            : null,
-        h('div', { class: 'details-status' }, statusBadge('ride', ride.status),
-            hint(ride.status === 'OPEN' && !ride.active ? 'details.closedByTime' : `details.ride.status.${ride.status}`,
-                null, ride.status === 'OPEN' && !ride.active ? 'is-warning' : '')));
-    if (isAuthor && ride.active) {
-        append(panel, actionButton('details.ride.cancel', 'danger', () => services.cancelRideRequest(ride.id),
-            { confirmKey: 'details.ride.cancelConfirm', successKey: 'details.ride.cancelled', block: true }));
-    } else if (!isAuthor && ride.active) {
-        append(panel, hint(account ? 'details.ride.offersSoon' : 'details.guest.ride'));
-    }
-    return panel;
+    const offerPanels = await renderParcelOffers(order, account, () => reload());
+    return [main, h('aside', { class: 'details-aside' }, sender, ...offerPanels)];
 }
 
 async function renderRide(ride) {
-    const isAuthor = Boolean(account && ride.passenger.id === account.id);
-    const main = h('div', { class: 'details-main' },
-        h('article', { class: 'sg-card details-card' },
-            h('div', { class: 'details-head' },
-                h('div', { class: 'details-head__chips' },
-                    h('span', { class: 'sg-chip sg-chip--dark', i18n: 'card.ride' }),
-                    statusBadge('ride', ride.status),
-                    isAuthor ? h('span', { class: 'sg-chip', i18n: 'details.yours' }) : null),
-                routeTitle(ride.from, ride.to, 'h1', 'sg-route details-head__route'),
-                h('p', { class: 'details-head__meta sg-muted' }, icon('calendar', 0.85), dateTimeEl(ride.departureAt))),
-            mapBlock(ride.from, ride.to),
-            rideInfo(ride)),
-        ride.comment ? section('details.passengerComment', h('p', { class: 'details-comment', text: ride.comment })) : null);
-    const aside = h('aside', { class: 'details-aside' },
-        rideStatePanel(ride, isAuthor),
-        section('details.passengerAuthor', personRow(ride.passenger,
-            h('span', { class: 'sg-muted details-person__sub', i18n: 'details.ride.contactsHidden' }))));
-    return [main, aside];
+    const rideOffers = createRideOffers({
+        getAccount: () => account,
+        services,
+        loadAllPages,
+        personRow,
+        section,
+        hint,
+        actionButton,
+        contactsButton,
+        append,
+        submitInline,
+        withPhone,
+        moneyValid,
+        routeTitle,
+        icon,
+        dateTimeEl,
+        infoRow,
+        yesNo,
+        guestPanel,
+        mapBlock
+    });
+
+    return rideOffers.renderRide(ride);
 }
+
 
 const LOADERS = {
     trip: () => services.getTrip(id),
@@ -693,8 +668,8 @@ async function reload({ initial = false } = {}) {
     if (initial) renderState(root, 'loading');
     try {
 
-const publication = await LOADERS[type]();
-const [main, aside] = await RENDERERS[type](publication);
+        const publication = await LOADERS[type]();
+        const [main, aside] = await RENDERERS[type](publication);
 
         if (token !== loadToken) return;
         const layout = h('div', { class: 'details-layout' }, main, aside);
@@ -735,7 +710,7 @@ function showCreatedNotice() {
 async function start() {
     account = await initPage({ active: 'home' });
 
-setText(document.getElementById('crumb-current'), CRUMBS[type]);
+    setText(document.getElementById('crumb-current'), CRUMBS[type]);
 
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
         renderState(root, 'error', {
@@ -750,6 +725,3 @@ setText(document.getElementById('crumb-current'), CRUMBS[type]);
 }
 
 start();
-
-
-
