@@ -44,6 +44,7 @@ const serverServices = {
     updateSeats: (id, offeredSeats) => patch(`/api/trips/${id}/seats`, { offeredSeats }),
     cancelTrip: id => post(`/api/trips/${id}/cancel`),
     completeTrip: id => post(`/api/trips/${id}/complete`),
+    tripMatches: id => apiRequest(`/api/trips/${id}/matches`),
 
     searchCargo: params => apiRequest(query('/api/cargo-requests', params)),
     getCargo: id => apiRequest(`/api/cargo-requests/${id}`),

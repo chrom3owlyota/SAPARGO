@@ -3,6 +3,7 @@ import { createRideOffers } from './ride-offers.js';
 import { initPage, setAccount, loginHref } from './layout.js';
 import { showSavedRoute } from './map.js';
 import { renderParcelOffers } from './parcel-offers.js';
+import { renderRouteMatches } from './route-matches.js';
 import { services, loadAllPages } from './services.js';
 import { setText, translate } from './i18n.js';
 import {
@@ -408,6 +409,7 @@ async function renderTrip(trip) {
         append(aside, manageTripPanel(trip));
         append(main, driverPassengerList(trip, passengers.items));
         if (trip.allowsParcels || parcels.items.length) append(main, driverParcelList(trip, parcels.items));
+        append(main, await renderRouteMatches(trip));
     } else if (!account) {
         append(aside, guestPanel('details.guest.trip'));
     } else {

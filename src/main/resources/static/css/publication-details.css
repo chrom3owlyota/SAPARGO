@@ -137,3 +137,31 @@
 .details-parcel-offer-form .sg-field__hint { margin: 6px 0 0; color: var(--sg-muted); font-size: 0.83rem; }
 .details-contacts__party { display: grid; gap: 3px; min-width: 0; }
 .details-contacts__party a { overflow-wrap: anywhere; }
+
+.route-matches__body { display: grid; gap: 18px; min-width: 0; }
+.route-matches__group { display: grid; gap: 10px; min-width: 0; }
+.route-matches__title { display: flex; align-items: center; gap: 8px; font-size: 1rem; }
+
+.route-matches__count {
+    min-width: 26px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--sg-sand);
+    color: var(--sg-ink);
+    font-size: 0.82rem;
+    font-weight: 750;
+    text-align: center;
+}
+
+.route-matches__info { display: grid; gap: 4px; min-width: 0; flex: 1 1 180px; }
+
+.route-matches__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.route-matches__item .sg-btn { flex: 0 0 auto; }
