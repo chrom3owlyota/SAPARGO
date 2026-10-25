@@ -52,6 +52,21 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
                               @Param("dateTo") OffsetDateTime dateTo, @Param("vehicleType") VehicleType vehicleType,
                               Pageable pageable);
 
+    @EntityGraph(attributePaths = "client")
+    @Query("""
+        select c from CargoRequest c
+        where c.status = :status and c.departureAt > :now
+          and c.departureAt >= :dateFrom and c.departureAt < :dateTo
+          and c.from.localityKey = :fromKey and c.to.localityKey = :toKey
+          and c.vehicleType = :vehicleType and c.client.id <> :driverId
+        order by c.departureAt asc, c.id asc
+        """)
+    List<CargoRequest> findTripMatches(@Param("status") CargoRequestStatus status, @Param("now") OffsetDateTime now,
+                                       @Param("dateFrom") OffsetDateTime dateFrom, @Param("dateTo") OffsetDateTime dateTo,
+                                       @Param("fromKey") String fromKey, @Param("toKey") String toKey,
+                                       @Param("vehicleType") VehicleType vehicleType, @Param("driverId") UUID driverId,
+                                       Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from CargoRequest t where t.id = :id")
     Optional<CargoRequest> findByIdForUpdate(@Param("id") UUID id);
