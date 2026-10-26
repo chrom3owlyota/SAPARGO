@@ -7,16 +7,19 @@ import {
     showFieldError, formatNumber, todayKey, addDaysKey, errorKey
 } from './ui.js';
 import { bindPlaceInput, getPlace, setPlace } from './place-input.js';
+import { freeTransportCard, freeTransportMyRow, freeTransportRequestMyRow, syncFreeTransportSearch, collectFreeTransportSearch, freeTransportQuery } from './free-transport.js';
 
 const PAGE_SIZE = 9;
 
-const MODES = ['passenger', 'parcel', 'cargo', 'parcelOrders', 'rides'];
+const MODES = ['freeTransport', 'passenger', 'parcel', 'cargo', 'parcelOrders', 'rides'];
+const SEARCH_KEYS = ['mode', 'fromKey', 'fromLabel', 'fromName', 'toKey', 'toLabel', 'toName', 'date', 'vehicleType', 'minSeats', 'maxPrice', 'freeMode', 'areaKey', 'areaLabel', 'areaName'];
 
 const elements = {
     form: document.getElementById('search-form'),
     homeSections: document.getElementById('home-sections'),
     homeTrips: document.getElementById('home-trips'),
     homeCargo: document.getElementById('home-cargo'),
+    homeFreeTransports: document.getElementById('home-free-transports'),
     homeDirections: document.getElementById('home-directions'),
     from: document.getElementById('search-from'),
     to: document.getElementById('search-to'),
@@ -54,6 +57,19 @@ function readUrlState() {
     search.filters = null;
     search.showResults = params.has('mode') || (params.has('fromKey') && params.has('toKey') && params.has('date'));
 
+    if (search.mode === 'freeTransport') {
+        const freeMode = ['ROUTE', 'AREA'].includes(params.get('freeMode')) ? params.get('freeMode') : '';
+        const location = name => params.get(`${name}Key`) ? {
+            label: params.get(`${name}Label`) || params.get(`${name}Name`) || '',
+            localityKey: params.get(`${name}Key`), localityName: params.get(`${name}Name`) || params.get(`${name}Label`) || ''
+        } : null;
+        const vehicleType = ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].includes(params.get('vehicleType')) ? params.get('vehicleType') : '';
+        const filters = { freeMode, from: freeMode === 'AREA' ? null : location('from'), to: freeMode === 'AREA' ? null : location('to'),
+            area: freeMode === 'AREA' ? location('area') : null, date: params.get('date') || '', vehicleType };
+        if (Object.values(filters).some(Boolean)) search.filters = filters;
+        return;
+    }
+
     if (search.mode === 'parcelOrders') {
         const fromKey = params.get('fromKey');
         const toKey = params.get('toKey');
@@ -87,7 +103,7 @@ function readUrlState() {
 
 function writeUrlState() {
     const params = new URLSearchParams(window.location.search);
-    ['mode', 'fromKey', 'fromLabel', 'fromName', 'toKey', 'toLabel', 'toName', 'date', 'vehicleType', 'minSeats', 'maxPrice']
+    SEARCH_KEYS
         .forEach(key => params.delete(key));
     params.set('mode', search.mode);
     if (search.filters) {
@@ -104,6 +120,15 @@ function writeUrlState() {
         }
         if (date) params.set('date', date);
         if (vehicleType) params.set('vehicleType', vehicleType);
+        if (search.mode === 'freeTransport') {
+            const { freeMode, area } = search.filters;
+            if (freeMode) params.set('freeMode', freeMode);
+            if (area?.localityKey) {
+                params.set('areaKey', area.localityKey);
+                params.set('areaLabel', area.label || '');
+                params.set('areaName', area.localityName || area.label || '');
+            }
+        }
         if (search.mode === 'passenger') {
             if (minSeats !== undefined && minSeats !== null && minSeats !== '') params.set('minSeats', minSeats);
             if (maxPrice !== undefined && maxPrice !== null && maxPrice !== '') params.set('maxPrice', maxPrice);
@@ -146,6 +171,7 @@ function applyMode() {
     elements.vehicleField.hidden = search.mode === 'parcelOrders';
     elements.form.classList.toggle('feed-search--cargo', search.mode === 'cargo');
     refreshVehicleOptions();
+    syncFreeTransportSearch(elements.form, search.mode === 'freeTransport');
 }
 
 function updateDateShortcutState() {
@@ -162,6 +188,10 @@ function fillFormFromFilters() {
     elements.form.reset();
     elements.from.place = null;
     elements.to.place = null;
+    elements.form.elements.area.place = null;
+    elements.form.elements.freeMode.value = search.filters?.freeMode || '';
+    if (search.filters?.area) setPlace(elements.form.elements.area, search.filters.area);
+    syncFreeTransportSearch(elements.form, search.mode === 'freeTransport');
     if (!search.filters) {
         updateDateShortcutState();
         return;
@@ -179,8 +209,11 @@ function fillFormFromFilters() {
 function resultsHeading() {
     elements.reset.hidden = !search.filters;
     if (search.filters) {
-        const { from, to, date } = search.filters;
-        if (from && to) {
+        const { from, to, date, area } = search.filters;
+        if (area) {
+            elements.title.removeAttribute('data-i18n');
+            elements.title.textContent = area.localityName || area.label;
+        } else if (from && to) {
             elements.title.removeAttribute('data-i18n');
             elements.title.textContent = `${from.localityName || from.label} → ${to.localityName || to.label}`;
         } else {
@@ -330,6 +363,7 @@ function showHomeCards(container, items, renderCard) {
     }
     container.replaceChildren(...items.map(renderCard));
     translate(container);
+    loadRatings(container);
 }
 
 async function loadHomeTrips() {
@@ -358,6 +392,19 @@ async function loadHomeCargo() {
     }
 }
 
+async function loadHomeFreeTransports() {
+    renderState(elements.homeFreeTransports, 'loading');
+    try {
+        const result = await services.searchFreeTransports({ page: 0, size: 6 });
+        showHomeCards(elements.homeFreeTransports, result.items || [], freeTransportCard);
+    } catch (error) {
+        renderState(elements.homeFreeTransports, 'error', {
+            textKey: error?.code ? errorKey(error) : 'states.errorText',
+            onRetry: loadHomeFreeTransports
+        });
+    }
+}
+
 async function loadHomeDirections() {
     renderState(elements.homeDirections, 'loading');
     try {
@@ -381,6 +428,7 @@ async function loadHomeDirections() {
 function loadHomeSections() {
     void loadHomeTrips();
     void loadHomeCargo();
+    void loadHomeFreeTransports();
     void loadHomeDirections();
 }
 
@@ -420,16 +468,18 @@ function rideCard(ride) {
 }
 
 const FETCHERS = {
+    freeTransport: params => services.searchFreeTransports(params),
     passenger: params => services.searchTrips(params),
     parcel: params => services.searchTrips(params),
     cargo: params => services.searchCargo(params),
     rides: params => services.searchRideRequests(params)
 };
-const RENDERERS = { passenger: tripCard, parcel: tripCard, cargo: cargoCard, rides: rideCard };
-const PUBLISH_TYPES = { passenger: 'trip', parcel: 'trip', cargo: 'cargo', rides: 'ride' };
+const RENDERERS = { freeTransport: freeTransportCard, passenger: tripCard, parcel: tripCard, cargo: cargoCard, rides: rideCard };
+const PUBLISH_TYPES = { freeTransport: 'free-transport', passenger: 'trip', parcel: 'trip', cargo: 'cargo', rides: 'ride' };
 
 function buildQuery(page) {
     const params = { page, size: PAGE_SIZE };
+    if (search.mode === 'freeTransport') return { ...params, ...freeTransportQuery(search.filters || {}) };
     if (search.mode === 'parcelOrders') {
         if (search.filters?.from?.localityKey) params.fromLocalityKey = search.filters.from.localityKey;
         if (search.filters?.to?.localityKey) params.toLocalityKey = search.filters.to.localityKey;
@@ -528,6 +578,12 @@ function runSearch() {
 
 function readForm() {
     clearFieldErrors(elements.form);
+    if (search.mode === 'freeTransport') {
+        const { filters, errors } = collectFreeTransportSearch(elements.form);
+        errors.forEach(([name, code]) => showFieldError(elements.form, name, code));
+        if (errors.length) elements.form.querySelector('[aria-invalid="true"]')?.focus();
+        return errors.length ? null : filters;
+    }
     let valid = true;
     const invalid = (name, code) => {
         showFieldError(elements.form, name, code);
@@ -569,7 +625,7 @@ function readForm() {
 
 function clearSearchUrlState() {
     const params = new URLSearchParams(window.location.search);
-    ['mode', 'fromKey', 'fromLabel', 'fromName', 'toKey', 'toLabel', 'toName', 'date', 'vehicleType', 'minSeats', 'maxPrice']
+    SEARCH_KEYS
         .forEach(key => params.delete(key));
     const query = params.toString();
     const target = `${window.location.pathname}${query ? `?${query}` : ''}`;
@@ -588,6 +644,7 @@ function resetSearch() {
     elements.form.reset();
     elements.from.place = null;
     elements.to.place = null;
+    elements.form.elements.area.place = null;
     clearFieldErrors(elements.form);
     applyMode();
     updateDateShortcutState();
@@ -602,12 +659,18 @@ function resetSearch() {
 function bindSearch() {
     bindPlaceInput(elements.from);
     bindPlaceInput(elements.to);
+    bindPlaceInput(elements.form.elements.area);
+    elements.form.elements.freeMode.addEventListener('change', () => {
+        clearFieldErrors(elements.form);
+        syncFreeTransportSearch(elements.form, search.mode === 'freeTransport');
+    });
     elements.form.addEventListener('submit', event => {
         event.preventDefault();
         const filters = readForm();
         if (!filters) return;
         const hasFilters = Boolean(
             filters.from || filters.to || filters.date ||
+            (search.mode === 'freeTransport' && (filters.area || filters.freeMode || filters.vehicleType)) ||
             (search.mode === 'cargo' && filters.vehicleType) ||
             (search.mode === 'passenger' && (filters.minSeats || filters.maxPrice))
         );
@@ -636,7 +699,13 @@ function bindSearch() {
     document.querySelectorAll('[data-mode]').forEach(button => {
         button.addEventListener('click', () => {
             if (search.mode === button.dataset.mode) return;
+            const resetFilters = search.mode === 'freeTransport' || button.dataset.mode === 'freeTransport';
             search.mode = button.dataset.mode;
+            if (resetFilters) {
+                search.filters = null;
+                fillFormFromFilters();
+                clearFieldErrors(elements.form);
+            }
             if (search.mode !== 'passenger') {
                 elements.minSeats.value = '';
                 elements.maxPrice.value = '';
@@ -775,15 +844,17 @@ function cargoReviews(cargo) {
 
 async function loadPublications() {
     const params = { scope: myScope };
-    const [trips, cargo, parcels, rides] = await Promise.all([
+    const [trips, cargo, parcels, rides, freeTransports] = await Promise.all([
         loadAllPages(services.myTrips, params),
         loadAllPages(services.myCargo, params),
         loadAllPages(services.myParcelOrders),
-        loadAllPages(services.myRideRequests)
+        loadAllPages(services.myRideRequests),
+        loadAllPages(services.myFreeTransports, params)
     ]);
 
 
     const rows = [
+        ...freeTransports.items.map(item => ({ createdAt: item.createdAt, row: freeTransportMyRow(item) })),
         ...trips.items.map(trip => ({
             createdAt: trip.createdAt,
             row: myRow({
@@ -828,33 +899,26 @@ async function loadParents(ids, fetcher) {
 
 async function loadRequests() {
     const params = { scope: myScope };
-    const [passenger, parcels, offers, rideOffers, parcelOffers] = await Promise.all([
+    const [passenger, parcels, offers, rideOffers, parcelOffers, freeRequests] = await Promise.all([
         loadAllPages(services.myPassengerRequests, params),
         loadAllPages(services.myParcelRequests, params),
         loadAllPages(services.myCargoOffers, params),
         loadAllPages(services.myRideOffers, params),
-        loadAllPages(services.myParcelOffers, params)
+        loadAllPages(services.myParcelOffers, params),
+        loadAllPages(services.myFreeTransportRequests, params)
     ]);
 
-    const [trips, cargo, rideRequests, parcelOrders] = await Promise.all([
-        loadParents(
-            [...passenger.items, ...parcels.items].map(item => item.tripId),
-            services.getTrip
-        ),
-        loadParents(
-            offers.items.map(item => item.cargoRequestId),
-            services.getCargo
-        ),
-        loadParents(
-            rideOffers.items.map(item => item.rideRequestId),
-            services.getRideRequest
-        ),
-        loadParents(
-            parcelOffers.items.map(item => item.parcelOrderId),
-            services.getParcelOrder
-        )
+    const [trips, cargo, rideRequests, parcelOrders, freeTransports] = await Promise.all([
+        loadParents([...passenger.items, ...parcels.items].map(item => item.tripId), services.getTrip),
+        loadParents(offers.items.map(item => item.cargoRequestId), services.getCargo),
+        loadParents(rideOffers.items.map(item => item.rideRequestId), services.getRideRequest),
+        loadParents(parcelOffers.items.map(item => item.parcelOrderId), services.getParcelOrder),
+        loadParents(freeRequests.items.map(item => item.freeTransportId), services.getFreeTransport)
     ]);
-    const rows = [];
+    const rows = freeRequests.items.map(item => ({
+        createdAt: item.createdAt,
+        row: freeTransportRequestMyRow(item, freeTransports.get(item.freeTransportId), account)
+    }));
     for (const item of passenger.items) {
         const trip = trips.get(item.tripId);
         if (!trip) continue;

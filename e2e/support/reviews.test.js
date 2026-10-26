@@ -253,17 +253,17 @@ test('Рейтинг в ленте открывает страницы отзы�
     }, { width: 360, height: 800 });
     await expect(page.locator('[data-rating-user=driver]').first()).toContainText('4,5');
     await page.locator('[data-rating-user=driver]').first().click();
-    await expect(page.locator('dialog .review-entry')).toHaveCount(10);
-    await expect(page.locator('dialog img')).toHaveCount(0);
+    await expect(page.locator('.review-dialog .review-entry')).toHaveCount(10);
+    await expect(page.locator('.review-dialog img')).toHaveCount(0);
     await page.locator('[data-i18n="reviews.next"]').click();
-    await expect(page.locator('dialog .review-entry')).toHaveCount(1);
+    await expect(page.locator('.review-dialog .review-entry')).toHaveCount(1);
     await expect(page.locator('[data-i18n="reviews.previous"]')).toBeEnabled();
     await expect(page.locator('[data-i18n="reviews.next"]')).toBeDisabled();
     await page.locator('[data-language=ky]').first().evaluate(node => node.click());
     await expect(page.locator('[data-i18n="reviews.page"]')).toHaveText('Барак 2');
-    assert.equal(await page.locator('dialog').evaluate(node => node.scrollWidth <= node.clientWidth), true);
+    assert.equal(await page.locator('.review-dialog').evaluate(node => node.scrollWidth <= node.clientWidth), true);
     await page.keyboard.press('Escape');
-    await expect(page.locator('dialog')).toHaveCount(0);
+    await expect(page.locator('.review-dialog')).toHaveCount(0);
 });
 
 test('Пустой рейтинг отличается от ошибки, список можно загрузить повторно', async t => {

@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,6 +36,20 @@ public interface RideRequestRepository extends JpaRepository<RideRequest, UUID> 
             @Param("fromKey") String fromKey, @Param("toKey") String toKey,
             @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
             @Param("dateTo") OffsetDateTime dateTo, Pageable pageable);
+
+    @EntityGraph(attributePaths = "passenger")
+    @Query("""
+        select r from RideRequest r
+        where r.status = :status and r.departureAt > :now
+          and r.departureAt >= :dateFrom and r.departureAt < :dateTo
+          and r.from.localityKey = :fromKey and r.to.localityKey = :toKey
+          and r.passenger.id <> :driverId and r.passengers <= :seats
+        order by r.departureAt asc, r.id asc
+        """)
+    List<RideRequest> findTripMatches(@Param("status") RideRequestStatus status, @Param("now") OffsetDateTime now,
+            @Param("dateFrom") OffsetDateTime dateFrom, @Param("dateTo") OffsetDateTime dateTo,
+            @Param("fromKey") String fromKey, @Param("toKey") String toKey,
+            @Param("driverId") UUID driverId, @Param("seats") int seats, Pageable pageable);
 
     @EntityGraph(attributePaths = "passenger")
     Page<RideRequest> findByPassenger_Id(UUID passengerId, Pageable pageable);

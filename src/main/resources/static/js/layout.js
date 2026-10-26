@@ -3,6 +3,7 @@ import { h, icon, avatar, notify, notifyError, runBusy, renderState } from './ui
 import { services, isDemo } from './services.js';
 
 const NAV_ITEMS = [
+    { key: 'create-free-transport', href: '/create.html?type=free-transport', i18n: 'freeTransport.publish', icon: 'nut' },
     { key: 'home', href: '/', i18n: 'nav.home', icon: 'home' },
     { key: 'my', href: '/#my', i18n: 'nav.my', icon: 'list' },
     { key: 'create-trip', href: '/create.html?type=trip', i18n: 'nav.createTrip', icon: 'location' },
@@ -14,7 +15,8 @@ const PUBLISH_ITEMS = [
     { type: 'ride', icon: 'user' },
     { type: 'parcel', icon: 'bag' },
     { type: 'trip', icon: 'location' },
-    { type: 'cargo', icon: 'album' }
+    { type: 'cargo', icon: 'album' },
+    { type: 'free-transport', icon: 'nut', title: 'freeTransport.publish', text: 'freeTransport.publishLead' }
 ];
 
 let account = null;
@@ -68,8 +70,8 @@ function publishSheet() {
                 PUBLISH_ITEMS.map(item => h('a', { class: 'sg-sheet__item', href: `/create.html?type=${item.type}` },
                     h('span', { class: 'sg-sheet__icon' }, icon(item.icon)),
                     h('span', { class: 'sg-sheet__text' },
-                        h('strong', { i18n: `feed.publish.${item.type}.title` }),
-                        h('span', { i18n: `feed.publish.${item.type}.text` })),
+                        h('strong', { i18n: item.title || `feed.publish.${item.type}.title` }),
+                        h('span', { i18n: item.text || `feed.publish.${item.type}.text` })),
                     icon('chevron-right'))))));
     sheet.addEventListener('click', event => {
         if (event.target === sheet || event.target.closest('[data-sheet-close]')) sheet.close();
@@ -81,7 +83,9 @@ function focusSearch() {
     const form = document.getElementById('search-form');
     if (!form) return false;
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    document.getElementById('search-from')?.focus({ preventScroll: true });
+    const area = document.getElementById('search-free-area');
+    const input = area && area.getClientRects().length ? area : document.getElementById('search-from');
+    input?.focus({ preventScroll: true });
     return true;
 }
 

@@ -138,7 +138,7 @@ async function open(t, url, options = {}) {
             state.offers.filter(offer => offer.status === 'PENDING').forEach(offer => { offer.status = 'NOT_SELECTED'; });
             return route.fulfill({ json: state.order });
         }
-        if (['/api/trips', '/api/cargo-requests', '/api/my/trips', '/api/my/cargo-requests'].includes(p)) return route.fulfill({ json: data([]) });
+        if (['/api/free-transports', '/api/trips', '/api/cargo-requests', '/api/my/trips', '/api/my/cargo-requests', '/api/my/ride-requests', '/api/my/free-transports', '/api/directions/popular'].includes(p)) return route.fulfill({ json: data([]) });
         state.unknown.push(`${req.method()} ${p}`);
         return route.fulfill({ status: 404, json: { code: 'not_found' } });
     });
@@ -154,8 +154,15 @@ async function open(t, url, options = {}) {
 
 async function choose(page, selector, label) {
     await page.locator(selector).fill(label);
-    await page.locator(`${selector} + .sg-place-search button`).first().click();
-    await page.locator(`${selector} + .sg-place-search .sg-place-choice`).click();
+    const field = page.locator(selector).locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," sg-field ")][1]');
+    await field.locator('.sg-place-search > button').click();
+    await field.locator('.sg-place-choice').click();
+}
+
+async function openMy(page) {
+    const mobileLink = page.locator('.sg-bottom-nav a[href="/#my"]');
+    if (await mobileLink.isVisible()) await mobileLink.click();
+    else await page.locator('[data-tab="my"]').click();
 }
 
 async function fillParcel(page) {
@@ -212,7 +219,7 @@ for (const language of ['ru', 'ky']) {
             await page.locator('#search-date').fill(date);
             await page.locator('#search-submit').click();
             await expect.poll(() => state.requests.some(r => r.path === '/api/parcel-orders' && r.query.fromLocalityKey === from.localityKey && r.query.toLocalityKey === to.localityKey && r.query.date === date)).toBe(true);
-            await page.locator('[data-tab="my"]').click();
+            await openMy(page);
             await expect(page.locator('#my-list a[href*="type=parcel"]')).toHaveCount(1);
             await noOverflow(page);
             const dictionary = JSON.parse(await fs.readFile(path.join(root, `i18n/${language === 'ky' ? 'kg' : 'ru'}.json`), 'utf8'));
@@ -224,12 +231,11 @@ for (const language of ['ru', 'ky']) {
 test('Гость проходит через вход с возвратом к форме посылки', async t => {
     const { page } = await open(t, '/', { guest: true });
     await page.locator('#publish-parcel').click();
+    await expect(page).toHaveURL(/create\.html\?type=parcel/);
+    await expect(page.locator('#parcel-form')).toBeHidden();
+    await page.locator('#create-guard a').click();
     await expect(page).toHaveURL(/auth\.html\?mode=login&next=/);
     assert.equal(new URL(page.url()).searchParams.get('next'), '/create.html?type=parcel');
-    await page.goto(base + '/create.html?type=parcel');
-    await expect(page.locator('#parcel-form')).toBeHidden();
-    const href = await page.locator('#create-guard a').getAttribute('href');
-    assert.equal(new URL(href, base).searchParams.get('next'), '/create.html?type=parcel');
 });
 
 test('Ошибки полей и переключение языка сохраняют введённое; дата учитывает Бишкек', async t => {
@@ -360,7 +366,7 @@ test('Отмена обновляет статус и убирает заявк�
     await expect(page.locator('[data-i18n="details.parcelOrder.cancel"]')).toHaveCount(0);
     await page.goto(base + '/?mode=parcelOrders');
     await expect(page.locator('#results .sg-state--empty')).toBeVisible();
-    await page.locator('[data-tab="my"]').click();
+    await openMy(page);
     await expect(page.locator('#my-list [data-i18n="status.parcelOrder.CANCELLED"]')).toBeVisible();
 });
 

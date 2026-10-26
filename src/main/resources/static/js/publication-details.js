@@ -1,9 +1,11 @@
 import { ratingBadge, loadRatings, reviewWidget, mountReviews } from './reviews.js';
 import { returnTripBlock } from './return-trip.js';
+import { renderRouteMatches } from './route-matches.js';
 import { createRideOffers } from './ride-offers.js';
 import { initPage, setAccount, loginHref } from './layout.js';
-import { showSavedRoute } from './map.js';
+import { showSavedRoute, showSavedPlace } from './map.js';
 import { renderParcelOffers } from './parcel-offers.js';
+import { renderFreeTransportDetails } from './free-transport.js';
 import { services, loadAllPages } from './services.js';
 import { setText, translate } from './i18n.js';
 import {
@@ -20,7 +22,7 @@ const root = document.getElementById('details-root');
 const notice = document.getElementById('details-notice');
 const query = readQuery();
 
-const TYPES = ['trip', 'cargo', 'parcel', 'ride'];
+const TYPES = ['trip', 'cargo', 'parcel', 'ride', 'free-transport'];
 const type = TYPES.includes(query.get('type')) ? query.get('type') : 'trip';
 
 const id = query.get('id') || '';
@@ -173,7 +175,10 @@ function unmountRoute() {
 function mountRoute() {
     unmountRoute();
     const container = root.querySelector('.details-map');
-    if (container) disposeRoute = showSavedRoute(container, container.routePoints.from, container.routePoints.to);
+    if (container) {
+        const { from, to, area } = container.routePoints;
+        disposeRoute = area ? showSavedPlace(container, area) : showSavedRoute(container, from, to);
+    }
 }
 
 function tripInfo(trip) {
@@ -409,7 +414,8 @@ async function renderTrip(trip) {
         append(aside, manageTripPanel(trip));
         append(main, driverPassengerList(trip, passengers.items));
         if (trip.allowsParcels || parcels.items.length) append(main, driverParcelList(trip, parcels.items));
-                if (trip.status === 'COMPLETED') append(main, returnTripBlock({ from: trip.from, to: trip.to, account }));
+        append(main, renderRouteMatches(trip));
+        if (trip.status === 'COMPLETED') append(main, returnTripBlock({ from: trip.from, to: trip.to, account }));
     } else if (!account) {
         append(aside, guestPanel('details.guest.trip'));
     } else {
@@ -634,6 +640,7 @@ async function renderRide(ride) {
 
 
 const LOADERS = {
+    'free-transport': () => services.getFreeTransport(id),
     trip: () => services.getTrip(id),
     cargo: () => services.getCargo(id),
     parcel: () => services.getParcelOrder(id),
@@ -641,6 +648,9 @@ const LOADERS = {
 };
 
 const RENDERERS = {
+    'free-transport': item => renderFreeTransportDetails(item, {
+        account, actionButton, contactsButton, requestPhone, reload, loginHref: loginHref()
+    }),
     trip: renderTrip,
     cargo: renderCargo,
     parcel: renderParcelOrder,
@@ -648,6 +658,7 @@ const RENDERERS = {
 };
 
 const CRUMBS = {
+    'free-transport': 'freeTransport.title',
     trip: 'details.crumbTrip',
     cargo: 'details.crumbCargo',
     parcel: 'details.crumbParcel',

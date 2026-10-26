@@ -44,8 +44,9 @@ public class SecurityConfig {
                         "/api/cargo-requests", "/api/cargo-requests/{id}",
                         "/api/parcel-orders", "/api/parcel-orders/{id}",
                         "/api/ride-requests", "/api/ride-requests/{id}",
+                        "/api/free-transports", "/api/free-transports/{id}",
                         "/api/maps/**",
-                        "/api/users/{id}", "/api/users/{id}/reviews",
+                        "/api/users/{id}", "/api/users/{id}/reviews", "/api/users/{id}/free-transports",
                         "/api/reviews/ratings",
                         "/api/directions/popular").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
@@ -80,5 +81,3 @@ public class SecurityConfig {
         return http.build();
     }
 }
-
-

@@ -1,0 +1,63 @@
+databaseChangeLog:
+  - changeSet:
+      id: 015-free-transports
+      author: Yan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              CREATE TABLE free_transports (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                driver_id uuid NOT NULL REFERENCES users(id),
+                vehicle_id uuid NOT NULL REFERENCES vehicles(id),
+                mode varchar(20) NOT NULL,
+                from_label varchar(255),
+                from_latitude numeric(10,7),
+                from_longitude numeric(10,7),
+                from_locality_key varchar(100),
+                from_locality_name varchar(100),
+                to_label varchar(255),
+                to_latitude numeric(10,7),
+                to_longitude numeric(10,7),
+                to_locality_key varchar(100),
+                to_locality_name varchar(100),
+                area_label varchar(255),
+                area_latitude numeric(10,7),
+                area_longitude numeric(10,7),
+                area_locality_key varchar(100),
+                area_locality_name varchar(100),
+                available_from timestamptz NOT NULL,
+                available_until timestamptz NOT NULL,
+                conditions varchar(1000),
+                price_unit varchar(20) NOT NULL,
+                price numeric(12,2),
+                status varchar(30) NOT NULL DEFAULT 'OPEN',
+                created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_free_transports_mode CHECK (mode IN ('ROUTE', 'AREA')),
+                CONSTRAINT ck_free_transports_status CHECK (status IN ('OPEN', 'WITHDRAWN')),
+                CONSTRAINT ck_free_transports_period CHECK (available_until > available_from),
+                CONSTRAINT ck_free_transports_price CHECK (
+                  (price_unit = 'NEGOTIABLE' AND price IS NULL)
+                  OR (price_unit IN ('PER_TRIP', 'PER_HOUR') AND price IS NOT NULL AND price >= 0)
+                ),
+                CONSTRAINT ck_free_transports_locations CHECK (
+                  (mode = 'ROUTE'
+                    AND from_label IS NOT NULL AND from_latitude IS NOT NULL AND from_longitude IS NOT NULL AND from_locality_key IS NOT NULL AND from_locality_name IS NOT NULL
+                    AND to_label IS NOT NULL AND to_latitude IS NOT NULL AND to_longitude IS NOT NULL AND to_locality_key IS NOT NULL AND to_locality_name IS NOT NULL
+                    AND area_label IS NULL AND area_latitude IS NULL AND area_longitude IS NULL AND area_locality_key IS NULL AND area_locality_name IS NULL
+                  )
+                  OR (mode = 'AREA'
+                    AND from_label IS NULL AND from_latitude IS NULL AND from_longitude IS NULL AND from_locality_key IS NULL AND from_locality_name IS NULL
+                    AND to_label IS NULL AND to_latitude IS NULL AND to_longitude IS NULL AND to_locality_key IS NULL AND to_locality_name IS NULL
+                    AND area_label IS NOT NULL AND area_latitude IS NOT NULL AND area_longitude IS NOT NULL AND area_locality_key IS NOT NULL AND area_locality_name IS NOT NULL
+                  )
+                ),
+                CONSTRAINT ck_free_transports_from_coordinates CHECK (from_latitude BETWEEN -90 AND 90 AND from_longitude BETWEEN -180 AND 180),
+                CONSTRAINT ck_free_transports_to_coordinates CHECK (to_latitude BETWEEN -90 AND 90 AND to_longitude BETWEEN -180 AND 180),
+                CONSTRAINT ck_free_transports_area_coordinates CHECK (area_latitude BETWEEN -90 AND 90 AND area_longitude BETWEEN -180 AND 180)
+              );
+              CREATE INDEX ix_free_transports_search ON free_transports (status, available_from, id);
+              CREATE INDEX ix_free_transports_route ON free_transports (from_locality_key, to_locality_key, available_from, id);
+              CREATE INDEX ix_free_transports_area ON free_transports (area_locality_key, available_from, id);
+              CREATE INDEX ix_free_transports_driver ON free_transports (driver_id, created_at, id);

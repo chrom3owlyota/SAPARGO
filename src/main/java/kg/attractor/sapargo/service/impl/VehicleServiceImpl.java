@@ -6,9 +6,13 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.CargoOfferStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
+import kg.attractor.sapargo.models.enums.FreeTransportRequestStatus;
+import kg.attractor.sapargo.models.enums.FreeTransportStatus;
 import kg.attractor.sapargo.models.enums.TripStatus;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoOfferRepository;
+import kg.attractor.sapargo.repository.FreeTransportRepository;
+import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
 import kg.attractor.sapargo.repository.TripRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.VehicleService;
@@ -25,12 +29,18 @@ public class VehicleServiceImpl implements VehicleService {
     private final VehicleRepository vehicleRepository;
     private final TripRepository tripRepository;
     private final CargoOfferRepository cargoOfferRepository;
+    private final FreeTransportRepository freeTransportRepository;
+    private final FreeTransportRequestRepository freeTransportRequestRepository;
 
     public VehicleServiceImpl(VehicleRepository vehicleRepository, TripRepository tripRepository,
-                              CargoOfferRepository cargoOfferRepository) {
+                              CargoOfferRepository cargoOfferRepository,
+                              FreeTransportRepository freeTransportRepository,
+                              FreeTransportRequestRepository freeTransportRequestRepository) {
         this.vehicleRepository = vehicleRepository;
         this.tripRepository = tripRepository;
         this.cargoOfferRepository = cargoOfferRepository;
+        this.freeTransportRepository = freeTransportRepository;
+        this.freeTransportRequestRepository = freeTransportRequestRepository;
     }
 
     @Override
@@ -74,7 +84,11 @@ public class VehicleServiceImpl implements VehicleService {
         OffsetDateTime now = OffsetDateTime.now();
         return tripRepository.existsByVehicle_IdAndStatusAndDepartureAtAfter(vehicle.getId(), TripStatus.PUBLISHED, now)
                 || cargoOfferRepository.isVehicleInUse(vehicle.getId(), now, CargoOfferStatus.PENDING,
-                        CargoOfferStatus.ACCEPTED, CargoRequestStatus.OPEN, CargoRequestStatus.DRIVER_SELECTED);
+                        CargoOfferStatus.ACCEPTED, CargoRequestStatus.OPEN, CargoRequestStatus.DRIVER_SELECTED)
+                || freeTransportRepository.existsByVehicle_IdAndStatusAndAvailableUntilAfter(
+                        vehicle.getId(), FreeTransportStatus.OPEN, now)
+                || freeTransportRequestRepository.existsByFreeTransport_Vehicle_IdAndStatus(
+                        vehicle.getId(), FreeTransportRequestStatus.ACCEPTED);
     }
 
     private void apply(Vehicle vehicle, VehicleRequest request) {

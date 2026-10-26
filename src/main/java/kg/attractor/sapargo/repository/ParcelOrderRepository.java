@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,6 +28,20 @@ public interface ParcelOrderRepository extends JpaRepository<ParcelOrder, UUID> 
     Page<ParcelOrder> search(@Param("status") ParcelOrderStatus status,
             @Param("today") LocalDate today, @Param("fromKey") String fromKey,
             @Param("toKey") String toKey, @Param("date") LocalDate date, Pageable pageable);
+
+    @EntityGraph(attributePaths = "sender")
+    @Query("""
+            select p from ParcelOrder p
+            where p.status = :status and p.deliveryDate >= :today
+              and p.deliveryDate >= :dateFrom and p.deliveryDate <= :dateTo
+              and p.from.localityKey = :fromKey and p.to.localityKey = :toKey
+              and p.sender.id <> :driverId
+            order by p.deliveryDate asc, p.id asc
+            """)
+    List<ParcelOrder> findTripMatches(@Param("status") ParcelOrderStatus status, @Param("today") LocalDate today,
+            @Param("dateFrom") LocalDate dateFrom, @Param("dateTo") LocalDate dateTo,
+            @Param("fromKey") String fromKey, @Param("toKey") String toKey,
+            @Param("driverId") UUID driverId, Pageable pageable);
 
     @Override
     @EntityGraph(attributePaths = "sender")

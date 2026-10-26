@@ -215,6 +215,7 @@ export async function renderParcelOffers(order, account, onReload) {
 
     const actionsPanel = panel('details.parcelOrder.state',
         h('div', { class: 'details-status' }, statusBadge('parcelOrder', order.status)),
+        order.status === 'OPEN' && !order.active ? hint('details.closedByTime', 'is-warning') : null,
         ...orderActions(order, isAuthor, isSelectedDriver, onReload));
     panels.push(actionsPanel);
 

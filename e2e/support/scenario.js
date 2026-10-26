@@ -60,7 +60,8 @@ async function details(actor, publication) {
 
 async function choosePlace(page, selector, query, localityKey) {
     await fill(page, selector, query);
-    const controls = page.locator(`${selector} + .sg-place-search`);
+    const field = page.locator('.sg-field').filter({ has: page.locator(selector) });
+    const controls = field.locator('.sg-place-search');
     const [response] = await Promise.all([
         page.waitForResponse(r => {
             const url = new URL(r.url());
