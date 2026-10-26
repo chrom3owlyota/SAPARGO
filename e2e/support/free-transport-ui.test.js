@@ -465,3 +465,29 @@ test('Переход по ссылке между активными и исто
     await expect(page.locator('[data-my-scope="active"]')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#my-list .my-row')).toHaveCount(0);
 });
+
+test('На мобильной главной фильтры доступны до первого поиска и соответствуют режиму', async t => {
+    const { page } = await open(t, '/', { width: 360 });
+    await expect(page.locator('html')).toHaveAttribute('data-layout', 'mobile');
+    await expect(page.locator('#panel-feed')).toBeHidden();
+    await expect(page.locator('#search-min-seats')).toBeVisible();
+    await expect(page.locator('#search-max-price')).toBeVisible();
+    await expect(page.locator('#search-vehicle')).toBeVisible();
+    await page.locator('#search-min-seats').fill('2');
+    await page.locator('#search-max-price').fill('500');
+    await page.locator('#search-vehicle').selectOption('CAR');
+    await noOverflow(page);
+
+    for (const mode of ['freeTransport', 'cargo']) {
+        await page.locator(`[data-mode="${mode}"]`).click();
+        await expect(page.locator('#search-min-seats')).toBeHidden();
+        await expect(page.locator('#search-max-price')).toBeHidden();
+        await expect(page.locator('#search-vehicle')).toBeVisible();
+        await page.locator('#search-vehicle').selectOption('PORTER');
+        await noOverflow(page);
+    }
+    await page.locator('[data-mode="parcelOrders"]').click();
+    await expect(page.locator('#search-min-seats')).toBeHidden();
+    await expect(page.locator('#search-max-price')).toBeHidden();
+    await expect(page.locator('#search-vehicle')).toBeHidden();
+});

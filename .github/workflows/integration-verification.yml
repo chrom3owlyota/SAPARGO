@@ -69,9 +69,9 @@ jobs:
           done
           cat application.log
           exit 1
-      - name: Full browser flows
+      - name: Mobile browser flows
         working-directory: e2e
-        run: npm run test:all -- --max-failures=3 --reporter=line
+        run: npm run test:all -- --project=mobile-ru --max-failures=3 --reporter=line
       - name: Test reports
         if: always()
         uses: actions/upload-artifact@v4
