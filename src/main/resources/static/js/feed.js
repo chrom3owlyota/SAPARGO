@@ -739,7 +739,7 @@ function restoreSearchFromUrl() {
     fillFormFromFilters();
     clearFieldErrors(elements.form);
     resultsHeading();
-    selectTab(window.location.hash === '#my' ? 'my' : 'feed');
+    restoreMyTabFromUrl();
     if (search.showResults) {
         loadResults();
     } else {
@@ -779,6 +779,13 @@ function applyMyScope() {
     });
 }
 
+function restoreMyTabFromUrl() {
+    if (window.location.hash === '#my-history') myScope = 'history';
+    else if (window.location.hash === '#my') myScope = 'active';
+    applyMyScope();
+    selectTab(isMyHash() ? 'my' : 'feed');
+}
+
 function bindTabs() {
     document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => selectTab(button.dataset.tab)));
     document.querySelectorAll('[data-my-tab]').forEach(button => button.addEventListener('click', () => {
@@ -797,12 +804,7 @@ function bindTabs() {
         syncMyHash();
         loadMy();
     }));
-    window.addEventListener('hashchange', () => {
-        if (window.location.hash === '#my-history') myScope = 'history';
-        else if (window.location.hash === '#my') myScope = 'active';
-        applyMyScope();
-        selectTab(isMyHash() ? 'my' : 'feed');
-    });
+    window.addEventListener('hashchange', restoreMyTabFromUrl);
 }
 
 function myRow({ kind, typeKey, status, route, departureAt, date, priceKey, price, note, href, reviews }) {

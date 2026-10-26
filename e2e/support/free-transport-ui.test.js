@@ -446,3 +446,22 @@ test('Посылки и пассажирские заявки разделены
     await page.locator('[data-my-scope="active"]').click();
     await checkScope('active');
 });
+
+test('Переход по ссылке между активными и историей сохраняет выбранный раздел', async t => {
+    const { page } = await open(t, '/#my', { item: { active: false, status: 'WITHDRAWN' } });
+    await expect(page.locator('[data-my-scope="active"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#my-list .my-row')).toHaveCount(0);
+    await page.goto(base + '/#my-history');
+    await expect(page).toHaveURL(base + '/#my-history');
+    await expect(page.locator('[data-my-scope="history"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#my-list .my-row')).toHaveCount(1);
+    await page.goto(base + '/#my');
+    await expect(page.locator('[data-my-scope="active"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#my-list .my-row')).toHaveCount(0);
+    await page.goBack();
+    await expect(page.locator('[data-my-scope="history"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#my-list .my-row')).toHaveCount(1);
+    await page.goForward();
+    await expect(page.locator('[data-my-scope="active"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#my-list .my-row')).toHaveCount(0);
+});
