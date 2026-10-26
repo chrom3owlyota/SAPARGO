@@ -50,9 +50,11 @@ jobs:
           cache-dependency-path: e2e/package-lock.json
       - name: Install browser
         working-directory: e2e
+        timeout-minutes: 4
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
+          node -e "const { chromium } = require('@playwright/test'); (async () => { const browser = await chromium.launch({channel: 'chromium'}); await browser.close(); })().catch(error => { console.error(error); process.exit(1); });"
       - name: Browser and JavaScript checks
         working-directory: e2e
         run: node --test support/*.test.js
