@@ -26,6 +26,9 @@
         </div>
 
         <div class="sg-segmented create-switch" role="tablist" data-i18n-aria="create.typeLabel">
+            <button type="button" class="sg-segmented__option" role="tab" data-type="free-transport" aria-controls="free-transport-form">
+                <span data-i18n="create.free-transport.tab"></span>
+            </button>
             <button type="button" class="sg-segmented__option" role="tab" data-type="trip" aria-controls="trip-form">
                 <span data-i18n="create.trip.tab"></span>
             </button>
@@ -44,6 +47,79 @@
 
         <div class="create-layout" id="create-layout" hidden>
             <div class="create-forms">
+                <form class="create-form" id="free-transport-form" novalidate hidden>
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title" data-i18n="freeTransport.location"></h2>
+                        <div class="sg-field">
+                            <label class="sg-label" for="free-mode" data-i18n="freeTransport.mode"></label>
+                            <select class="sg-select" id="free-mode" name="mode">
+                                <option value="ROUTE" data-i18n="freeTransport.modes.ROUTE"></option>
+                                <option value="AREA" data-i18n="freeTransport.modes.AREA"></option>
+                            </select>
+                        </div>
+                        <div class="sg-form-grid sg-form-grid--2" data-free-route>
+                            <div class="sg-field">
+                                <label class="sg-label" for="free-from" data-i18n="search.from"></label>
+                                <input class="sg-input" id="free-from" name="from" data-field="from.label" type="text" maxlength="200" autocomplete="off" data-i18n-placeholder="search.placePlaceholder">
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="free-to" data-i18n="search.to"></label>
+                                <input class="sg-input" id="free-to" name="to" data-field="to.label" type="text" maxlength="200" autocomplete="off" data-i18n-placeholder="search.placePlaceholder">
+                            </div>
+                        </div>
+                        <div class="sg-field" data-free-area hidden>
+                            <label class="sg-label" for="free-area" data-i18n="freeTransport.area"></label>
+                            <input class="sg-input" id="free-area" name="area" data-field="area.label" type="text" maxlength="200" autocomplete="off" data-i18n-placeholder="search.placePlaceholder">
+                        </div>
+                        <div class="create-map" id="free-transport-map"></div>
+                    </section>
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title" data-i18n="freeTransport.period"></h2>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="free-start" data-i18n="freeTransport.availableFrom"></label>
+                                <input class="sg-input" id="free-start" name="availableFrom" type="datetime-local" required aria-describedby="free-time-hint">
+                            </div>
+                            <div class="sg-field">
+                                <label class="sg-label" for="free-end" data-i18n="freeTransport.availableUntil"></label>
+                                <input class="sg-input" id="free-end" name="availableUntil" type="datetime-local" required aria-describedby="free-time-hint">
+                            </div>
+                        </div>
+                        <p class="sg-hint" id="free-time-hint" data-i18n="freeTransport.timeHint"></p>
+                    </section>
+                    <section class="sg-card create-section">
+                        <h2 class="create-section__title" data-i18n="freeTransport.vehicle"></h2>
+                        <p data-free-vehicle></p>
+                        <p class="sg-hint" data-i18n="create.hints.vehicleFromAccount"></p>
+                        <div class="sg-field">
+                            <label class="sg-label" for="free-conditions" data-i18n="freeTransport.conditions"></label>
+                            <textarea class="sg-textarea" id="free-conditions" name="conditions" maxlength="1000" data-i18n-placeholder="freeTransport.conditionsPlaceholder"></textarea>
+                            <p class="sg-hint create-counter" data-counter-for="free-conditions"></p>
+                        </div>
+                        <div class="sg-form-grid sg-form-grid--2">
+                            <div class="sg-field">
+                                <label class="sg-label" for="free-price-unit" data-i18n="freeTransport.priceUnit"></label>
+                                <select class="sg-select" id="free-price-unit" name="priceUnit">
+                                    <option value="PER_TRIP" data-i18n="freeTransport.priceUnits.PER_TRIP"></option>
+                                    <option value="PER_HOUR" data-i18n="freeTransport.priceUnits.PER_HOUR"></option>
+                                    <option value="NEGOTIABLE" data-i18n="freeTransport.priceUnits.NEGOTIABLE"></option>
+                                </select>
+                            </div>
+                            <div class="sg-field" data-free-price>
+                                <label class="sg-label" for="free-price" data-i18n="freeTransport.price"></label>
+                                <input class="sg-input" id="free-price" name="price" type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" required>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="sg-card create-section" data-phone-section hidden>
+                        <h2 class="create-section__title" data-i18n="fields.phone"></h2>
+                        <div class="sg-field">
+                            <label class="sg-label" for="free-phone" data-i18n="fields.phone"></label>
+                            <input class="sg-input" id="free-phone" name="phone" type="tel" autocomplete="tel" placeholder="+996 700 123 456">
+                        </div>
+                    </section>
+                    <button type="submit" class="sg-btn sg-btn--primary sg-btn--block" data-i18n="freeTransport.publish"></button>
+                </form>
                 <form class="create-form" id="trip-form" novalidate hidden>
                     <section class="sg-card create-section">
                         <h2 class="create-section__title"><span class="create-section__num">1</span><span data-i18n="create.sections.route"></span></h2>

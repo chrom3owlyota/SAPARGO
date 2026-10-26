@@ -1,5 +1,6 @@
-.create-switch { max-width: 520px; margin-bottom: 24px; }
+.create-switch { max-width: 760px; margin-bottom: 24px; flex-wrap: wrap; }
 .create-switch .sg-segmented__option { min-width: 0; overflow-wrap: anywhere; }
+.create-switch [data-type="free-transport"] { flex-basis: 160px; }
 
 .create-layout { display: grid; gap: 24px; align-items: start; }
 

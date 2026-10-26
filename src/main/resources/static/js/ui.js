@@ -107,7 +107,7 @@ export function refreshFormatted(root = document) {
 document.addEventListener('sapargo:translate', event => refreshFormatted(event.detail.root));
 
 const STATUS_TONES = {
-    PUBLISHED: 'active', OPEN: 'active', PENDING: 'waiting', WAITING_PRICE: 'waiting', PRICE_OFFERED: 'waiting',
+    BOOKED: 'waiting', PUBLISHED: 'active', OPEN: 'active', PENDING: 'waiting', WAITING_PRICE: 'waiting', PRICE_OFFERED: 'waiting',
     CONFIRMED: 'success', ACCEPTED: 'success', DRIVER_SELECTED: 'success', COMPLETED: 'neutral',
     CANCELLED: 'muted', REJECTED: 'danger', NOT_SELECTED: 'muted', WITHDRAWN: 'muted', CLOSED: 'muted'
 };
@@ -189,7 +189,10 @@ export function showFieldError(form, name, code) {
         message = h('p', { class: 'sg-field-error', id: `${control.id || name.replace(/\W/g, '-')}-error`, role: 'alert' });
         wrapper.append(message);
     }
-    setText(message, has(`fieldErrors.${code}`) ? `fieldErrors.${code}` : 'fieldErrors.invalid');
+    let messageKey = `fieldErrors.${name}.${code}`;
+    if (!has(messageKey)) messageKey = `fieldErrors.${code}`;
+    if (!has(messageKey)) messageKey = 'fieldErrors.invalid';
+    setText(message, messageKey);
     wrapper.classList.add('has-error');
     if (control.matches('input, select, textarea')) {
         control.setAttribute('aria-invalid', 'true');

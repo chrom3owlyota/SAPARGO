@@ -73,7 +73,7 @@ test('Самостоятельная посылка: PARCEL-1–PARCEL-6 @parcel
     expect(await repeated.json()).toEqual(cancelled);
     const results = await json(driver, `/api/parcel-orders?fromLocalityKey=${encodeURIComponent(parcel.from.localityKey)}&toLocalityKey=${encodeURIComponent(parcel.to.localityKey)}&date=${parcel.date}&size=50`);
     expect(results.items.some(item => item.id === parcel.id)).toBe(false);
-    await scenario.my(sender, parcel, 'publications', 'parcelOrder', 'CANCELLED', 300);
+    await scenario.my(sender, parcel, 'publications', 'parcelOrder', 'CANCELLED', 300, 'history');
     await scenario.save('parcel-order-cancelled', { ...parcel, ...cancelled }, [
         { actor: 0, path: `/api/parcel-orders/${parcel.id}`, fields: { ...body, status: 'CANCELLED', active: false } },
         { actor: 0, path: '/api/my/parcel-orders', id: parcel.id, fields: { status: 'CANCELLED' } }
@@ -85,6 +85,8 @@ test('Посылка: вход с возвратом, телефон и сохр
     const page = sender.page;
     await scenario.logout(sender);
     await page.locator('#publish-parcel').click();
+    await expect(page.locator('#create-guard')).toBeVisible();
+    await page.locator('#create-guard a').click();
     await expect(page.locator('#login-form')).toBeVisible();
     expect(new URL(page.url()).searchParams.get('next')).toBe('/create.html?type=parcel');
     await fill(page, '#login-email', sender.email);

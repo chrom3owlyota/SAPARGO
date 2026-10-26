@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: 017-free-transport-requests
+      author: Yan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE free_transports DROP CONSTRAINT ck_free_transports_status;
+              ALTER TABLE free_transports ADD CONSTRAINT ck_free_transports_status
+                CHECK (status IN ('OPEN', 'BOOKED', 'WITHDRAWN', 'COMPLETED'));
+
+              CREATE TABLE free_transport_requests (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                free_transport_id uuid NOT NULL REFERENCES free_transports(id),
+                client_id uuid NOT NULL REFERENCES users(id),
+                requested_date date NOT NULL,
+                description varchar(1000) NOT NULL,
+                comment varchar(1000),
+                status varchar(20) NOT NULL DEFAULT 'PENDING',
+                created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_free_transport_requests_description CHECK (length(trim(description)) > 0),
+                CONSTRAINT ck_free_transport_requests_status CHECK
+                  (status IN ('PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED', 'COMPLETED', 'CLOSED'))
+              );
+              CREATE INDEX ix_free_transport_requests_publication
+                ON free_transport_requests (free_transport_id, created_at, id);
+              CREATE INDEX ix_free_transport_requests_client
+                ON free_transport_requests (client_id, status, created_at, id);
+              CREATE UNIQUE INDEX uq_free_transport_requests_active_client
+                ON free_transport_requests (free_transport_id, client_id)
+                WHERE status IN ('PENDING', 'ACCEPTED');
+              CREATE UNIQUE INDEX uq_free_transport_requests_accepted
+                ON free_transport_requests (free_transport_id)
+                WHERE status IN ('ACCEPTED', 'COMPLETED');

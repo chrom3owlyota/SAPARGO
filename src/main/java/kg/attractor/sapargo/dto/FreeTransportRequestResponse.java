@@ -1,0 +1,20 @@
+package kg.attractor.sapargo.dto;
+
+import kg.attractor.sapargo.models.enums.FreeTransportRequestStatus;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+public record FreeTransportRequestResponse(
+        UUID id,
+        UUID freeTransportId,
+        UserSummaryResponse client,
+        LocalDate date,
+        String description,
+        String comment,
+        FreeTransportRequestStatus status,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt
+) {
+}

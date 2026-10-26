@@ -60,7 +60,8 @@ async function details(actor, publication) {
 
 async function choosePlace(page, selector, query, localityKey) {
     await fill(page, selector, query);
-    const controls = page.locator(`${selector} + .sg-place-search`);
+    const field = page.locator('.sg-field').filter({ has: page.locator(selector) });
+    const controls = field.locator('.sg-place-search');
     const [response] = await Promise.all([
         page.waitForResponse(r => {
             const url = new URL(r.url());
@@ -168,7 +169,7 @@ class Scenario {
             }
             await change(page, '/api/auth/register', () => page.locator('#register-form [type="submit"]').click(), 201, { readBody: false });
             await expect(page).not.toHaveURL(/\/auth\.html/);
-            await expect(page.locator('#sg-account .sg-account__toggle')).toBeVisible();
+            await expect(page.locator('#sg-account .sg-account__toggle:visible, .sg-bottom-nav a[href="/profile.html"]:visible')).toHaveCount(1);
             actor.account = await json(actor, '/api/account');
             expect(actor.account.id).toMatch(uuid);
             await expect(page.locator('html')).toHaveAttribute('lang', this.language);
@@ -182,15 +183,18 @@ class Scenario {
         await fill(actor.page, '#login-password', actor.password);
         await change(actor.page, '/api/auth/login', () => actor.page.locator('#login-form [type="submit"]').click(), 204);
         await expect(actor.page).not.toHaveURL(/\/auth\.html/);
-        await expect(actor.page.locator('#sg-account .sg-account__toggle')).toBeVisible();
+        await expect(actor.page.locator('#sg-account .sg-account__toggle:visible, .sg-bottom-nav a[href="/profile.html"]:visible')).toHaveCount(1);
         actor.account = await json(actor, '/api/account');
         await expect(actor.page.locator('html')).toHaveAttribute('lang', actor.account.language);
     }
 
     async logout(actor) {
-        await actor.page.locator('.sg-account__toggle').click();
-        await change(actor.page, '/api/auth/logout', () => keyed(actor.page, 'nav.logout').click(), 204);
-        await expect(actor.page.locator('.sg-account__login')).toBeVisible();
+        const page = actor.page;
+        const accountToggle = page.locator('.sg-account__toggle');
+        if (await accountToggle.isVisible()) await accountToggle.click();
+        else await page.locator('.sg-header__menu').click();
+        await change(page, '/api/auth/logout', () => page.locator('[data-i18n="nav.logout"]:visible').click(), 204);
+        await expect(page.locator('.sg-account__login:visible, .sg-bottom-nav a[href*="auth.html"]:visible')).toHaveCount(1);
     }
 
     async step(actor, title, action) {
@@ -283,8 +287,9 @@ class Scenario {
         });
     }
 
-    async my(actor, publication, tab, kind, expectedStatus, price) {
-        await open(actor, '/#my');
+    async my(actor, publication, tab, kind, expectedStatus, price, scope = 'active') {
+        await open(actor, scope === 'history' ? '/#my-history' : '/#my');
+        await expect(actor.page.locator(`[data-my-scope="${scope}"]`)).toHaveAttribute('aria-selected', 'true');
         await actor.page.locator(`[data-my-tab="${tab}"]`).click();
         const row = actor.page.locator('#my-list .my-row').filter({
             has: actor.page.locator(`a[href="/details.html?type=${publication.kind}&id=${publication.id}"]`)

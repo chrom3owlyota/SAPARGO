@@ -248,10 +248,6 @@
 [data-layout="mobile"] .feed-search__min-seats,
 [data-layout="mobile"] .feed-search__max-price { grid-column: span 1; }
 
-[data-layout="mobile"] main:not(:has(#panel-feed:not([hidden]))) .feed-search__min-seats,
-[data-layout="mobile"] main:not(:has(#panel-feed:not([hidden]))) .feed-search__max-price,
-[data-layout="mobile"] main:not(:has(#panel-feed:not([hidden]))) .feed-search__vehicle { display: none; }
-
 [data-layout="mobile"] .feed-search__from,
 [data-layout="mobile"] .feed-search__to {
     grid-template-columns: minmax(0, 1fr) auto;

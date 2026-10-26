@@ -41,7 +41,8 @@ for (const file of files) {
                 expect(actual.weightKg).toBe(saved.publication.weightKg);
                 expect(actual.budget).toBe(saved.publication.budget);
                 if (actor.account.id === actual.sender.id) {
-                    await scenario.my(actor, saved.publication, 'publications', 'parcelOrder', actual.status, Number(actual.budget));
+                    const scope = actual.active || actual.status === 'DRIVER_SELECTED' ? 'active' : 'history';
+                    await scenario.my(actor, saved.publication, 'publications', 'parcelOrder', actual.status, Number(actual.budget), scope);
                 } else {
                     const mine = await json(actor, '/api/my/parcel-orders');
                     expect(mine.items.some(item => item.id === actual.id)).toBe(false);

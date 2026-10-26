@@ -91,6 +91,8 @@ a:hover { color: var(--sg-primary-dark); }
 button, input, select, textarea { font: inherit; color: inherit; }
 img { max-width: 100%; }
 [hidden] { display: none !important; }
+.free-transport-period { display: grid; gap: 6px; }
+.free-transport-period li { flex-wrap: wrap; }
 
 :focus-visible { outline: 3px solid rgba(17, 75, 90, 0.45); outline-offset: 2px; }
 

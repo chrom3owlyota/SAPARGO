@@ -27,13 +27,13 @@ async function completedTrip(scenario, driver, customer, trip, requestKind, list
         const saved = requests.items.find(item => item.id === requestId);
         expect(saved.status).toBe('COMPLETED');
         expect(Number(saved[priceField])).toBe(price);
-        await scenario.my(customer, trip, 'requests', requestKind, 'COMPLETED', price);
+        await scenario.my(customer, trip, 'requests', requestKind, 'COMPLETED', price, 'history');
         await scenario.logout(customer);
         await scenario.login(customer, '/#my');
-        await scenario.my(customer, trip, 'requests', requestKind, 'COMPLETED', price);
+        await scenario.my(customer, trip, 'requests', requestKind, 'COMPLETED', price, 'history');
     });
     await scenario.step(driver, 'Водитель: завершённая публикация в «Моих»', async () => {
-        await scenario.my(driver, trip, 'publications', 'trip', 'COMPLETED', 700);
+        await scenario.my(driver, trip, 'publications', 'trip', 'COMPLETED', 700, 'history');
     });
 }
 
@@ -149,14 +149,14 @@ test('Груз: заявка → предложение → выбор води�
         expect(saved.vehicle.id).toBe(driver.account.vehicle.id);
         expect(Number(saved.price)).toBe(2300);
         await expect(client.page.locator('.details-offer [data-money]')).toContainText(/2\s*300/);
-        await scenario.my(client, cargo, 'publications', 'cargo', 'COMPLETED', 2000);
+        await scenario.my(client, cargo, 'publications', 'cargo', 'COMPLETED', 2000, 'history');
         await scenario.logout(client);
         await scenario.login(client);
         await details(client, cargo);
         await status(client.page.locator('.details-head'), 'cargo', 'COMPLETED');
     });
     await scenario.step(driver, 'Перевозчик: согласованные 2300 сом в «Моих»', async () => {
-        await scenario.my(driver, cargo, 'requests', 'offer', 'ACCEPTED', 2300);
+        await scenario.my(driver, cargo, 'requests', 'offer', 'ACCEPTED', 2300, 'history');
     });
     await scenario.save('cargo', cargo, [
         { actor: 0, path: `/api/cargo-requests/${cargo.id}`, fields: { status: 'COMPLETED' }, money: { budget: 2000 } },
