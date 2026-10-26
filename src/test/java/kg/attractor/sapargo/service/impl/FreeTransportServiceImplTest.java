@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import jakarta.persistence.EntityManager;
 import kg.attractor.sapargo.dto.FreeTransportCreateRequest;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.exception.ApiException;
@@ -20,6 +21,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -40,6 +42,7 @@ class FreeTransportServiceImplTest {
     @Mock VehicleRepository vehicles;
     @Mock UserService users;
     @Mock FreeTransportRequestRepository requests;
+    @Mock EntityManager entityManager;
     private FreeTransportServiceImpl service;
     private User driver;
     private Vehicle vehicle;
@@ -48,6 +51,7 @@ class FreeTransportServiceImplTest {
     void setup() {
         service = new FreeTransportServiceImpl(transports, vehicles, users, requests,
                 Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
+        ReflectionTestUtils.setField(service, "entityManager", entityManager);
         driver = new User();
         driver.setId(UUID.randomUUID());
         driver.setName("Driver");

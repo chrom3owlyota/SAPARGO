@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.service.impl;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.FreeTransport;
@@ -49,6 +51,9 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     private final FreeTransportRequestRepository requests;
     private final Clock clock;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     @Autowired
     public FreeTransportServiceImpl(FreeTransportRepository transports, VehicleRepository vehicles,
                                     UserService users, FreeTransportRequestRepository requests) {
@@ -70,6 +75,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         User driver = users.getCurrentUser();
         Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId())
                 .orElseThrow(() -> conflict("vehicle_required"));
+        entityManager.refresh(vehicle);
         if (!hasPhone(driver)) throw conflict("phone_required");
         OffsetDateTime now = now();
         validate(request, now);
