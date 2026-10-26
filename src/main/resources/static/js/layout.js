@@ -201,7 +201,11 @@ function header(active) {
                     NAV_ITEMS.map(item => h('a', { class: `sg-offcanvas__link${item.key === active ? ' is-active' : ''}`, href: item.href },
                         icon(item.icon), h('span', { i18n: item.i18n }))),
                     account ? h('a', { class: `sg-offcanvas__link${active === 'profile' ? ' is-active' : ''}`, href: '/profile.html' },
-                        icon('user'), h('span', { i18n: 'nav.profile' })) : null),
+                        icon('user'), h('span', { i18n: 'nav.profile' })) : null,
+                    account ? h('button', {
+                        type: 'button', class: 'sg-menu__button sg-offcanvas__link',
+                        on: { click: event => doLogout(event.currentTarget) }
+                    }, icon('sign-out'), h('span', { i18n: 'nav.logout' })) : null),
                 languageSwitch('sg-offcanvas__lang'),
                 h('p', { class: 'sg-offcanvas__label', i18n: 'layout.label' }),
                 layoutSwitch('sg-offcanvas__layout'))));

@@ -654,6 +654,7 @@ function resetSearch() {
     clearSearchUrlState();
     resultsHeading();
     selectTab('feed');
+    loadHomeSections();
 }
 
 function bindSearch() {
@@ -851,7 +852,10 @@ async function loadPublications() {
         loadAllPages(services.myRideRequests),
         loadAllPages(services.myFreeTransports, params)
     ]);
-
+    const matchesScope = item => {
+        const active = item.active || item.status === 'DRIVER_SELECTED';
+        return params.scope === 'active' ? active : !active;
+    };
 
     const rows = [
         ...freeTransports.items.map(item => ({ createdAt: item.createdAt, row: freeTransportMyRow(item) })),
@@ -871,7 +875,7 @@ async function loadPublications() {
                 href: `/details.html?type=cargo&id=${item.id}`, reviews: cargoReviews(item)
             })
         })),
-        ...parcels.items.map(item => ({
+        ...parcels.items.filter(matchesScope).map(item => ({
             createdAt: item.createdAt,
             row: myRow({
                 kind: 'parcelOrder', typeKey: 'my.types.parcelOrder', status: item.status, route: item, date: item.date,
@@ -879,7 +883,7 @@ async function loadPublications() {
                 href: `/details.html?type=parcel&id=${item.id}`
             })
         })),
-        ...rides.items.map(ride => ({
+        ...rides.items.filter(matchesScope).map(ride => ({
             createdAt: ride.createdAt,
             row: myRow({
                 kind: 'ride', typeKey: 'my.types.ride', status: ride.status, route: ride, departureAt: ride.departureAt,

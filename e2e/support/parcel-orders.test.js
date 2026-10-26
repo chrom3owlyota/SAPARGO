@@ -358,7 +358,7 @@ for (const [name, options, canCancel] of [
     });
 }
 
-test('Отмена обновляет статус и убирает заявку из поиска, в моих она остаётся', async t => {
+test('Отмена убирает заявку из поиска и активных, сохраняет её в истории', async t => {
     const { page } = await open(t, `/details.html?type=parcel&id=${id}`);
     await page.locator('[data-i18n="details.parcelOrder.cancel"]').click();
     await page.locator('.uk-modal.uk-open').getByRole('button', { name: 'Да', exact: true }).click();
@@ -367,6 +367,8 @@ test('Отмена обновляет статус и убирает заявк�
     await page.goto(base + '/?mode=parcelOrders');
     await expect(page.locator('#results .sg-state--empty')).toBeVisible();
     await openMy(page);
+    await expect(page.locator('#my-list .my-row')).toHaveCount(0);
+    await page.locator('[data-my-scope="history"]').click();
     await expect(page.locator('#my-list [data-i18n="status.parcelOrder.CANCELLED"]')).toBeVisible();
 });
 

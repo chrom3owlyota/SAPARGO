@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: integration-47-57
+  cancel-in-progress: true
+
 jobs:
   verify:
     if: github.head_ref == 'integration/47-57'
@@ -65,12 +69,13 @@ jobs:
           exit 1
       - name: Full browser flows
         working-directory: e2e
-        run: npm run test:all
+        run: npm run test:all -- --max-failures=3 --reporter=line
       - name: Test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: integration-test-reports
+          retention-days: 1
           path: |
             target/surefire-reports/
             e2e/test-results/

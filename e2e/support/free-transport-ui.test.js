@@ -379,3 +379,70 @@ test('В «Моих» вместе видны запросы и предложе
     await expect(page.locator('#my-list')).toContainText(transportRequest.description);
     await noOverflow(page);
 });
+
+for (const language of ['ru', 'ky']) {
+    test(`Из мобильного меню можно выйти из аккаунта; ${language}`, async t => {
+        const { page, state } = await open(t, '/', {
+            width: 360, account: { language }, routes: {
+                '/api/auth/logout': (route, current) => {
+                    current.account = null;
+                    return route.fulfill({ status: 204 });
+                }
+            }
+        });
+        await expect(page.locator('.sg-account__toggle')).toBeHidden();
+        await page.locator('.sg-header__menu').click();
+        await page.locator('#sg-offcanvas [data-i18n="nav.logout"]').click();
+        await expect(page.locator('.sg-bottom-nav a[href*="auth.html"]')).toBeVisible();
+        await expect(page.locator('.sg-bottom-nav a[href="/profile.html"]')).toHaveCount(0);
+        assert.equal(state.requests.filter(request => request.path === '/api/auth/logout').length, 1);
+    });
+}
+
+test('Сброс поиска после прямого открытия загружает блоки главной', async t => {
+    const { page, state } = await open(t, '/?mode=freeTransport&vehicleType=PORTER');
+    await expect(page.locator('#results .feed-card')).toHaveCount(1);
+    await page.locator('#search-reset').click();
+    await expect(page).toHaveURL(base + '/');
+    await expect(page.locator('#home-trips .sg-state--empty')).toBeVisible();
+    await expect(page.locator('#home-cargo .sg-state--empty')).toBeVisible();
+    await expect(page.locator('#home-free-transports .feed-card')).toHaveCount(1);
+    await expect(page.locator('#home-directions .sg-state--empty')).toBeVisible();
+    assert.ok(state.requests.some(request => request.path === '/api/trips' && request.query.size === '6'));
+});
+
+test('Посылки и пассажирские заявки разделены на активные и историю', async t => {
+    const states = [
+        { name: 'open', status: 'OPEN', active: true },
+        { name: 'selected', status: 'DRIVER_SELECTED', active: false },
+        { name: 'completed', status: 'COMPLETED', active: false },
+        { name: 'cancelled', status: 'CANCELLED', active: false },
+        { name: 'expired', status: 'OPEN', active: false }
+    ];
+    const publications = kind => states.map(state => ({
+        ...state, id: `${kind}-${state.name}`, from, to, createdAt: item.createdAt,
+        date: state.name === 'expired' ? '2020-01-01' : '2099-10-21',
+        departureAt: state.name === 'expired' ? '2020-01-01T10:00:00+06:00' : item.availableFrom,
+        budget: '300', desiredPrice: '500', category: 'Коробка'
+    }));
+    const { page } = await open(t, '/#my', { width: 360, routes: {
+        '/api/my/free-transports': route => route.fulfill({ json: data([]) }),
+        '/api/my/parcel-orders': route => route.fulfill({ json: data(publications('parcel')) }),
+        '/api/my/ride-requests': route => route.fulfill({ json: data(publications('ride')) })
+    } });
+    async function checkScope(scope) {
+        const active = scope === 'active';
+        await expect(page.locator('#my-list .my-row')).toHaveCount(active ? 4 : 6);
+        for (const kind of ['parcel', 'ride']) for (const state of states) {
+            const belongsToActive = state.name === 'open' || state.name === 'selected';
+            await expect(page.locator(`#my-list a[href="/details.html?type=${kind}&id=${kind}-${state.name}"]`))
+                .toHaveCount(belongsToActive === active ? 1 : 0);
+        }
+        await noOverflow(page);
+    }
+    await checkScope('active');
+    await page.locator('[data-my-scope="history"]').click();
+    await checkScope('history');
+    await page.locator('[data-my-scope="active"]').click();
+    await checkScope('active');
+});
