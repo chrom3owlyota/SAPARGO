@@ -57,7 +57,7 @@ async function open(t, options = {}) {
     page.setDefaultTimeout(6000);
     let release;
     const gate = options.delay ? new Promise(resolve => { release = resolve; }) : Promise.resolve();
-    const state = { errors: [], unknown: [], matchesCalls: 0, release: () => release?.() };
+    const state = { errors: [], unknown: [], matchesCalls: 0, mapCalls: 0, release: () => release?.() };
     page.on('pageerror', error => state.errors.push(error.message));
     await page.route('https://**', route => route.abort());
     await page.route('**/api/**', async route => {
@@ -76,7 +76,10 @@ async function open(t, options = {}) {
             return route.fulfill({ json: emptyPage });
         }
         if (p === '/api/reviews/ratings') return route.fulfill({ json: [] });
-        if (p === '/api/maps/route') return route.fulfill({ status: 503, json: { code: 'map_unavailable' } });
+        if (p === '/api/maps/route') {
+            state.mapCalls++;
+            return route.fulfill({ status: 503, json: { code: 'map_unavailable' } });
+        }
         state.unknown.push(p);
         return route.fulfill({ status: 404, json: { code: 'not_found' } });
     });
@@ -98,6 +101,10 @@ for (const language of ['ru', 'ky']) {
             await expect.poll(() => state.matchesCalls).toBe(1);
             await expect(page.locator('.details-head h1')).toContainText(from.label);
             await expect(page.locator('[data-i18n="details.manage.saveSeats"]')).toBeVisible();
+            assert.equal(state.mapCalls, 0);
+            await page.locator('.details-map-disclosure > summary').click();
+            await expect(page.locator('.details-map .map-info')).toContainText(/недоступен|жеткиликсиз/);
+            assert.equal(state.mapCalls, 1);
             await expect(page.locator('.route-matches__body')).toHaveAttribute('aria-busy', 'true');
             await expect(page.locator('.route-matches .sg-state--loading')).toBeVisible();
             state.release();

@@ -1,0 +1,96 @@
+name: UI verification
+
+on:
+  push:
+    branches: [feature/75-mobile-ui]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-verification-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: sapargo_test
+          POSTGRES_USER: sapargo
+          POSTGRES_PASSWORD: ui_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sapargo -d sapargo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/sapargo_test
+      DB_USERNAME: sapargo
+      DB_PASSWORD: ui_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Java and database tests
+        run: bash ./mvnw -B -ntp verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install browser
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: JavaScript and component checks
+        id: components
+        continue-on-error: true
+        working-directory: e2e
+        run: node --test support/*.test.js
+      - name: Start application
+        run: |
+          SPRING_PROFILES_ACTIVE=mentor java -jar target/sapargo-0.0.1-SNAPSHOT.jar > application.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:8080/api/csrf > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat application.log
+          exit 1
+      - name: Responsive screens and new account pages
+        id: screens
+        continue-on-error: true
+        working-directory: e2e
+        run: npm run test:all -- ui75.spec.js future-features.spec.js auth-profile.spec.js --output=test-results/screens --reporter=line --max-failures=8
+      - name: Existing browser flows
+        id: flows
+        continue-on-error: true
+        working-directory: e2e
+        run: npm run test:all -- flows.spec.js checks.spec.js --output=test-results/flows --reporter=line --max-failures=8
+      - name: Check test results
+        if: always() && (steps.components.outcome == 'failure' || steps.screens.outcome == 'failure' || steps.flows.outcome == 'failure')
+        run: exit 1
+      - name: Reports and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-verification-reports
+          retention-days: 7
+          path: |
+            target/surefire-reports/
+            e2e/test-results/
+            e2e/playwright-report/
+            application.log

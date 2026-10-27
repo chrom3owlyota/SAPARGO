@@ -79,6 +79,8 @@ async function choosePlace(page, selector, query, localityKey) {
 }
 
 async function routeVisible(page, selector) {
+    const disclosure = page.locator(selector).locator('xpath=ancestor::details[1]');
+    if (await disclosure.count() && await disclosure.getAttribute('open') === null) await disclosure.locator(':scope > summary').click();
     await expect(page.locator(`${selector} .map-info`)).toContainText(/Расстояние:|Аралык:/, { timeout: 30000 });
     await expect(page.locator(`${selector} .leaflet-overlay-pane path`)).not.toHaveCount(0);
 }
@@ -89,6 +91,17 @@ async function confirm(page, key) {
     await expect(dialog).toBeVisible();
     await hold(page, dialog);
     await dialog.getByRole('button', { name: /^(Да|Ооба)$/ }).click();
+}
+
+async function selectLanguage(page, language) {
+    let button = page.locator(`[data-language="${language}"]:visible`).first();
+    if (!(await button.count())) {
+        await page.locator('.sg-header__menu').click();
+        button = page.locator(`[data-language="${language}"]:visible`).first();
+    }
+    await button.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    if (await page.locator('dialog#sg-offcanvas[open]').count()) await page.keyboard.press('Escape');
 }
 
 async function noOverflow(page) {
@@ -145,31 +158,38 @@ class Scenario {
             await expect(page.locator('#register-form')).toBeVisible();
             const realMode = await page.evaluate(async () => !(await import('/js/services.js')).isDemo);
             expect(realMode, 'Страницы должны использовать настоящий сервер').toBe(true);
-            if (this.language === 'ky') {
-                await page.locator('.sg-footer__lang [data-language="ky"]').click();
-                await expect(page.locator('html')).toHaveAttribute('lang', 'ky');
-            }
-            if (vehicleType) await page.locator('label[for="role-driver"]').click();
+            if (this.language === 'ky') await selectLanguage(page, 'ky');
+            await expect(page.locator('#role-driver')).toHaveCount(0);
             await fill(page, '#register-name', actor.name);
             await fill(page, '#register-email', actor.email);
-            if (actor.phone) await fill(page, '#register-phone', actor.phone);
             await fill(page, '#register-password', actor.password);
             await fill(page, '#register-password-confirmation', actor.password);
-            if (vehicleType) {
-                await page.locator('#register-vehicle-type').selectOption(vehicleType);
-                await fill(page, '#register-vehicle-brand', vehicleType === 'CAR' ? 'Toyota' : 'Hyundai');
-                await fill(page, '#register-vehicle-model', vehicleType === 'CAR' ? 'Camry' : 'Porter');
-                await fill(page, '#register-vehicle-licensePlate', `E2E-${suffix}`);
-                await fill(page, '#register-vehicle-color', 'Белый');
-                await fill(page, '#register-vehicle-passengerCapacity', vehicleType === 'CAR' ? 4 : 2);
-                if (vehicleType !== 'CAR') {
-                    await fill(page, '#register-vehicle-loadCapacityKg', 1000);
-                    await page.locator('#register-vehicle-bodyType').selectOption('CLOSED');
-                }
-            }
             await change(page, '/api/auth/register', () => page.locator('#register-form [type="submit"]').click(), 201, { readBody: false });
-            await expect(page).not.toHaveURL(/\/auth\.html/);
-            await expect(page.locator('#sg-account .sg-account__toggle:visible, .sg-bottom-nav a[href="/profile.html"]:visible')).toHaveCount(1);
+            await expect(page).not.toHaveURL(/\/(auth|register)\.html/);
+            await expect(page.locator('a[href="/profile.html"]:visible').first()).toBeVisible();
+            if (vehicleType) {
+                await open(actor, '/profile.html#vehicle');
+                await expect(page.locator('#vehicle-form')).toBeVisible();
+                await fill(page, '#vehicle-phone', actor.phone || '+996700000001');
+                await page.locator('#profile-vehicle-type').selectOption(vehicleType);
+                await fill(page, '#profile-vehicle-brand', vehicleType === 'CAR' ? 'Toyota' : 'Hyundai');
+                await fill(page, '#profile-vehicle-model', vehicleType === 'CAR' ? 'Camry' : 'Porter');
+                await fill(page, '#profile-vehicle-licensePlate', `E2E-${suffix}`);
+                await fill(page, '#profile-vehicle-color', 'Белый');
+                await fill(page, '#profile-vehicle-passengerCapacity', vehicleType === 'CAR' ? 4 : 2);
+                if (vehicleType !== 'CAR') {
+                    await fill(page, '#profile-vehicle-loadCapacityKg', 1000);
+                    await page.locator('#profile-vehicle-bodyType').selectOption('CLOSED');
+                }
+                await change(page, '/api/account/vehicle', () => page.locator('#vehicle-form [type="submit"]').click(), 201);
+                await expect(page.locator('#driver-ready')).toBeVisible();
+                await page.locator('#driver-continue').click();
+                await expect(page.locator('body')).toHaveClass(/is-ready/);
+            } else if (actor.phone) {
+                await open(actor, '/profile.html#personal-details');
+                await fill(page, '#profile-phone-input', actor.phone);
+                await change(page, '/api/account/phone', () => page.locator('#phone-form [type="submit"]').click());
+            }
             actor.account = await json(actor, '/api/account');
             expect(actor.account.id).toMatch(uuid);
             await expect(page.locator('html')).toHaveAttribute('lang', this.language);
@@ -182,19 +202,16 @@ class Scenario {
         await fill(actor.page, '#login-email', actor.email);
         await fill(actor.page, '#login-password', actor.password);
         await change(actor.page, '/api/auth/login', () => actor.page.locator('#login-form [type="submit"]').click(), 204);
-        await expect(actor.page).not.toHaveURL(/\/auth\.html/);
-        await expect(actor.page.locator('#sg-account .sg-account__toggle:visible, .sg-bottom-nav a[href="/profile.html"]:visible')).toHaveCount(1);
+        await expect(actor.page).not.toHaveURL(/\/(auth|login)\.html/);
+        await expect(actor.page.locator('a[href="/profile.html"]:visible').first()).toBeVisible();
         actor.account = await json(actor, '/api/account');
         await expect(actor.page.locator('html')).toHaveAttribute('lang', actor.account.language);
     }
 
     async logout(actor) {
-        const page = actor.page;
-        const accountToggle = page.locator('.sg-account__toggle');
-        if (await accountToggle.isVisible()) await accountToggle.click();
-        else await page.locator('.sg-header__menu').click();
-        await change(page, '/api/auth/logout', () => page.locator('[data-i18n="nav.logout"]:visible').click(), 204);
-        await expect(page.locator('.sg-account__login:visible, .sg-bottom-nav a[href*="auth.html"]:visible')).toHaveCount(1);
+        await open(actor, '/profile.html');
+        await change(actor.page, '/api/auth/logout', () => actor.page.locator('#profile-logout').click(), 204);
+        await expect(actor.page.locator('a[href*="login.html"]:visible').first()).toBeVisible();
     }
 
     async step(actor, title, action) {
@@ -232,7 +249,7 @@ class Scenario {
             }
             await fill(page, `#${kind}-comment`, `Проверка E2E ${actor.name}`);
             await noOverflow(page);
-            await hold(page, page.locator('#preview'));
+            if (await page.locator('#preview').isVisible()) await hold(page, page.locator('#preview'));
             const endpoint = kind === 'trip' ? '/api/trips' : '/api/cargo-requests';
             await change(page, endpoint, () => page.locator(`#${kind}-form [type="submit"]`).click(), 201, { readBody: false });
             await expect(page).toHaveURL(new RegExp(`/details\\.html\\?type=${kind}&id=[0-9a-f-]{36}`));
@@ -250,7 +267,7 @@ class Scenario {
     async find(actor, publication, mode) {
         await this.step(actor, `${actor.role}: поиск публикации`, async () => {
             const page = actor.page;
-            await open(actor, '/');
+            await open(actor, '/?view=search');
             await page.locator(`[data-mode="${mode}"]`).click();
             await choosePlace(page, '#search-from', publication.fromQuery, publication.from.localityKey);
             await choosePlace(page, '#search-to', publication.toQuery, publication.to.localityKey);
@@ -291,7 +308,7 @@ class Scenario {
         await open(actor, scope === 'history' ? '/#my-history' : '/#my');
         await expect(actor.page.locator(`[data-my-scope="${scope}"]`)).toHaveAttribute('aria-selected', 'true');
         await actor.page.locator(`[data-my-tab="${tab}"]`).click();
-        const row = actor.page.locator('#my-list .my-row').filter({
+        const row = actor.page.locator('#my-list .order-card').filter({
             has: actor.page.locator(`a[href="/details.html?type=${publication.kind}&id=${publication.id}"]`)
         });
         await expect(row).toHaveCount(1);
@@ -360,4 +377,4 @@ const test = base.extend({
     }
 });
 
-module.exports = { test, expect, keyed, status, json, change, fill, hold, open, details, choosePlace, routeVisible, confirm, noOverflow };
+module.exports = { test, expect, keyed, status, json, change, fill, hold, open, details, choosePlace, routeVisible, confirm, noOverflow, selectLanguage };

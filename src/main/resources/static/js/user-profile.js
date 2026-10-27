@@ -17,13 +17,14 @@ function stat(value, labelKey) {
 function render(profile) {
     const own = getAccount()?.id === profile.id;
     const vehicle = profile.vehicle
-        ? h('p', { class: 'sg-muted public-profile__vehicle' }, icon('nut', 0.85), ' ',
+        ? h('p', { class: 'sg-muted public-profile__vehicle' }, icon('car', 0.85), ' ',
             h('span', { i18n: `vehicleType.${profile.vehicle.type}` }), ` · ${profile.vehicle.brand}`)
         : h('p', { class: 'sg-muted', i18n: 'publicProfile.noVehicle' });
     const rating = profile.rating === null || profile.rating === undefined
         ? h('span', { i18n: 'reviews.noRatings' })
         : h('span', { text: formatNumber(profile.rating, 1) });
-    root.replaceChildren(
+    const content = [
+        h('a', { class: 'public-profile__back', href: own ? '/profile.html' : '/?view=search' }, icon('chevron-left'), h('span', { i18n: own ? 'nav.profile' : 'nav.search' })),
         h('article', { class: 'sg-card sg-card--pad public-profile__card' },
             h('div', { class: 'profile__head' },
                 avatar(profile.name),
@@ -37,12 +38,14 @@ function render(profile) {
                 stat(String(profile.completedTransports), 'publicProfile.completed'),
                 h('div', { class: 'public-profile__stat' }, h('strong', {}, rating), h('span', { i18n: 'publicProfile.rating' })),
                 stat(String(profile.reviewsCount), 'publicProfile.reviewsCount'))),
-        freeTransportsSection(profile.id),
-        h('section', { class: 'sg-card sg-card--pad public-profile__reviews' },
+        profile.vehicle ? freeTransportsSection(profile.id) : null,
+        h('section', { class: 'sg-card sg-card--pad public-profile__reviews', id: 'reviews' },
             h('h2', { i18n: 'publicProfile.reviewsTitle' }),
-            reviewList(profile.id)));
+            reviewList(profile.id))];
+    root.replaceChildren(...content.filter(Boolean));
     translate(root);
-    document.title = `${profile.name} · SaparGO`;
+    document.title = `${profile.name} · SaparGo`;
+    if (window.location.hash === '#reviews') requestAnimationFrame(() => document.getElementById('reviews')?.scrollIntoView({ block: 'start' }));
 }
 
 function freeTransportsSection(driverId) {

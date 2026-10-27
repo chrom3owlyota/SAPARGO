@@ -1,6 +1,9 @@
 import { initPage, setAccount, loginHref } from './layout.js';
 import { services } from './services.js';
 import { setText, translate } from './i18n.js';
+import { getRole, setRole } from './role-mode.js';
+import { appIcon } from './icons.js';
+import { createPhotoPicker } from './photo-picker.js';
 import {
     h, icon, avatar, runBusy, clearFieldErrors, showFieldError, handleFormError, renderState, notify,
     normalizePhone, isValidPhone, readQuery, bindStepper, formatDateTime, formatMoney, formatNumber, todayKey
@@ -18,13 +21,16 @@ const guard = document.getElementById('create-guard');
 const layout = document.getElementById('create-layout');
 const preview = document.getElementById('preview');
 
-let type = TYPES.includes(readQuery().get('type')) ? readQuery().get('type') : 'trip';
+const requestedType = readQuery().get('type');
+let type = TYPES.includes(requestedType) ? requestedType : null;
 let account = null;
 let seatsStepper = null;
 const routeViews = new Map();
 
 function renderMap(form) {
     const key = formType(form);
+    const disclosure = form.querySelector('.create-map-disclosure');
+    if (disclosure && !disclosure.open) return;
     if (key === 'free-transport') return renderFreeTransportMap(form);
 
     const container = document.getElementById(`${key}-map`);
@@ -57,19 +63,55 @@ function isMoney(value) {
     return /^\d{1,10}(\.\d{1,2})?$/.test(value);
 }
 
+function availableTypes() {
+    return getRole(account) === 'driver' ? ['trip', 'free-transport'] : ['ride', 'parcel', 'cargo'];
+}
+
+function renderChooser() {
+    const choices = availableTypes();
+    const icons = { trip: 'car', 'free-transport': 'truck', ride: 'car', parcel: 'package', cargo: 'truck' };
+    const chooser = document.getElementById('create-chooser');
+    chooser.replaceChildren(...choices.map(kind => {
+        const button = h('button', { type: 'button', class: 'create-choice', on: { click: () => selectType(kind) } },
+            h('span', { class: 'create-choice__icon' }, appIcon(icons[kind])),
+            h('span', { class: 'create-choice__text' },
+                h('strong', { i18n: `create.choose.${kind}` }),
+                h('span', { i18n: `create.choose.${kind}Hint` })),
+            appIcon('chevron-right'));
+        return button;
+    }));
+    if (getRole(account) === 'client') {
+        chooser.append(h('a', { class: 'create-choice', href: '/animals.html' },
+            h('span', { class: 'create-choice__icon' }, appIcon('paw')),
+            h('span', { class: 'create-choice__text' },
+                h('strong', { i18n: 'create.choose.animals' }),
+                h('span', { i18n: 'create.choose.animalsHint' })),
+            appIcon('chevron-right')));
+    }
+    translate(chooser);
+}
+
 function selectType(next) {
-    type = next;
-    document.querySelectorAll('[data-type]').forEach(tab => {
+    type = TYPES.includes(next) ? next : null;
+    const choices = availableTypes();
+    document.querySelectorAll('.create-switch [data-type]').forEach(tab => {
         const active = tab.dataset.type === type;
+        tab.hidden = !choices.includes(tab.dataset.type);
         tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
         tab.classList.toggle('is-active', active);
     });
+    document.querySelector('.create-switch').hidden = !type || !choices.includes(type);
+    document.getElementById('create-chooser').hidden = Boolean(type);
+    document.getElementById('create-back').hidden = !type;
     const params = new URLSearchParams(window.location.search);
-    params.set('type', type);
-    history.replaceState(null, '', `${window.location.pathname}?${params}`);
-    setText(document.getElementById('create-title'), `create.${type}.title`);
-    setText(document.getElementById('create-lead'), `create.${type}.lead`);
-    setText(document.getElementById('preview-note'), `create.preview.${type}Note`);
+    if (type) params.set('type', type);
+    else params.delete('type');
+    history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}`);
+    setText(document.getElementById('create-title'), type ? `create.${type}.title` : 'create.choose.title');
+    setText(document.getElementById('create-lead'), type ? `create.${type}.lead` : `create.choose.${getRole(account)}Lead`);
+    if (type) setText(document.getElementById('preview-note'), `create.preview.${type}Note`);
+    renderChooser();
     applyGuard();
 }
 
@@ -85,6 +127,7 @@ function applyGuard() {
     });
 
     layout.hidden = true;
+    if (!type) return;
     if (!account) {
         guardState('create.guards.loginTitle', 'create.guards.loginText',
             h('a', { class: 'sg-btn sg-btn--primary', href: loginHref(), i18n: 'nav.login' }));
@@ -93,7 +136,7 @@ function applyGuard() {
     if (['trip', 'free-transport'].includes(type) && !account.vehicle) {
         const next = encodeURIComponent(`/create.html?type=${type}`);
         guardState('create.guards.vehicleTitle', 'create.guards.vehicleText',
-            h('a', { class: 'sg-btn sg-btn--primary', href: `/auth.html?mode=vehicle&next=${next}`, i18n: 'nav.addVehicle' }));
+            h('a', { class: 'sg-btn sg-btn--primary', href: `/profile.html?next=${next}#vehicle`, i18n: 'nav.addVehicle' }));
         return;
     }
     layout.hidden = false;
@@ -112,7 +155,7 @@ function renderVehicle() {
         return;
     }
     slot.replaceChildren(
-        h('span', { class: 'create-vehicle__icon' }, icon('nut', 1.2)),
+        h('span', { class: 'create-vehicle__icon' }, appIcon('car')),
         h('div', {},
             h('strong', { text: `${vehicle.brand} ${vehicle.model}` }),
             h('p', { class: 'sg-muted' },
@@ -257,12 +300,10 @@ function renderRidePreview() {
 function renderPreview() {
     if (!account || layout.hidden) return;
     if (type === 'trip') renderTripPreview();
-else if (type === 'cargo') renderCargoPreview();
+    else if (type === 'cargo') renderCargoPreview();
     else if (type === 'parcel') renderParcelPreview();
     else if (type === 'free-transport') renderFreeTransportPreview(preview, forms[type], account);
     else renderRidePreview();
-
-
 
     renderMap(forms[type]);
 }
@@ -449,12 +490,9 @@ async function submit(event) {
     await runBusy(button, async () => {
         try {
             await ensurePhone(form);
-
             const created = await CREATORS[kind](body);
             notify(`create.${kind}.success`);
             window.location.href = `/details.html?type=${kind}&id=${created.id}&created=1`;
-
-
         } catch (error) {
             if (error.code === 'phone_required') {
                 account = { ...account, phone: null };
@@ -484,19 +522,69 @@ function bindForms() {
     forms.trip.elements.offeredSeats.addEventListener('input', syncPriceField);
     forms.trip.elements.allowsParcels.addEventListener('change', syncTripExtras);
     forms.trip.elements.allowsPickupAtAddress.addEventListener('change', syncTripExtras);
-    document.querySelectorAll('[data-type]').forEach(tab => tab.addEventListener('click', () => {
-        if (tab.dataset.type !== type) selectType(tab.dataset.type);
-    }));
+    document.querySelectorAll('.create-switch [data-type]').forEach(tab => {
+        tab.addEventListener('click', () => {
+            if (tab.dataset.type !== type) selectType(tab.dataset.type);
+        });
+        tab.addEventListener('keydown', event => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+            event.preventDefault();
+            const tabs = [...document.querySelectorAll('.create-switch [data-type]')].filter(item => !item.hidden);
+            const index = tabs.indexOf(tab);
+            const target = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1)
+                : tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+            selectType(target.dataset.type);
+            target.focus();
+        });
+    });
+    document.querySelectorAll('#create-back, [data-back-to-types]').forEach(button => {
+        button.addEventListener('click', () => selectType(null));
+    });
+}
+
+function prepareMaps() {
+    for (const form of Object.values(forms)) {
+        const map = form.querySelector('.create-map');
+        if (!map) continue;
+        const disclosure = h('details', { class: 'create-map-disclosure' },
+            h('summary', {}, appIcon('map'), h('span', { i18n: 'create.choose.showMap' }), appIcon('chevron-right')));
+        map.before(disclosure);
+        disclosure.append(map);
+        disclosure.addEventListener('toggle', () => {
+            if (disclosure.open) renderMap(form);
+        });
+    }
+}
+
+function preparePhotos() {
+    const pickers = [];
+    for (const [kind, field] of [['cargo', 'dimensions'], ['parcel', 'description']]) {
+        const picker = createPhotoPicker({ maxFiles: 6 });
+        const disclosure = h('details', { class: 'create-photos' },
+            h('summary', {}, h('span', { i18n: 'create.choose.photosPreview' }), appIcon('chevron-right')),
+            h('div', { class: 'create-photos__body' },
+                h('p', { class: 'sg-hint', i18n: 'future.photos.previewOnly' }), picker.element));
+        forms[kind].elements[field].closest('.create-section').append(disclosure);
+        pickers.push(picker);
+    }
+    window.addEventListener('pagehide', event => {
+        if (!event.persisted) pickers.forEach(picker => picker.destroy());
+    });
 }
 
 async function start() {
-    account = await initPage({ active: `create-${type}` });
+    account = await initPage({ active: 'create' });
+    if (type && account?.vehicle) setRole(['trip', 'free-transport'].includes(type) ? 'driver' : 'client', account);
+    prepareMaps();
+    preparePhotos();
     bindForms();
     renderVehicle();
     syncPriceField();
     syncTripExtras();
     selectType(type);
     document.addEventListener('sapargo:language', renderPreview);
+    document.addEventListener('sapargo:role', () => selectType(null));
+    translate(document);
 }
 
 start();

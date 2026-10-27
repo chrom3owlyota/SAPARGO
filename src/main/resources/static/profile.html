@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <script src="/js/view-mode.js"></script>
-    <title>SaparGO</title>
+    <title>SaparGo</title>
     <link rel="stylesheet" href="/vendor/uikit/uikit.min.css">
     <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/account-sections.css">
     <link rel="stylesheet" href="/css/profile.css">
     <link rel="stylesheet" href="/css/mobile.css">
     <script src="/vendor/uikit/uikit.min.js" defer></script>
@@ -17,80 +18,110 @@
 <div id="site-header"></div>
 <main class="sg-page">
     <div class="sg-container profile">
-        <div class="profile__head">
-            <span class="sg-avatar profile__avatar" id="profile-avatar" aria-hidden="true"></span>
-            <div class="profile__title">
-                <h1 id="profile-name"></h1>
-                <div class="profile__roles" id="profile-roles"></div>
+        <div class="profile-page-heading"><h1 data-i18n="nav.profile"></h1></div>
+        <section class="profile-identity sg-card">
+            <div class="profile__head">
+                <span class="sg-avatar profile__avatar" id="profile-avatar" aria-hidden="true"></span>
+                <div class="profile__title">
+                    <h2 id="profile-name"></h2>
+                    <a id="profile-rating" class="profile-rating" href="/user.html" data-i18n="reviews.loadingRating"></a>
+                </div>
+                <a class="profile-public-link" id="profile-public-link" href="/user.html" data-i18n="profile.viewPublic"></a>
             </div>
-            <a class="sg-btn sg-btn--outline sg-btn--sm" id="profile-public-link" href="/user.html">
-                <span class="sg-icon" uk-icon="icon: eye" aria-hidden="true"></span>
-                <span data-i18n="profile.viewPublic"></span>
-            </a>
-        </div>
+            <div id="profile-photo-slot"></div>
+        </section>
 
         <div class="profile__grid">
-            <section class="sg-card sg-card--pad profile-section" aria-labelledby="profile-data-title">
-                <h2 id="profile-data-title" data-i18n="profile.dataTitle"></h2>
+            <div class="profile__column">
+                <nav class="sg-card profile-menu" data-i18n-aria="profileUi.sections">
+                    <a href="/?view=my" class="profile-menu__item"><span data-profile-icon="inbox"></span><span data-i18n="profileUi.myOrders"></span><span data-profile-icon="chevron-right"></span></a>
+                    <a href="/favorites.html" class="profile-menu__item"><span data-profile-icon="heart"></span><span data-i18n="profileUi.favorites"></span><span data-profile-icon="chevron-right"></span></a>
+                    <a id="profile-reviews-link" href="/user.html" class="profile-menu__item"><span data-profile-icon="star"></span><span data-i18n="publicProfile.reviewsTitle"></span><span data-profile-icon="chevron-right"></span></a>
+                    <a href="/notifications.html" class="profile-menu__item"><span data-profile-icon="bell"></span><span data-i18n="profileUi.notifications"></span><span data-profile-icon="chevron-right"></span></a>
+                    <a id="profile-admin-link" href="/admin.html" class="profile-menu__item" hidden><span data-profile-icon="settings"></span><span data-i18n="profileUi.admin"></span><span data-profile-icon="chevron-right"></span></a>
+                </nav>
 
-                <form class="sg-form profile-form" id="name-form" novalidate>
-                    <div class="sg-field">
-                        <label class="sg-label" for="profile-name-input" data-i18n="fields.name"></label>
-                        <input class="sg-input" id="profile-name-input" name="name" type="text" autocomplete="name" maxlength="100" required data-i18n-placeholder="placeholders.name">
+                <section class="sg-card profile-section profile-vehicle" id="vehicle" aria-labelledby="profile-vehicle-title">
+                    <div class="profile-section__heading"><span class="profile-section__symbol" data-profile-icon="car"></span><h2 id="profile-vehicle-title" data-i18n="profileUi.myVehicle"></h2></div>
+                    <div id="vehicle-view" hidden>
+                        <div class="profile-vehicle__name" id="vehicle-name"></div>
+                        <dl class="profile-info" id="vehicle-info"></dl>
+                        <button type="button" class="sg-btn sg-btn--outline" id="vehicle-edit"><span data-i18n="profile.editVehicle"></span></button>
                     </div>
-                    <button type="submit" class="sg-btn sg-btn--outline"><span data-i18n="profile.saveName"></span></button>
-                </form>
-
-                <form class="sg-form profile-form" id="phone-form" novalidate>
-                    <div class="sg-field">
-                        <label class="sg-label" for="profile-phone-input" data-i18n="fields.phone"></label>
-                        <input class="sg-input" id="profile-phone-input" name="phone" type="tel" autocomplete="tel" inputmode="tel" required data-i18n-placeholder="placeholders.phone">
-                        <p class="sg-hint" data-i18n="profile.phoneHint"></p>
+                    <div id="vehicle-empty" hidden>
+                        <p class="sg-muted" data-i18n="profileUi.becomeDriverText"></p>
+                        <button type="button" class="sg-btn sg-btn--primary" id="vehicle-add"><span data-i18n="profileUi.becomeDriver"></span></button>
                     </div>
-                    <button type="submit" class="sg-btn sg-btn--outline"><span data-i18n="profile.savePhone"></span></button>
-                </form>
-
-                <dl class="profile-info">
-                    <div class="profile-info__row">
-                        <dt data-i18n="fields.email"></dt>
-                        <dd id="profile-email"></dd>
+                    <form class="sg-form" id="vehicle-form" novalidate hidden>
+                        <p class="sg-hint" id="vehicle-form-hint"></p>
+                        <div class="sg-field" id="vehicle-phone-field" hidden>
+                            <label class="sg-label" for="vehicle-phone" data-i18n="fields.phone"></label>
+                            <input class="sg-input" id="vehicle-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" data-i18n-placeholder="placeholders.phone">
+                            <p class="sg-hint" data-i18n="vehicle.phoneHint"></p>
+                        </div>
+                        <div id="vehicle-fields-slot"></div>
+                        <div id="vehicle-photo-slot"></div>
+                        <div class="profile-form__actions">
+                            <button type="button" class="sg-btn sg-btn--ghost" id="vehicle-cancel" data-i18n="common.cancel"></button>
+                            <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="vehicle.save"></span></button>
+                        </div>
+                    </form>
+                    <div class="profile-driver-ready" id="driver-ready" role="status" hidden>
+                        <h3 data-i18n="profileUi.driverReady"></h3>
+                        <p class="sg-muted" data-i18n="profileUi.driverReadyText"></p>
+                        <a class="sg-btn sg-btn--primary" id="driver-continue" href="/" data-i18n="profileUi.openDriver"></a>
+                        <button type="button" class="sg-btn sg-btn--ghost" id="driver-stay" data-i18n="profileUi.stayHere"></button>
                     </div>
-                    <div class="profile-info__row">
-                        <dt data-i18n="language.label"></dt>
-                        <dd id="profile-language"></dd>
+                </section>
+            </div>
+
+            <div class="profile__column">
+                <details class="sg-card profile-details" id="personal-details">
+                    <summary><span data-profile-icon="user"></span><span data-i18n="profile.dataTitle"></span><span data-profile-icon="chevron-down"></span></summary>
+                    <div class="profile-details__body">
+                        <form class="sg-form profile-form" id="name-form" novalidate>
+                            <div class="sg-field">
+                                <label class="sg-label" for="profile-name-input" data-i18n="fields.name"></label>
+                                <input class="sg-input" id="profile-name-input" name="name" type="text" autocomplete="name" maxlength="100" required data-i18n-placeholder="placeholders.name">
+                            </div>
+                            <button type="submit" class="sg-btn sg-btn--outline"><span data-i18n="profile.saveName"></span></button>
+                        </form>
+                        <form class="sg-form profile-form" id="phone-form" novalidate>
+                            <div class="sg-field">
+                                <label class="sg-label" for="profile-phone-input" data-i18n="fields.phone"></label>
+                                <input class="sg-input" id="profile-phone-input" name="phone" type="tel" autocomplete="tel" inputmode="tel" required data-i18n-placeholder="placeholders.phone">
+                                <p class="sg-hint" data-i18n="profile.phoneHint"></p>
+                            </div>
+                            <button type="submit" class="sg-btn sg-btn--outline"><span data-i18n="profile.savePhone"></span></button>
+                        </form>
+                        <dl class="profile-info"><div class="profile-info__row"><dt data-i18n="fields.email"></dt><dd id="profile-email"></dd></div></dl>
                     </div>
-                </dl>
-                <p class="sg-hint" data-i18n="profile.emailHint"></p>
-            </section>
+                </details>
 
-            <section class="sg-card sg-card--pad profile-section" id="vehicle" aria-labelledby="profile-vehicle-title">
-                <h2 id="profile-vehicle-title" data-i18n="vehicle.title"></h2>
-
-                <div id="vehicle-view" hidden>
-                    <dl class="profile-info" id="vehicle-info"></dl>
-                    <button type="button" class="sg-btn sg-btn--outline" id="vehicle-edit">
-                        <span class="sg-icon" uk-icon="icon: pencil" aria-hidden="true"></span>
-                        <span data-i18n="profile.editVehicle"></span>
-                    </button>
-                </div>
-
-                <div id="vehicle-empty" hidden>
-                    <p class="sg-muted" data-i18n="profile.noVehicle"></p>
-                    <button type="button" class="sg-btn sg-btn--primary" id="vehicle-add">
-                        <span class="sg-icon" uk-icon="icon: plus" aria-hidden="true"></span>
-                        <span data-i18n="nav.addVehicle"></span>
-                    </button>
-                </div>
-
-                <form class="sg-form" id="vehicle-form" novalidate hidden>
-                    <p class="sg-hint" id="vehicle-form-hint"></p>
-                    <div id="vehicle-fields-slot"></div>
-                    <div class="profile-form__actions">
-                        <button type="button" class="sg-btn sg-btn--ghost" id="vehicle-cancel" data-i18n="common.cancel"></button>
-                        <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="vehicle.save"></span></button>
+                <details class="sg-card profile-details" id="settings">
+                    <summary><span data-profile-icon="settings"></span><span data-i18n="profileUi.settings"></span><span data-profile-icon="chevron-down"></span></summary>
+                    <div class="profile-details__body">
+                        <div class="profile-setting">
+                            <h3 data-i18n="language.label"></h3>
+                            <div class="sg-segmented" role="group" data-i18n-aria="language.label">
+                                <button type="button" class="sg-segmented__option" data-language="ru" aria-pressed="false">Русский</button>
+                                <button type="button" class="sg-segmented__option" data-language="ky" aria-pressed="false">Кыргызча</button>
+                            </div>
+                        </div>
+                        <div class="profile-setting">
+                            <h3 data-i18n="layout.label"></h3>
+                            <p class="sg-hint" data-i18n="profileUi.layoutHint"></p>
+                            <div class="sg-segmented profile-layout" role="group" data-i18n-aria="layout.label">
+                                <button type="button" class="sg-segmented__option" data-layout-choice="auto" aria-pressed="false" data-i18n="layout.auto"></button>
+                                <button type="button" class="sg-segmented__option" data-layout-choice="mobile" aria-pressed="false" data-i18n="layout.mobile"></button>
+                                <button type="button" class="sg-segmented__option" data-layout-choice="desktop" aria-pressed="false" data-i18n="layout.desktop"></button>
+                            </div>
+                        </div>
+                        <a class="profile-settings-link" href="/forgot-password.html" data-i18n="profileUi.passwordReset"></a>
                     </div>
-                </form>
-            </section>
+                </details>
+                <button class="sg-btn sg-btn--ghost profile-logout" type="button" id="profile-logout"><span data-profile-icon="sign-out"></span><span data-i18n="nav.logout"></span></button>
+            </div>
         </div>
     </div>
 </main>

@@ -21,8 +21,8 @@ function button(labelKey, variant, action, options = {}) {
         class: `sg-btn sg-btn--${variant} sg-btn--sm${options.block ? ' sg-btn--block' : ''}`
     }, h('span', { i18n: labelKey }));
     element.addEventListener('click', async () => {
-        if (options.confirmKey && !(await confirmAction(options.confirmKey))) return;
         await runBusy(element, async () => {
+            if (options.confirmKey && !(await confirmAction(options.confirmKey, options.confirmParams))) return;
             try {
                 await action();
                 if (options.successKey) notify(options.successKey);
@@ -88,10 +88,10 @@ function offerCard(offer, order, isAuthor, onReload) {
     if (isAuthor && offer.status === 'PENDING' && order.status === 'OPEN' && order.active) {
         append(actions, button('details.parcelOffer.choose', 'primary',
             () => services.acceptParcelOffer(offer.id), {
-                confirmKey: 'details.parcelOffer.chooseConfirm', successKey: 'details.parcelOffer.chosen', reload: onReload
+                confirmKey: 'details.mode.acceptOffer', confirmParams: { name: offer.driver.name, price: offer.price }, successKey: 'details.parcelOffer.chosen', reload: onReload
             }));
     }
-    if (selected) {
+    if (selected && ['DRIVER_SELECTED', 'COMPLETED'].includes(order.status)) {
         append(actions, button('details.contacts.show', 'outline', () => showContacts(card, offer.id), { reload: false }));
     }
     if (actions.childElementCount) append(card, actions);
@@ -114,14 +114,14 @@ function createOfferForm(order, onReload) {
     const form = h('form', { class: 'sg-form details-parcel-offer-form', novalidate: true },
         h('div', { class: 'sg-field' },
             h('label', { class: 'sg-label', for: 'parcel-offer-price', i18n: 'details.parcelOffer.price' }),
-            h('input', { class: 'sg-input', id: 'parcel-offer-price', name: 'price', type: 'number', min: '0', max: '9999999999.99', step: '0.01', required: true, inputmode: 'decimal' })),
+            h('input', { class: 'sg-input', id: 'parcel-offer-price', name: 'price', 'data-keep': 'parcel-offer-price', type: 'number', min: '0', max: '9999999999.99', step: '0.01', required: true, inputmode: 'decimal' })),
         h('div', { class: 'sg-field' },
             h('label', { class: 'sg-label', for: 'parcel-offer-pickup', i18n: 'details.parcelOffer.pickupAt' }),
-            h('input', { class: 'sg-input', id: 'parcel-offer-pickup', name: 'pickupAt', type: 'datetime-local', required: true }),
+            h('input', { class: 'sg-input', id: 'parcel-offer-pickup', name: 'pickupAt', 'data-keep': 'parcel-offer-pickup', type: 'datetime-local', required: true }),
             h('p', { class: 'sg-field__hint', i18n: 'details.parcelOffer.pickupHint' })),
         h('div', { class: 'sg-field' },
             h('label', { class: 'sg-label', for: 'parcel-offer-comment', i18n: 'details.parcelOffer.comment' }),
-            h('textarea', { class: 'sg-input', id: 'parcel-offer-comment', name: 'comment', rows: '3', maxlength: '1000', placeholder: '', 'data-i18n-placeholder': 'details.parcelOffer.commentPlaceholder' })),
+            h('textarea', { class: 'sg-input', id: 'parcel-offer-comment', name: 'comment', 'data-keep': 'parcel-offer-comment', rows: '3', maxlength: '1000', placeholder: '', 'data-i18n-placeholder': 'details.parcelOffer.commentPlaceholder' })),
         h('button', { type: 'submit', class: 'sg-btn sg-btn--primary sg-btn--block' }, h('span', { i18n: 'details.parcelOffer.send' })));
 
     const pickupInput = form.elements.pickupAt;
@@ -196,13 +196,13 @@ function orderActions(order, isAuthor, isSelectedDriver, onReload) {
     return actions;
 }
 
-export async function renderParcelOffers(order, account, onReload) {
+export async function renderParcelOffers(order, account, onReload, context = {}) {
     const panels = [];
     const isAuthor = Boolean(account && account.id === order.sender.id);
     if (!account) {
         panels.push(panel('details.parcelOffer.offersTitle',
             hint('details.guest.parcelOrder'),
-            h('a', { class: 'sg-btn sg-btn--primary sg-btn--block', href: '/auth.html', i18n: 'nav.login' })));
+            h('a', { class: 'sg-btn sg-btn--primary sg-btn--block', href: context.loginHref || `/login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`, i18n: 'nav.login' })));
         return panels;
     }
 
@@ -247,7 +247,8 @@ export async function renderParcelOffers(order, account, onReload) {
                 h('div', { class: 'details-status' }, statusBadge('parcelOffer', ownOffer.status)),
                 h('p', { class: 'details-price' }, moneyEl(ownOffer.price, 'strong')),
                 h('p', { class: 'details-item__text' }, dateTimeEl(ownOffer.pickupAt)),
-                button('details.contacts.show', 'outline', () => showContacts(selectedPanel, ownOffer.id), { reload: false }));
+                ['DRIVER_SELECTED', 'COMPLETED'].includes(order.status)
+                    ? button('details.contacts.show', 'outline', () => showContacts(selectedPanel, ownOffer.id), { reload: false }) : null);
             panels.push(selectedPanel);
         } else if (ownOffer && ownOffer.status === 'NOT_SELECTED') {
             panels.push(panel('details.parcelOffer.yourOffer', h('div', { class: 'details-status' }, statusBadge('parcelOffer', ownOffer.status))));
@@ -255,12 +256,14 @@ export async function renderParcelOffers(order, account, onReload) {
 
         if (canOffer && (!ownOffer || ownOffer.status === 'WITHDRAWN' || ownOffer.status === 'NOT_SELECTED')) {
             const formPanel = panel('details.parcelOffer.formTitle');
-            if (!account.phone) {
+            if (context.canOffer === false && context.rolePrompt) {
+                append(formPanel, context.rolePrompt());
+            } else if (!account.phone) {
                 append(formPanel, hint('details.parcelOffer.needPhone'),
-                    h('a', { class: 'sg-btn sg-btn--outline sg-btn--block', href: '/profile.html', i18n: 'nav.profile' }));
+                    h('a', { class: 'sg-btn sg-btn--outline sg-btn--block', href: `/profile.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}#vehicle`, i18n: 'nav.profile' }));
             } else if (!account.vehicle) {
                 append(formPanel, hint('details.parcelOffer.needVehicle'),
-                    h('a', { class: 'sg-btn sg-btn--outline sg-btn--block', href: '/profile.html', i18n: 'nav.profile' }));
+                    h('a', { class: 'sg-btn sg-btn--outline sg-btn--block', href: `/profile.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}#vehicle`, i18n: 'nav.profile' }));
             } else {
                 append(formPanel, createOfferForm(order, onReload));
             }

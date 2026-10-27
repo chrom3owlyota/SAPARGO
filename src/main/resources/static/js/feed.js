@@ -1,13 +1,17 @@
-﻿import { ratingBadge, loadRatings, reviewWidget, mountReviews, participantReviews } from './reviews.js';
-import { initPage, loginHref } from './layout.js';
-import { loadAllPages, services } from './services.js';
+import { ratingBadge, loadRatings } from './reviews.js';
+import { initPage, setActiveNavigation } from './layout.js';
+import { getRole, setRole } from './role-mode.js';
+import { appIcon } from './icons.js';
+import { renderOrders } from './orders-dashboard.js';
+import { createFavoriteButton } from './favorite-button.js';
+import { services } from './services.js';
 import { setText, translate, t } from './i18n.js';
 import {
     h, icon, avatar, dateTimeEl, moneyEl, statusBadge, routeTitle, renderState, clearFieldErrors,
     showFieldError, formatNumber, todayKey, addDaysKey, errorKey
 } from './ui.js';
 import { bindPlaceInput, getPlace, setPlace } from './place-input.js';
-import { freeTransportCard, freeTransportMyRow, freeTransportRequestMyRow, syncFreeTransportSearch, collectFreeTransportSearch, freeTransportQuery } from './free-transport.js';
+import { freeTransportCard, syncFreeTransportSearch, collectFreeTransportSearch, freeTransportQuery } from './free-transport.js';
 
 const PAGE_SIZE = 9;
 
@@ -17,9 +21,9 @@ const SEARCH_KEYS = ['mode', 'fromKey', 'fromLabel', 'fromName', 'toKey', 'toLab
 const elements = {
     form: document.getElementById('search-form'),
     homeSections: document.getElementById('home-sections'),
-    homeTrips: document.getElementById('home-trips'),
-    homeCargo: document.getElementById('home-cargo'),
-    homeFreeTransports: document.getElementById('home-free-transports'),
+    searchPage: document.getElementById('search-page'),
+    homeOrders: document.getElementById('home-orders'),
+    homeDiscover: document.getElementById('home-discover'),
     homeDirections: document.getElementById('home-directions'),
     from: document.getElementById('search-from'),
     to: document.getElementById('search-to'),
@@ -46,16 +50,19 @@ const elements = {
 
 const search = { mode: 'passenger', filters: null, page: 0, loaded: 0, total: 0, token: 0, showResults: false };
 let account = null;
-let myTab = 'publications';
+let myTab = 'requests';
+let currentView = 'home';
+let homeToken = 0;
 let myScope = window.location.hash === '#my-history' ? 'history' : 'active';
 let myToken = 0;
+let initialized = false;
 
 function readUrlState() {
     const params = new URLSearchParams(window.location.search);
     const mode = params.get('mode');
     search.mode = MODES.includes(mode) ? mode : 'passenger';
     search.filters = null;
-    search.showResults = params.has('mode') || (params.has('fromKey') && params.has('toKey') && params.has('date'));
+    search.showResults = params.get('view') === 'search' || params.has('mode') || window.location.hash === '#search';
 
     if (search.mode === 'freeTransport') {
         const freeMode = ['ROUTE', 'AREA'].includes(params.get('freeMode')) ? params.get('freeMode') : '';
@@ -85,20 +92,18 @@ function readUrlState() {
         return;
     }
 
-    if (params.get('fromKey') && params.get('toKey') && params.get('date')) {
-        const vehicleType = params.get('vehicleType') || '';
-        const validVehicleTypes = search.mode === 'cargo'
-            ? ['PORTER', 'GAZELLE', 'TRUCK']
-            : ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'];
-        search.filters = {
-            from: { label: params.get('fromLabel') || '', localityKey: params.get('fromKey'), localityName: params.get('fromName') || params.get('fromLabel') || '' },
-            to: { label: params.get('toLabel') || '', localityKey: params.get('toKey'), localityName: params.get('toName') || params.get('toLabel') || '' },
-            date: params.get('date'),
-            minSeats: search.mode === 'passenger' && params.has('minSeats') ? params.get('minSeats') : '',
-            maxPrice: search.mode === 'passenger' && params.has('maxPrice') ? params.get('maxPrice') : '',
-            vehicleType: validVehicleTypes.includes(vehicleType) ? vehicleType : ''
-        };
-    }
+    const location = name => params.get(`${name}Key`) ? {
+        label: params.get(`${name}Label`) || params.get(`${name}Name`) || '',
+        localityKey: params.get(`${name}Key`),
+        localityName: params.get(`${name}Name`) || params.get(`${name}Label`) || ''
+    } : null;
+    const filters = {
+        from: location('from'), to: location('to'), date: params.get('date') || '',
+        minSeats: search.mode === 'passenger' ? params.get('minSeats') || '' : '',
+        maxPrice: search.mode === 'passenger' ? params.get('maxPrice') || '' : '',
+        vehicleType: params.get('vehicleType') || ''
+    };
+    if (Object.values(filters).some(Boolean)) search.filters = filters;
 }
 
 function writeUrlState() {
@@ -106,6 +111,9 @@ function writeUrlState() {
     SEARCH_KEYS
         .forEach(key => params.delete(key));
     params.set('mode', search.mode);
+    params.set('view', 'search');
+    params.delete('section');
+    params.delete('scope');
     if (search.filters) {
         const { from, to, date, vehicleType, minSeats, maxPrice } = search.filters;
         if (from?.localityKey) {
@@ -135,7 +143,7 @@ function writeUrlState() {
         }
     }
     const query = params.toString();
-    const target = `${window.location.pathname}${query ? '?' + query : ''}${window.location.hash}`;
+    const target = `${window.location.pathname}${query ? '?' + query : ''}`;
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (target !== current) history.pushState({ search: true }, '', target);
 }
@@ -162,13 +170,14 @@ function refreshVehicleOptions() {
 function applyMode() {
     document.querySelectorAll('[data-mode]').forEach(button => {
         const active = button.dataset.mode === search.mode;
+        button.hidden = !availableModes().includes(button.dataset.mode);
         button.classList.toggle('is-active', active);
         button.setAttribute('aria-checked', String(active));
         button.tabIndex = active ? 0 : -1;
     });
     elements.minSeatsField.hidden = search.mode !== 'passenger';
     elements.maxPriceField.hidden = search.mode !== 'passenger';
-    elements.vehicleField.hidden = search.mode === 'parcelOrders';
+    elements.vehicleField.hidden = ['parcelOrders', 'rides'].includes(search.mode);
     elements.form.classList.toggle('feed-search--cargo', search.mode === 'cargo');
     refreshVehicleOptions();
     syncFreeTransportSearch(elements.form, search.mode === 'freeTransport');
@@ -275,7 +284,8 @@ function directionSearchHref(direction, target = {}) {
     const fromName = direction.from.localityName || direction.from.localityKey;
     const toName = direction.to.localityName || direction.to.localityKey;
     const params = new URLSearchParams({
-        mode: target.mode || 'passenger',
+        view: 'search',
+        mode: target.mode || defaultMode(),
         fromKey: direction.from.localityKey,
         fromLabel: fromName,
         fromName,
@@ -304,23 +314,26 @@ async function nearestPublicationTarget(direction) {
         fromLocalityKey: direction.from.localityKey,
         toLocalityKey: direction.to.localityKey
     };
-    const candidates = [
-        { mode: 'passenger', load: () => services.searchTrips({ ...route, mode: 'passenger' }) },
-        { mode: 'parcel', load: () => services.searchTrips({ ...route, mode: 'parcel' }) },
+    const candidates = getRole(account) === 'driver' ? [
+        { mode: 'rides', load: () => services.searchRideRequests(route) },
+        { mode: 'parcelOrders', load: () => services.searchParcelOrders(route) },
         { mode: 'cargo', load: () => services.searchCargo(route) }
+    ] : [
+        { mode: 'passenger', load: () => services.searchTrips({ ...route, mode: 'passenger' }) },
+        { mode: 'parcel', load: () => services.searchTrips({ ...route, mode: 'parcel' }) }
     ];
     for (const candidate of candidates) {
         try {
             const result = await candidate.load();
             const item = result.items?.[0];
-            if (!item?.departureAt) continue;
-            const date = dateKeyInBishkek(item.departureAt);
+            if (!item) continue;
+            const date = item.date || dateKeyInBishkek(item.departureAt);
             if (date) return { mode: candidate.mode, date };
         } catch {
             // A failure in one search mode must not block the other modes.
         }
     }
-    return { mode: 'passenger', date: todayKey() };
+    return { mode: defaultMode(), date: todayKey() };
 }
 
 function openPopularDirection(event, direction) {
@@ -361,47 +374,92 @@ function showHomeCards(container, items, renderCard) {
         renderState(container, 'empty', { icon: 'search', titleKey: 'home.noOffers' });
         return;
     }
-    container.replaceChildren(...items.map(renderCard));
+    container.replaceChildren(...items.map(item => publicCard(item, renderCard)));
     translate(container);
     loadRatings(container);
 }
 
-async function loadHomeTrips() {
-    renderState(elements.homeTrips, 'loading');
-    try {
-        const result = await services.searchTrips({ page: 0, size: 6, mode: 'passenger' });
-        showHomeCards(elements.homeTrips, result.items || [], tripCard);
-    } catch (error) {
-        renderState(elements.homeTrips, 'error', {
-            textKey: error?.code ? errorKey(error) : 'states.errorText',
-            onRetry: loadHomeTrips
-        });
+function publicCard(item, renderer) {
+    const card = renderer(item);
+    const author = item.driver || item.client || item.sender || item.passenger;
+    if (account && author?.id !== account.id) {
+        const type = renderer === freeTransportCard ? 'free-transport'
+            : renderer === cargoCard ? 'cargo' : renderer === rideCard ? 'ride'
+            : renderer === parcelOrderCard ? 'parcel' : 'trip';
+        const favorite = createFavoriteButton({ account, publication: { type, id: item.id } });
+        if (favorite) (card.querySelector('.feed-card__footer') || card).append(favorite);
     }
+    return card;
 }
 
-async function loadHomeCargo() {
-    renderState(elements.homeCargo, 'loading');
-    try {
-        const result = await services.searchCargo({ page: 0, size: 6 });
-        showHomeCards(elements.homeCargo, result.items || [], cargoCard);
-    } catch (error) {
-        renderState(elements.homeCargo, 'error', {
-            textKey: error?.code ? errorKey(error) : 'states.errorText',
-            onRetry: loadHomeCargo
-        });
-    }
+function availableModes() {
+    return getRole(account) === 'driver'
+        ? ['rides', 'parcelOrders', 'cargo']
+        : ['passenger', 'parcel', 'freeTransport'];
 }
 
-async function loadHomeFreeTransports() {
-    renderState(elements.homeFreeTransports, 'loading');
+function defaultMode() {
+    if (getRole(account) !== 'driver') return 'passenger';
+    return ['PORTER', 'GAZELLE', 'TRUCK'].includes(account?.vehicle?.type) ? 'cargo' : 'rides';
+}
+
+function renderHomeHeading() {
+    const role = getRole(account);
+    const name = account?.name?.trim().split(/\s+/)[0];
+    setText(document.getElementById('home-greeting'), name ? 'dashboard.greeting' : 'dashboard.welcome', { name });
+    setText(document.getElementById('home-lead'), `dashboard.lead.${role}`);
+    const context = document.getElementById('home-context');
+    context.textContent = role === 'driver' && account?.vehicle
+        ? `${account.vehicle.brand} ${account.vehicle.model}` : t('dashboard.country');
+    for (const id of ['search-context', 'my-context']) {
+        setText(document.getElementById(id), `dashboard.context.${role}`);
+    }
+    setText(document.getElementById('home-services-title'), role === 'driver' ? 'dashboard.driverServicesTitle' : 'dashboard.servicesTitle');
+    const mode = defaultMode();
+    setText(document.getElementById('home-discover-title'), role === 'driver' ? 'dashboard.driverDiscoverTitle' : 'dashboard.discoverTitle');
+    document.getElementById('home-discover-all').href = `/?view=search&mode=${mode}`;
+    const choices = role === 'driver' ? [
+        ['car', 'rides', '/?view=search&mode=rides'],
+        ['package', 'parcels', '/?view=search&mode=parcelOrders'],
+        ['truck', 'cargo', '/?view=search&mode=cargo'],
+        ['paw', 'animals', '/animals.html?view=search']
+    ] : [
+        ['car', 'trip', '/?view=search&mode=passenger'],
+        ['package', 'parcel', '/?view=search&mode=parcel'],
+        ['truck', 'cargo', '/?view=search&mode=freeTransport'],
+        ['paw', 'animals', '/animals.html']
+    ];
+    document.getElementById('home-services').replaceChildren(...choices.map(([symbol, key, href]) =>
+        h('a', { class: 'dashboard-service', href },
+            h('span', { class: 'dashboard-service__icon' }, appIcon(symbol, 26)),
+            h('span', { i18n: `dashboard.services.${key}` }))));
+    const driverActions = document.getElementById('home-driver-actions');
+    driverActions.hidden = role !== 'driver';
+    if (role === 'driver') {
+        driverActions.replaceChildren(
+            h('a', { class: 'dashboard-driver-action', href: '/create.html?type=free-transport' },
+                appIcon('truck', 28), h('span', {},
+                    h('strong', { i18n: 'freeTransport.publish' }),
+                    h('span', { class: 'sg-muted', i18n: 'dashboard.freeTransportLead' })), appIcon('chevron-right')),
+            h('a', { class: 'sg-btn sg-btn--primary', href: '/create.html?type=trip' },
+                h('span', { i18n: 'dashboard.createTrip' }), appIcon('plus', 20)));
+    }
+    const otherRole = document.getElementById('my-other-role');
+    otherRole.hidden = !account?.vehicle;
+    setText(otherRole, role === 'driver' ? 'dashboard.clientOrders' : 'dashboard.driverOrders');
+}
+
+async function loadHomeDiscover() {
+    const token = ++homeToken;
+    const mode = defaultMode();
+    renderState(elements.homeDiscover, 'loading');
     try {
-        const result = await services.searchFreeTransports({ page: 0, size: 6 });
-        showHomeCards(elements.homeFreeTransports, result.items || [], freeTransportCard);
+        const result = await FETCHERS[mode]({ page: 0, size: 2, ...(mode === 'passenger' ? { mode } : {}) });
+        if (token !== homeToken) return;
+        showHomeCards(elements.homeDiscover, result.items || [], RENDERERS[mode]);
     } catch (error) {
-        renderState(elements.homeFreeTransports, 'error', {
-            textKey: error?.code ? errorKey(error) : 'states.errorText',
-            onRetry: loadHomeFreeTransports
-        });
+        if (token !== homeToken) return;
+        renderState(elements.homeDiscover, 'error', { textKey: errorKey(error), onRetry: loadHomeDiscover });
     }
 }
 
@@ -418,17 +476,21 @@ async function loadHomeDirections() {
         elements.homeDirections.replaceChildren(...items.map(popularDirectionCard));
         translate(elements.homeDirections);
     } catch (error) {
-        renderState(elements.homeDirections, 'error', {
-            textKey: error?.code ? errorKey(error) : 'states.errorText',
-            onRetry: loadHomeDirections
-        });
+        renderState(elements.homeDirections, 'error', { textKey: errorKey(error), onRetry: loadHomeDirections });
     }
 }
 
 function loadHomeSections() {
-    void loadHomeTrips();
-    void loadHomeCargo();
-    void loadHomeFreeTransports();
+    renderHomeHeading();
+    const role = getRole(account);
+    const all = document.getElementById('home-orders-all');
+    setText(all, 'dashboard.allOrders');
+    void renderOrders(elements.homeOrders, { account, role, limit: 3 }).then(counts => {
+        if (getRole(account) !== role || !counts) return;
+        setText(all, counts.total ? 'dashboard.allCount' : 'dashboard.allOrders', { count: counts.total });
+        all.append(appIcon('chevron-right', 16));
+    });
+    void loadHomeDiscover();
     void loadHomeDirections();
 }
 
@@ -461,7 +523,7 @@ function rideCard(ride) {
             h('li', {}, icon('bag', 0.85), h('span', { i18n: ride.baggage ? 'card.withBaggage' : 'card.noBaggage' }))),
         h('div', { class: 'feed-card__person' }, avatar(ride.passenger.name), h('span', { text: ride.passenger.name })),
         h('div', { class: 'feed-card__footer' },
-            ride.desiredPrice
+            ride.desiredPrice != null
                 ? h('span', { class: 'feed-card__price' }, moneyEl(ride.desiredPrice), h('span', { i18n: 'card.perPassenger' }))
                 : h('span', { class: 'feed-card__price feed-card__price--muted', i18n: 'card.priceNotSet' }),
             h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm', href: `/details.html?type=ride&id=${ride.id}`, i18n: 'card.details' })));
@@ -475,7 +537,6 @@ const FETCHERS = {
     rides: params => services.searchRideRequests(params)
 };
 const RENDERERS = { freeTransport: freeTransportCard, passenger: tripCard, parcel: tripCard, cargo: cargoCard, rides: rideCard };
-const PUBLISH_TYPES = { freeTransport: 'free-transport', passenger: 'trip', parcel: 'trip', cargo: 'cargo', rides: 'ride' };
 
 function buildQuery(page) {
     const params = { page, size: PAGE_SIZE };
@@ -489,14 +550,11 @@ function buildQuery(page) {
     if (search.mode === 'passenger' || search.mode === 'parcel') params.mode = search.mode;
 
 
-
-
-
     if (search.filters) {
-        params.fromLocalityKey = search.filters.from.localityKey;
-        params.toLocalityKey = search.filters.to.localityKey;
+        if (search.filters.from) params.fromLocalityKey = search.filters.from.localityKey;
+        if (search.filters.to) params.toLocalityKey = search.filters.to.localityKey;
         params.date = search.filters.date;
-        if (search.filters.vehicleType) params.vehicleType = search.filters.vehicleType;
+        if (search.filters.vehicleType && search.mode !== 'rides') params.vehicleType = search.filters.vehicleType;
         if (search.mode === 'passenger') {
             if (search.filters.minSeats !== undefined && search.filters.minSeats !== null && search.filters.minSeats !== '') {
                 params.minSeats = search.filters.minSeats;
@@ -511,8 +569,8 @@ function buildQuery(page) {
 
 function emptyAction() {
     if (!search.filters) {
-        const type = PUBLISH_TYPES[search.mode]
-            || (search.mode === 'parcelOrders' ? 'parcel' : 'trip');
+        const type = getRole(account) === 'driver' ? 'trip'
+            : ({ passenger: 'ride', parcel: 'parcel', freeTransport: 'cargo' }[search.mode] || 'cargo');
 
         return h('a', { class: 'sg-btn sg-btn--primary', href: `/create.html?type=${type}`, i18n: `feed.empty.publish.${type}` });
     }
@@ -520,6 +578,8 @@ function emptyAction() {
 }
 
 async function loadResults({ append = false } = {}) {
+    if (append && elements.loadMore.disabled) return;
+    elements.loadMore.disabled = true;
     const token = ++search.token;
     const page = append ? search.page + 1 : 0;
     if (!append) {
@@ -553,7 +613,7 @@ async function loadResults({ append = false } = {}) {
         const render = RENDERERS[search.mode]
             || (search.mode === 'parcelOrders' ? parcelOrderCard : tripCard);
 
-        elements.results.append(...data.items.map(render));
+        elements.results.append(...data.items.map(item => publicCard(item, render)));
         loadRatings(elements.results);
         search.loaded += data.items.length;
         elements.loadMore.hidden = search.loaded >= search.total;
@@ -564,6 +624,8 @@ async function loadResults({ append = false } = {}) {
             return;
         }
         renderState(elements.results, 'error', { textKey: error?.code ? errorKey(error) : 'states.errorText', onRetry: () => loadResults() });
+    } finally {
+        if (token === search.token) elements.loadMore.disabled = false;
     }
 }
 
@@ -592,21 +654,14 @@ function readForm() {
     const from = getPlace(elements.from);
     const to = getPlace(elements.to);
     const date = elements.date.value;
-    const optional = search.mode === 'parcelOrders';
     const minSeats = search.mode === 'passenger' ? elements.minSeats.value.trim() : '';
     const maxPrice = search.mode === 'passenger' ? elements.maxPrice.value.trim() : '';
 
-    if (!elements.from.value.trim()) {
-        if (!optional) invalid('from', 'required');
-    } else if (!from) invalid('from', 'choose_place');
+    if (elements.from.value.trim() && !from) invalid('from', 'choose_place');
 
-    if (!elements.to.value.trim()) {
-        if (!optional) invalid('to', 'required');
-    } else if (!to) invalid('to', 'choose_place');
+    if (elements.to.value.trim() && !to) invalid('to', 'choose_place');
 
-    if (!date) {
-        if (!optional) invalid('date', 'required');
-    } else if (date < todayKey()) invalid('date', 'must_be_future');
+    if (date && date < todayKey()) invalid('date', 'must_be_future');
 
     if (minSeats) {
         if (!/^[0-9]+$/.test(minSeats)) invalid('minSeats', 'invalid');
@@ -623,38 +678,15 @@ function readForm() {
     return { from, to, date, minSeats, maxPrice, vehicleType: elements.vehicle.value };
 }
 
-function clearSearchUrlState() {
-    const params = new URLSearchParams(window.location.search);
-    SEARCH_KEYS
-        .forEach(key => params.delete(key));
-    const query = params.toString();
-    const target = `${window.location.pathname}${query ? `?${query}` : ''}`;
-    const current = `${window.location.pathname}${window.location.search}`;
-    if (target !== current || window.location.hash) history.pushState({ search: false }, '', target);
-}
-
 function resetSearch() {
     search.filters = null;
-    search.mode = 'passenger';
-    search.showResults = false;
     search.page = 0;
     search.loaded = 0;
     search.total = 0;
-    search.token += 1;
-    elements.form.reset();
-    elements.from.place = null;
-    elements.to.place = null;
-    elements.form.elements.area.place = null;
     clearFieldErrors(elements.form);
+    fillFormFromFilters();
     applyMode();
-    updateDateShortcutState();
-    elements.results.replaceChildren();
-    elements.results.removeAttribute('aria-busy');
-    elements.loadMore.hidden = true;
-    clearSearchUrlState();
-    resultsHeading();
-    selectTab('feed');
-    loadHomeSections();
+    runSearch();
 }
 
 function bindSearch() {
@@ -672,7 +704,7 @@ function bindSearch() {
         const hasFilters = Boolean(
             filters.from || filters.to || filters.date ||
             (search.mode === 'freeTransport' && (filters.area || filters.freeMode || filters.vehicleType)) ||
-            (search.mode === 'cargo' && filters.vehicleType) ||
+            (!['rides', 'parcelOrders'].includes(search.mode) && filters.vehicleType) ||
             (search.mode === 'passenger' && (filters.minSeats || filters.maxPrice))
         );
         search.filters = hasFilters ? filters : null;
@@ -723,7 +755,8 @@ function bindSearch() {
             if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
             event.preventDefault();
             const step = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1;
-            const next = MODES[(MODES.indexOf(search.mode) + step + MODES.length) % MODES.length];
+            const modes = availableModes();
+            const next = modes[(modes.indexOf(search.mode) + step + modes.length) % modes.length];
             const target = document.querySelector(`[data-mode="${next}"]`);
             target.focus();
             target.click();
@@ -732,43 +765,41 @@ function bindSearch() {
 }
 
 function restoreSearchFromUrl() {
-    search.mode = 'passenger';
-    search.filters = null;
     readUrlState();
+    const params = new URLSearchParams(location.search);
+    myTab = params.get('section') === 'publications' ? 'publications' : 'requests';
+    myScope = params.get('scope') === 'history' || location.hash === '#my-history' ? 'history' : 'active';
+    if (!params.has('mode') || !availableModes().includes(search.mode)) search.mode = defaultMode();
     applyMode();
     fillFormFromFilters();
     clearFieldErrors(elements.form);
     resultsHeading();
-    restoreMyTabFromUrl();
-    if (search.showResults) {
-        loadResults();
-    } else {
-        elements.results.replaceChildren();
-        elements.loadMore.hidden = true;
-    }
+    applyMyScope();
+    const myPage = params.get('view') === 'my' || ['#my', '#my-history'].includes(location.hash);
+    showView(myPage ? 'my' : search.showResults ? 'search' : 'home');
+    if (currentView === 'search') loadResults();
+}
+
+function showView(view) {
+    currentView = view;
+    document.documentElement.dataset.view = view;
+    elements.homeSections.hidden = view !== 'home';
+    elements.searchPage.hidden = view !== 'search';
+    elements.panelMy.hidden = view !== 'my';
+    setActiveNavigation(view);
+    if (view === 'my') loadMy();
+    if (view === 'home') loadHomeSections();
 }
 
 function selectTab(tab) {
-    const isMy = tab === 'my';
-    document.querySelectorAll('[data-tab]').forEach(button => {
-        const active = button.dataset.tab === tab;
-        button.setAttribute('aria-selected', String(active));
-        button.classList.toggle('is-active', active);
-    });
-    elements.panelFeed.hidden = isMy || !search.showResults;
-    elements.panelMy.hidden = !isMy;
-    syncMyHash();
-    elements.homeSections.hidden = isMy || search.showResults;
-    if (isMy) loadMy();
+    showView(tab === 'my' ? 'my' : 'search');
 }
 
-function isMyHash() {
-    return window.location.hash === '#my' || window.location.hash === '#my-history';
-}
-
-function syncMyHash() {
-    const hash = elements.panelMy.hidden ? '' : (myScope === 'history' ? '#my-history' : '#my');
-    if (window.location.hash !== hash) history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+function writeMyUrl() {
+    const params = new URLSearchParams({ view: 'my' });
+    if (myTab === 'publications') params.set('section', 'publications');
+    if (myScope === 'history') params.set('scope', 'history');
+    history.pushState(null, '', `/?${params}`);
 }
 
 function applyMyScope() {
@@ -777,301 +808,76 @@ function applyMyScope() {
         item.setAttribute('aria-selected', String(active));
         item.classList.toggle('is-active', active);
     });
-}
-
-function restoreMyTabFromUrl() {
-    if (window.location.hash === '#my-history') myScope = 'history';
-    else if (window.location.hash === '#my') myScope = 'active';
-    applyMyScope();
-    selectTab(isMyHash() ? 'my' : 'feed');
+    document.querySelectorAll('[data-my-tab]').forEach(item => {
+        const active = item.dataset.myTab === myTab;
+        item.setAttribute('aria-selected', String(active));
+        item.classList.toggle('is-active', active);
+    });
 }
 
 function bindTabs() {
-    document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => selectTab(button.dataset.tab)));
     document.querySelectorAll('[data-my-tab]').forEach(button => button.addEventListener('click', () => {
         myTab = button.dataset.myTab;
-        document.querySelectorAll('[data-my-tab]').forEach(item => {
-            const active = item.dataset.myTab === myTab;
-            item.setAttribute('aria-selected', String(active));
-            item.classList.toggle('is-active', active);
-        });
+        writeMyUrl();
+        applyMyScope();
         loadMy();
     }));
     document.querySelectorAll('[data-my-scope]').forEach(button => button.addEventListener('click', () => {
-        if (myScope === button.dataset.myScope) return;
         myScope = button.dataset.myScope;
+        writeMyUrl();
         applyMyScope();
-        syncMyHash();
         loadMy();
     }));
-    window.addEventListener('hashchange', restoreMyTabFromUrl);
-}
-
-function myRow({ kind, typeKey, status, route, departureAt, date, priceKey, price, note, href, reviews }) {
-    return h('article', { class: 'sg-card my-row' },
-        h('div', { class: 'my-row__status' }, statusBadge(kind, status), h('span', { class: 'sg-muted', i18n: typeKey })),
-        h('div', { class: 'my-row__main' },
-            routeTitle(route.from, route.to, 'h3', 'sg-route sg-route--sm'),
-            h('p', { class: 'my-row__meta sg-muted' },
-                icon('calendar', 0.8), date ? dateTimeEl(`${date}T12:00:00+06:00`, 'date') : dateTimeEl(departureAt),
-                note ? h('span', { class: 'my-row__note', text: note }) : null)),
-        h('div', { class: 'my-row__price' },
-            price ? h('span', { class: 'sg-muted', i18n: priceKey }) : null,
-            price ? moneyEl(price, 'strong') : h('span', { class: 'sg-muted', i18n: 'my.noPrice' })),
-        h('a', { class: 'sg-btn sg-btn--outline sg-btn--sm my-row__open', href, i18n: 'my.open' }),
-        reviews ? h('div', { class: 'my-row__reviews' }, reviews) : null);
-}
-
-function tripReviews(trip) {
-    if (trip.status !== 'COMPLETED') return null;
-    return participantReviews(async () => {
-        const [passengers, parcels] = await Promise.all([
-            loadAllPages(params => services.tripPassengerRequests(trip.id, params)),
-            loadAllPages(params => services.tripParcelRequests(trip.id, params))
-        ]);
-        return [
-            ...passengers.items.map(item => ({ type: 'passenger', id: item.id, state: item, recipient: item.passenger })),
-            ...parcels.items.map(item => ({ type: 'parcel', id: item.id, state: item, recipient: item.sender }))
-        ];
+    document.getElementById('my-other-role').addEventListener('click', () => {
+        setRole(getRole(account) === 'client' ? 'driver' : 'client', account);
     });
-}
-
-function cargoReviews(cargo) {
-    if (cargo.status !== 'COMPLETED') return null;
-    return participantReviews(async () => {
-        const offers = await loadAllPages(params => services.cargoOffers(cargo.id, params));
-        return offers.items.filter(item => item.status === 'ACCEPTED')
-            .map(item => ({ type: 'cargo', id: cargo.id, state: item, recipient: item.driver }));
-    });
-}
-
-async function loadPublications() {
-    const params = { scope: myScope };
-    const [trips, cargo, parcels, rides, freeTransports] = await Promise.all([
-        loadAllPages(services.myTrips, params),
-        loadAllPages(services.myCargo, params),
-        loadAllPages(services.myParcelOrders),
-        loadAllPages(services.myRideRequests),
-        loadAllPages(services.myFreeTransports, params)
-    ]);
-    const matchesScope = item => {
-        const active = item.active || item.status === 'DRIVER_SELECTED';
-        return params.scope === 'active' ? active : !active;
-    };
-
-    const rows = [
-        ...freeTransports.items.map(item => ({ createdAt: item.createdAt, row: freeTransportMyRow(item) })),
-        ...trips.items.map(trip => ({
-            createdAt: trip.createdAt,
-            row: myRow({
-                kind: 'trip', typeKey: 'my.types.trip', status: trip.status, route: trip, departureAt: trip.departureAt,
-                priceKey: 'my.pricePerPassenger', price: trip.pricePerPassenger,
-                href: `/details.html?type=trip&id=${trip.id}`, reviews: tripReviews(trip)
-            })
-        })),
-        ...cargo.items.map(item => ({
-            createdAt: item.createdAt,
-            row: myRow({
-                kind: 'cargo', typeKey: 'my.types.cargo', status: item.status, route: item, departureAt: item.departureAt,
-                priceKey: 'my.budget', price: item.budget, note: item.cargoType,
-                href: `/details.html?type=cargo&id=${item.id}`, reviews: cargoReviews(item)
-            })
-        })),
-        ...parcels.items.filter(matchesScope).map(item => ({
-            createdAt: item.createdAt,
-            row: myRow({
-                kind: 'parcelOrder', typeKey: 'my.types.parcelOrder', status: item.status, route: item, date: item.date,
-                priceKey: 'my.budget', price: item.budget, note: item.category,
-                href: `/details.html?type=parcel&id=${item.id}`
-            })
-        })),
-        ...rides.items.filter(matchesScope).map(ride => ({
-            createdAt: ride.createdAt,
-            row: myRow({
-                kind: 'ride', typeKey: 'my.types.ride', status: ride.status, route: ride, departureAt: ride.departureAt,
-                priceKey: 'my.pricePerPassenger', price: ride.desiredPrice,
-                href: `/details.html?type=ride&id=${ride.id}`
-            })
-        }))
-    ];
-
-    return rows.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).map(item => item.row);
-}
-async function loadParents(ids, fetcher) {
-    const unique = [...new Set(ids)];
-    const entries = await Promise.all(unique.map(async id => [id, await fetcher(id)]));
-    return new Map(entries);
-}
-
-async function loadRequests() {
-    const params = { scope: myScope };
-    const [passenger, parcels, offers, rideOffers, parcelOffers, freeRequests] = await Promise.all([
-        loadAllPages(services.myPassengerRequests, params),
-        loadAllPages(services.myParcelRequests, params),
-        loadAllPages(services.myCargoOffers, params),
-        loadAllPages(services.myRideOffers, params),
-        loadAllPages(services.myParcelOffers, params),
-        loadAllPages(services.myFreeTransportRequests, params)
-    ]);
-
-    const [trips, cargo, rideRequests, parcelOrders, freeTransports] = await Promise.all([
-        loadParents([...passenger.items, ...parcels.items].map(item => item.tripId), services.getTrip),
-        loadParents(offers.items.map(item => item.cargoRequestId), services.getCargo),
-        loadParents(rideOffers.items.map(item => item.rideRequestId), services.getRideRequest),
-        loadParents(parcelOffers.items.map(item => item.parcelOrderId), services.getParcelOrder),
-        loadParents(freeRequests.items.map(item => item.freeTransportId), services.getFreeTransport)
-    ]);
-    const rows = freeRequests.items.map(item => ({
-        createdAt: item.createdAt,
-        row: freeTransportRequestMyRow(item, freeTransports.get(item.freeTransportId), account)
-    }));
-    for (const item of passenger.items) {
-        const trip = trips.get(item.tripId);
-        if (!trip) continue;
-        rows.push({ createdAt: item.createdAt, row: myRow({
-                kind: 'passenger', typeKey: 'my.types.passenger', status: item.status, route: trip, departureAt: trip.departureAt,
-                priceKey: 'my.price', price: item.agreedPrice || trip.pricePerPassenger, note: trip.driver.name,
-                href: `/details.html?type=trip&id=${trip.id}`,
-                reviews: reviewWidget('passenger', item.id, item, trip.driver)
-            }) });
-    }
-    for (const item of parcels.items) {
-        const trip = trips.get(item.tripId);
-        if (!trip) continue;
-        rows.push({ createdAt: item.createdAt, row: myRow({
-                kind: 'parcel', typeKey: 'my.types.parcel', status: item.status, route: trip, departureAt: trip.departureAt,
-                priceKey: 'my.price', price: item.price, note: item.description,
-                href: `/details.html?type=trip&id=${trip.id}`,
-                reviews: reviewWidget('parcel', item.id, item, trip.driver)
-            }) });
-    }
-    for (const item of offers.items) {
-        const parent = cargo.get(item.cargoRequestId);
-        if (!parent) continue;
-        rows.push({ createdAt: item.createdAt, row: myRow({
-                kind: 'offer', typeKey: 'my.types.offer', status: item.status, route: parent, departureAt: parent.departureAt,
-                priceKey: 'my.offeredPrice', price: item.price, note: parent.cargoType,
-                href: `/details.html?type=cargo&id=${parent.id}`,
-                reviews: item.status === 'ACCEPTED' ? reviewWidget('cargo', parent.id, item, parent.client) : null
-            }) });
-    }
-
-
-
-
-    for (const item of rideOffers.items) {
-        const parent = rideRequests.get(item.rideRequestId);
-        if (!parent) continue;
-
-        rows.push({
-            createdAt: item.createdAt,
-            row: myRow({
-                kind: 'offer',
-                typeKey: 'my.types.rideOffer',
-                status: item.status,
-                route: parent,
-                departureAt: parent.departureAt,
-                priceKey: 'my.offeredPrice',
-                price: item.price,
-                note: item.comment || parent.passenger?.name,
-                href: `/details.html?type=ride&id=${parent.id}`
-            })
-        });
-    }
-
-    for (const item of parcelOffers.items) {
-        const parent = parcelOrders.get(item.parcelOrderId);
-        if (!parent) continue;
-
-        rows.push({
-            createdAt: item.createdAt,
-            row: myRow({
-                kind: 'parcelOffer',
-                typeKey: 'my.types.parcelOffer',
-                status: item.status,
-                route: parent,
-                date: parent.date,
-                priceKey: 'my.offeredPrice',
-                price: item.price,
-                note: parent.description,
-                href: `/details.html?type=parcel&id=${parent.id}`
-            })
-        });
-    }
-    return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(item => item.row);
+    window.addEventListener('hashchange', restoreSearchFromUrl);
 }
 
 async function loadMy() {
     const token = ++myToken;
-    if (!account) {
-        renderState(elements.myList, 'empty', {
-            icon: 'lock', titleKey: 'my.guestTitle', textKey: 'my.guestText',
-            action: h('a', { class: 'sg-btn sg-btn--primary', href: loginHref(), i18n: 'nav.login' })
-        });
-        return;
-    }
-    renderState(elements.myList, 'loading');
-    try {
-        const rows = myTab === 'publications' ? await loadPublications() : await loadRequests();
-        if (token !== myToken) return;
-        elements.myList.removeAttribute('aria-busy');
-        if (!rows.length && myScope === 'history') {
-            renderState(elements.myList, 'empty', {
-                icon: 'history',
-                titleKey: myTab === 'publications' ? 'my.empty.historyPublicationsTitle' : 'my.empty.historyRequestsTitle',
-                textKey: 'my.empty.historyText'
-            });
-            return;
-        }
-        if (!rows.length) {
-            const publications = myTab === 'publications';
-            renderState(elements.myList, 'empty', {
-                icon: 'list',
-                titleKey: publications ? 'my.empty.publicationsTitle' : 'my.empty.requestsTitle',
-                textKey: publications ? 'my.empty.publicationsText' : 'my.empty.requestsText',
-                action: publications
-                    ? h('a', { class: 'sg-btn sg-btn--primary', href: '/create.html?type=trip', i18n: 'nav.publish' })
-                    : h('button', { type: 'button', class: 'sg-btn sg-btn--outline', i18n: 'my.goToFeed', on: { click: () => selectTab('feed') } })
-            });
-            return;
-        }
-        elements.myList.replaceChildren(...rows);
-        mountReviews(elements.myList);
-        translate(elements.myList);
-    } catch (error) {
-        if (token !== myToken) return;
-        renderState(elements.myList, 'error', { textKey: 'states.errorText', onRetry: loadMy });
-    }
+    const link = document.getElementById('my-publications-link');
+    link.hidden = myTab === 'publications';
+    document.getElementById('my-publications-icon').replaceChildren(appIcon('megaphone'));
+    const counts = await renderOrders(elements.myList, {
+        account, role: getRole(account), scope: myScope, publicationsOnly: myTab === 'publications'
+    });
+    if (token !== myToken || !counts) return;
+    const counter = document.getElementById('my-publications-count');
+    counter.hidden = counts.publications == null;
+    if (!counter.hidden) setText(counter, 'dashboard.publicationCount', { count: counts.publications });
+    link.href = `/?view=my&section=publications${myScope === 'history' ? '&scope=history' : ''}`;
+    setText(document.getElementById('my-page-title'), myTab === 'publications' ? 'my.tabs.publications' : 'dashboard.ordersTitle');
 }
 
 document.addEventListener('sapargo:language', () => {
-    translate(document);
     refreshVehicleOptions();
+    resultsHeading();
+    renderHomeHeading();
+    if (currentView === 'home') loadHomeSections();
+});
 
-    if (search.filters) resultsHeading();
+document.addEventListener('sapargo:role', () => {
+    if (!account || !initialized) return;
+    search.mode = defaultMode();
+    search.filters = null;
+    applyMode();
+    fillFormFromFilters();
+    renderHomeHeading();
+    if (currentView === 'search') runSearch();
+    else if (currentView === 'my') loadMy();
+    else loadHomeSections();
 });
 
 async function start() {
-    readUrlState();
-    account = await initPage({ active: isMyHash() ? 'my' : 'home' });
-    applyMode();
-    fillFormFromFilters();
+    account = await initPage({ active: 'home' });
+    const mode = new URLSearchParams(location.search).get('mode');
+    if (account?.vehicle && mode) setRole(['cargo', 'parcelOrders', 'rides'].includes(mode) ? 'driver' : 'client', account);
+    renderHomeHeading();
     bindSearch();
     bindTabs();
-    resultsHeading();
-    document.querySelector('[data-my-tab="publications"]').classList.add('is-active');
-    applyMyScope();
-
-    const myPage = isMyHash();
-    selectTab(myPage ? 'my' : 'feed');
-
-    if (!myPage) {
-        if (search.showResults) {
-            loadResults();
-        } else {
-            loadHomeSections();
-        }
-    }
+    initialized = true;
+    restoreSearchFromUrl();
 }
 
 start();

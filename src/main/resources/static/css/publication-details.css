@@ -26,7 +26,7 @@
 .details-head { display: grid; gap: 10px; min-width: 0; }
 .details-head__chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .details-head__route { font-size: clamp(1.4rem, 5vw, 2rem); }
-.details-head__title { font-size: clamp(1.3rem, 4.5vw, 1.8rem); text-transform: uppercase; overflow-wrap: anywhere; }
+.details-head__title { font-size: clamp(1.3rem, 4.5vw, 1.8rem); overflow-wrap: anywhere; }
 .details-head__subroute { font-size: 1rem; }
 .details-head__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
@@ -45,7 +45,7 @@
 
 .details-info__row:last-child { border-bottom: 0; }
 .details-info dt { color: var(--sg-muted); }
-.details-info dd { margin: 0; text-align: right; font-weight: 650; color: var(--sg-ink); overflow-wrap: anywhere; }
+.details-info dd { margin: 0; text-align: right; font-weight: 500; color: var(--sg-ink); overflow-wrap: anywhere; }
 
 @media (max-width: 420px) {
     .details-info__row { grid-template-columns: 1fr; gap: 2px; }
@@ -57,7 +57,7 @@
 .details-panel__actions { display: grid; gap: 8px; }
 
 .details-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
-.details-price strong { font-size: 1.6rem; font-weight: 800; color: var(--sg-ink); }
+.details-price strong { font-size: 1.6rem; font-weight: 600; color: var(--sg-ink); }
 
 .details-status { display: grid; gap: 8px; justify-items: start; }
 
@@ -79,7 +79,7 @@
     padding: 14px;
     border: 1px solid var(--sg-border);
     border-radius: var(--sg-radius);
-    background: #fdfbf8;
+    background: linear-gradient(130deg, #fffaf5, #fff);
     min-width: 0;
 }
 
@@ -98,7 +98,7 @@
 .details-inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; flex: 1 1 100%; }
 .details-inline-form .sg-field { flex: 1 1 160px; }
 
-.details-offer.is-selected { border-color: var(--sg-success); background: #f3faf6; }
+.details-offer.is-selected { border-color: var(--sg-success); background: linear-gradient(135deg, #eef7f0, #fff); }
 .details-offer__price { display: grid; justify-items: end; gap: 4px; }
 .details-offer__price strong { font-size: 1.2rem; color: var(--sg-ink); }
 .details-offer__tag { justify-self: start; }
@@ -109,10 +109,10 @@
 .details-contacts__list { margin: 0; padding: 12px; display: grid; gap: 6px; border-radius: var(--sg-radius-sm); background: var(--sg-success-bg); }
 .details-contacts__list div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .details-contacts__list dt { color: var(--sg-muted); }
-.details-contacts__list dd { margin: 0; font-weight: 700; color: var(--sg-ink); }
+.details-contacts__list dd { margin: 0; font-weight: 500; color: var(--sg-ink); }
 
 .details-modal { border-radius: var(--sg-radius-lg); }
-.details-modal .uk-modal-title { font-size: 1.3rem; font-weight: 750; color: var(--sg-ink); margin-bottom: 8px; }
+.details-modal .uk-modal-title { font-size: 1.3rem; font-weight: 600; color: var(--sg-ink); margin-bottom: 8px; }
 .details-modal__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 .details-modal .sg-form { margin-top: 16px; }
@@ -129,7 +129,7 @@
 .details-offer__selected-label {
     margin: 0 0 8px;
     color: var(--sg-success);
-    font-weight: 750;
+    font-weight: 600;
 }
 
 .details-parcel-offer-form { display: grid; gap: 14px; min-width: 0; }
@@ -156,7 +156,7 @@
     background: var(--sg-sand);
     color: var(--sg-ink);
     font-size: 0.82rem;
-    font-weight: 750;
+    font-weight: 600;
     text-align: center;
 }
 
@@ -172,3 +172,51 @@
 }
 
 .route-matches__item .sg-btn { flex: 0 0 auto; }
+
+.details-crumbs { align-items: center; font-size: .82rem; gap: 9px; margin-bottom: 22px; }
+.details-crumbs a { display: inline-flex; align-items: center; min-height: 35px; color: var(--sg-muted); }
+.details-card { border-radius: 27px; padding: 25px; gap: 24px; }
+.details-head { gap: 14px; }
+.details-head__route { font-size: clamp(1.3rem,4.4vw,1.85rem); line-height: 1.5; letter-spacing: -.035em; }
+.details-head__title { font-size: clamp(1.3rem,4vw,1.7rem); line-height: 1.45; }
+.details-head__meta { font-size: .87rem; }
+.details-info { font-size: .89rem; }
+.details-info__row { padding: 13px 0; gap: 8px 16px; }
+.details-info__row:first-child { padding-top: 0; }
+.details-info__row:last-child { padding-bottom: 0; }
+.details-panel { padding: 23px; gap: 17px; border-radius: 25px; }
+.details-panel__title { font-size: 1.02rem; line-height: 1.5; }
+.details-price { gap: 8px; }
+.details-price strong { font-family: var(--sg-heading-font); font-size: 1.6rem; }
+.details-hint { font-size: .86rem; line-height: 1.6; }
+.details-person { gap: 11px; }
+.details-person strong { font-weight: 500; }
+.details-item { padding: 17px; gap: 13px; border-radius: 20px; }
+.details-item__head > * { min-width: 0; max-width: 100%; }
+.details-item__actions { gap: 9px; }
+.details-item__actions .sg-btn, .free-transport-request-actions .sg-btn { white-space: normal; }
+.details-inline-form .sg-field { min-width: 0; }
+.details-contacts { min-width: 0; }
+.details-contacts__list { padding: 16px; border-radius: 18px; font-size: .86rem; }
+.details-contacts__list dd { overflow-wrap: anywhere; }
+.details-map-disclosure { min-width: 0; border: 1px solid var(--sg-border); border-radius: 20px; overflow: hidden; }
+.details-map-disclosure > summary { display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; list-style: none; font-size: .87rem; background: linear-gradient(115deg,#fff8ef,#fff); }
+.details-map-disclosure > summary::-webkit-details-marker { display: none; }
+.details-map-disclosure > summary svg { flex-shrink: 0; width: 18px; height: 18px; }
+.details-map-disclosure > summary svg:last-child { margin-left: auto; transition: transform .18s; }
+.details-map-disclosure[open] > summary svg:last-child { transform: rotate(90deg); }
+.details-map { padding: 0 12px 12px; min-height: 0; }
+.details-role-prompt { display: grid; gap: 12px; }
+.free-transport-request { padding: 20px 0; }
+.free-transport-request:last-child { padding-bottom: 0; border-bottom: 0; }
+.free-transport-request-form { padding-top: 20px; border-top: 1px solid var(--sg-border); }
+@media (max-width: 767px) {
+    .details-layout { gap: 16px; }
+    .details-card, .details-panel { padding: 21px 17px; }
+    .details-info__row { grid-template-columns: minmax(0,.85fr) minmax(0,1fr); gap: 12px; }
+    .details-info dd { text-align: right; }
+    .details-info dt { overflow-wrap: anywhere; }
+    .details-item { padding: 15px; }
+    .details-item__actions > .sg-btn { flex: 1 1 auto; }
+}
+html[data-layout="mobile"] .details-layout { grid-template-columns: minmax(0,1fr); }

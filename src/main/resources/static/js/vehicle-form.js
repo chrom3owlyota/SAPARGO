@@ -41,7 +41,7 @@ export function vehicleFields(prefix, idPrefix) {
             input('number', 'vehicle.placeholders.passengerCapacity', { inputmode: 'numeric', min: '0', max: '60', step: '1', required: true }),
             { wide: true, hintKey: 'vehicle.passengerCapacityHint' }),
         field(prefix, idPrefix, 'loadCapacityKg', 'vehicle.fields.loadCapacityKg',
-            input('number', 'vehicle.placeholders.loadCapacityKg', { inputmode: 'decimal', min: '1', step: 'any' }),
+            input('number', 'vehicle.placeholders.loadCapacityKg', { inputmode: 'decimal', min: '0.001', max: '999999999.999', step: '0.001' }),
             { cargoOnly: true }),
         field(prefix, idPrefix, 'bodyType', 'vehicle.fields.bodyType',
             select('vehicle.chooseBody', BODY_TYPES, 'bodyType', false), { cargoOnly: true }));
@@ -99,8 +99,10 @@ export function validateVehicle(form, vehicle, prefix) {
         valid = false;
     };
     if (!vehicle.type) invalid('type', 'required');
+    else if (!VEHICLE_TYPES.includes(vehicle.type)) invalid('type', 'invalid');
     ['brand', 'model', 'licensePlate', 'color'].forEach(name => {
         if (!vehicle[name]) invalid(name, 'required');
+        else if (vehicle[name].length > (name === 'licensePlate' ? 20 : 100)) invalid(name, 'too_long');
     });
     if (vehicle.passengerCapacity === '') invalid('passengerCapacity', 'required');
     else if (!Number.isInteger(vehicle.passengerCapacity) || vehicle.passengerCapacity < 0 || vehicle.passengerCapacity > 60) {
@@ -108,8 +110,9 @@ export function validateVehicle(form, vehicle, prefix) {
     }
     if (CARGO_TYPES.includes(vehicle.type)) {
         if (!vehicle.loadCapacityKg) invalid('loadCapacityKg', 'required');
-        else if (!(Number(vehicle.loadCapacityKg) > 0)) invalid('loadCapacityKg', 'out_of_range');
+        else if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,3})?$/.test(vehicle.loadCapacityKg) || Number(vehicle.loadCapacityKg) < 0.001) invalid('loadCapacityKg', 'vehicle_load_capacity');
         if (!vehicle.bodyType) invalid('bodyType', 'required');
+        else if (!BODY_TYPES.includes(vehicle.bodyType)) invalid('bodyType', 'invalid');
     }
     return valid;
 }

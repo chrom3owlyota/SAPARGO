@@ -42,6 +42,10 @@ async function open(t, url, options = {}) {
     const page = await browser.newPage({ viewport: { width: options.width || 1280, height: 800 }, timezoneId: 'America/Los_Angeles' });
     page.setDefaultTimeout(6000);
     const state = { account: options.guest ? null : { ...account, ...options.account }, item: { ...item, ...options.item }, requests: [], errors: [], unknown: [] };
+    await page.addInitScript(({ userId, role }) => {
+        const key = `sapargo.role.${userId}`;
+        if (userId && !localStorage.getItem(key)) localStorage.setItem(key, role);
+    }, { userId: state.account?.id, role: options.role || (state.account?.vehicle ? 'driver' : 'client') });
     page.on('pageerror', error => state.errors.push(error.message));
     await page.route('https://**', route => route.abort());
     await page.route('**/api/**', async route => {
@@ -63,7 +67,7 @@ async function open(t, url, options = {}) {
         if (p === '/api/free-transports') return route.fulfill({ json: data(state.item.active ? [state.item] : []) });
         if (p === '/api/my/free-transports') {
             const scope = url.searchParams.get('scope');
-            return route.fulfill({ json: data(state.account?.id === driver.id && (scope === 'active' ? state.item.active : !state.item.active) ? [state.item] : []) });
+            return route.fulfill({ json: data(state.account?.id === state.item.driver.id && (!scope || (scope === 'active' ? state.item.active : !state.item.active)) ? [state.item] : []) });
         }
         if (p === `/api/free-transports/${id}/requests` || p === '/api/my/free-transport-requests') return route.fulfill({ json: data([]) });
         if (p === `/api/free-transports/${id}`) return route.fulfill({ json: state.item });
@@ -72,6 +76,7 @@ async function open(t, url, options = {}) {
             return route.fulfill({ json: state.item });
         }
         if (['/api/trips', '/api/cargo-requests', '/api/parcel-orders', '/api/ride-requests', '/api/directions/popular', '/api/my/trips', '/api/my/cargo-requests', '/api/my/parcel-orders', '/api/my/ride-requests', '/api/my/passenger-requests', '/api/my/parcel-requests', '/api/my/cargo-offers', '/api/my/ride-offers', '/api/my/parcel-offers'].includes(p)) return route.fulfill({ json: data([]) });
+        if (/^\/api\/(cargo-requests|parcel-orders|ride-requests)\/[^/]+\/offers$/.test(p) && req.method() === 'GET') return route.fulfill({ json: data([]) });
         state.unknown.push(`${req.method()} ${p}`);
         return route.fulfill({ status: 404, json: { code: 'not_found' } });
     });
@@ -104,9 +109,17 @@ async function fillForm(page, mode = 'ROUTE') {
     await page.locator('#free-price').fill('1500');
 }
 async function openMy(page) {
-    const mobileLink = page.locator('.sg-bottom-nav a[href="/#my"]');
-    if (await mobileLink.isVisible()) await mobileLink.click();
-    else await page.locator('[data-tab="my"]').click();
+    await page.locator('[data-role-choice="driver"]:visible').first().click();
+    await page.locator('[data-nav="my"]:visible').first().click();
+    await page.locator('[data-my-tab="publications"]').click();
+}
+
+async function selectLanguage(page, language) {
+    const direct = page.locator(`[data-language="${language}"]:visible`).first();
+    if (await direct.count()) return direct.click();
+    await page.locator('.sg-header__menu').click();
+    await page.locator(`#sg-offcanvas [data-language="${language}"]`).click();
+    await page.locator('#sg-offcanvas [data-menu-close]').click();
 }
 
 async function noOverflow(page) {
@@ -118,8 +131,9 @@ const submit = page => page.locator('#free-transport-form [type="submit"]').clic
 for (const language of ['ru', 'ky']) for (const width of [1280, 360]) {
     test(`Маршрут: публикация, поиск, мои, снятие; ${language}, ${width}px`, async t => {
         const { page, state } = await open(t, '/', { width, account: { language } });
-        await page.locator('#publish-free-transport').click();
+        await page.locator('#home-driver-actions a[href="/create.html?type=free-transport"]').click();
         await fillForm(page);
+        await page.locator('#free-transport-form .create-map-disclosure > summary').click();
         await expect(page.locator('#free-transport-map .map-info')).toContainText(/недоступен|жеткиликсиз/);
         await noOverflow(page);
         await submit(page);
@@ -163,6 +177,7 @@ test('Район, договорная цена и поиск после пер�
     await page.locator('#free-price-unit').selectOption('NEGOTIABLE');
     await expect(page.locator('#free-price')).toBeHidden();
     await expect(page.locator('#free-from')).toBeHidden();
+    await page.locator('#free-transport-form .create-map-disclosure > summary').click();
     await expect(page.locator('#free-transport-map .leaflet-overlay-pane path')).toHaveCount(1);
     await submit(page);
     await expect(page.locator('.details-layout')).toBeVisible();
@@ -194,7 +209,7 @@ test('Телефон, ошибки полей и смена языка сохр�
     await submit(page);
     await expect(page.locator('#free-end')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.locator('#free-phone')).toHaveAttribute('aria-invalid', 'true');
-    await page.locator('.sg-footer__lang [data-language="ky"]').click();
+    await selectLanguage(page, 'ky');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ky');
     await expect(page.locator('#free-conditions')).toHaveValue(item.conditions);
     await expect(page.locator('#free-from')).toHaveValue(from.label);
@@ -213,7 +228,8 @@ for (const [name, options, guard] of [['гость', { guest: true }, 'login'], 
         const { page } = await open(t, '/create.html?type=free-transport', options);
         await expect(page.locator('#free-transport-form')).toBeHidden();
         const href = new URL(await page.locator('#create-guard a').getAttribute('href'), base);
-        assert.equal(href.searchParams.get('mode'), guard);
+        assert.equal(href.pathname, guard === 'login' ? '/login.html' : '/profile.html');
+        if (guard === 'vehicle') assert.equal(href.hash, '#vehicle');
         assert.equal(href.searchParams.get('next'), '/create.html?type=free-transport');
     });
 }
@@ -300,9 +316,9 @@ for (const language of ['ru', 'ky']) {
     });
 }
 
-test('Водитель принимает и завершает заказ, объявление уходит с главной', async t => {
+test('Водитель принимает и завершает заказ, объявление уходит из поиска', async t => {
     const request = { ...transportRequest };
-    const { page } = await open(t, '/', { routes: {
+    const { page } = await open(t, '/?view=search&mode=freeTransport', { routes: {
         [`/api/free-transports/${id}/requests`]: route => route.fulfill({ json: data([request]) }),
         '/api/free-transport-requests/request/accept': (route, state) => {
             request.status = 'ACCEPTED';
@@ -316,14 +332,14 @@ test('Водитель принимает и завершает заказ, об
             return route.fulfill({ json: request });
         }
     } });
-    await expect(page.locator('#home-free-transports .feed-card')).toHaveCount(1);
-    await page.locator('#home-free-transports a').click();
+    await expect(page.locator('#results .feed-card')).toHaveCount(1);
+    await page.locator('#results a').click();
     await page.locator('[data-i18n="freeTransport.requests.accept"]').click();
     await page.locator('.uk-modal.uk-open .uk-button-primary').click();
     await expect(page.locator('[data-i18n="status.freeTransportRequest.ACCEPTED"]')).toBeVisible();
     await expect(page.locator('[data-i18n="freeTransport.requests.accept"]')).toHaveCount(0);
-    await page.goto(base + '/');
-    await expect(page.locator('#home-free-transports .feed-card')).toHaveCount(0);
+    await page.goto(base + '/?view=search&mode=freeTransport');
+    await expect(page.locator('#results .sg-state--empty')).toBeVisible();
     await page.goto(base + `/details.html?type=free-transport&id=${id}`);
     await page.locator('[data-i18n="freeTransport.requests.complete"]').click();
     await page.locator('.uk-modal.uk-open .uk-button-primary').click();
@@ -334,50 +350,61 @@ test('Водитель принимает и завершает заказ, об
 for (const language of ['ru', 'ky']) {
     test(`Мобильное меню открывает свободный транспорт; ${language}`, async t => {
         const { page } = await open(t, '/', { width: 360, account: { language } });
-        await page.locator('.sg-bottom-nav__publish').click();
-        const link = page.locator('#sg-publish-sheet a[href="/create.html?type=free-transport"]');
+        await page.locator('.sg-bottom-nav [data-nav="create"]').click();
+        const link = page.locator('#create-chooser [data-i18n="create.choose.free-transport"]');
         await expect(link).toBeVisible();
-        await expect(link.locator('strong')).toHaveText(language === 'ru' ? 'Мой транспорт свободен' : 'Менин унаам бош');
+        await expect(link).toContainText(language === 'ru' ? 'Свободный транспорт' : 'Бош транспорт');
         await link.click();
         await expect(page.locator('#free-transport-form')).toBeVisible();
         await noOverflow(page);
     });
 }
 
-test('Мобильный поиск фокусирует район, когда маршрут скрыт', async t => {
-    const { page } = await open(t, '/?mode=freeTransport', { width: 360 });
+test('Мобильный поиск района сохраняет фильтр после обновления', async t => {
+    const { page } = await open(t, '/?view=search&mode=freeTransport', { width: 360 });
     await page.locator('#search-free-mode').selectOption('AREA');
     await expect(page.locator('#search-from')).toBeHidden();
-    await page.locator('.sg-bottom-nav a[href="/#search"]').click();
-    await expect(page.locator('#search-free-area')).toBeFocused();
+    await choose(page, '#search-free-area', from.label);
+    await page.locator('#search-submit').click();
+    await page.reload();
+    await expect(page.locator('#search-free-area')).toHaveValue(from.label);
+    await expect(page.locator('#search-from')).toBeHidden();
 });
 
-test('В «Моих» вместе видны запросы и предложения всех видов', async t => {
-    const trip = { id: 'trip', from, to, driver, departureAt: item.availableFrom, pricePerPassenger: '500' };
+test('В «Моих» клиентские запросы отделены от водительских предложений', async t => {
+    const trip = { id: 'trip', from, to, driver: { id: 'other', name: 'Другой водитель' }, departureAt: item.availableFrom, pricePerPassenger: '500' };
     const cargo = { id: 'cargo', from, to, departureAt: item.availableFrom, cargoType: 'Мебель', client };
     const ride = { id: 'ride', from, to, departureAt: item.availableFrom, passenger: client };
     const parcel = { id: 'parcel', from, to, date: transportRequest.date, description: 'Коробка' };
     const pending = { status: 'PENDING', price: '500', createdAt: item.createdAt };
-    const { page } = await open(t, '/#my', { width: 360, routes: {
+    const { page } = await open(t, '/?view=my', { width: 360, role: 'client', item: { driver: { id: 'other', name: 'Другой водитель' } }, routes: {
         '/api/my/passenger-requests': route => route.fulfill({ json: data([{ ...pending, id: 'passenger', tripId: trip.id }]) }),
         '/api/my/parcel-requests': route => route.fulfill({ json: data([{ ...pending, id: 'parcel-request', tripId: trip.id, status: 'WAITING_PRICE', description: 'Посылка в поездке' }]) }),
         '/api/my/cargo-offers': route => route.fulfill({ json: data([{ ...pending, id: 'cargo-offer', cargoRequestId: cargo.id }]) }),
         '/api/my/ride-offers': route => route.fulfill({ json: data([{ ...pending, id: 'ride-offer', rideRequestId: ride.id }]) }),
         '/api/my/parcel-offers': route => route.fulfill({ json: data([{ ...pending, id: 'parcel-offer', parcelOrderId: parcel.id }]) }),
-        '/api/my/free-transport-requests': route => route.fulfill({ json: data([transportRequest]) }),
+        '/api/my/free-transport-requests': route => route.fulfill({ json: data([{ ...transportRequest, client: driver }]) }),
         '/api/trips/trip': route => route.fulfill({ json: trip }),
         '/api/cargo-requests/cargo': route => route.fulfill({ json: cargo }),
         '/api/ride-requests/ride': route => route.fulfill({ json: ride }),
         '/api/parcel-orders/parcel': route => route.fulfill({ json: parcel })
     } });
     await page.locator('[data-my-tab="requests"]').click();
-    await expect(page.locator('#my-list .my-row')).toHaveCount(6);
-    for (const type of ['passenger', 'parcel', 'offer', 'rideOffer', 'parcelOffer']) {
-        await expect(page.locator(`#my-list [data-i18n="my.types.${type}"]`)).toBeVisible();
+    await expect(page.locator('#my-list .order-card')).toHaveCount(3);
+    for (const kind of ['trip', 'parcel', 'free-transport']) {
+        await expect(page.locator(`#my-list [data-i18n="orders.types.${kind}"]`)).toBeVisible();
     }
-    await expect(page.locator('#my-list a[href*="type=free-transport"]')).toHaveCount(1);
     await expect(page.locator('#my-list')).toContainText(transportRequest.description);
     await noOverflow(page);
+    await page.locator('[data-role-choice="driver"]:visible').first().click();
+    await expect(page.locator('#my-list .order-card')).toHaveCount(3);
+    for (const kind of ['cargo', 'ride', 'parcel']) {
+        await expect(page.locator(`#my-list [data-order-id="${kind}-offer:${kind}-offer"]`)).toBeVisible();
+    }
+    await expect(page.locator('#my-list a[href*="type=free-transport"]')).toHaveCount(0);
+    await noOverflow(page);
+    await page.locator('[data-role-choice="client"]:visible').first().click();
+    await expect(page.locator('#my-list .order-card')).toHaveCount(3);
 });
 
 for (const language of ['ru', 'ky']) {
@@ -393,22 +420,24 @@ for (const language of ['ru', 'ky']) {
         await expect(page.locator('.sg-account__toggle')).toBeHidden();
         await page.locator('.sg-header__menu').click();
         await page.locator('#sg-offcanvas [data-i18n="nav.logout"]').click();
-        await expect(page.locator('.sg-bottom-nav a[href*="auth.html"]')).toBeVisible();
-        await expect(page.locator('.sg-bottom-nav a[href="/profile.html"]')).toHaveCount(0);
+        await expect(page.locator('#home-orders a[href*="login.html"]')).toBeVisible();
+        await expect(page.locator('[data-role-choice]')).toHaveCount(0);
         assert.equal(state.requests.filter(request => request.path === '/api/auth/logout').length, 1);
     });
 }
 
-test('Сброс поиска после прямого открытия загружает блоки главной', async t => {
-    const { page, state } = await open(t, '/?mode=freeTransport&vehicleType=PORTER');
+test('Сброс очищает фильтры; главная открывается отдельно', async t => {
+    const { page, state } = await open(t, '/?view=search&mode=freeTransport&vehicleType=PORTER');
     await expect(page.locator('#results .feed-card')).toHaveCount(1);
     await page.locator('#search-reset').click();
+    await expect(page.locator('#search-vehicle')).toHaveValue('');
+    await expect(page).toHaveURL(/view=search/);
+    await expect(page.locator('#results .feed-card')).toHaveCount(1);
+    await page.locator('[data-nav="home"]:visible').first().click();
     await expect(page).toHaveURL(base + '/');
-    await expect(page.locator('#home-trips .sg-state--empty')).toBeVisible();
-    await expect(page.locator('#home-cargo .sg-state--empty')).toBeVisible();
-    await expect(page.locator('#home-free-transports .feed-card')).toHaveCount(1);
+    await expect(page.locator('#home-discover .sg-state--empty')).toBeVisible();
     await expect(page.locator('#home-directions .sg-state--empty')).toBeVisible();
-    assert.ok(state.requests.some(request => request.path === '/api/trips' && request.query.size === '6'));
+    assert.ok(state.requests.some(request => request.path === '/api/trips' && request.query.size === '2'));
 });
 
 test('Посылки и пассажирские заявки разделены на активные и историю', async t => {
@@ -425,14 +454,14 @@ test('Посылки и пассажирские заявки разделены
         departureAt: state.name === 'expired' ? '2020-01-01T10:00:00+06:00' : item.availableFrom,
         budget: '300', desiredPrice: '500', category: 'Коробка'
     }));
-    const { page } = await open(t, '/#my', { width: 360, routes: {
+    const { page } = await open(t, '/?view=my&section=publications', { width: 360, role: 'client', routes: {
         '/api/my/free-transports': route => route.fulfill({ json: data([]) }),
         '/api/my/parcel-orders': route => route.fulfill({ json: data(publications('parcel')) }),
         '/api/my/ride-requests': route => route.fulfill({ json: data(publications('ride')) })
     } });
     async function checkScope(scope) {
         const active = scope === 'active';
-        await expect(page.locator('#my-list .my-row')).toHaveCount(active ? 4 : 6);
+        await expect(page.locator('#my-list .order-card')).toHaveCount(active ? 4 : 6);
         for (const kind of ['parcel', 'ride']) for (const state of states) {
             const belongsToActive = state.name === 'open' || state.name === 'selected';
             await expect(page.locator(`#my-list a[href="/details.html?type=${kind}&id=${kind}-${state.name}"]`))
@@ -448,28 +477,29 @@ test('Посылки и пассажирские заявки разделены
 });
 
 test('Переход по ссылке между активными и историей сохраняет выбранный раздел', async t => {
-    const { page } = await open(t, '/#my', { item: { active: false, status: 'WITHDRAWN' } });
+    const { page } = await open(t, '/?view=my&section=publications', { item: { active: false, status: 'WITHDRAWN' } });
     await expect(page.locator('[data-my-scope="active"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#my-list .my-row')).toHaveCount(0);
-    await page.goto(base + '/#my-history');
-    await expect(page).toHaveURL(base + '/#my-history');
+    await expect(page.locator('#my-list .order-card')).toHaveCount(0);
+    await page.goto(base + '/?view=my&section=publications&scope=history');
+    await expect(page).toHaveURL(base + '/?view=my&section=publications&scope=history');
     await expect(page.locator('[data-my-scope="history"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#my-list .my-row')).toHaveCount(1);
-    await page.goto(base + '/#my');
+    await expect(page.locator('#my-list .order-card')).toHaveCount(1);
+    await page.goto(base + '/?view=my&section=publications');
     await expect(page.locator('[data-my-scope="active"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#my-list .my-row')).toHaveCount(0);
+    await expect(page.locator('#my-list .order-card')).toHaveCount(0);
     await page.goBack();
     await expect(page.locator('[data-my-scope="history"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#my-list .my-row')).toHaveCount(1);
+    await expect(page.locator('#my-list .order-card')).toHaveCount(1);
     await page.goForward();
     await expect(page.locator('[data-my-scope="active"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#my-list .my-row')).toHaveCount(0);
+    await expect(page.locator('#my-list .order-card')).toHaveCount(0);
 });
 
-test('На мобильной главной фильтры доступны до первого поиска и соответствуют режиму', async t => {
-    const { page } = await open(t, '/', { width: 360 });
+test('Мобильный поиск показывает фильтры выбранного режима', async t => {
+    const { page } = await open(t, '/', { width: 360, role: 'client' });
     await expect(page.locator('html')).toHaveAttribute('data-layout', 'mobile');
-    await expect(page.locator('#panel-feed')).toBeHidden();
+    await expect(page.locator('#search-page')).toBeHidden();
+    await page.locator('.sg-bottom-nav [data-nav="search"]').click();
     await expect(page.locator('#search-min-seats')).toBeVisible();
     await expect(page.locator('#search-max-price')).toBeVisible();
     await expect(page.locator('#search-vehicle')).toBeVisible();
@@ -477,15 +507,15 @@ test('На мобильной главной фильтры доступны д�
     await page.locator('#search-max-price').fill('500');
     await page.locator('#search-vehicle').selectOption('CAR');
     await noOverflow(page);
-
-    for (const mode of ['freeTransport', 'cargo']) {
-        await page.locator(`[data-mode="${mode}"]`).click();
-        await expect(page.locator('#search-min-seats')).toBeHidden();
-        await expect(page.locator('#search-max-price')).toBeHidden();
-        await expect(page.locator('#search-vehicle')).toBeVisible();
-        await page.locator('#search-vehicle').selectOption('PORTER');
-        await noOverflow(page);
-    }
+    await page.locator('[data-mode="freeTransport"]').click();
+    await expect(page.locator('#search-min-seats')).toBeHidden();
+    await expect(page.locator('#search-max-price')).toBeHidden();
+    await page.locator('#search-vehicle').selectOption('PORTER');
+    await expect(page.locator('[data-mode="cargo"]')).toBeHidden();
+    await page.locator('[data-role-choice="driver"]:visible').first().click();
+    await page.locator('[data-mode="cargo"]').click();
+    await expect(page.locator('#search-vehicle')).toBeVisible();
+    await noOverflow(page);
     await page.locator('[data-mode="parcelOrders"]').click();
     await expect(page.locator('#search-min-seats')).toBeHidden();
     await expect(page.locator('#search-max-price')).toBeHidden();

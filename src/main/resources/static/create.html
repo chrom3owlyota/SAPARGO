@@ -7,38 +7,42 @@
     <title>SaparGO</title>
     <link rel="stylesheet" href="/vendor/uikit/uikit.min.css">
     <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/account-sections.css">
     <link rel="stylesheet" href="/css/publication-form.css">
     <script src="/vendor/uikit/uikit.min.js" defer></script>
     <script src="/vendor/uikit/uikit-icons.min.js" defer></script>
     <script src="/vendor/leaflet/leaflet.js"></script>
-<script type="module" src="/js/publication-form.js"></script>
+    <script type="module" src="/js/publication-form.js"></script>
     <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="/css/map.css">
     <link rel="stylesheet" href="/css/mobile.css">
 </head>
 <body>
 <div id="site-header"></div>
-<main class="sg-page">
+<main class="sg-page create-page">
     <div class="sg-container">
-        <div class="sg-page__head">
-            <h1 id="create-title" data-i18n="create.trip.title"></h1>
-            <p class="sg-page__lead" id="create-lead" data-i18n="create.trip.lead"></p>
+        <div class="sg-page__head create-page__head">
+            <button type="button" class="create-back sg-link-btn" id="create-back" hidden>
+                <span aria-hidden="true">‹</span><span data-i18n="create.choose.change"></span>
+            </button>
+            <h1 id="create-title" data-i18n="create.choose.title"></h1>
+            <p class="sg-page__lead" id="create-lead" data-i18n="create.choose.clientLead"></p>
         </div>
-
-        <div class="sg-segmented create-switch" role="tablist" data-i18n-aria="create.typeLabel">
-            <button type="button" class="sg-segmented__option" role="tab" data-type="free-transport" aria-controls="free-transport-form">
+        <section class="create-chooser" id="create-chooser" data-i18n-aria="create.typeLabel"></section>
+        <div class="sg-segmented create-switch" role="tablist" data-i18n-aria="create.typeLabel" hidden>
+            <button type="button" class="sg-segmented__option" role="tab" tabindex="-1" aria-selected="false" data-type="free-transport" aria-controls="free-transport-form">
                 <span data-i18n="create.free-transport.tab"></span>
             </button>
-            <button type="button" class="sg-segmented__option" role="tab" data-type="trip" aria-controls="trip-form">
+            <button type="button" class="sg-segmented__option" role="tab" tabindex="-1" aria-selected="false" data-type="trip" aria-controls="trip-form">
                 <span data-i18n="create.trip.tab"></span>
             </button>
-            <button type="button" class="sg-segmented__option" role="tab" data-type="cargo" aria-controls="cargo-form">
+            <button type="button" class="sg-segmented__option" role="tab" tabindex="-1" aria-selected="false" data-type="cargo" aria-controls="cargo-form">
                 <span data-i18n="create.cargo.tab"></span>
             </button>
-            <button type="button" class="sg-segmented__option" role="tab" data-type="parcel" aria-controls="parcel-form">
+            <button type="button" class="sg-segmented__option" role="tab" tabindex="-1" aria-selected="false" data-type="parcel" aria-controls="parcel-form">
                 <span data-i18n="create.parcel.tab"></span>
             </button>
-            <button type="button" class="sg-segmented__option" role="tab" data-type="ride" aria-controls="ride-form">
+            <button type="button" class="sg-segmented__option" role="tab" tabindex="-1" aria-selected="false" data-type="ride" aria-controls="ride-form">
                 <span data-i18n="create.ride.tab"></span>
             </button>
         </div>
@@ -118,7 +122,10 @@
                             <input class="sg-input" id="free-phone" name="phone" type="tel" autocomplete="tel" placeholder="+996 700 123 456">
                         </div>
                     </section>
-                    <button type="submit" class="sg-btn sg-btn--primary sg-btn--block" data-i18n="freeTransport.publish"></button>
+                    <div class="create-actions">
+                        <button type="button" class="sg-btn sg-btn--ghost" data-back-to-types data-i18n="create.choose.change"></button>
+                        <button type="submit" class="sg-btn sg-btn--primary sg-btn--arrow" data-i18n="freeTransport.publish"></button>
+                    </div>
                 </form>
                 <form class="create-form" id="trip-form" novalidate hidden>
                     <section class="sg-card create-section">
@@ -134,7 +141,7 @@
                             </div>
                         </div>
                         <div class="sg-map-placeholder create-map" id="trip-map">
-                            <span class="sg-icon" uk-icon="icon: location; ratio: 1.6" aria-hidden="true"></span>
+                            <span class="sg-icon" data-icon="pin" data-icon-size="32" aria-hidden="true"></span>
                             <strong data-i18n="map.title"></strong>
                             <span data-i18n="map.placeholder"></span>
                         </div>
@@ -161,9 +168,9 @@
                             <div class="sg-field">
                                 <label class="sg-label" for="trip-seats" data-i18n="fields.offeredSeats"></label>
                                 <div class="sg-stepper" id="trip-seats-stepper">
-                                    <button type="button" class="sg-stepper__btn" data-step="-1" data-i18n-aria="common.decrease"><span class="sg-icon" uk-icon="icon: minus" aria-hidden="true"></span></button>
+                                    <button type="button" class="sg-stepper__btn" data-step="-1" data-i18n-aria="common.decrease"><span class="sg-icon" data-icon="minus" data-icon-size="20" aria-hidden="true"></span></button>
                                     <input class="sg-stepper__value" id="trip-seats" name="offeredSeats" type="number" inputmode="numeric" min="0" max="4" step="1" value="1">
-                                    <button type="button" class="sg-stepper__btn" data-step="1" data-i18n-aria="common.increase"><span class="sg-icon" uk-icon="icon: plus" aria-hidden="true"></span></button>
+                                    <button type="button" class="sg-stepper__btn" data-step="1" data-i18n-aria="common.increase"><span class="sg-icon" data-icon="add" data-icon-size="20" aria-hidden="true"></span></button>
                                 </div>
                                 <p class="sg-hint" id="trip-seats-hint"></p>
                             </div>
@@ -217,7 +224,7 @@
                     </section>
 
                     <section class="sg-card create-section" data-phone-section hidden>
-                        <h2 class="create-section__title"><span class="create-section__num"><span class="sg-icon" uk-icon="icon: phone; ratio: 0.8" aria-hidden="true"></span></span><span data-i18n="create.sections.phone"></span></h2>
+                        <h2 class="create-section__title"><span class="create-section__num"><span class="sg-icon" data-icon="phone" data-icon-size="16" aria-hidden="true"></span></span><span data-i18n="create.sections.phone"></span></h2>
                         <div class="sg-field">
                             <label class="sg-label" for="trip-phone" data-i18n="fields.phone"></label>
                             <input class="sg-input" id="trip-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" data-i18n-placeholder="placeholders.phone">
@@ -227,7 +234,7 @@
 
                     <div class="create-actions">
                         <a class="sg-btn sg-btn--ghost" href="/" data-i18n="common.cancel"></a>
-                        <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="create.trip.submit"></span></button>
+                        <button type="submit" class="sg-btn sg-btn--primary sg-btn--arrow"><span data-i18n="create.trip.submit"></span></button>
                     </div>
                 </form>
 
@@ -261,7 +268,7 @@
                         </div>
                         <p class="sg-hint" data-i18n="create.hints.cargoAddress"></p>
                         <div class="sg-map-placeholder create-map" id="cargo-map">
-                            <span class="sg-icon" uk-icon="icon: location; ratio: 1.6" aria-hidden="true"></span>
+                            <span class="sg-icon" data-icon="pin" data-icon-size="32" aria-hidden="true"></span>
                             <strong data-i18n="map.title"></strong>
                             <span data-i18n="map.placeholder"></span>
                         </div>
@@ -333,7 +340,7 @@
                     </section>
 
                     <section class="sg-card create-section" data-phone-section hidden>
-                        <h2 class="create-section__title"><span class="create-section__num"><span class="sg-icon" uk-icon="icon: phone; ratio: 0.8" aria-hidden="true"></span></span><span data-i18n="create.sections.phone"></span></h2>
+                        <h2 class="create-section__title"><span class="create-section__num"><span class="sg-icon" data-icon="phone" data-icon-size="16" aria-hidden="true"></span></span><span data-i18n="create.sections.phone"></span></h2>
                         <div class="sg-field">
                             <label class="sg-label" for="cargo-phone" data-i18n="fields.phone"></label>
                             <input class="sg-input" id="cargo-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" data-i18n-placeholder="placeholders.phone">
@@ -343,7 +350,7 @@
 
                     <div class="create-actions">
                         <a class="sg-btn sg-btn--ghost" href="/" data-i18n="common.cancel"></a>
-                        <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="create.cargo.submit"></span></button>
+                        <button type="submit" class="sg-btn sg-btn--primary sg-btn--arrow"><span data-i18n="create.cargo.submit"></span></button>
                     </div>
                 </form>
                 <form class="create-form" id="parcel-form" novalidate hidden>
@@ -417,7 +424,7 @@
                     </section>
                     <div class="create-actions">
                         <a class="sg-btn sg-btn--ghost" href="/" data-i18n="common.cancel"></a>
-                        <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="create.parcel.submit"></span></button>
+                        <button type="submit" class="sg-btn sg-btn--primary sg-btn--arrow"><span data-i18n="create.parcel.submit"></span></button>
                     </div>
                 </form>
 
@@ -435,7 +442,7 @@
                             </div>
                         </div>
                         <div class="sg-map-placeholder create-map" id="ride-map">
-                            <span class="sg-icon" uk-icon="icon: location; ratio: 1.6" aria-hidden="true"></span>
+                            <span class="sg-icon" data-icon="pin" data-icon-size="32" aria-hidden="true"></span>
                             <strong data-i18n="map.title"></strong>
                             <span data-i18n="map.placeholder"></span>
                         </div>
@@ -460,9 +467,9 @@
                             <div class="sg-field">
                                 <label class="sg-label" for="ride-passengers" data-i18n="fields.passengers"></label>
                                 <div class="sg-stepper" id="ride-passengers-stepper">
-                                    <button type="button" class="sg-stepper__btn" data-step="-1" data-i18n-aria="common.decrease"><span class="sg-icon" uk-icon="icon: minus" aria-hidden="true"></span></button>
+                                    <button type="button" class="sg-stepper__btn" data-step="-1" data-i18n-aria="common.decrease"><span class="sg-icon" data-icon="minus" data-icon-size="20" aria-hidden="true"></span></button>
                                     <input class="sg-stepper__value" id="ride-passengers" name="passengers" type="number" inputmode="numeric" min="1" max="8" step="1" value="1">
-                                    <button type="button" class="sg-stepper__btn" data-step="1" data-i18n-aria="common.increase"><span class="sg-icon" uk-icon="icon: plus" aria-hidden="true"></span></button>
+                                    <button type="button" class="sg-stepper__btn" data-step="1" data-i18n-aria="common.increase"><span class="sg-icon" data-icon="add" data-icon-size="20" aria-hidden="true"></span></button>
                                 </div>
                                 <p class="sg-hint" data-i18n="create.hints.passengers"></p>
                             </div>
@@ -512,7 +519,7 @@
                     </section>
 
                     <section class="sg-card create-section" data-phone-section hidden>
-                        <h2 class="create-section__title"><span class="create-section__num"><span class="sg-icon" uk-icon="icon: phone; ratio: 0.8" aria-hidden="true"></span></span><span data-i18n="create.sections.phone"></span></h2>
+                        <h2 class="create-section__title"><span class="create-section__num"><span class="sg-icon" data-icon="phone" data-icon-size="16" aria-hidden="true"></span></span><span data-i18n="create.sections.phone"></span></h2>
                         <div class="sg-field">
                             <label class="sg-label" for="ride-phone" data-i18n="fields.phone"></label>
                             <input class="sg-input" id="ride-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" data-i18n-placeholder="placeholders.phone">
@@ -522,7 +529,7 @@
 
                     <div class="create-actions">
                         <a class="sg-btn sg-btn--ghost" href="/" data-i18n="common.cancel"></a>
-                        <button type="submit" class="sg-btn sg-btn--primary"><span data-i18n="create.ride.submit"></span></button>
+                        <button type="submit" class="sg-btn sg-btn--primary sg-btn--arrow"><span data-i18n="create.ride.submit"></span></button>
                     </div>
                 </form>
             </div>
@@ -531,7 +538,7 @@
                 <p class="create-aside__label" data-i18n="create.preview.title"></p>
                 <article class="sg-card create-preview" id="preview" aria-live="polite"></article>
                 <div class="sg-alert">
-                    <span class="sg-icon" uk-icon="icon: info" aria-hidden="true"></span>
+                    <span class="sg-icon" data-icon="info" data-icon-size="20" aria-hidden="true"></span>
                     <span id="preview-note" data-i18n="create.preview.tripNote"></span>
                 </div>
             </aside>

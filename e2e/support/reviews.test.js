@@ -152,6 +152,14 @@ async function open(t, url, custom = {}, viewport = { width: 1280, height: 800 }
     return { page, errors };
 }
 
+
+async function chooseLanguage(page, language) {
+    await page.locator('.sg-header__menu').click();
+    await page.locator(`#sg-offcanvas [data-language="${language}"]`).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await page.locator('#sg-offcanvas [data-menu-close]').click();
+}
+
 const requestId = '22222222-2222-4222-8222-222222222222';
 const reviewPath = `/api/passenger-requests/${requestId}`;
 const reviewDate = '2026-10-13T12:00:00+06:00';
@@ -182,7 +190,7 @@ for (const language of ['ru', 'ky']) {
                 return r.fulfill({ status: 201, json: { id: 'review', author: client, ...payloads.at(-1), createdAt: reviewDate } });
             },
         }), { width: 360, height: 800 });
-        await page.locator(`.sg-footer__lang [data-language="${language}"]`).click();
+        await chooseLanguage(page, language);
         await page.locator('[data-i18n="reviews.leave"]').click();
         const form = page.locator('.review-form');
         await form.locator('[type=submit]').click();
@@ -194,7 +202,7 @@ for (const language of ['ru', 'ky']) {
         await expect(form.locator('[name=text]')).toHaveAttribute('aria-invalid', 'true');
         await expect(form.locator('[data-i18n="fieldErrors.review_text_length"]')).toBeVisible();
         await expect(form.locator('[name=text]')).toHaveValue('Хорошая поездка <script>window.bad = true</script>');
-        await page.locator(`.sg-footer__lang [data-language="${language === 'ru' ? 'ky' : 'ru'}"]`).click();
+        await chooseLanguage(page, language === 'ru' ? 'ky' : 'ru');
         await expect(form.locator('[name=rating]')).toHaveValue('5');
         await fs.mkdir(path.resolve(__dirname, '../test-results/reviews'), { recursive: true });
         await form.screenshot({ path: path.resolve(__dirname, `../test-results/reviews/form-${language}.png`) });
@@ -343,7 +351,7 @@ for (const language of ['ru', 'ky']) {
                 })), number, 11) });
             },
         }, { width: 360, height: 800 });
-        await page.locator(`.sg-footer__lang [data-language="${language}"]`).click();
+        await chooseLanguage(page, language);
         await expect(page.locator('.public-profile__stats')).toContainText(/4[,.]5/);
         await expect(page.locator('.public-profile__stat').last()).toContainText('11');
         await expect(page.locator('.review-entry')).toHaveCount(10);
@@ -384,7 +392,8 @@ for (const type of ['passenger', 'parcel', 'cargo']) {
         let saved = null;
         let posts = 0;
         const { page } = await open(t, '/#my-history', {
-            '/api/account': r => r.fulfill({ json: { ...account, ...viewer } }),
+            '/api/account': r => r.fulfill({ json: { ...account, ...viewer,
+                vehicle: type === 'cargo' ? vehicle : null, roles: type === 'cargo' ? ['CLIENT', 'DRIVER'] : ['CLIENT'] } }),
             ['/api/trips/' + id]: r => r.fulfill({ json: completed }),
             ['/api/cargo-requests/' + id]: r => r.fulfill({ json: { ...cargo, status: 'COMPLETED' } }),
             [`/api/my/${mine}`]: r => {
@@ -398,12 +407,13 @@ for (const type of ['passenger', 'parcel', 'cargo']) {
                 return r.fulfill({ status: 201, json: saved });
             },
         }, { width: 360, height: 800 });
+        if (type === 'cargo') await page.locator('[data-role-choice="driver"]').click();
         await page.locator('[data-my-tab="requests"]').click();
         const widget = page.locator(`[data-review-type="${type}"]`);
         await widget.locator('[data-i18n="reviews.leave"]').click();
         await widget.locator('[name=rating]').selectOption('5');
         await widget.locator('[name=text]').fill('Доставили вовремя');
-        await page.locator('.sg-footer__lang [data-language="ky"]').click();
+        await chooseLanguage(page, 'ky');
         await expect(widget.locator('[name=text]')).toHaveValue('Доставили вовремя');
         await widget.locator('[type=submit]').click();
         await expect(widget.locator('.review-own')).toContainText('5 / 5');
@@ -437,13 +447,12 @@ test('История водителя: пассажиры и посылки оц
         '/api/passenger-requests/second-request/reviews': r => r.fulfill({ status: 201,
             json: { rating: 5, author: driver, createdAt: reviewDate } }),
     }, { width: 360, height: 800 });
-    await expect(page.locator('.review-participants')).toHaveCount(1);
-    assert.equal(calls, 0);
-    await page.locator('.review-participants summary').click();
-    await expect(page.locator('.review-participants .sg-state--error')).toBeVisible();
+    await page.locator('[data-role-choice="driver"]').click();
+    await expect(page.locator('#my-list .sg-state--error')).toBeVisible();
+    assert.ok(calls > 0);
     fail = false;
-    await page.locator('.review-participants [data-i18n="states.retry"]').click();
-    await expect(page.locator('.review-participant')).toHaveCount(3);
+    await page.locator('#my-list [data-i18n="states.retry"]').click();
+    await expect(page.locator('#my-list .order-card__reviews [data-review-type]')).toHaveCount(3);
     await expect(page.locator(`[data-review-id="${requestId}"] .review-own`)).toContainText('4 / 5');
     await expect(page.locator('[data-review-id="cancelled-request"]')).toHaveCount(0);
     const widget = page.locator('[data-review-id="second-request"]');
@@ -467,10 +476,8 @@ test('История клиента груза: отзыв только выбр
             { ...offer, id: 'other-offer', status: 'NOT_SELECTED', canReview: false, myReview: null },
         ]) }),
     });
-    await expect(page.locator('.my-row')).toHaveCount(2);
-    await expect(page.locator('.review-participants')).toHaveCount(1);
-    await page.locator('.review-participants summary').click();
-    await expect(page.locator('.review-participant')).toHaveCount(1);
+    await expect(page.locator('#my-list .order-card')).toHaveCount(2);
+    await expect(page.locator('#my-list .order-card__reviews [data-review-type]')).toHaveCount(1);
     const widget = page.locator(`[data-review-type="cargo"][data-review-id="${id}"]`);
     await widget.locator('[data-i18n="reviews.leave"]').click();
     await expect(widget.locator('.review-recipient')).toContainText(driver.name);

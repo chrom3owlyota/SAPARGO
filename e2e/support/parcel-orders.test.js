@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '../../src/main/resources/static');
 const id = '11111111-1111-4111-8111-111111111111';
 const date = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
 const sender = { id: 'sender', name: 'Отправитель', email: 'sender@example.test', phone: '+996700123456', language: 'ru', roles: ['CLIENT'], vehicle: null };
+const carrier = { id: 'driver-search', name: 'Перевозчик', email: 'driver@example.test', phone: '+996700000099', language: 'ru', roles: ['CLIENT', 'DRIVER'], vehicle: { type: 'CAR', brand: 'Toyota', model: 'Camry', color: 'Белый', passengerCapacity: 4, licensePlate: '01 KG 123 ABC' } };
 const from = { label: 'Бишкек', localityName: 'Бишкек', localityKey: 'kg:bishkek', latitude: 42.8746, longitude: 74.5698 };
 const to = { label: 'Каракол', localityName: 'Каракол', localityKey: 'kg:karakol', latitude: 42.4907, longitude: 78.3936 };
 const order = {
@@ -53,6 +54,12 @@ async function open(t, url, options = {}) {
         offerFailed: false,
         requests: [], errors: [], unknown: []
     };
+    if (state.account?.vehicle) {
+        await page.addInitScript(({ id, role }) => {
+            const key = `sapargo.role.${id}`;
+            if (!localStorage.getItem(key)) localStorage.setItem(key, role);
+        }, { id: state.account.id, role: options.role || 'driver' });
+    }
     page.on('pageerror', error => state.errors.push(error.message));
     await page.route('https://**', route => route.abort());
     await page.route('**/api/**', async route => {
@@ -138,7 +145,7 @@ async function open(t, url, options = {}) {
             state.offers.filter(offer => offer.status === 'PENDING').forEach(offer => { offer.status = 'NOT_SELECTED'; });
             return route.fulfill({ json: state.order });
         }
-        if (['/api/free-transports', '/api/trips', '/api/cargo-requests', '/api/my/trips', '/api/my/cargo-requests', '/api/my/ride-requests', '/api/my/free-transports', '/api/directions/popular'].includes(p)) return route.fulfill({ json: data([]) });
+        if (['/api/free-transports', '/api/trips', '/api/cargo-requests', '/api/my/trips', '/api/my/cargo-requests', '/api/my/ride-requests', '/api/my/free-transports', '/api/directions/popular', '/api/ride-requests', '/api/my/passenger-requests', '/api/my/parcel-requests', '/api/my/cargo-offers', '/api/my/ride-offers', '/api/my/free-transport-requests'].includes(p)) return route.fulfill({ json: data([]) });
         state.unknown.push(`${req.method()} ${p}`);
         return route.fulfill({ status: 404, json: { code: 'not_found' } });
     });
@@ -160,9 +167,8 @@ async function choose(page, selector, label) {
 }
 
 async function openMy(page) {
-    const mobileLink = page.locator('.sg-bottom-nav a[href="/#my"]');
-    if (await mobileLink.isVisible()) await mobileLink.click();
-    else await page.locator('[data-tab="my"]').click();
+    await page.locator('[data-nav="my"]:visible').first().click();
+    await page.locator('[data-my-tab="publications"]').click();
 }
 
 async function fillParcel(page) {
@@ -193,12 +199,14 @@ async function noOverflow(page) {
 
 for (const language of ['ru', 'ky']) {
     for (const width of [1280, 360]) {
-        test(`Публикация, поиск, подробности и мои посылки: ${language}, ${width}px`, async t => {
+        test(`Публикация, подробности и мои посылки: ${language}, ${width}px`, async t => {
             const { page, state } = await open(t, '/', { account: { language }, viewport: { width, height: 800 } });
             await noOverflow(page);
-            await page.locator('#publish-parcel').click();
+            await page.locator('[data-nav="create"]:visible').first().click();
+            await page.locator('#create-chooser [data-i18n="create.choose.parcel"]').click();
             await expect(page.locator('#parcel-form')).toBeVisible();
             await fillParcel(page);
+            await page.locator('#parcel-form .create-map-disclosure > summary').click();
             await expect(page.locator('#parcel-map .map-info')).toContainText(/недоступен|жеткиликсиз/);
             await noOverflow(page);
             await page.evaluate(() => window.scrollTo(0, 0));
@@ -212,13 +220,6 @@ for (const language of ['ru', 'ky']) {
             await expect(page.locator('[data-i18n="details.parcelOrder.cancel"]')).toBeVisible();
             await noOverflow(page);
             await page.screenshot({ path: path.join(__dirname, `../test-results/parcel-details-${language}-${width}.png`), fullPage: true });
-            await page.goto(base + '/?mode=parcelOrders');
-            await expect(page.locator('#results a[href*="type=parcel"]')).toHaveCount(1);
-            await choose(page, '#search-from', from.label);
-            await choose(page, '#search-to', to.label);
-            await page.locator('#search-date').fill(date);
-            await page.locator('#search-submit').click();
-            await expect.poll(() => state.requests.some(r => r.path === '/api/parcel-orders' && r.query.fromLocalityKey === from.localityKey && r.query.toLocalityKey === to.localityKey && r.query.date === date)).toBe(true);
             await openMy(page);
             await expect(page.locator('#my-list a[href*="type=parcel"]')).toHaveCount(1);
             await noOverflow(page);
@@ -230,11 +231,12 @@ for (const language of ['ru', 'ky']) {
 
 test('Гость проходит через вход с возвратом к форме посылки', async t => {
     const { page } = await open(t, '/', { guest: true });
-    await page.locator('#publish-parcel').click();
+    await page.locator('[data-nav="create"]:visible').first().click();
+            await page.locator('#create-chooser [data-i18n="create.choose.parcel"]').click();
     await expect(page).toHaveURL(/create\.html\?type=parcel/);
     await expect(page.locator('#parcel-form')).toBeHidden();
     await page.locator('#create-guard a').click();
-    await expect(page).toHaveURL(/auth\.html\?mode=login&next=/);
+    await expect(page).toHaveURL(/login\.html\?next=/);
     assert.equal(new URL(page.url()).searchParams.get('next'), '/create.html?type=parcel');
 });
 
@@ -246,7 +248,7 @@ test('Ошибки полей и переключение языка сохра�
     await page.locator('#parcel-form [type="submit"]').click();
     await expect(page.locator('#parcel-weight')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.locator('#parcel-category')).toHaveAttribute('aria-invalid', 'true');
-    await page.locator('.sg-footer__lang [data-language="ky"]').click();
+    await page.locator('.sg-header__lang [data-language="ky"]').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ky');
     await expect(page.locator('#parcel-description')).toHaveValue(order.description);
     await expect(page.locator('#parcel-from')).toHaveValue(from.label);
@@ -352,28 +354,27 @@ for (const [name, options, canCancel] of [
         await expect(page.locator('.details-layout')).toBeVisible();
         await expect(page.locator('[data-i18n="details.parcelOrder.cancel"]')).toHaveCount(canCancel ? 1 : 0);
         await expect(page.locator('.details-comment')).toHaveText(order.description);
+        await page.locator('.details-map-disclosure > summary').click();
         await expect(page.locator('.details-map .map-info')).toContainText(/недоступен/);
         if (name === 'своя открытая') await expect(page.locator('.details-parcel-offer-form')).toHaveCount(0);
         if (options.guest || options.account) await expect(page.locator('#details-root')).not.toContainText(sender.phone);
     });
 }
 
-test('Отмена убирает заявку из поиска и активных, сохраняет её в истории', async t => {
+test('Отмена убирает заявку из активных и сохраняет её в истории', async t => {
     const { page } = await open(t, `/details.html?type=parcel&id=${id}`);
     await page.locator('[data-i18n="details.parcelOrder.cancel"]').click();
     await page.locator('.uk-modal.uk-open').getByRole('button', { name: 'Да', exact: true }).click();
     await expect(page.locator('.details-head [data-i18n="status.parcelOrder.CANCELLED"]')).toBeVisible();
     await expect(page.locator('[data-i18n="details.parcelOrder.cancel"]')).toHaveCount(0);
-    await page.goto(base + '/?mode=parcelOrders');
-    await expect(page.locator('#results .sg-state--empty')).toBeVisible();
     await openMy(page);
-    await expect(page.locator('#my-list .my-row')).toHaveCount(0);
+    await expect(page.locator('#my-list .order-card')).toHaveCount(0);
     await page.locator('[data-my-scope="history"]').click();
     await expect(page.locator('#my-list [data-i18n="status.parcelOrder.CANCELLED"]')).toBeVisible();
 });
 
 test('Поиск поддерживает отдельный фильтр и загрузку следующей страницы без дублей', async t => {
-    const { page, state } = await open(t, '/?mode=parcelOrders', { routes: {
+    const { page, state } = await open(t, '/?view=search&mode=parcelOrders', { account: carrier, routes: {
             '/api/parcel-orders': r => {
                 const params = new URL(r.request().url()).searchParams;
                 const index = Number(params.get('page') || 0);
@@ -416,7 +417,7 @@ test('Пустая форма выделяет все обязательные �
 
 test('Сбой поиска показывает ошибку вместо пустой выдачи и допускает повтор', async t => {
     let failed = true;
-    const { page } = await open(t, '/?mode=parcelOrders', { routes: {
+    const { page } = await open(t, '/?view=search&mode=parcelOrders', { account: carrier, routes: {
             '/api/parcel-orders': r => r.fulfill(failed ? { status: 500, json: { code: 'internal_error' } } : { json: data([order]) })
         } });
     await expect(page.locator('#results .sg-state--error')).toBeVisible();
@@ -574,3 +575,41 @@ for (const language of ['ru', 'ky']) {
         });
     }
 }
+
+
+test('Водитель ищет посылку по маршруту и дате', async t => {
+    const { page, state } = await open(t, '/?view=search&mode=parcelOrders', { account: carrier });
+    await expect(page.locator('#results a[href*="type=parcel"]')).toHaveCount(1);
+    await choose(page, '#search-from', from.label);
+    await choose(page, '#search-to', to.label);
+    await page.locator('#search-date').fill(date);
+    await page.locator('#search-submit').click();
+    await expect.poll(() => state.requests.some(r => r.path === '/api/parcel-orders'
+        && r.query.fromLocalityKey === from.localityKey && r.query.toLocalityKey === to.localityKey
+        && r.query.date === date)).toBe(true);
+    state.order = { ...state.order, status: 'CANCELLED', active: false };
+    await page.reload();
+    await expect(page.locator('#results .sg-state--empty')).toBeVisible();
+});
+
+test('В клиентском режиме предложение перевозки открывается после явного переключения', async t => {
+    const { page, state } = await open(t, `/details.html?type=parcel&id=${id}`, { account: carrier, role: 'client' });
+    await expect(page.locator('.details-parcel-offer-form')).toHaveCount(0);
+    await page.locator('[data-i18n="details.mode.driverAction"]').click();
+    await expect(page.locator('.details-parcel-offer-form')).toBeVisible();
+    assert.equal(state.requests.filter(r => r.method === 'POST').length, 0);
+});
+
+test('Контакты отменённой посылки скрыты, завершённой доступны участнику', async t => {
+    const accepted = offerFixture('offer-accepted', carrier.id, carrier.name, 'ACCEPTED');
+    const { page, state } = await open(t, `/details.html?type=parcel&id=${id}`, {
+        account: carrier, offers: [accepted], order: { status: 'CANCELLED', active: false }
+    });
+    await expect(page.locator('.details-layout')).toBeVisible();
+    await expect(page.locator('[data-i18n="details.contacts.show"]')).toHaveCount(0);
+    state.order = { ...state.order, status: 'COMPLETED' };
+    await page.reload();
+    await expect(page.locator('[data-i18n="details.contacts.show"]')).toBeVisible();
+    await expect(page.locator('[data-i18n="details.parcelOrder.complete"]')).toHaveCount(0);
+    await expect(page.locator('[data-i18n="details.parcelOrder.cancel"]')).toHaveCount(0);
+});

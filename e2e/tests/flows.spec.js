@@ -23,6 +23,7 @@ async function completedTrip(scenario, driver, customer, trip, requestKind, list
     await scenario.step(customer, 'Клиент: результат после обновления и повторного входа', async () => {
         await details(customer, trip);
         await status(customer.page, requestKind, 'COMPLETED');
+        await contacts(customer);
         const requests = await json(customer, listPath);
         const saved = requests.items.find(item => item.id === requestId);
         expect(saved.status).toBe('COMPLETED');
@@ -135,9 +136,12 @@ test('Груз: заявка → предложение → выбор води�
     await scenario.step(driver, 'Выбранный перевозчик завершает доставку', async () => {
         await details(driver, cargo);
         await status(driver.page, 'offer', 'ACCEPTED');
+        await driver.page.locator('[data-role-choice="client"]:visible').first().click();
+        await expect(driver.page.locator('html')).toHaveAttribute('data-role', 'client');
         await contacts(driver);
         await change(driver.page, `/api/cargo-requests/${cargo.id}/complete`, () => confirm(driver.page, 'details.cargo.complete'));
         await status(driver.page.locator('.details-head'), 'cargo', 'COMPLETED');
+        await driver.page.locator('[data-role-choice="driver"]:visible').first().click();
     });
     await scenario.step(client, 'Заказчик: сохранены водитель, цена и результат', async () => {
         await details(client, cargo);
@@ -149,14 +153,14 @@ test('Груз: заявка → предложение → выбор води�
         expect(saved.vehicle.id).toBe(driver.account.vehicle.id);
         expect(Number(saved.price)).toBe(2300);
         await expect(client.page.locator('.details-offer [data-money]')).toContainText(/2\s*300/);
-        await scenario.my(client, cargo, 'publications', 'cargo', 'COMPLETED', 2000, 'history');
+        await scenario.my(client, cargo, 'publications', 'cargo', 'COMPLETED', 2300, 'history');
         await scenario.logout(client);
         await scenario.login(client);
         await details(client, cargo);
         await status(client.page.locator('.details-head'), 'cargo', 'COMPLETED');
     });
     await scenario.step(driver, 'Перевозчик: согласованные 2300 сом в «Моих»', async () => {
-        await scenario.my(driver, cargo, 'requests', 'offer', 'ACCEPTED', 2300, 'history');
+        await scenario.my(driver, cargo, 'requests', 'cargo', 'COMPLETED', 2300, 'history');
     });
     await scenario.save('cargo', cargo, [
         { actor: 0, path: `/api/cargo-requests/${cargo.id}`, fields: { status: 'COMPLETED' }, money: { budget: 2000 } },

@@ -8,6 +8,9 @@ import { renderParcelOffers } from './parcel-offers.js';
 import { renderFreeTransportDetails } from './free-transport.js';
 import { services, loadAllPages } from './services.js';
 import { setText, translate } from './i18n.js';
+import { getRole, setRole } from './role-mode.js';
+import { appIcon } from './icons.js';
+import { createFavoriteButton } from './favorite-button.js';
 import {
     h, icon, avatar, dateTimeEl, moneyEl, statusBadge, routeTitle, renderState, notify, notifyError,
     confirmAction, runBusy, clearFieldErrors, showFieldError, handleFormError, normalizePhone, isValidPhone,
@@ -60,11 +63,11 @@ function personRow(user, extra) {
     return h('div', { class: 'details-person' }, avatar(user.name), h('div', {}, name, ratingBadge(user), extra || null));
 }
 
-function actionButton(labelKey, variant, handler, { confirmKey, successKey, block = false } = {}) {
+function actionButton(labelKey, variant, handler, { confirmKey, confirmParams, successKey, block = false } = {}) {
     const button = h('button', { type: 'button', class: `sg-btn sg-btn--${variant} sg-btn--sm${block ? ' sg-btn--block' : ''}` }, h('span', { i18n: labelKey }));
     button.addEventListener('click', async () => {
-        if (confirmKey && !(await confirmAction(confirmKey))) return;
         await runBusy(button, async () => {
+            if (confirmKey && !(await confirmAction(confirmKey, confirmParams))) return;
             try {
                 await handler();
                 if (successKey) notify(successKey);
@@ -175,10 +178,32 @@ function unmountRoute() {
 function mountRoute() {
     unmountRoute();
     const container = root.querySelector('.details-map');
-    if (container) {
+    if (container && container.closest('details')?.open) {
         const { from, to, area } = container.routePoints;
         disposeRoute = area ? showSavedPlace(container, area) : showSavedRoute(container, from, to);
     }
+}
+
+function prepareMap() {
+    const map = root.querySelector('.details-map');
+    if (!map) return;
+    const disclosure = h('details', { class: 'details-map-disclosure' },
+        h('summary', {}, appIcon('map'), h('span', { i18n: 'create.choose.showMap' }), appIcon('chevron-right')));
+    map.before(disclosure);
+    disclosure.append(map);
+    disclosure.addEventListener('toggle', mountRoute);
+}
+
+function rolePrompt(role) {
+    const content = h('div', { class: 'details-role-prompt' }, hint(role === 'driver' && !account?.vehicle ? 'details.mode.addVehicleHint' : `details.mode.${role}Hint`));
+    if (role === 'driver' && !account?.vehicle) {
+        const next = encodeURIComponent(window.location.pathname + window.location.search);
+        content.append(h('a', { class: 'sg-btn sg-btn--outline', href: `/profile.html?next=${next}#vehicle`, i18n: 'nav.addVehicle' }));
+    } else {
+        content.append(h('button', { type: 'button', class: 'sg-btn sg-btn--outline',
+            i18n: `details.mode.${role}Action`, on: { click: () => setRole(role, account) } }));
+    }
+    return content;
 }
 
 function tripInfo(trip) {
@@ -220,13 +245,17 @@ function passengerPanel(trip, requests) {
     }
     const last = mine[0];
     if (last) append(panel, h('div', { class: 'details-status' }, statusBadge('passenger', last.status), hint(`details.passenger.status.${last.status}`)));
-    if (last?.status === 'COMPLETED') append(panel, reviewWidget('passenger', last.id, last, trip.driver));
+    if (last?.status === 'COMPLETED') append(panel,
+        contactsButton(() => services.passengerContacts(last.id)),
+        reviewWidget('passenger', last.id, last, trip.driver));
     if (trip.offeredSeats === 0) {
         append(panel, hint('details.passenger.noPassengers'));
     } else if (!trip.acceptingRequests) {
         append(panel, closedHint(false, trip.status));
     } else if (trip.availableSeats === 0) {
         append(panel, hint('details.passenger.noSeats', null, 'is-warning'));
+    } else if (getRole(account) === 'driver') {
+        append(panel, rolePrompt('client'));
     } else {
         append(panel,
             hint('details.passenger.howItWorks'),
@@ -259,7 +288,7 @@ function parcelItem(parcel, { asDriver, driver }) {
             actionButton('details.parcel.decline', 'danger', () => services.rejectParcel(parcel.id),
                 { confirmKey: 'details.parcel.declineConfirm', successKey: 'details.parcel.declined' }));
     }
-    if (parcel.status === 'CONFIRMED') append(actions, contactsButton(() => services.parcelContacts(parcel.id)));
+    if (['CONFIRMED', 'COMPLETED'].includes(parcel.status)) append(actions, contactsButton(() => services.parcelContacts(parcel.id)));
     if (asDriver ? parcel.status === 'CONFIRMED' : ACTIVE_PARCEL.includes(parcel.status)) {
         append(actions, actionButton('details.parcel.cancel', 'outline', () => services.cancelParcel(parcel.id),
             { confirmKey: 'details.parcel.cancelConfirm', successKey: 'details.parcel.cancelled' }));
@@ -285,6 +314,10 @@ function parcelPanel(trip, parcels) {
         return panel;
     }
     if (hasActive) return panel;
+    if (getRole(account) === 'driver') {
+        append(panel, rolePrompt('client'));
+        return panel;
+    }
     const form = h('form', { class: 'sg-form', novalidate: true },
         h('div', { class: 'sg-field' },
             h('label', { class: 'sg-label', for: 'parcel-description', i18n: 'details.parcel.descriptionLabel' }),
@@ -346,7 +379,9 @@ function driverPassengerList(trip, requests) {
                 actionButton('details.manage.cancelPassenger', 'outline', () => services.cancelPassenger(request.id),
                     { confirmKey: 'details.manage.cancelPassengerConfirm', successKey: 'details.manage.passengerCancelled' }));
         }
-        if (request.status === 'COMPLETED') append(actions, reviewWidget('passenger', request.id, request, request.passenger));
+        if (request.status === 'COMPLETED') append(actions,
+            contactsButton(() => services.passengerContacts(request.id)),
+            reviewWidget('passenger', request.id, request, request.passenger));
         return h('li', { class: 'details-item' },
             h('div', { class: 'details-item__head' },
                 personRow(request.passenger, h('span', { class: 'sg-muted details-person__sub' }, h('span', { i18n: 'details.manage.requestedAt' }), ' ', dateTimeEl(request.createdAt))),
@@ -448,7 +483,7 @@ function offerCard(offer, cargo, { asClient }) {
     const actions = h('div', { class: 'details-item__actions' });
     if (asClient && offer.status === 'PENDING' && cargo.acceptingOffers) {
         append(actions, actionButton('details.offers.accept', 'primary', () => services.acceptOffer(offer.id),
-            { confirmKey: 'details.offers.acceptConfirm', successKey: 'details.offers.accepted' }));
+            { confirmKey: 'details.mode.acceptOffer', confirmParams: { name: offer.driver.name, price: offer.price }, successKey: 'details.offers.accepted' }));
     }
     if (offer.status === 'ACCEPTED' && ['DRIVER_SELECTED', 'COMPLETED'].includes(cargo.status)) append(actions, contactsButton(() => services.offerContacts(offer.id)));
     if (offer.status === 'ACCEPTED' && cargo.status === 'COMPLETED') append(actions, reviewWidget('cargo', cargo.id, offer, asClient ? offer.driver : cargo.client));
@@ -517,10 +552,8 @@ function driverOfferPanel(cargo, offers) {
         append(panel, closedHint(false, cargo.status === 'OPEN' ? 'OPEN' : cargo.status));
         return panel;
     }
-    if (!account.vehicle) {
-        const next = encodeURIComponent(`/details.html?type=cargo&id=${cargo.id}`);
-        append(panel, hint('details.offers.needVehicle'),
-            h('a', { class: 'sg-btn sg-btn--primary sg-btn--block', href: `/auth.html?mode=vehicle&next=${next}`, i18n: 'nav.addVehicle' }));
+    if (getRole(account) !== 'driver') {
+        append(panel, rolePrompt('driver'));
         return panel;
     }
     if (account.vehicle.type !== cargo.vehicleType) {
@@ -566,22 +599,17 @@ async function renderCargo(cargo) {
         const offers = await loadAllPages(params => services.cargoOffers(cargo.id, params));
         append(aside, manageCargoPanel(cargo));
         append(main, clientOffersPanel(cargo, offers.items));
-                const selected = offers.items.some(item => item.cargoRequestId === cargo.id && item.status === 'ACCEPTED');
-                if (cargo.status === 'COMPLETED' && selected) append(main, returnTripBlock({ from: cargo.from, to: cargo.to, account }));
     } else if (!account) {
         append(aside, guestPanel('details.guest.cargo'));
     } else {
         const offers = await loadAllPages(services.myCargoOffers);
         append(aside, driverOfferPanel(cargo, offers.items));
+        const selected = offers.items.some(item => item.cargoRequestId === cargo.id && item.status === 'ACCEPTED');
+        if (cargo.status === 'COMPLETED' && selected) append(main, returnTripBlock({ from: cargo.from, to: cargo.to, account }));
     }
     append(aside, section('details.client', personRow(cargo.client, h('span', { class: 'sg-muted details-person__sub', i18n: 'details.contactsAfter' }))));
     return [main, aside];
 }
-
-
-
-
-
 
 async function renderParcelOrder(order) {
     const isAuthor = account?.id === order.sender.id;
@@ -608,7 +636,9 @@ async function renderParcelOrder(order) {
     if (isAuthor && account.phone) {
         append(sender, h('dl', { class: 'details-info' }, infoRow('fields.phone', h('span', { text: account.phone }))));
     }
-    const offerPanels = await renderParcelOffers(order, account, () => reload());
+    const offerPanels = await renderParcelOffers(order, account, () => reload(), {
+        canOffer: getRole(account) === 'driver', rolePrompt: () => rolePrompt('driver'), loginHref: loginHref()
+    });
     return [main, h('aside', { class: 'details-aside' }, sender, ...offerPanels)];
 }
 
@@ -632,12 +662,13 @@ async function renderRide(ride) {
         infoRow,
         yesNo,
         guestPanel,
+        canOffer: () => getRole(account) === 'driver',
+        rolePrompt: () => rolePrompt('driver'),
         mapBlock
     });
 
     return rideOffers.renderRide(ride);
 }
-
 
 const LOADERS = {
     'free-transport': () => services.getFreeTransport(id),
@@ -649,7 +680,8 @@ const LOADERS = {
 
 const RENDERERS = {
     'free-transport': item => renderFreeTransportDetails(item, {
-        account, actionButton, contactsButton, requestPhone, reload, loginHref: loginHref()
+        account, actionButton, contactsButton, requestPhone, reload, loginHref: loginHref(),
+        canRequest: getRole(account) === 'client', rolePrompt: () => rolePrompt('client')
     }),
     trip: renderTrip,
     cargo: renderCargo,
@@ -664,7 +696,6 @@ const CRUMBS = {
     parcel: 'details.crumbParcel',
     ride: 'details.crumbRide'
 };
-
 
 function keepValues() {
     const values = {};
@@ -690,9 +721,15 @@ async function reload({ initial = false } = {}) {
         const [main, aside] = await RENDERERS[type](publication);
 
         if (token !== loadToken) return;
+        const owner = publication.driver || publication.client || publication.sender || publication.passenger;
+        if (owner?.id !== account?.id) {
+            const favorite = createFavoriteButton({ account, publication: { type, id: publication.id } });
+            if (favorite) main.querySelector('.details-head__chips')?.append(favorite);
+        }
         const layout = h('div', { class: 'details-layout' }, main, aside);
         unmountRoute();
         root.replaceChildren(layout);
+        prepareMap();
         mountRoute();
         root.removeAttribute('aria-busy');
         translate(root);
@@ -710,7 +747,7 @@ async function reload({ initial = false } = {}) {
             titleKey: notFound ? 'details.notFoundTitle' : 'states.errorTitle',
             textKey: notFound ? 'details.notFoundText' : 'states.errorText',
             onRetry: notFound ? null : () => reload({ initial: true }),
-            action: notFound ? h('a', { class: 'sg-btn sg-btn--primary', href: '/', i18n: 'details.backToFeed' }) : null
+            action: notFound ? h('a', { class: 'sg-btn sg-btn--primary', href: '/?view=search', i18n: 'details.backToFeed' }) : null
         });
     }
 }
@@ -733,11 +770,12 @@ async function start() {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
         renderState(root, 'error', {
             titleKey: 'details.notFoundTitle', textKey: 'details.notFoundText',
-            action: h('a', { class: 'sg-btn sg-btn--primary', href: '/', i18n: 'details.backToFeed' })
+            action: h('a', { class: 'sg-btn sg-btn--primary', href: '/?view=search', i18n: 'details.backToFeed' })
         });
         return;
     }
     document.addEventListener('sapargo:language', mountRoute);
+    document.addEventListener('sapargo:role', () => reload());
     showCreatedNotice();
     await reload({ initial: true });
 }

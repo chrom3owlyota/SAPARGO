@@ -1,142 +1,104 @@
 import { initI18n, setLanguage, getLanguage, translate } from './i18n.js';
-import { h, icon, avatar, notify, notifyError, runBusy, renderState } from './ui.js';
-import { services, isDemo } from './services.js';
+import { h, avatar, notify, notifyError, runBusy, renderState } from './ui.js';
+import { appIcon, hydrateIcons } from './icons.js';
+import { services } from './services.js';
+import { getRole, setRole } from './role-mode.js';
 
 const NAV_ITEMS = [
-    { key: 'create-free-transport', href: '/create.html?type=free-transport', i18n: 'freeTransport.publish', icon: 'nut' },
     { key: 'home', href: '/', i18n: 'nav.home', icon: 'home' },
-    { key: 'my', href: '/#my', i18n: 'nav.my', icon: 'list' },
-    { key: 'create-trip', href: '/create.html?type=trip', i18n: 'nav.createTrip', icon: 'location' },
-    { key: 'create-cargo', href: '/create.html?type=cargo', i18n: 'nav.createCargo', icon: 'album' },
-    { key: 'create-parcel', href: '/create.html?type=parcel', i18n: 'nav.createParcel', icon: 'bag' }
-];
-
-const PUBLISH_ITEMS = [
-    { type: 'ride', icon: 'user' },
-    { type: 'parcel', icon: 'bag' },
-    { type: 'trip', icon: 'location' },
-    { type: 'cargo', icon: 'album' },
-    { type: 'free-transport', icon: 'nut', title: 'freeTransport.publish', text: 'freeTransport.publishLead' }
+    { key: 'search', href: '/?view=search', i18n: 'nav.search', icon: 'search' },
+    { key: 'create', href: '/create.html', i18n: 'nav.create', icon: 'plus' },
+    { key: 'my', href: '/?view=my', i18n: 'nav.my', icon: 'inbox' },
+    { key: 'profile', href: '/profile.html', i18n: 'nav.profile', icon: 'user' }
 ];
 
 let account = null;
+let activePage = 'home';
 
 function languageSwitch(extraClass = '') {
-    return h('div', { class: `sg-lang ${extraClass}`, role: 'group', 'data-i18n-aria': 'language.label', 'aria-label': 'Язык' },
-        h('button', { type: 'button', class: 'sg-lang__option', dataset: { language: 'ky' }, lang: 'ky', text: 'КЫР', 'aria-pressed': 'false' }),
-        h('button', { type: 'button', class: 'sg-lang__option', dataset: { language: 'ru' }, lang: 'ru', text: 'РУС', 'aria-pressed': 'false' }));
+    return h('div', { class: `sg-lang ${extraClass}`, role: 'group', 'data-i18n-aria': 'language.label' },
+        h('button', { type: 'button', class: 'sg-lang__option', dataset: { language: 'ru' }, lang: 'ru', text: 'РУС', 'aria-pressed': 'false' }),
+        h('button', { type: 'button', class: 'sg-lang__option', dataset: { language: 'ky' }, lang: 'ky', text: 'КЫР', 'aria-pressed': 'false' }));
 }
 
 function layoutSwitch(extraClass = '') {
-    const choices = window.sapargoLayout?.choices || [];
-    return h('div', { class: `sg-segmented sg-layout-switch ${extraClass}`, role: 'group', 'data-i18n-aria': 'layout.label', 'aria-label': 'Версия сайта' },
-        choices.map(choice => h('button', {
-            type: 'button',
-            class: 'sg-segmented__option',
-            dataset: { layoutChoice: choice },
-            i18n: `layout.${choice}`,
-            'aria-pressed': 'false'
+    return h('div', { class: `sg-segmented sg-layout-switch ${extraClass}`, role: 'group', 'data-i18n-aria': 'layout.label' },
+        (window.sapargoLayout?.choices || []).map(choice => h('button', {
+            type: 'button', class: 'sg-segmented__option',
+            dataset: { layoutChoice: choice }, i18n: `layout.${choice}`, 'aria-pressed': 'false'
         })));
+}
+
+function roleSwitch() {
+    const wrapper = h('div', { class: 'sg-role', id: 'sg-role', hidden: !account?.vehicle });
+    if (!account?.vehicle) return wrapper;
+    const role = getRole(account);
+    wrapper.append(h('div', { class: 'sg-segmented sg-role__options', role: 'group', 'data-i18n-aria': 'shell.role' },
+        ['client', 'driver'].map(value => h('button', {
+            type: 'button', class: `sg-segmented__option${role === value ? ' is-active' : ''}`,
+            dataset: { roleChoice: value }, i18n: `shell.${value}`, 'aria-pressed': String(role === value)
+        }))));
+    return wrapper;
 }
 
 function syncLayoutSwitches() {
     const choice = window.sapargoLayout?.getChoice();
     document.querySelectorAll('button[data-layout-choice]').forEach(button => {
-        const active = button.dataset.layoutChoice === choice;
-        button.classList.toggle('is-active', active);
-        button.setAttribute('aria-pressed', String(active));
+        const selected = button.dataset.layoutChoice === choice;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-pressed', String(selected));
     });
 }
 
-function bindLayoutSwitches() {
+function syncRoleSwitch() {
+    const role = getRole(account);
+    document.documentElement.dataset.role = role;
+    document.querySelectorAll('button[data-role-choice]').forEach(button => {
+        const selected = button.dataset.roleChoice === role;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    });
+}
+
+function bindPreferences() {
     document.addEventListener('click', event => {
-        const button = event.target.closest('button[data-layout-choice]');
-        if (!button) return;
-        window.sapargoLayout?.setChoice(button.dataset.layoutChoice);
-        syncLayoutSwitches();
+        const layoutButton = event.target.closest('button[data-layout-choice]');
+        if (layoutButton) window.sapargoLayout?.setChoice(layoutButton.dataset.layoutChoice);
+        const roleButton = event.target.closest('button[data-role-choice]');
+        if (roleButton) setRole(roleButton.dataset.roleChoice, account);
     });
     document.addEventListener('sapargo:layout', syncLayoutSwitches);
+    document.addEventListener('sapargo:role', syncRoleSwitch);
+    window.addEventListener('storage', event => {
+        if (account?.id && event.key === `sapargo.role.${account.id}`) {
+            document.dispatchEvent(new CustomEvent('sapargo:role', { detail: { role: getRole(account) } }));
+        }
+    });
     syncLayoutSwitches();
+    syncRoleSwitch();
 }
 
-function publishSheet() {
-    const sheet = h('dialog', { class: 'sg-sheet', id: 'sg-publish-sheet', 'aria-labelledby': 'sg-publish-sheet-title' },
-        h('div', { class: 'sg-sheet__body' },
-            h('span', { class: 'sg-sheet__grab', 'aria-hidden': 'true' }),
-            h('div', { class: 'sg-sheet__head' },
-                h('h2', { class: 'sg-sheet__title', id: 'sg-publish-sheet-title', i18n: 'nav.publishSheet' }),
-                h('button', { type: 'button', class: 'sg-icon-btn', 'data-sheet-close': '', 'data-i18n-aria': 'common.close', 'aria-label': 'Закрыть' }, icon('close'))),
-            h('nav', { class: 'sg-sheet__list', 'data-i18n-aria': 'nav.publish', 'aria-label': 'Разместить' },
-                PUBLISH_ITEMS.map(item => h('a', { class: 'sg-sheet__item', href: `/create.html?type=${item.type}` },
-                    h('span', { class: 'sg-sheet__icon' }, icon(item.icon)),
-                    h('span', { class: 'sg-sheet__text' },
-                        h('strong', { i18n: item.title || `feed.publish.${item.type}.title` }),
-                        h('span', { i18n: item.text || `feed.publish.${item.type}.text` })),
-                    icon('chevron-right'))))));
-    sheet.addEventListener('click', event => {
-        if (event.target === sheet || event.target.closest('[data-sheet-close]')) sheet.close();
-    });
-    return sheet;
+function navigation(className) {
+    return NAV_ITEMS.map(item => h('a', {
+        class: `${className}${item.key === activePage ? ' is-active' : ''}`, href: item.href,
+        dataset: { nav: item.key }, 'aria-current': item.key === activePage ? 'page' : null
+    }, appIcon(item.icon), h('span', { i18n: item.i18n })));
 }
 
-function focusSearch() {
-    const form = document.getElementById('search-form');
-    if (!form) return false;
-    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    const area = document.getElementById('search-free-area');
-    const input = area && area.getClientRects().length ? area : document.getElementById('search-from');
-    input?.focus({ preventScroll: true });
-    return true;
-}
-
-function bottomNav(active) {
-    const sheet = publishSheet();
-    const link = (key, href, i18n, iconName) => h('a', {
-        class: `sg-bottom-nav__link${key === active ? ' is-active' : ''}`,
-        href,
-        'aria-current': key === active ? 'page' : null
-    }, icon(iconName), h('span', { i18n }));
-    const search = link('search', '/#search', 'nav.search', 'search');
-    search.addEventListener('click', event => {
-        if (window.location.pathname === '/' && focusSearch()) event.preventDefault();
-    });
-    const publish = h('button', { type: 'button', class: 'sg-bottom-nav__publish', 'data-i18n-aria': 'nav.publish', 'aria-label': 'Разместить', 'aria-haspopup': 'dialog' }, icon('plus', 1.2));
-    publish.addEventListener('click', () => sheet.showModal());
+function bottomNav() {
     return h('div', { class: 'sg-bottom' },
-        h('nav', { class: 'sg-bottom-nav', 'data-i18n-aria': 'nav.main', 'aria-label': 'Навигация' },
-            link('home', '/', 'nav.home', 'home'),
-            search,
-            publish,
-            link('my', '/#my', 'nav.my', 'list'),
-            account
-                ? link('profile', '/profile.html', 'nav.profile', 'user')
-                : link('login', loginHref(), 'nav.login', 'sign-in')),
-        sheet);
+        h('nav', { class: 'sg-bottom-nav', 'data-i18n-aria': 'nav.main' }, navigation('sg-bottom-nav__link')));
 }
 
 function logo() {
-    return h('a', { class: 'sg-logo', href: '/' },
-        h('span', { class: 'sg-logo__mark', 'aria-hidden': 'true', text: 'S' }),
+    return h('a', { class: 'sg-logo', href: '/', 'aria-label': 'SaparGo' },
         h('span', { class: 'sg-logo__text', text: 'SaparGo' }));
-}
-
-function navLinks(active, className) {
-    return NAV_ITEMS.filter(item => !item.key.startsWith('create')).map(item =>
-        h('a', { class: `${className}${item.key === active ? ' is-active' : ''}`, href: item.href, 'aria-current': item.key === active ? 'page' : null },
-            h('span', { i18n: item.i18n })));
-}
-
-function accountArea() {
-    const area = h('div', { class: 'sg-account', id: 'sg-account' });
-    fillAccountArea(area);
-    return area;
 }
 
 function loginHref() {
     const next = window.location.pathname + window.location.search + window.location.hash;
-    const params = new URLSearchParams({ mode: 'login' });
-    if (!window.location.pathname.startsWith('/auth.html')) params.set('next', next);
-    return `/auth.html?${params}`;
+    const authPage = ['/auth.html', '/login.html', '/register.html', '/forgot-password.html', '/reset-password.html'];
+    return authPage.includes(window.location.pathname) ? '/login.html' : `/login.html?${new URLSearchParams({ next })}`;
 }
 
 async function doLogout(button) {
@@ -152,96 +114,77 @@ async function doLogout(button) {
 }
 
 function accountMenuItems() {
+    if (!account) return [h('li', {}, h('a', { href: loginHref() }, appIcon('user'), h('span', { i18n: 'nav.login' })))];
     const items = [
-        h('li', { class: 'sg-menu__head' },
-            h('strong', { text: account.name }),
-            h('span', { class: 'sg-muted', text: account.email })),
-        h('li', {}, h('a', { href: '/profile.html' }, icon('user'), h('span', { i18n: 'nav.profile' }))),
-        h('li', {}, h('a', { href: '/#my' }, icon('list'), h('span', { i18n: 'nav.my' })))
+        h('li', { class: 'sg-menu__head' }, h('strong', { text: account.name }), h('span', { class: 'sg-muted', text: account.email })),
+        h('li', {}, h('a', { href: '/profile.html' }, appIcon('user'), h('span', { i18n: 'nav.profile' }))),
+        h('li', {}, h('a', { href: '/?view=my' }, appIcon('inbox'), h('span', { i18n: 'nav.my' })))
     ];
-    if (!account.vehicle) {
-        items.push(h('li', {}, h('a', { href: '/profile.html#vehicle' }, icon('plus-circle'), h('span', { i18n: 'nav.addVehicle' }))));
-    }
-    const logoutButton = h('button', { type: 'button', class: 'sg-menu__button' }, icon('sign-out'), h('span', { i18n: 'nav.logout' }));
-    logoutButton.addEventListener('click', () => doLogout(logoutButton));
-    items.push(h('li', {}, logoutButton));
+    if (!account.vehicle) items.push(h('li', {}, h('a', { href: '/profile.html#vehicle' }, appIcon('car'), h('span', { i18n: 'shell.becomeDriver' }))));
+    const logout = h('button', { type: 'button', class: 'sg-menu__button' }, appIcon('logout'), h('span', { i18n: 'nav.logout' }));
+    logout.addEventListener('click', () => doLogout(logout));
+    items.push(h('li', {}, logout));
     return items;
+}
+
+function accountArea() {
+    const area = h('div', { class: 'sg-account', id: 'sg-account' });
+    fillAccountArea(area);
+    return area;
 }
 
 function fillAccountArea(area) {
     area.replaceChildren();
     if (!account) {
-        area.append(h('a', { class: 'sg-btn sg-btn--ghost sg-account__login', href: loginHref() },
-            icon('user'), h('span', { i18n: 'nav.login' })));
+        area.append(h('a', { class: 'sg-btn sg-btn--ghost sg-account__login', href: loginHref() }, appIcon('user'), h('span', { i18n: 'nav.login' })));
         return;
     }
-    const toggle = h('button', { type: 'button', class: 'sg-account__toggle', 'data-i18n-aria': 'nav.accountMenu', 'aria-label': 'Аккаунт' }, avatar(account.name));
-    const dropdown = h('div', { class: 'sg-dropdown', 'uk-dropdown': 'mode: click; pos: bottom-right; offset: 8' },
-        h('ul', { class: 'sg-menu' }, accountMenuItems()));
-    area.append(toggle, dropdown);
+    area.append(
+        h('button', { type: 'button', class: 'sg-account__toggle', 'data-i18n-aria': 'nav.accountMenu' }, avatar(account.name)),
+        h('div', { class: 'sg-dropdown', 'uk-dropdown': 'mode: click; pos: bottom-right; offset: 12' },
+            h('ul', { class: 'sg-menu' }, accountMenuItems())));
 }
 
-function header(active) {
-    const offcanvasId = 'sg-offcanvas';
+function menuDialog() {
+    const dialog = h('dialog', { id: 'sg-offcanvas', class: 'sg-sheet sg-settings-sheet', 'aria-labelledby': 'sg-menu-title' },
+        h('div', { class: 'sg-sheet__body sg-offcanvas' },
+            h('span', { class: 'sg-sheet__grab', 'aria-hidden': 'true' }),
+            h('div', { class: 'sg-sheet__head' },
+                h('h2', { id: 'sg-menu-title', class: 'sg-sheet__title', i18n: 'shell.settings' }),
+                h('button', { type: 'button', class: 'sg-icon-btn', 'data-menu-close': '', 'data-i18n-aria': 'common.close' }, appIcon('close'))),
+            h('ul', { class: 'sg-menu' }, accountMenuItems()),
+            h('div', { class: 'sg-preference' }, h('p', { class: 'sg-label', i18n: 'language.label' }), languageSwitch()),
+            h('div', { class: 'sg-preference' }, h('p', { class: 'sg-label', i18n: 'layout.label' }), layoutSwitch())));
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog || event.target.closest('[data-menu-close]')) dialog.close();
+    });
+    return dialog;
+}
+
+function header() {
+    const menu = menuDialog();
+    const menuButton = h('button', {
+        type: 'button', class: 'sg-icon-btn sg-header__menu', 'data-i18n-aria': 'nav.openMenu',
+        'aria-haspopup': 'dialog', 'aria-controls': 'sg-offcanvas'
+    }, appIcon('settings'));
+    menuButton.addEventListener('click', () => menu.showModal());
     return h('header', { class: 'sg-header' },
         h('div', { class: 'sg-container sg-header__inner' },
             logo(),
-            h('nav', { class: 'sg-nav', 'data-i18n-aria': 'nav.main', 'aria-label': 'Навигация' }, navLinks(active, 'sg-nav__link')),
+            h('nav', { class: 'sg-nav', 'data-i18n-aria': 'nav.main' }, navigation('sg-nav__link')),
             h('div', { class: 'sg-header__actions' },
                 languageSwitch('sg-header__lang'),
-                h('a', { class: 'sg-btn sg-btn--primary sg-header__publish', href: '/create.html?type=trip' },
-                    icon('plus'), h('span', { i18n: 'nav.publish' })),
-                accountArea(),
-                h('button', { type: 'button', class: 'sg-icon-btn sg-header__menu', 'uk-toggle': `target: #${offcanvasId}`, 'data-i18n-aria': 'nav.openMenu', 'aria-label': 'Меню' }, icon('menu')))),
-        h('div', { id: offcanvasId, 'uk-offcanvas': 'flip: true; overlay: true' },
-            h('div', { class: 'uk-offcanvas-bar sg-offcanvas' },
-                h('button', { type: 'button', class: 'uk-offcanvas-close', 'uk-close': '', 'data-i18n-aria': 'common.close', 'aria-label': 'Закрыть' }),
-                logo(),
-                h('nav', { class: 'sg-offcanvas__nav', 'data-i18n-aria': 'nav.main', 'aria-label': 'Навигация' },
-                    NAV_ITEMS.map(item => h('a', { class: `sg-offcanvas__link${item.key === active ? ' is-active' : ''}`, href: item.href },
-                        icon(item.icon), h('span', { i18n: item.i18n }))),
-                    account ? h('a', { class: `sg-offcanvas__link${active === 'profile' ? ' is-active' : ''}`, href: '/profile.html' },
-                        icon('user'), h('span', { i18n: 'nav.profile' })) : null,
-                    account ? h('button', {
-                        type: 'button', class: 'sg-menu__button sg-offcanvas__link',
-                        on: { click: event => doLogout(event.currentTarget) }
-                    }, icon('sign-out'), h('span', { i18n: 'nav.logout' })) : null),
-                languageSwitch('sg-offcanvas__lang'),
-                h('p', { class: 'sg-offcanvas__label', i18n: 'layout.label' }),
-                layoutSwitch('sg-offcanvas__layout'))));
+                h('a', { class: 'sg-icon-btn sg-header__bell', href: '/notifications.html', 'data-i18n-aria': 'shell.notifications' }, appIcon('bell')),
+                accountArea(), menuButton)),
+        h('div', { class: 'sg-container sg-header__role' }, roleSwitch()),
+        menu);
 }
 
 function footer() {
-    const demo = isDemo ? h('div', { class: 'sg-footer__demo' },
-        h('span', { i18n: 'demo.notice' }),
-        h('button', { type: 'button', class: 'sg-link-btn', i18n: 'demo.reset', on: { click: resetDemo } })) : null;
     return h('footer', { class: 'sg-footer' },
-        h('div', { class: 'sg-container' },
-            h('div', { class: 'sg-footer__grid' },
-                h('div', { class: 'sg-footer__about' }, logo(), h('p', { i18n: 'footer.about' })),
-                h('div', {},
-                    h('h2', { class: 'sg-footer__title', i18n: 'footer.service' }),
-                    h('ul', { class: 'sg-footer__links' },
-                        h('li', {}, h('a', { href: '/', i18n: 'footer.feed' })),
-                        h('li', {}, h('a', { href: '/create.html?type=trip', i18n: 'nav.createTrip' })),
-                        h('li', {}, h('a', { href: '/create.html?type=cargo', i18n: 'nav.createCargo' })),
-                        h('li', {}, h('a', { href: '/create.html?type=parcel', i18n: 'nav.createParcel' })))),
-                h('div', {},
-                    h('h2', { class: 'sg-footer__title', i18n: 'language.label' }),
-                    languageSwitch('sg-footer__lang'),
-                    h('h2', { class: 'sg-footer__title sg-footer__title--spaced', i18n: 'layout.label' }),
-                    layoutSwitch('sg-footer__layout'))),
-            demo,
-            h('p', { class: 'sg-footer__copy', text: '© 2026 SaparGo' })));
-}
-
-function resetDemo() {
-    try {
-        sessionStorage.removeItem('sapargo.demo.state');
-    } catch {
-        return;
-    }
-    window.location.href = '/';
+        h('div', { class: 'sg-container sg-footer__inner' },
+            h('p', { class: 'sg-footer__copy', text: '© 2026 SaparGo' }),
+            h('a', { href: '/profile.html#settings', class: 'sg-footer__settings', i18n: 'shell.settings' })));
 }
 
 async function loadAccount() {
@@ -312,21 +255,43 @@ function syncLanguageWithAccount() {
     document.addEventListener('sapargo:language', event => save(event.detail.language));
 }
 
-export async function initPage({ active } = {}) {
+export async function initPage({ active = 'home' } = {}) {
+    activePage = normaliseActive(active);
     await initI18n();
-    const headerSlot = document.getElementById('site-header');
-    const footerSlot = document.getElementById('site-footer');
     account = await loadAccount();
     if (account?.language && account.language !== getLanguage()) await setLanguage(account.language);
-    headerSlot?.replaceWith(header(active));
-    footerSlot?.replaceWith(footer());
-    document.body.append(bottomNav(active));
+    document.documentElement.dataset.role = getRole(account);
+    const main = document.querySelector('main');
+    if (main) {
+        main.id ||= 'sg-main';
+        main.setAttribute('tabindex', '-1');
+        document.body.prepend(h('a', { class: 'sg-skip-link', href: `#${main.id}`, i18n: 'shell.skip' }));
+    }
+    document.getElementById('site-header')?.replaceWith(header());
+    document.getElementById('site-footer')?.replaceWith(footer());
+    document.body.append(bottomNav());
     translate(document);
+    hydrateIcons();
     syncLanguageWithAccount();
-    bindLayoutSwitches();
+    bindPreferences();
     document.body.classList.add('is-ready');
-    if (window.location.hash === '#search') requestAnimationFrame(focusSearch);
     return account;
+}
+
+function normaliseActive(active) {
+    if (active.startsWith('create')) return 'create';
+    if (['login', 'register', 'auth'].includes(active)) return 'profile';
+    return active;
+}
+
+export function setActiveNavigation(active) {
+    activePage = normaliseActive(active);
+    document.querySelectorAll('[data-nav]').forEach(link => {
+        const selected = link.dataset.nav === activePage;
+        link.classList.toggle('is-active', selected);
+        if (selected) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+    });
 }
 
 export function getAccount() {
@@ -336,10 +301,12 @@ export function getAccount() {
 export function setAccount(next) {
     account = next;
     const area = document.getElementById('sg-account');
-    if (area) {
-        fillAccountArea(area);
-        translate(area);
-    }
+    if (area) fillAccountArea(area);
+    document.getElementById('sg-role')?.replaceWith(roleSwitch());
+    const menu = document.getElementById('sg-offcanvas');
+    menu?.querySelector('.sg-menu')?.replaceChildren(...accountMenuItems());
+    syncRoleSwitch();
+    translate(document);
 }
 
 export { loginHref };

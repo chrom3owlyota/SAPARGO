@@ -103,7 +103,8 @@ export function createRideOffers(dependencies) {
                 'primary',
                 () => services.acceptRideOffer(offer.id),
                 {
-                    confirmKey: 'rideOffers.acceptConfirm',
+                    confirmKey: 'details.mode.acceptRideOffer',
+                    confirmParams: { name: offer.driver.name, price: offer.price },
                     successKey: 'rideOffers.accepted'
                 }
             ));
@@ -231,13 +232,18 @@ export function createRideOffers(dependencies) {
             return panel;
         }
 
+        if (dependencies.canOffer && !dependencies.canOffer()) {
+            append(panel, dependencies.rolePrompt());
+            return panel;
+        }
+
         if (!account.vehicle) {
             const next = encodeURIComponent(`/details.html?type=ride&id=${ride.id}`);
             append(panel,
                 hint('details.offers.needVehicle'),
                 h('a', {
                     class: 'sg-btn sg-btn--primary sg-btn--block',
-                    href: `/auth.html?mode=vehicle&next=${next}`,
+                    href: `/profile.html?next=${next}#vehicle`,
                     i18n: 'nav.addVehicle'
                 })
             );

@@ -94,7 +94,7 @@ async function fill(body, options) {
                 icon: 'refresh',
                 titleKey: 'returnTrip.emptyTitle',
                 textKey: 'returnTrip.emptyText',
-                action: h('a', { class: 'sg-btn sg-btn--outline', href: '/', i18n: 'returnTrip.toSearch' })
+                action: h('a', { class: 'sg-btn sg-btn--outline', href: '/?view=search', i18n: 'returnTrip.toSearch' })
             });
         } else {
             body.replaceChildren(h('ul', { class: 'details-list' }, ...items.map(item => itemCard(item, options.originKey))));

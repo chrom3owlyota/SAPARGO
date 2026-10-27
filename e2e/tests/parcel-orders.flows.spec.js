@@ -1,4 +1,4 @@
-const { test, expect, keyed, status, json, change, fill, open, details, choosePlace, routeVisible, confirm, noOverflow } = require('../support/scenario');
+const { test, expect, keyed, status, json, change, fill, open, details, choosePlace, routeVisible, confirm, noOverflow, selectLanguage } = require('../support/scenario');
 
 async function fillOrder(scenario, actor) {
     const page = actor.page;
@@ -33,7 +33,8 @@ test('Самостоятельная посылка: PARCEL-1–PARCEL-6 @parcel
     const driver = await scenario.actor('Водитель посылки', 'CAR');
     const page = sender.page;
     await open(sender, '/');
-    await page.locator('#publish-parcel').click();
+    await page.locator('[data-nav="create"]:visible').first().click();
+    await page.locator('#create-chooser [data-i18n="create.choose.parcel"]').click();
     await expect(page.locator('#parcel-form')).toBeVisible();
     const body = await fillOrder(scenario, sender);
     await fill(page, '#parcel-weight', '0');
@@ -46,7 +47,7 @@ test('Самостоятельная посылка: PARCEL-1–PARCEL-6 @parcel
     await fill(page, '#parcel-weight', '3');
     await page.locator('#parcel-category').selectOption('CLOTHES');
     if (await page.locator('html').getAttribute('lang') !== 'ky') {
-        await change(page, '/api/account/language', () => page.locator('.sg-footer__lang [data-language="ky"]').click());
+        await change(page, '/api/account/language', () => selectLanguage(page, 'ky'));
     }
     await expect(page.locator('#parcel-category option[value="CLOTHES"]')).toHaveText('Кийим');
     await expect(page.locator('#parcel-description')).toHaveValue(body.description);
@@ -84,7 +85,8 @@ test('Посылка: вход с возвратом, телефон и сохр
     const sender = await scenario.actor('Отправитель без телефона', null, { phone: false });
     const page = sender.page;
     await scenario.logout(sender);
-    await page.locator('#publish-parcel').click();
+    await page.locator('[data-nav="create"]:visible').first().click();
+    await page.locator('#create-chooser [data-i18n="create.choose.parcel"]').click();
     await expect(page.locator('#create-guard')).toBeVisible();
     await page.locator('#create-guard a').click();
     await expect(page.locator('#login-form')).toBeVisible();

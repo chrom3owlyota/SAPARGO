@@ -274,7 +274,8 @@ async function loadRequestPanel(panel, transport, context) {
         if (!result.items.length) content.append(h('p', { class: 'details-hint', i18n: 'freeTransport.requests.empty' }));
         const active = result.items.some(request => ['PENDING', 'ACCEPTED'].includes(request.status));
         if (!driver && transport.active && !active && account.roles.includes('CLIENT')) {
-            content.append(requestForm(transport, context));
+            content.append(context.canRequest === false && context.rolePrompt
+                ? context.rolePrompt() : requestForm(transport, context));
         }
         translate(content);
     } catch {

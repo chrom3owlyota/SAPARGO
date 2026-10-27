@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/css/common.css">
     <link rel="stylesheet" href="/css/reviews.css">
     <link rel="stylesheet" href="/css/feed.css">
+    <link rel="stylesheet" href="/css/orders.css">
     <link rel="stylesheet" href="/css/mobile.css">
     <script src="/vendor/uikit/uikit.min.js" defer></script>
     <script src="/vendor/uikit/uikit-icons.min.js" defer></script>
@@ -16,83 +17,56 @@
 </head>
 <body>
 <div id="site-header"></div>
-<main>
-    <section class="feed-hero">
-        <div class="sg-container">
-            <h1 class="feed-hero__title" data-i18n="feed.heroTitle"></h1>
-            <p class="feed-hero__mobile-title" data-i18n="feed.mobileTitle"></p>
-            <p class="feed-hero__lead" data-i18n="feed.heroLead"></p>
-
-            <div class="feed-hero__groups">
-                <div class="feed-hero__group">
-                    <p class="feed-hero__label" id="modes-label" data-i18n="feed.lookingFor"></p>
-                    <div class="feed-modes" role="radiogroup" aria-labelledby="modes-label">
-                        <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="freeTransport">
-                            <span class="sg-icon" uk-icon="icon: nut; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="freeTransport.title"></span>
-                            <span class="feed-mode__text" data-i18n="freeTransport.searchLead"></span>
-                        </button>
-                        <button type="button" class="feed-mode" role="radio" aria-checked="true" data-mode="passenger">
-                            <span class="sg-icon" uk-icon="icon: user; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="feed.modes.passenger.title"></span>
-                            <span class="feed-mode__text" data-i18n="feed.modes.passenger.text"></span>
-                        </button>
-                        <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="parcel">
-                            <span class="sg-icon" uk-icon="icon: bag; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="feed.modes.parcel.title"></span>
-                            <span class="feed-mode__text" data-i18n="feed.modes.parcel.text"></span>
-                        </button>
-                        <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="cargo">
-                            <span class="sg-icon" uk-icon="icon: album; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="feed.modes.cargo.title"></span>
-                            <span class="feed-mode__text" data-i18n="feed.modes.cargo.text"></span>
-                        </button>
-
-                        <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="parcelOrders">
-                            <span class="sg-icon" uk-icon="icon: bag; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="feed.modes.parcelOrders.title"></span>
-                            <span class="feed-mode__text" data-i18n="feed.modes.parcelOrders.text"></span>
-                        </button>
-                        <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="rides">
-                            <span class="sg-icon" uk-icon="icon: users; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="feed.modes.rides.title"></span>
-                            <span class="feed-mode__text" data-i18n="feed.modes.rides.text"></span>
-                        </button>
-
-                    </div>
+<main class="feed-app">
+    <section class="sg-container dashboard" id="home-sections" aria-labelledby="home-greeting">
+        <div class="dashboard-hero">
+            <p class="dashboard-hero__eyebrow" id="home-context"></p>
+            <h1 id="home-greeting"></h1>
+            <p class="dashboard-hero__lead" id="home-lead"></p>
+        </div>
+        <section class="dashboard-services" aria-labelledby="home-services-title">
+            <h2 id="home-services-title" data-i18n="dashboard.servicesTitle"></h2>
+            <div class="dashboard-services__grid" id="home-services"></div>
+        </section>
+        <div class="dashboard-columns">
+            <section class="dashboard-orders" aria-labelledby="home-orders-title">
+                <div class="feed-home-section__head">
+                    <h2 id="home-orders-title" data-i18n="dashboard.ordersTitle"></h2>
+                    <a class="dashboard-all" id="home-orders-all" href="/?view=my" data-i18n="dashboard.allOrders"></a>
                 </div>
-                <div class="feed-hero__group">
-                    <p class="feed-hero__label" data-i18n="feed.publishLabel"></p>
-                    <div class="feed-publish">
-                        <a class="feed-publish__card" href="/create.html?type=free-transport" id="publish-free-transport">
-                            <span class="sg-icon" uk-icon="icon: nut; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="freeTransport.publish"></span>
-                            <span class="feed-mode__text" data-i18n="freeTransport.publishLead"></span>
-                        </a>
-                        <a class="feed-publish__card" href="/create.html?type=ride">
-                            <span class="sg-icon" uk-icon="icon: user; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="feed.publish.ride.title"></span>
-                            <span class="feed-mode__text" data-i18n="feed.publish.ride.text"></span>
-                        </a>
-                        <a class="feed-publish__card" href="/create.html?type=trip">
-                            <span class="sg-icon" uk-icon="icon: location; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="feed.publish.trip.title"></span>
-                            <span class="feed-mode__text" data-i18n="feed.publish.trip.text"></span>
-                        </a>
-                        <a class="feed-publish__card" href="/create.html?type=cargo">
-                            <span class="sg-icon" uk-icon="icon: album; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="feed.publish.cargo.title"></span>
-                            <span class="feed-mode__text" data-i18n="feed.publish.cargo.text"></span>
-                        </a>
-                        <a class="feed-publish__card" href="/create.html?type=parcel" id="publish-parcel">
-                            <span class="sg-icon" uk-icon="icon: bag; ratio: 1.2" aria-hidden="true"></span>
-                            <span class="feed-mode__title" data-i18n="feed.publish.parcel.title"></span>
-                            <span class="feed-mode__text" data-i18n="feed.publish.parcel.text"></span>
-                        </a>
+                <div id="home-orders" class="orders-list" aria-live="polite"></div>
+            </section>
+            <aside class="dashboard-aside">
+                <div id="home-driver-actions" hidden></div>
+                <section class="dashboard-discover" aria-labelledby="home-discover-title">
+                    <div class="feed-home-section__head">
+                        <h2 id="home-discover-title" data-i18n="dashboard.discoverTitle"></h2>
+                        <a class="sg-link-btn" id="home-discover-all" href="/?view=search" data-i18n="dashboard.viewAll"></a>
                     </div>
-                </div>
-            </div>
+                    <div id="home-discover" class="feed-grid" aria-live="polite"></div>
+                </section>
+            </aside>
+        </div>
+        <section class="feed-home-section dashboard-directions" aria-labelledby="home-directions-title">
+            <h2 id="home-directions-title" data-i18n="home.popularTitle"></h2>
+            <div class="feed-directions" id="home-directions" aria-live="polite"></div>
+        </section>
+    </section>
 
+    <section class="sg-container search-page" id="search-page" hidden aria-labelledby="search-page-title">
+        <div class="page-heading">
+            <p class="page-heading__eyebrow" id="search-context"></p>
+            <h1 id="search-page-title" data-i18n="dashboard.searchTitle"></h1>
+            <p class="sg-muted" data-i18n="dashboard.searchLead"></p>
+        </div>
+        <div class="feed-modes" role="radiogroup" data-i18n-aria="feed.lookingFor">
+            <button type="button" class="feed-mode" role="radio" aria-checked="true" data-mode="passenger" data-i18n="dashboard.searchModes.passenger"></button>
+            <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="parcel" data-i18n="dashboard.searchModes.parcel"></button>
+            <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="freeTransport" data-i18n="dashboard.searchModes.freeTransport"></button>
+            <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="rides" data-i18n="dashboard.searchModes.rides"></button>
+            <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="parcelOrders" data-i18n="dashboard.searchModes.parcelOrders"></button>
+            <button type="button" class="feed-mode" role="radio" aria-checked="false" data-mode="cargo" data-i18n="dashboard.searchModes.cargo"></button>
+        </div>
             <form class="feed-search" id="search-form" novalidate>
                 <div class="sg-field" hidden>
                     <label class="sg-label" for="search-free-mode" data-i18n="freeTransport.mode"></label>
@@ -109,17 +83,17 @@
                 <div class="sg-field feed-search__from">
                     <label class="sg-label" for="search-from" data-i18n="search.from"></label>
                     <div class="sg-input-icon">
-                        <span class="sg-icon" uk-icon="icon: location" aria-hidden="true"></span>
+                        <span class="sg-icon" data-icon="pin" data-icon-size="20" aria-hidden="true"></span>
                         <input class="sg-input" id="search-from" name="from" type="text" data-i18n-placeholder="search.placePlaceholder">
                     </div>
                 </div>
                 <button type="button" class="sg-icon-btn feed-search__swap" id="search-swap" data-i18n-aria="search.swap" data-i18n-title="search.swap">
-                    <span class="sg-icon" uk-icon="icon: arrow-right" aria-hidden="true"></span>
+                    <span class="sg-icon" data-icon="arrow-right" data-icon-size="20" aria-hidden="true"></span>
                 </button>
                 <div class="sg-field feed-search__to">
                     <label class="sg-label" for="search-to" data-i18n="search.to"></label>
                     <div class="sg-input-icon">
-                        <span class="sg-icon" uk-icon="icon: location" aria-hidden="true"></span>
+                        <span class="sg-icon" data-icon="pin" data-icon-size="20" aria-hidden="true"></span>
                         <input class="sg-input" id="search-to" name="to" type="text" data-i18n-placeholder="search.placePlaceholder">
                     </div>
                 </div>
@@ -144,88 +118,45 @@
                     <select class="sg-select" id="search-vehicle" name="vehicleType"></select>
                 </div>
                 <button type="submit" class="sg-btn sg-btn--primary feed-search__submit" id="search-submit">
-                    <span class="sg-icon" uk-icon="icon: search" aria-hidden="true"></span>
+                    <span class="sg-icon" data-icon="search" data-icon-size="20" aria-hidden="true"></span>
                     <span data-i18n="search.submit"></span>
                 </button>
             </form>
-        </div>
-    </section>
-
-    <section class="sg-container feed-tabbar">
-        <div class="sg-segmented feed-tabs" role="tablist" data-i18n-aria="feed.sections">
-            <button type="button" class="sg-segmented__option" role="tab" id="tab-feed" aria-controls="panel-feed" aria-selected="true" data-tab="feed" data-i18n="feed.tabs.feed"></button>
-            <button type="button" class="sg-segmented__option" role="tab" id="tab-my" aria-controls="panel-my" aria-selected="false" data-tab="my" data-i18n="feed.tabs.my"></button>
-        </div>
-    </section>
-
-    <section class="sg-container feed-home" id="home-sections" data-i18n-aria="home.sections">
-        <section class="feed-home-section" aria-labelledby="home-trips-title">
-            <div class="feed-home-section__head">
-                <h2 id="home-trips-title" data-i18n="home.tripsTitle"></h2>
-                <a class="sg-btn sg-btn--ghost sg-btn--sm" href="/?mode=passenger" data-i18n="home.all"></a>
-            </div>
-            <div class="feed-grid" id="home-trips" aria-live="polite"></div>
-        </section>
-
-        <section class="feed-home-section" aria-labelledby="home-free-transports-title">
-            <div class="feed-home-section__head">
-                <h2 id="home-free-transports-title" data-i18n="freeTransport.title"></h2>
-                <a class="sg-btn sg-btn--ghost sg-btn--sm" href="/?mode=freeTransport" data-i18n="home.all"></a>
-            </div>
-            <div class="feed-grid" id="home-free-transports" aria-live="polite"></div>
-        </section>
-
-        <section class="feed-home-section" aria-labelledby="home-cargo-title">
-            <div class="feed-home-section__head">
-                <h2 id="home-cargo-title" data-i18n="home.cargoTitle"></h2>
-                <a class="sg-btn sg-btn--ghost sg-btn--sm" href="/?mode=cargo" data-i18n="home.all"></a>
-            </div>
-            <div class="feed-grid" id="home-cargo" aria-live="polite"></div>
-        </section>
-
-        <section class="feed-home-section" aria-labelledby="home-directions-title">
-            <div class="feed-home-section__head">
-                <h2 id="home-directions-title" data-i18n="home.popularTitle"></h2>
-            </div>
-            <div class="feed-directions" id="home-directions" aria-live="polite"></div>
-        </section>
-    </section>
-
-    <section class="sg-container feed-body">
-        <div id="panel-feed" role="tabpanel" aria-labelledby="tab-feed" hidden>
+        <div id="panel-feed" class="feed-results">
             <div class="feed-results__head">
                 <div>
                     <h2 id="results-title"></h2>
                     <p class="sg-muted" id="results-subtitle"></p>
                 </div>
-                <button type="button" class="sg-btn sg-btn--ghost sg-btn--sm" id="search-reset" hidden>
-                    <span class="sg-icon" uk-icon="icon: close" aria-hidden="true"></span>
-                    <span data-i18n="search.reset"></span>
-                </button>
+                <button type="button" class="sg-btn sg-btn--ghost sg-btn--sm" id="search-reset" hidden data-i18n="search.reset"></button>
             </div>
             <div class="feed-grid" id="results" aria-live="polite"></div>
             <div class="feed-more">
                 <button type="button" class="sg-btn sg-btn--outline" id="load-more" hidden data-i18n="feed.loadMore"></button>
             </div>
         </div>
+    </section>
 
-        <div id="panel-my" role="tabpanel" aria-labelledby="tab-my" hidden>
-            <div class="my-head">
-                <div class="sg-segmented my-tabs" role="tablist" data-i18n-aria="my.sections">
-                    <button type="button" class="sg-segmented__option" role="tab" aria-selected="true" data-my-tab="publications" data-i18n="my.tabs.publications"></button>
-                    <button type="button" class="sg-segmented__option" role="tab" aria-selected="false" data-my-tab="requests" data-i18n="my.tabs.requests"></button>
-                </div>
-                <a class="sg-btn sg-btn--primary" href="/create.html?type=trip">
-                    <span class="sg-icon" uk-icon="icon: plus" aria-hidden="true"></span>
-                    <span data-i18n="nav.publish"></span>
-                </a>
-            </div>
-            <div class="sg-segmented my-scope" role="tablist" data-i18n-aria="my.scopeLabel">
-                <button type="button" class="sg-segmented__option is-active" role="tab" aria-selected="true" aria-controls="my-list" data-my-scope="active" data-i18n="my.scope.active"></button>
-                <button type="button" class="sg-segmented__option" role="tab" aria-selected="false" aria-controls="my-list" data-my-scope="history" data-i18n="my.scope.history"></button>
-            </div>
-            <div class="my-list" id="my-list" aria-live="polite"></div>
+    <section class="sg-container my-page" id="panel-my" hidden aria-labelledby="my-page-title">
+        <div class="page-heading">
+            <p class="page-heading__eyebrow" id="my-context"></p>
+            <h1 id="my-page-title" data-i18n="dashboard.ordersTitle"></h1>
         </div>
+        <div class="sg-segmented my-scope" role="tablist" data-i18n-aria="my.scopeLabel">
+            <button type="button" class="sg-segmented__option is-active" role="tab" aria-selected="true" aria-controls="my-list" data-my-scope="active" data-i18n="my.scope.active"></button>
+            <button type="button" class="sg-segmented__option" role="tab" aria-selected="false" aria-controls="my-list" data-my-scope="history" data-i18n="my.scope.history"></button>
+        </div>
+        <div class="my-section-tabs" role="tablist" data-i18n-aria="my.sections">
+            <button type="button" class="sg-link-btn is-active" role="tab" aria-selected="true" data-my-tab="requests" data-i18n="dashboard.ordersTitle"></button>
+            <button type="button" class="sg-link-btn" role="tab" aria-selected="false" data-my-tab="publications" data-i18n="my.tabs.publications"></button>
+        </div>
+        <div class="my-list orders-list" id="my-list" aria-live="polite"></div>
+        <a class="my-publications-link sg-card" id="my-publications-link" href="/?view=my&amp;section=publications">
+            <span id="my-publications-icon"></span>
+            <span><strong data-i18n="my.tabs.publications"></strong><span class="sg-muted" id="my-publications-count"></span></span>
+            <span aria-hidden="true">›</span>
+        </a>
+        <button type="button" class="sg-link-btn my-other-role" id="my-other-role" hidden></button>
     </section>
 </main>
 <div id="site-footer"></div>

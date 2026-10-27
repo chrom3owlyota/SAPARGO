@@ -1,4 +1,4 @@
-const { test, expect, keyed, status, json, change, fill, open, details, choosePlace, confirm, noOverflow } = require('../support/scenario');
+const { test, expect, keyed, status, json, change, fill, open, details, choosePlace, confirm, noOverflow, selectLanguage } = require('../support/scenario');
 
 test('Отмена подтверждённого участия освобождает место один раз @cancel', async ({ scenario }) => {
     const driver = await scenario.actor('Водитель', 'CAR');
@@ -34,13 +34,14 @@ test('Форма сохраняет поля при смене языка и с�
     await page.route('**/api/maps/route?**', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'map_unavailable' }) }));
     const from = await choosePlace(page, '#trip-from', 'Бишкек', 'kg:bishkek');
     const to = await choosePlace(page, '#trip-to', 'Нарын', 'kg:naryn');
+    await page.locator('.create-map-disclosure > summary').click();
     await expect(page.locator('#trip-map .map-info')).toContainText(/недоступен|жеткиликсиз/);
     await fill(page, '#trip-date', scenario.date);
     await fill(page, '#trip-time', '18:00');
     await fill(page, '#trip-price', 700);
     await fill(page, '#trip-comment', 'Описание сохраняется при переключении языка');
     const language = scenario.language === 'ru' ? 'ky' : 'ru';
-    const updated = await change(page, '/api/account/language', () => page.locator(`.sg-footer__lang [data-language="${language}"]`).click());
+    const updated = await change(page, '/api/account/language', () => selectLanguage(page, language));
     expect(updated.language).toBe(language);
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await expect(page.locator('#trip-from')).toHaveValue(from.label);
@@ -65,9 +66,10 @@ test('Форма сохраняет поля при смене языка и с�
 });
 
 test('Поиск сохраняет фильтры, считает быстрые даты по Бишкеку и работает на 360 px @search-filters', async ({ scenario }) => {
-    const passenger = await scenario.actor('Пассажир');
+    const passenger = await scenario.actor('Водитель в режиме клиента', 'CAR');
     const page = passenger.page;
-    await open(passenger, '/');
+    await page.locator('[data-role-choice="client"]:visible').first().click();
+    await open(passenger, '/?view=search');
     await noOverflow(page);
 
     await expect(page.locator('#search-min-seats-field')).toBeVisible();
@@ -137,6 +139,8 @@ test('Поиск сохраняет фильтры, считает быстры�
     expect(new URL(page.url()).searchParams.has('minSeats')).toBe(false);
     expect(new URL(page.url()).searchParams.has('maxPrice')).toBe(false);
 
+    await expect(page.locator('[data-mode="cargo"]')).toBeHidden();
+    await page.locator('[data-role-choice="driver"]:visible').first().click();
     await page.locator('[data-mode="cargo"]').click();
     const cargoTypes = await page.locator('#search-vehicle option').evaluateAll(options => options.map(option => option.value));
     expect(cargoTypes).toEqual(['', 'PORTER', 'GAZELLE', 'TRUCK']);
@@ -157,27 +161,19 @@ test('Блоки главной загружаются независимо, о�
 
     const tripsResponse = page.waitForResponse(response => {
         const url = new URL(response.url());
-        return url.pathname === '/api/trips' && url.searchParams.get('size') === '6';
+        return url.pathname === '/api/trips' && url.searchParams.get('size') === '2';
     });
-    const cargoResponse = page.waitForResponse(response => {
-        const url = new URL(response.url());
-        return url.pathname === '/api/cargo-requests' && url.searchParams.get('size') === '6';
-    });
+    const ordersResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/my/passenger-requests');
     await open(passenger, '/');
     expect((await tripsResponse).status()).toBe(200);
-    expect((await cargoResponse).status()).toBe(200);
+    expect((await ordersResponse).status()).toBe(200);
 
     await expect(page.locator('#home-directions .sg-state--error')).toBeVisible();
-    await expect(page.locator('#home-trips')).toBeVisible();
-    await expect(page.locator('#home-cargo')).toBeVisible();
-    await expect(page.locator('#panel-feed')).toBeHidden();
-    await expect(page.locator('#results .feed-card')).toHaveCount(0);
-    const tabsAreBeforeHomeBlocks = await page.evaluate(() => {
-        const tabs = document.querySelector('.feed-tabs');
-        const home = document.querySelector('#home-sections');
-        return Boolean(tabs.compareDocumentPosition(home) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    expect(tabsAreBeforeHomeBlocks).toBe(true);
+    await expect(page.locator('#home-discover')).toBeVisible();
+    await expect(page.locator('#home-discover .sg-state--error')).toHaveCount(0);
+    await expect(page.locator('#home-orders .sg-state--empty')).toBeVisible();
+    await expect(page.locator('#search-page')).toBeHidden();
+    await expect(page.locator('#home-services a')).toHaveCount(4);
     await noOverflow(page);
 });
 
@@ -273,7 +269,7 @@ test('Популярное направление открывает поиск 
     await expect(page.locator('#search-date')).toHaveValue(departureAfterTomorrow);
 });
 
-test('Сброс поиска возвращает все блоки главной и очищает URL @search-reset-home', async ({ scenario }) => {
+test('Сброс очищает фильтры, поиск и главная остаются отдельными страницами @search-reset-home', async ({ scenario }) => {
     const passenger = await scenario.actor('Пассажир');
     const page = passenger.page;
     const today = await page.evaluate(() => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10));
@@ -292,14 +288,19 @@ test('Сброс поиска возвращает все блоки главн�
     await expect(page.locator('#search-reset')).toBeVisible();
     await page.locator('#search-reset').click();
 
-    await expect(page).toHaveURL(/\/$/);
-    expect(new URL(page.url()).searchParams.has('mode')).toBe(false);
-    await expect(page.locator('#panel-feed')).toBeHidden();
+    await expect(page).toHaveURL(/view=search/);
+    const query = new URL(page.url()).searchParams;
+    expect([...query.keys()].sort()).toEqual(['mode', 'view']);
+    await expect(page.locator('#search-from')).toHaveValue('');
+    await expect(page.locator('#search-to')).toHaveValue('');
+    await expect(page.locator('#search-date')).toHaveValue('');
+    await expect(page.locator('#search-page')).toBeVisible();
     await expect(page.locator('#panel-my')).toBeHidden();
+    await expect(page.locator('#home-sections')).toBeHidden();
+    await page.locator('[data-nav="home"]:visible').first().click();
     await expect(page.locator('#home-sections')).toBeVisible();
-    await expect(page.locator('#home-trips')).toBeVisible();
-    await expect(page.locator('#home-cargo')).toBeVisible();
+    await expect(page.locator('#home-discover')).toBeVisible();
+    await expect(page.locator('#home-orders')).toBeVisible();
     await expect(page.locator('#home-directions')).toBeVisible();
-    await expect(page.locator('#search-reset')).toBeHidden();
     await noOverflow(page);
 });

@@ -1,4 +1,5 @@
 import { t, has, list, getLocale, setText } from './i18n.js';
+import { appIcon } from './icons.js';
 
 const TIME_ZONE = 'Asia/Bishkek';
 const OFFSET_MS = 6 * 60 * 60 * 1000;
@@ -26,9 +27,9 @@ function appendChildren(element, children) {
     }
 }
 
-export function icon(name, ratio) {
-    const attributes = ratio ? `icon: ${name}; ratio: ${ratio}` : `icon: ${name}`;
-    return h('span', { class: 'sg-icon', 'uk-icon': attributes, 'aria-hidden': 'true' });
+export function icon(name, ratio = 1) {
+    const names = { location: 'pin', receiver: 'phone', nut: 'car', database: 'weight', 'sign-out': 'logout', plus: 'add' };
+    return appIcon(names[name] || name, 20 * ratio);
 }
 
 function bishkekDayKey(date) {

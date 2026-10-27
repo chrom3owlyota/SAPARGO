@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="/js/view-mode.js"></script>
+    <title>SaparGo</title>
+    <link rel="stylesheet" href="/vendor/uikit/uikit.min.css">
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/auth.css">
+    <link rel="stylesheet" href="/css/mobile.css">
+    <script src="/vendor/uikit/uikit.min.js" defer></script>
+    <script src="/vendor/uikit/uikit-icons.min.js" defer></script>
+    <script type="module" src="/js/auth.js"></script>
+</head>
+<body data-auth-page="login">
+<div id="site-header"></div>
+<main class="sg-page auth-page">
+    <div class="sg-container auth">
+        <div class="auth__welcome">
+            <a class="auth__back" href="/" data-i18n="authUi.back"></a>
+            <div class="auth__intro">
+                <span class="auth__eyebrow">SaparGo</span>
+                <h1 data-i18n="authUi.loginTitle"></h1>
+                <p class="sg-muted" data-i18n="authUi.loginLead"></p>
+            </div>
+            <div class="auth__journey" aria-hidden="true">
+                <span class="auth__journey-start"></span>
+                <span class="auth__journey-line"></span>
+                <span class="auth__journey-end"></span>
+            </div>
+        </div>
+        <section class="sg-card auth-card" id="auth-card">
+            <form class="sg-form" id="login-form" novalidate>
+                <div class="sg-field">
+                    <label class="sg-label" for="login-email" data-i18n="fields.email"></label>
+                    <input class="sg-input" id="login-email" name="email" type="email" autocomplete="username" inputmode="email" maxlength="254" required data-i18n-placeholder="placeholders.email">
+                </div>
+                <div class="sg-field">
+                    <label class="sg-label" for="login-password" data-i18n="fields.password"></label>
+                    <div class="auth-password">
+                        <input class="sg-input" id="login-password" name="password" type="password" autocomplete="current-password" required data-i18n-placeholder="placeholders.password">
+                        <button type="button" class="auth-password__toggle" data-password-toggle="login-password" aria-pressed="false" data-i18n-aria="authUi.showPassword"></button>
+                    </div>
+                </div>
+                <a class="auth__forgot" href="/forgot-password.html" data-i18n="authUi.forgot"></a>
+                <button type="submit" class="sg-btn sg-btn--primary sg-btn--block"><span data-i18n="auth.login.submit"></span></button>
+                <p class="auth-card__hint"><span class="sg-muted" data-i18n="auth.login.noAccount"></span> <a href="/register.html" data-auth-link="register" data-i18n="auth.login.toRegister"></a></p>
+            </form>
+        </section>
+        <section class="sg-card auth-signed" id="signed-in" hidden>
+            <h2 id="signed-in-title"></h2>
+            <p class="sg-muted" data-i18n="auth.signedIn.text"></p>
+            <a class="sg-btn sg-btn--primary" id="signed-in-continue" href="/" data-i18n="authUi.continue"></a>
+            <button type="button" class="sg-btn sg-btn--ghost" id="switch-account" data-i18n="authUi.switchAccount"></button>
+        </section>
+    </div>
+</main>
+<div id="site-footer"></div>
+</body>
+</html>

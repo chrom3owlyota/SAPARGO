@@ -14,7 +14,7 @@ process.env.E2E_RUN_DIR ||= path.join(__dirname, '.runs',
 
 module.exports = defineConfig({
     testDir: './tests',
-    testMatch: persistence ? 'persistence.spec.js' : /(?:flows|checks)\.spec\.js/,
+    testMatch: persistence ? 'persistence.spec.js' : /(?:flows|checks|ui75|future-features|auth-profile)\.spec\.js/,
     timeout: demo ? 600000 : 180000,
     expect: { timeout: 15000 },
     fullyParallel: false,
@@ -29,6 +29,8 @@ module.exports = defineConfig({
         browserName: 'chromium',
         channel: 'chromium',
         headless: !demo,
+        screenshot: 'only-on-failure',
+        trace: 'retain-on-failure',
         locale: 'ru-RU',
         timezoneId: 'Asia/Bishkek',
         actionTimeout: 15000,
