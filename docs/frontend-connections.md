@@ -11,7 +11,7 @@
 | Уведомления | `notifications.html` | `list({page, size, unreadOnly, language})`, `markRead(id)` |
 | Избранное | `favorites.html` | `list({page, size, language})`, `getSaved(publication)`, `add(publication)`, `remove(id)` |
 | Восстановление пароля | `forgot-password.html`, `reset-password.html?token=…` | `requestReset({email, language})`, `resetPassword({token, password, passwordConfirmation})` |
-| Животные | `animals.html`, `animals.html?view=search` | `search(filters)`, `create(data, files)` |
+| Животные | `animals.html`, `animals.html?view=search` | `search(filters)`, `create(data, files)`, `getVehicleCapability(vehicleId)`, `setVehicleCapability(vehicleId, enabled)` |
 | Администратор | `admin.html` | `list({page, size, query, language})`, `getUser(id)` |
 
 Страницы списков ожидают `{items, page, size, totalElements}`. Если сервер возвращает другую форму, преобразование остаётся в адаптере. Ошибки передаются как `ApiError`, чтобы работали существующие сообщения и ошибки полей.
@@ -44,6 +44,8 @@
 
 Поиск получает выбранные поля формы. Для карточек результат преобразуется к `{items: [{id, route, animalType, animalCount, budget, href}]}`. Публикация, предложения и «Мои» подключаются к существующим экранам грузового сценария после проверки серверных DTO. Водитель должен сам отмечать пригодность машины для животных; сервер проверяет отметку и требуемый тип при отправке и выборе предложения.
 
+В профиле машины отдельная отметка о возможности перевозить животных. Для неё адаптер `animals` предоставляет `getVehicleCapability(vehicleId)` и `setVehicleCapability(vehicleId, enabled)`: оба возвращают фактическое серверное значение `boolean`. `vehicleId` берётся из существующего `VehicleResponse.id`. При отсутствии обоих методов настройка недоступна; интерфейс не считает пустую отметку сохранённым отказом. При ошибке записи сохраняется последнее подтверждённое значение. В действующий запрос сохранения машины неподдерживаемое поле не добавляется.
+
 ## Фотографии
 
 `createPhotoPicker({maxFiles, onChange})` из `js/photo-picker.js` возвращает `{element, getFiles, clear, destroy}`. Компонент проверяет JPEG/PNG/WebP, размер до 5 МБ и количество до 6, показывает локальные миниатюры, позволяет удалять выбранные файлы. Для аватара передаётся `maxFiles: 1`. Смена языка сохраняет выбранные файлы. `destroy()` освобождает ссылки на изображения.
@@ -55,3 +57,9 @@
 Сейчас `RoleName` содержит `CLIENT` и `DRIVER`. Пункт администрирования появляется только после добавления роли `ADMIN`. Сервер должен защищать страницу и API этой ролью; проверка в JavaScript нужна только для корректного отображения.
 
 Элемент списка: `{id, name, email}`. Детали: `{id, name, email, phone, vehicle}` с существующим форматом машины. Интерфейс поддерживает поиск, страницы списка и просмотр пользователя. Модерации, блокировок, редактирования и статистики в первом этапе нет.
+
+## Отзывы по новым заказам
+
+`reviewIntegrations` в `js/review-integrations.js` оставляет новые сценарии выключенными до подключения серверной части задачи #76. Адаптеры `parcelOffer`, `rideOffer` и `freeTransportRequest` должны предоставить `loadReview(id)` с результатом `{canReview, myReview, recipient}` и `createReview(id, {rating, text})` с существующим форматом `ReviewResponse`. Идентификаторы относятся к `ParcelOffer`, `RideOffer` и `FreeTransportRequest` соответственно. `getReviewIntegration(type)` проверяет наличие обоих методов.
+
+Общая форма отзыва появляется только при доступном адаптере и разрешении сервера либо уже существующем отзыве. Действующие отзывы по прежним сценариям продолжают использовать свои API. Право оставить отзыв, завершённый статус заказа, получателя и запрет повторного отзыва проверяет сервер.

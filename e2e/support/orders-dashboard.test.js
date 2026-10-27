@@ -168,3 +168,22 @@ test('Ошибка одного источника не выглядит как 
     routes.set('/api/my/cargo-requests', () => { throw new Error('offline'); });
     await assert.rejects(loadOrders(client, 'client'), error => error.code === 'network_error');
 });
+
+test('Будущие отзывы выключены до подключения адаптера; действующие типы доступны', async () => {
+    const { supportsReview } = await import('../../src/main/resources/static/js/reviews.js');
+    const { reviewIntegrations } = await import('../../src/main/resources/static/js/review-integrations.js');
+    for (const type of ['passenger', 'parcel', 'cargo']) assert.equal(supportsReview(type), true);
+    for (const type of ['parcelOffer', 'rideOffer', 'freeTransportRequest']) {
+        assert.equal(reviewIntegrations[type], null);
+        assert.equal(supportsReview(type), false);
+    }
+    try {
+        reviewIntegrations.parcelOffer = { loadReview: async () => ({ canReview: false }) };
+        assert.equal(supportsReview('parcelOffer'), false);
+        reviewIntegrations.parcelOffer.createReview = async () => ({ rating: 5 });
+        assert.equal(supportsReview('parcelOffer'), true);
+        assert.equal(calls.length, 0);
+    } finally {
+        reviewIntegrations.parcelOffer = null;
+    }
+});

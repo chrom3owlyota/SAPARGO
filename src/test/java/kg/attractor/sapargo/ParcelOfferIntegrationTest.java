@@ -150,6 +150,9 @@ class ParcelOfferIntegrationTest {
         String firstUpdatedAt = jdbc.queryForObject(
                 "select updated_at::text from parcel_orders where id = ?", String.class, order.id());
         assertEquals(ParcelOrderStatus.COMPLETED, orders.findById(order.id()).status());
+        assertEquals("+996700110002", as(sender, () -> offers.getContacts(first.id())).driver().phone());
+        assertEquals("+996700110001", as(driver1, () -> offers.getContacts(first.id())).client().phone());
+        expectCode("not_found", () -> as(stranger, () -> offers.getContacts(first.id())));
         as(driver1, () -> offers.complete(order.id()));
         String secondUpdatedAt = jdbc.queryForObject(
                 "select updated_at::text from parcel_orders where id = ?", String.class, order.id());
@@ -186,6 +189,9 @@ class ParcelOfferIntegrationTest {
         expectCode("forbidden", () -> as(stranger, () -> offers.complete(order.id())));
         var cancelled = as(driver, () -> orders.cancel(order.id()));
         assertEquals(ParcelOrderStatus.CANCELLED, cancelled.status());
+        assertEquals(ParcelOfferStatus.ACCEPTED, as(driver, () -> offers.findById(offer.id())).status());
+        expectCode("contacts_unavailable", () -> as(sender, () -> offers.getContacts(offer.id())));
+        expectCode("contacts_unavailable", () -> as(driver, () -> offers.getContacts(offer.id())));
         String timestampAfterFirstCancel = jdbc.queryForObject(
                 "select updated_at::text from parcel_orders where id = ?", String.class, order.id());
         var repeated = as(sender, () -> orders.cancel(order.id()));
@@ -201,6 +207,8 @@ class ParcelOfferIntegrationTest {
         as(sender, () -> offers.accept(senderCancelOffer.id()));
         var senderCancelled = as(sender, () -> orders.cancel(senderCancelsOrder.id()));
         assertEquals(ParcelOrderStatus.CANCELLED, senderCancelled.status());
+        expectCode("contacts_unavailable", () -> as(sender, () -> offers.getContacts(senderCancelOffer.id())));
+        expectCode("contacts_unavailable", () -> as(driver, () -> offers.getContacts(senderCancelOffer.id())));
     }
 
     @Test

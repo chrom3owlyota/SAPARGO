@@ -2,7 +2,7 @@ import { services, loadAllPages } from './services.js';
 import { h, avatar, dateTimeEl, moneyEl, formatNumber, renderState } from './ui.js';
 import { appIcon } from './icons.js';
 import { translate } from './i18n.js';
-import { reviewWidget, mountReviews } from './reviews.js';
+import { reviewWidget, mountReviews, supportsReview } from './reviews.js';
 
 const renders = new WeakMap();
 const groups = ['attention', 'agreed', 'waiting', 'history'];
@@ -83,6 +83,9 @@ function ownerPublication(definition, parent, offers, scope) {
     if (record.group === 'attention') record.actionKey = 'orders.chooseCarrier';
     if (definition.type === 'cargo' && chosen && parent.status === 'COMPLETED') {
         record.reviews.push({ type: 'cargo', id: parent.id, state: chosen, recipient: chosen.driver });
+    } else if (definition.type !== 'cargo' && chosen && scope === 'history') {
+        const type = definition.type === 'parcel' ? 'parcelOffer' : 'rideOffer';
+        record.reviews.push({ type, id: chosen.id, state: chosen, recipient: chosen.driver });
     }
     return record;
 }
@@ -148,6 +151,9 @@ async function loadDriverOffers(scope) {
             }
             if (definition.type === 'cargo' && offer.status === 'ACCEPTED') {
                 record.reviews.push({ type: 'cargo', id: parent.id, state: offer, recipient: parent.client });
+            } else if (definition.type !== 'cargo' && scope === 'history') {
+                const type = definition.type === 'parcel' ? 'parcelOffer' : 'rideOffer';
+                record.reviews.push({ type, id: offer.id, state: offer, recipient: parent[definition.owner] });
             }
             return record;
         });
@@ -230,6 +236,9 @@ async function loadFreeTransport(account, role, scope) {
         record.priceKey = transport.priceUnit === 'NEGOTIABLE' ? 'freeTransport.priceUnits.NEGOTIABLE' : `freeTransport.priceSuffix.${transport.priceUnit}`;
         record.person = isDriver ? request.client : transport.driver;
         record.vehicle = isDriver ? null : transport.vehicle;
+        if (scope === 'history') {
+            record.reviews.push({ type: 'freeTransportRequest', id: request.id, state: request, recipient: record.person });
+        }
         if (isDriver && request.status === 'PENDING' && scope !== 'history') {
             record.actionKey = 'orders.reviewRequests';
             record.requestCount = 1;
@@ -283,7 +292,7 @@ export function renderOrderCard(record) {
     const history = record.group === 'history';
     const statusKey = history || record.publication && !record.hasOrder ? record.statusKey : `orders.groups.${record.group}`;
     const hasPrice = record.price !== null && record.price !== undefined && record.price !== '';
-    const reviewEntries = record.reviews.filter(entry => entry.state.canReview || entry.state.myReview);
+    const reviewEntries = record.reviews.filter(entry => supportsReview(entry.type) && (entry.state.canReview || entry.state.myReview));
     return h('article', { class: `sg-card order-card order-card--${record.group}`, dataset: { orderId: record.id } },
         h('div', { class: 'order-card__top' },
             h('span', { class: `order-card__status order-card__status--${record.group}` },

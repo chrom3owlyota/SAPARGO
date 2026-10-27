@@ -46,6 +46,18 @@
                     <div id="vehicle-view" hidden>
                         <div class="profile-vehicle__name" id="vehicle-name"></div>
                         <dl class="profile-info" id="vehicle-info"></dl>
+                        <form class="profile-animal-settings" id="vehicle-animal-form">
+                            <h3 data-i18n="profileUi.vehicleAnimalTitle"></h3>
+                            <label class="profile-animal-settings__choice" for="vehicle-animal-suitable">
+                                <input type="checkbox" id="vehicle-animal-suitable" aria-describedby="vehicle-animal-status" disabled>
+                                <span data-i18n="profileUi.vehicleAnimalSuitable"></span>
+                            </label>
+                            <p class="sg-hint" id="vehicle-animal-status" role="status" data-i18n="profileUi.vehicleAnimalPending"></p>
+                            <div class="profile-animal-settings__actions">
+                                <button type="submit" class="sg-btn sg-btn--outline sg-btn--sm" id="vehicle-animal-save" data-i18n="profileUi.vehicleAnimalSave" disabled></button>
+                                <button type="button" class="sg-btn sg-btn--ghost sg-btn--sm" id="vehicle-animal-retry" data-i18n="states.retry" hidden></button>
+                            </div>
+                        </form>
                         <button type="button" class="sg-btn sg-btn--outline" id="vehicle-edit"><span data-i18n="profile.editVehicle"></span></button>
                     </div>
                     <div id="vehicle-empty" hidden>

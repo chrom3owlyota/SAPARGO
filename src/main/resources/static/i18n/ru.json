@@ -1255,7 +1255,16 @@
     "layoutHint": "Авто подбирает вид под ширину экрана. При желании выберите версию вручную.",
     "passwordReset": "Восстановить пароль",
     "profilePhoto": "Фото профиля",
-    "vehiclePhotos": "Фото автомобиля"
+    "vehiclePhotos": "Фото автомобиля",
+    "vehicleAnimalTitle": "Перевозка животных",
+    "vehicleAnimalSuitable": "Машина подходит для перевозки животных",
+    "vehicleAnimalPending": "Настройка пока недоступна. Данные о машине не загружены.",
+    "vehicleAnimalLoading": "Загружаем настройку…",
+    "vehicleAnimalHint": "Отметьте, если на этой машине можно перевозить животных.",
+    "vehicleAnimalLoadError": "Не удалось загрузить настройку. Попробуйте ещё раз.",
+    "vehicleAnimalSaveError": "Не удалось сохранить. Осталось прежнее значение.",
+    "vehicleAnimalSaved": "Настройка сохранена.",
+    "vehicleAnimalSave": "Сохранить"
   },
   "dashboard": {
     "greeting": "Привет, {name}",

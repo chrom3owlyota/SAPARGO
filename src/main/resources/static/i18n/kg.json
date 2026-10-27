@@ -1223,7 +1223,16 @@
     "layoutHint": "Авто экрандын туурасына жараша көрүнүштү тандайт. Кааласаңыз, версияны өзүңүз тандаңыз.",
     "passwordReset": "Сырсөздү калыбына келтирүү",
     "profilePhoto": "Профилдин сүрөтү",
-    "vehiclePhotos": "Унаанын сүрөттөрү"
+    "vehiclePhotos": "Унаанын сүрөттөрү",
+    "vehicleAnimalTitle": "Жаныбарларды ташуу",
+    "vehicleAnimalSuitable": "Унаа жаныбарларды ташууга ылайыктуу",
+    "vehicleAnimalPending": "Бул жөндөө азырынча жеткиликсиз. Унаа тууралуу маалымат жүктөлгөн жок.",
+    "vehicleAnimalLoading": "Жөндөө жүктөлүүдө…",
+    "vehicleAnimalHint": "Бул унаада жаныбарларды ташууга мүмкүн болсо, белгилеңиз.",
+    "vehicleAnimalLoadError": "Жөндөө жүктөлгөн жок. Кайра аракет кылыңыз.",
+    "vehicleAnimalSaveError": "Сактоо ишке ашкан жок. Мурунку маани сакталды.",
+    "vehicleAnimalSaved": "Жөндөө сакталды.",
+    "vehicleAnimalSave": "Сактоо"
   },
   "dashboard": {
     "greeting": "Салам, {name}",

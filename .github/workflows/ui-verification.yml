@@ -1,8 +1,6 @@
 name: UI verification
 
 on:
-  push:
-    branches: [feature/75-mobile-ui]
   pull_request:
     branches: [main]
 
@@ -50,9 +48,10 @@ jobs:
           cache: npm
           cache-dependency-path: e2e/package-lock.json
       - name: Install browser
+        timeout-minutes: 10
         working-directory: e2e
         run: |
-          npm ci
+          npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: JavaScript and component checks
         id: components

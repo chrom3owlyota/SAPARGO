@@ -99,3 +99,11 @@ html[data-layout="mobile"] .public-profile__stat { padding: 14px 10px; }
 .profile-photo-preview__body { display: grid; gap: 14px; padding-top: 8px; }
 .profile-photo-preview__body > p { margin: 0; }
 #vehicle-photo-slot .profile-photo-preview { margin-top: 0; }
+
+.profile-animal-settings { display: grid; gap: 12px; padding: 18px; border-radius: 20px; background: linear-gradient(130deg, #fff6eb, #faf4fc); width: 100%; min-width: 0; }
+.profile-animal-settings h3 { margin: 0; font-size: 1rem; }
+.profile-animal-settings p { margin: 0; }
+.profile-animal-settings__choice { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; line-height: 1.55; cursor: pointer; }
+.profile-animal-settings__choice input { flex: 0 0 20px; width: 20px; height: 20px; margin-top: 3px; accent-color: #30302f; }
+.profile-animal-settings__choice:has(input:disabled) { cursor: default; }
+.profile-animal-settings__actions { display: flex; flex-wrap: wrap; gap: 8px; }

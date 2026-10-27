@@ -1,8 +1,29 @@
 import { apiRequest } from './api.js';
+import { getReviewIntegration } from './review-integrations.js';
 import { setText, translate, getLocale } from './i18n.js';
 import { h, dateTimeEl, runBusy, clearFieldErrors, showFieldError, handleFormError, renderState } from './ui.js';
 
 const paths = { passenger: 'passenger-requests', parcel: 'parcel-requests', cargo: 'cargo-requests' };
+
+export function supportsReview(type) {
+    return Boolean(paths[type] || getReviewIntegration(type));
+}
+
+function reviewActions(type, id) {
+    if (paths[type]) {
+        const path = `/api/${paths[type]}/${encodeURIComponent(id)}`;
+        return {
+            loadReview: () => apiRequest(`${path}/review`),
+            createReview: body => apiRequest(`${path}/reviews`, { method: 'POST', body })
+        };
+    }
+    const integration = getReviewIntegration(type);
+    if (!integration) throw new TypeError('Unknown review type');
+    return {
+        loadReview: () => integration.loadReview(id),
+        createReview: body => integration.createReview(id, body)
+    };
+}
 
 export function ratingBadge(user) {
     return h('button', {
@@ -39,7 +60,7 @@ export async function loadRatings(root = document) {
 }
 
 export function reviewWidget(type, id, state, recipient) {
-    if (!paths[type]) throw new TypeError('Unknown review type');
+    if (!supportsReview(type)) throw new TypeError('Unknown review type');
     const slot = h('div', { class: 'review-widget', dataset: { reviewType: type, reviewId: id } });
     slot.reviewState = { canReview: state.canReview, myReview: state.myReview, recipient };
     return slot;
@@ -91,10 +112,10 @@ function showOwnReview(slot, review) {
 }
 
 async function loadReview(slot) {
-    const path = `/api/${paths[slot.dataset.reviewType]}/${encodeURIComponent(slot.dataset.reviewId)}`;
+    const actions = reviewActions(slot.dataset.reviewType, slot.dataset.reviewId);
     setText(slot, 'states.loading');
     try {
-        const state = await apiRequest(`${path}/review`);
+        const state = await actions.loadReview();
         renderReview(slot, state);
     } catch {
         slot.removeAttribute('data-i18n');
@@ -104,7 +125,6 @@ async function loadReview(slot) {
 }
 
 function renderReview(slot, state) {
-    const path = `/api/${paths[slot.dataset.reviewType]}/${encodeURIComponent(slot.dataset.reviewId)}`;
     slot.removeAttribute('data-i18n');
     slot.replaceChildren();
     if (state.myReview) {
@@ -112,12 +132,13 @@ function renderReview(slot, state) {
     } else if (state.canReview) {
         slot.append(h('button', {
             type: 'button', class: 'sg-btn sg-btn--outline sg-btn--sm', i18n: 'reviews.leave',
-            on: { click: () => showForm(slot, path, state.recipient) }
+            on: { click: () => showForm(slot, state.recipient) }
         }));
     }
 }
 
-function showForm(slot, path, recipient) {
+function showForm(slot, recipient) {
+    const actions = reviewActions(slot.dataset.reviewType, slot.dataset.reviewId);
     const prefix = `review-${slot.dataset.reviewType}-${slot.dataset.reviewId}`;
     const rating = h('select', { class: 'sg-select', name: 'rating', id: `${prefix}-rating`, required: true },
         h('option', { value: '', i18n: 'reviews.chooseRating' }),
@@ -138,7 +159,7 @@ function showForm(slot, path, recipient) {
             rating.disabled = true;
             text.disabled = true;
             try {
-                const review = await apiRequest(`${path}/reviews`, { method: 'POST', body: { rating: Number(rating.value), text: text.value } });
+                const review = await actions.createReview({ rating: Number(rating.value), text: text.value });
                 showOwnReview(slot, review);
                 await loadRatings();
             } catch (error) {

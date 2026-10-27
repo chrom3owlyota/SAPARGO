@@ -159,3 +159,18 @@ test('Размеры 360, 390, 768, 1440 и ручной выбор версии
     await page.locator('#settings [data-layout-choice="auto"]').click();
     await expect(page.locator('html')).toHaveAttribute('data-layout-choice', 'auto');
 });
+
+test('Телефон открывает полную версию и возвращается к мобильной', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-ru', 'Нужна эмуляция мобильного viewport');
+    await login(page, 'client1@demo.test', 'ru');
+    await ready(page, '/profile.html#settings');
+    await page.locator('#settings [data-layout-choice="desktop"]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-layout', 'desktop');
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', 'width=1200');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-layout', 'desktop');
+    await checkScreen(page, testInfo, 'desktop-on-phone');
+    await page.locator('#settings [data-layout-choice="auto"]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-layout', 'mobile');
+    await checkScreen(page, testInfo, 'phone-auto-restored');
+});

@@ -4,11 +4,12 @@ const sessionRoles = new Map();
 
 export function getRole(account) {
     if (!account?.vehicle || !account.id) return 'client';
+    if (sessionRoles.has(account.id)) return sessionRoles.get(account.id);
     try {
         const saved = localStorage.getItem(STORAGE_PREFIX + account.id);
-        return choices.includes(saved) ? saved : sessionRoles.get(account.id) || 'client';
+        return choices.includes(saved) ? saved : 'client';
     } catch {
-        return sessionRoles.get(account.id) || 'client';
+        return 'client';
     }
 }
 
@@ -16,6 +17,7 @@ export function setRole(role, account) {
     if (!choices.includes(role) || !account?.vehicle || !account.id) return false;
     try {
         localStorage.setItem(STORAGE_PREFIX + account.id, role);
+        sessionRoles.delete(account.id);
     } catch {
         sessionRoles.set(account.id, role);
     }

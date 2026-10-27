@@ -3,6 +3,7 @@ import { services } from './services.js';
 import { setText, translate, t } from './i18n.js';
 import { setRole } from './role-mode.js';
 import { createPhotoPicker } from './photo-picker.js';
+import { featureServices } from './features.js';
 import {
     h, icon, runBusy, clearFieldErrors, showFieldError, handleFormError, showFormAlert, notify, notifyError,
     normalizePhone, isValidPhone, formatNumber, append
@@ -16,6 +17,13 @@ const vehicleView = document.getElementById('vehicle-view');
 const vehicleEmpty = document.getElementById('vehicle-empty');
 let account = null;
 let vehicleMode = null;
+let animalCapabilityVehicleId = null;
+let animalCapability = null;
+
+const animalCheckbox = document.getElementById('vehicle-animal-suitable');
+const animalSave = document.getElementById('vehicle-animal-save');
+const animalStatus = document.getElementById('vehicle-animal-status');
+const animalRetry = document.getElementById('vehicle-animal-retry');
 
 function renderHeader() {
     document.getElementById('profile-avatar').textContent = (account.name || '?').trim().charAt(0).toUpperCase();
@@ -62,6 +70,59 @@ function renderVehicle() {
         vehicle.loadCapacityKg ? infoRow('vehicle.fields.loadCapacityKg', h('span', { text: formatNumber(vehicle.loadCapacityKg, 3) })) : null,
         vehicle.bodyType ? infoRow('vehicle.fields.bodyType', h('span', { i18n: `bodyType.${vehicle.bodyType}` })) : null);
     translate(info);
+    if (animalCapabilityVehicleId !== vehicle.id) void loadAnimalCapability();
+}
+
+async function loadAnimalCapability() {
+    const vehicleId = account.vehicle?.id;
+    if (!vehicleId) return;
+    animalCapabilityVehicleId = vehicleId;
+    animalCapability = null;
+    animalCheckbox.disabled = true;
+    animalCheckbox.indeterminate = true;
+    animalSave.disabled = true;
+    animalRetry.hidden = true;
+    const api = featureServices.animals;
+    if (typeof api?.getVehicleCapability !== 'function' || typeof api?.setVehicleCapability !== 'function') {
+        setText(animalStatus, 'profileUi.vehicleAnimalPending');
+        return;
+    }
+    setText(animalStatus, 'profileUi.vehicleAnimalLoading');
+    try {
+        const value = await api.getVehicleCapability(vehicleId);
+        if (typeof value !== 'boolean') throw new Error('Invalid vehicle capability response');
+        if (account.vehicle?.id !== vehicleId) return;
+        animalCapability = value;
+        animalCheckbox.checked = value;
+        animalCheckbox.indeterminate = false;
+        animalCheckbox.disabled = false;
+        setText(animalStatus, 'profileUi.vehicleAnimalHint');
+    } catch {
+        setText(animalStatus, 'profileUi.vehicleAnimalLoadError');
+        animalRetry.hidden = false;
+    }
+}
+
+async function saveAnimalCapability(event) {
+    event.preventDefault();
+    const api = featureServices.animals;
+    if (animalSave.disabled || animalCapability === null || typeof api?.setVehicleCapability !== 'function') return;
+    animalCheckbox.disabled = true;
+    await runBusy(animalSave, async () => {
+        try {
+            const value = await api.setVehicleCapability(account.vehicle.id, animalCheckbox.checked);
+            if (typeof value !== 'boolean') throw new Error('Invalid vehicle capability response');
+            animalCapability = value;
+            animalCheckbox.checked = value;
+            setText(animalStatus, 'profileUi.vehicleAnimalSaved');
+        } catch {
+            animalCheckbox.checked = animalCapability;
+            setText(animalStatus, 'profileUi.vehicleAnimalSaveError');
+        } finally {
+            animalCheckbox.disabled = false;
+        }
+    });
+    animalSave.disabled = animalCheckbox.checked === animalCapability;
 }
 
 function openVehicleForm(mode) {
@@ -232,6 +293,9 @@ function bind() {
     nameForm.addEventListener('submit', submitName);
     phoneForm.addEventListener('submit', submitPhone);
     vehicleForm.addEventListener('submit', submitVehicle);
+    document.getElementById('vehicle-animal-form').addEventListener('submit', saveAnimalCapability);
+    animalCheckbox.addEventListener('change', () => { animalSave.disabled = animalCheckbox.checked === animalCapability; });
+    animalRetry.addEventListener('click', loadAnimalCapability);
     document.getElementById('vehicle-edit').addEventListener('click', () => openVehicleForm('edit'));
     document.getElementById('vehicle-add').addEventListener('click', () => openVehicleForm('add'));
     document.getElementById('vehicle-cancel').addEventListener('click', closeVehicleForm);

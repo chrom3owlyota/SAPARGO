@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const source = readFileSync(path.resolve(__dirname, '../../src/main/resources/static/js/role-mode.js'), 'utf8')
     .replaceAll('export function ', 'function ');
 
-function setup({ storageAvailable = true } = {}) {
+function setup({ storageAvailable = true, storageWritable = true } = {}) {
     const stored = new Map();
     const events = [];
     const context = {
@@ -17,7 +17,7 @@ function setup({ storageAvailable = true } = {}) {
                 return stored.get(key) ?? null;
             },
             setItem(key, value) {
-                if (!storageAvailable) throw new Error('Storage blocked');
+                if (!storageAvailable || !storageWritable) throw new Error('Storage write blocked');
                 stored.set(key, value);
             }
         },
@@ -79,4 +79,18 @@ test('Invalid role names do not change the current mode', () => {
     assert.equal(env.setRole('admin', account), false);
     assert.equal(env.getRole(account), 'client');
     assert.equal(env.events.length, 0);
+});
+
+test('A failed storage write overrides an older saved role until writes recover', () => {
+    const env = setup({ storageWritable: false });
+    const account = { id: 'driver', vehicle: {} };
+    env.stored.set('sapargo.role.driver', 'driver');
+    assert.equal(env.getRole(account), 'driver');
+    env.setRole('client', account);
+    assert.equal(env.stored.get('sapargo.role.driver'), 'driver');
+    assert.equal(env.getRole(account), 'client');
+    assert.equal(env.document.documentElement.dataset.role, 'client');
+    env.localStorage.setItem = (key, value) => env.stored.set(key, value);
+    env.setRole('driver', account);
+    assert.equal(env.getRole(account), 'driver');
 });

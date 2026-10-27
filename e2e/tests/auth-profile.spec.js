@@ -88,3 +88,60 @@ test('Клиент добавляет грузовой автомобиль, в�
     await expect(publicProfile).not.toContainText(account.email);
     await noOverflow(page);
 });
+
+test('Пригодность для животных: неподключённая настройка и подтверждённое сервером сохранение', async ({ page }, testInfo) => {
+    const language = testInfo.project.metadata.language;
+    const account = {
+        id: 'animal-driver', name: 'Водитель', email: 'driver@example.com', phone: '+996700000001',
+        language, roles: ['CLIENT', 'DRIVER'],
+        vehicle: { id: 'animal-vehicle', type: 'PORTER', brand: 'Hyundai', model: 'Porter', licensePlate: 'E2E-ANIMAL', color: 'Белый', passengerCapacity: 2, loadCapacityKg: 1000, bodyType: 'CLOSED' }
+    };
+    await page.route('**/api/account', route => route.fulfill({ json: account }));
+    await page.route('**/api/users/animal-driver', route => route.fulfill({ json: { rating: null, reviewsCount: 0 } }));
+    const writes = [];
+    page.on('request', request => {
+        if (new URL(request.url()).pathname.startsWith('/api/') && request.method() !== 'GET') writes.push(request.url());
+    });
+    await page.goto('/profile.html#vehicle');
+    const checkbox = page.locator('#vehicle-animal-suitable');
+    const save = page.locator('#vehicle-animal-save');
+    await expect(checkbox).toBeVisible();
+    await expect(checkbox).toBeDisabled();
+    await expect(checkbox).toHaveJSProperty('indeterminate', true);
+    await expect(save).toBeDisabled();
+    await expect(page.locator('#vehicle-animal-status')).toHaveAttribute('data-i18n', 'profileUi.vehicleAnimalPending');
+
+    await page.route('**/js/features.js', route => route.fulfill({ contentType: 'text/javascript', body: `
+        export const featureServices = { animals: {
+            getVehicleCapability: async id => { window.loadedVehicle = id; return true; },
+            setVehicleCapability: async (id, value) => {
+                window.vehicleSettingRequest = { id, value };
+                if (window.failVehicleSetting) throw new Error('offline');
+                return window.acceptVehicleSetting ? value : true;
+            }
+        } };
+    ` }));
+    await page.reload();
+    await expect(checkbox).toBeEnabled();
+    await expect(checkbox).toBeChecked();
+    expect(await page.evaluate(() => window.loadedVehicle)).toBe('animal-vehicle');
+    await checkbox.uncheck();
+    await save.click();
+    await expect(checkbox).toBeChecked();
+    await expect(save).toBeDisabled();
+    expect(await page.evaluate(() => window.vehicleSettingRequest)).toEqual({ id: 'animal-vehicle', value: false });
+
+    await page.evaluate(() => { window.failVehicleSetting = true; });
+    await checkbox.uncheck();
+    await save.click();
+    await expect(checkbox).toBeChecked();
+    await expect(page.locator('#vehicle-animal-status')).toHaveAttribute('data-i18n', 'profileUi.vehicleAnimalSaveError');
+
+    await page.evaluate(() => { window.failVehicleSetting = false; window.acceptVehicleSetting = true; });
+    await checkbox.uncheck();
+    await save.click();
+    await expect(checkbox).not.toBeChecked();
+    await expect(page.locator('#vehicle-animal-status')).toHaveAttribute('data-i18n', 'profileUi.vehicleAnimalSaved');
+    expect(writes, 'Флаг животных не отправляется в существующий API автомобиля').toEqual([]);
+    await noOverflow(page);
+});
