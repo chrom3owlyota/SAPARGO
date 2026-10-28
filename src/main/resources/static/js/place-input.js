@@ -128,7 +128,7 @@ export function bindPlaceInput(input, { onChange } = {}) {
     input.addEventListener('keydown', event => {
         if (event.isComposing) return;
         if (event.key === 'Escape') {
-            if (!controls.hidden) event.stopPropagation();
+            if (!controls.hidden) { event.preventDefault(); event.stopPropagation(); }
             close();
         } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
