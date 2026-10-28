@@ -48,6 +48,7 @@ services:
       DB_USERNAME: sapargo
       SPRING_CONFIG_IMPORT: configtree:/run/secrets/
       SPRING_PROFILES_ACTIVE: mentor
+      SAPARGO_ADMIN_EMAIL: ${SAPARGO_ADMIN_EMAIL:-}
       TZ: Asia/Bishkek
     ports:
       - "127.0.0.1:18080:8080"
