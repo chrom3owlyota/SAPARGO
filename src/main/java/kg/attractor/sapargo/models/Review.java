@@ -38,6 +38,18 @@ public class Review {
     @JoinColumn(name = "cargo_request_id", updatable = false)
     private CargoRequest cargoRequest;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "free_transport_request_id", updatable = false)
+    private FreeTransportRequest freeTransportRequest;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parcel_order_id", updatable = false)
+    private ParcelOrder parcelOrder;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ride_request_id", updatable = false)
+    private RideRequest rideRequest;
+
     @Column(nullable = false, updatable = false)
     private short rating;
 

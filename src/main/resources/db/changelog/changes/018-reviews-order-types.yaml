@@ -1,0 +1,40 @@
+
+databaseChangeLog:
+  - changeSet:
+      id: 018-reviews-order-types
+      author: Maks
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE reviews
+                ADD COLUMN free_transport_request_id UUID
+                  REFERENCES free_transport_requests(id),
+                ADD COLUMN parcel_order_id UUID
+                  REFERENCES parcel_orders(id),
+                ADD COLUMN ride_request_id UUID
+                  REFERENCES ride_requests(id);
+
+              ALTER TABLE reviews
+                DROP CONSTRAINT ck_reviews_target;
+
+              ALTER TABLE reviews
+                ADD CONSTRAINT ck_reviews_target
+                CHECK (
+                  num_nonnulls(
+                    passenger_request_id,
+                    parcel_request_id,
+                    cargo_request_id,
+                    free_transport_request_id,
+                    parcel_order_id,
+                    ride_request_id
+                  ) = 1
+                );
+
+              ALTER TABLE reviews
+                ADD CONSTRAINT uq_reviews_free_transport
+                  UNIQUE (author_id, free_transport_request_id),
+                ADD CONSTRAINT uq_reviews_parcel_order
+                  UNIQUE (author_id, parcel_order_id),
+                ADD CONSTRAINT uq_reviews_ride
+                  UNIQUE (author_id, ride_request_id);
