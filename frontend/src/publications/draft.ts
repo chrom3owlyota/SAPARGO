@@ -150,6 +150,7 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
                 dimensions: text('dimensions', type === 'cargo' ? 1000 : 200, type === 'cargo'),
             });
             if (type === 'cargo') {
+                if (!['0', '1', '2', '3'].includes(draft.loaders)) errors.loaders = 'out_of_range';
                 if (!['PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType))
                     errors.vehicleType = 'required';
                 Object.assign(body, {

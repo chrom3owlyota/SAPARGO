@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -24,6 +24,7 @@ export function ReviewEditor({
     const { t } = useLanguage();
     const client = useQueryClient();
     const [open, setOpen] = useState(false);
+    const lock = useRef(false);
     const [rating, setRating] = useState('');
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
@@ -33,11 +34,12 @@ export function ReviewEditor({
     if (!paths[type]) return null;
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (busy) return;
+        if (lock.current) return;
         if (!rating) {
             setInvalid('required');
             return;
         }
+        lock.current = true;
         setBusy(true);
         setError(undefined);
         setInvalid('');
@@ -49,7 +51,11 @@ export function ReviewEditor({
                     body: { rating: Number(rating), text },
                 }),
             );
-            await client.invalidateQueries({ queryKey: ['public-profile'] });
+            await Promise.all(
+                ['public-profile', 'rating', 'reviews', 'orders'].map((key) =>
+                    client.invalidateQueries({ queryKey: [key] }),
+                ),
+            );
         } catch (caught) {
             if (caught instanceof ApiError && caught.code === 'review_exists') {
                 try {
@@ -60,6 +66,7 @@ export function ReviewEditor({
                 }
             } else setError(caught);
         } finally {
+            lock.current = false;
             setBusy(false);
         }
     }

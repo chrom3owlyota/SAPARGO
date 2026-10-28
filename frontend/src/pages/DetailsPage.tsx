@@ -29,11 +29,11 @@ export default function DetailsPage() {
     const { account } = useSession();
     const result = useQuery({
         queryKey: ['publication', type, id],
-        enabled: !!id && type in endpoints,
+        enabled: !!id && Object.hasOwn(endpoints, type),
         queryFn: ({ signal }) =>
             request<Publication>(`/api/${endpoints[type]}/${encodeURIComponent(id)}`, { signal }),
     });
-    if (!id || !(type in endpoints)) return <State state="error" title="errors.not_found" />;
+    if (!id || !Object.hasOwn(endpoints, type)) return <State state="error" title="errors.not_found" />;
     if (result.isPending) return <State />;
     if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
     if (type === 'free-transport')

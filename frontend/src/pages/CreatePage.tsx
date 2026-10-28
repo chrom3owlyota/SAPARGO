@@ -179,7 +179,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                     value={String(draft[name])}
                     onChange={(event) => update(name, event.target.value)}
                 >
-                    {blank && <option value="">{t('vehicle.chooseType')}</option>}
+                    {blank && <option value="">{t('common.choose')}</option>}
                     {options.map((value) => (
                         <option value={value} key={value}>
                             {prefix ? t(`${prefix}.${value}`) : value}
@@ -376,7 +376,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             {field('cargoType', 'fields.cargoType', 'text', 200)}
                             {field('weightKg', 'fields.weightKg', 'number')}
                             {field('dimensions', 'fields.dimensions', 'textarea', 1000)}
-                            {select('loaders', 'fields.loaders', ['0', '1', '2', '3', '4', '5'], '')}
+                            {select('loaders', 'fields.loaders', ['0', '1', '2', '3'], '')}
                             {field('budget', 'fields.budget', 'number')}
                         </>,
                     )}
