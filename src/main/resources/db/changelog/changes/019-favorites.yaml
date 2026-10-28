@@ -1,0 +1,58 @@
+
+databaseChangeLog:
+  - changeSet:
+      id: 019-favorites
+      author: Maks
+      changes:
+        - createTable:
+            tableName: favorites
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: listing_type
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: listing_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+
+        - addForeignKeyConstraint:
+            baseTableName: favorites
+            baseColumnNames: user_id
+            constraintName: fk_favorites_user
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: CASCADE
+
+        - addUniqueConstraint:
+            tableName: favorites
+            columnNames: user_id, listing_type, listing_id
+            constraintName: uq_favorites_user_listing
+
+        - createIndex:
+            tableName: favorites
+            indexName: idx_favorites_user_created
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: created_at
