@@ -86,7 +86,13 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
     }
     if (pending) return <State />;
     if (accountError)
-        return <State state="error" title="accountState.loadError" retry={() => void refresh()} />;
+        return (
+            <State
+                state="error"
+                title="accountState.loadError"
+                retry={() => void refresh().catch(() => undefined)}
+            />
+        );
     return (
         <div className="sg-page auth-page">
             <div className="sg-container auth">

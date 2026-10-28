@@ -93,6 +93,7 @@ public class StaticAssetsConfig implements WebMvcConfigurer {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         var resolver = new PathMatchingResourcePatternResolver();
         for (String directory : DIRECTORIES) {
+            if (!new ClassPathResource("static/" + directory + "/").exists()) continue;
             Resource[] resources = resolver.getResources("classpath:/static/" + directory + "/**");
             Arrays.sort(resources, Comparator.comparing(Resource::getDescription));
             for (Resource resource : resources) {
