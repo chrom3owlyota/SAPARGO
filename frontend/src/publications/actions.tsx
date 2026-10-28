@@ -1,0 +1,154 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { ApiError, request } from '../api';
+import { useSession } from '../session';
+import { useLanguage } from '../i18n';
+import { Avatar, Field, FormError, Icon } from '../components/ui';
+import { PhoneField, usePhone } from '../components/PhoneField';
+import type { Person } from '../types';
+
+export function useOrderAction() {
+    const client = useQueryClient();
+    return async (path: string, body?: unknown, method = 'POST') => {
+        try {
+            return await request(path, { method, body });
+        } finally {
+            client.removeQueries({ queryKey: ['contacts'] });
+            await client.invalidateQueries({ predicate: (entry) => entry.queryKey[0] !== 'account' });
+        }
+    };
+}
+export function Panel({ title, count, children }: { title?: string; count?: number; children: ReactNode }) {
+    const { t } = useLanguage();
+    return (
+        <section className="sg-card details-panel">
+            {title && (
+                <h2 className="details-panel__title">
+                    {t(title, count === undefined ? undefined : { count })}
+                </h2>
+            )}
+            {children}
+        </section>
+    );
+}
+
+export function PersonLink({ person }: { person: Person }) {
+    return (
+        <Link className="details-person sg-inline-action" to={`/user.html?id=${person.id}`}>
+            <Avatar name={person.name} />
+            <strong>{person.name}</strong>
+            <Icon name="chevron-right" size={18} />
+        </Link>
+    );
+}
+export function RolePrompt({ driver = false }: { driver?: boolean }) {
+    const { account, setRole } = useSession();
+    const { t } = useLanguage();
+    return driver && !account?.vehicle ? (
+        <Link className="sg-btn sg-btn--primary" to="/profile.html#vehicle">
+            {t('profileUi.becomeDriver')}
+        </Link>
+    ) : (
+        <button className="sg-btn sg-btn--outline" onClick={() => setRole(driver ? 'driver' : 'client')}>
+            {t(`shell.${driver ? 'driver' : 'client'}`)}
+        </button>
+    );
+}
+export interface ActionField {
+    name: string;
+    label: string;
+    type?: 'number' | 'textarea' | 'datetime-local';
+    initial?: string;
+    optional?: boolean;
+    validate?: (value: string) => string;
+}
+export function ActionForm({
+    fields,
+    label,
+    submit,
+    needsPhone = false,
+}: {
+    fields: ActionField[];
+    label: string;
+    submit: (values: Record<string, string>) => Promise<unknown>;
+    needsPhone?: boolean;
+}) {
+    const { t } = useLanguage();
+    const [values, setValues] = useState<Record<string, string>>(() =>
+        Object.fromEntries(fields.map((field) => [field.name, field.initial || ''])),
+    );
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<unknown>();
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const phone = usePhone();
+    const formId = useId();
+    const submitting = useRef(false);
+    async function send(event: FormEvent) {
+        event.preventDefault();
+        if (submitting.current) return;
+        const invalid: Record<string, string> = {};
+        for (const field of fields) {
+            const value = values[field.name].trim();
+            const problem = !value && !field.optional ? 'required' : field.validate?.(value);
+            if (problem) invalid[field.name] = problem;
+        }
+        const phoneValid = !needsPhone || phone.validate();
+        setErrors(invalid);
+        setError(undefined);
+        if (Object.keys(invalid).length || !phoneValid) return;
+        submitting.current = true;
+        setBusy(true);
+        try {
+            if (needsPhone) await phone.save();
+            await submit(
+                Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()])),
+            );
+        } catch (caught) {
+            setError(caught);
+            if (caught instanceof ApiError) setErrors(caught.fieldErrors);
+        } finally {
+            submitting.current = false;
+            setBusy(false);
+        }
+    }
+    return (
+        <form className="sg-form details-inline-form" onSubmit={send} noValidate>
+            <FormError error={error} />
+            {fields.map((field) => (
+                <Field
+                    key={field.name}
+                    id={`${formId}-${field.name}`}
+                    name={field.name}
+                    label={field.label}
+                    error={errors[field.name]}
+                >
+                    {field.type === 'textarea' ? (
+                        <textarea
+                            className="sg-textarea"
+                            id={`${formId}-${field.name}`}
+                            maxLength={1000}
+                            value={values[field.name]}
+                            onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
+                        />
+                    ) : (
+                        <input
+                            className="sg-input"
+                            id={`${formId}-${field.name}`}
+                            type={field.type || 'number'}
+                            min="0"
+                            step="any"
+                            value={values[field.name]}
+                            onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
+                        />
+                    )}
+                </Field>
+            ))}
+            {needsPhone && <PhoneField phone={phone} />}
+            <button className="sg-btn sg-btn--primary" disabled={busy}>
+                {t(label)}
+            </button>
+        </form>
+    );
+}
+export const validPrice = (value: string) => (/^\d{1,10}(\.\d{1,2})?$/.test(value) ? '' : 'invalid_money');

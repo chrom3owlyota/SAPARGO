@@ -1,0 +1,323 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { iconPaths } from '../icon-paths';
+import { ApiError } from '../api';
+import { hasTranslation, locales, useLanguage } from '../i18n';
+import type { Place } from '../types';
+
+export function Icon({ name, size = 24 }: { name: string; size?: number }) {
+    return (
+        <svg
+            className="sg-icon sg-app-icon"
+            viewBox="0 0 24 24"
+            width={size}
+            height={size}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+        >
+            {(iconPaths[name] || iconPaths['chevron-right']).map((d, index) => (
+                <path key={index} d={d} />
+            ))}
+        </svg>
+    );
+}
+export function Avatar({ name }: { name: string }) {
+    return (
+        <span className="sg-avatar" aria-hidden="true">
+            {name.trim().charAt(0).toUpperCase() || '?'}
+        </span>
+    );
+}
+export function State({
+    state = 'loading',
+    title,
+    text,
+    retry,
+    children,
+}: {
+    state?: 'loading' | 'error' | 'empty';
+    title?: string;
+    text?: string;
+    retry?: () => void;
+    children?: ReactNode;
+}) {
+    const { t } = useLanguage();
+    return (
+        <div
+            className={`sg-state sg-state--${state}`}
+            role={state === 'error' ? 'alert' : 'status'}
+            aria-busy={state === 'loading'}
+        >
+            {state === 'loading' ? (
+                <span className="sg-spinner" aria-hidden="true" />
+            ) : (
+                <span className="sg-state__icon">
+                    <Icon name={state === 'error' ? 'warning' : 'search'} size={32} />
+                </span>
+            )}
+            <p className="sg-state__title">
+                {t(
+                    title ||
+                        (state === 'loading'
+                            ? 'states.loading'
+                            : state === 'error'
+                              ? 'states.errorTitle'
+                              : 'states.emptyTitle'),
+                )}
+            </p>
+            {text && <p className="sg-state__text">{t(text)}</p>}
+            {retry && (
+                <button type="button" className="sg-btn sg-btn--outline" onClick={retry}>
+                    {t('states.retry')}
+                </button>
+            )}
+            {children}
+        </div>
+    );
+}
+export function FormError({ error }: { error: unknown }) {
+    const { t } = useLanguage();
+    if (!error) return null;
+    const code = error instanceof ApiError ? error.code : 'request_failed';
+    return (
+        <div className="sg-alert sg-alert--danger sg-form-alert" role="alert">
+            {t(hasTranslation(`errors.${code}`) ? `errors.${code}` : 'errors.request_failed')}
+        </div>
+    );
+}
+export function Field({
+    id,
+    name = id,
+    label,
+    error,
+    hint,
+    children,
+    className = '',
+}: {
+    id: string;
+    name?: string;
+    label: string;
+    error?: string;
+    hint?: string;
+    children: ReactNode;
+    className?: string;
+}) {
+    const { t } = useLanguage();
+    const key =
+        error && hasTranslation(`fieldErrors.${name}.${error}`)
+            ? `fieldErrors.${name}.${error}`
+            : `fieldErrors.${error}`;
+    return (
+        <div className={`sg-field ${className}${error ? ' has-error' : ''}`}>
+            <label htmlFor={id} className="sg-label">
+                {t(label)}
+            </label>
+            {children}
+            {hint && <p className="sg-hint">{t(hint)}</p>}
+            {error && (
+                <p className="sg-field-error" id={`${id}-error`} role="alert">
+                    {t(hasTranslation(key) ? key : 'fieldErrors.invalid')}
+                </p>
+            )}
+        </div>
+    );
+}
+export function Money({ value }: { value: string | number | null | undefined }) {
+    const { t, language } = useLanguage();
+    return (
+        <>
+            {value == null
+                ? ''
+                : t('money.amount', {
+                      amount: new Intl.NumberFormat(locales[language], { maximumFractionDigits: 2 }).format(
+                          Number(value),
+                      ),
+                  })}
+        </>
+    );
+}
+export const today = () => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+export const bishkekDateTime = (value: string) =>
+    value ? `${value.length === 16 ? value + ':00' : value}+06:00` : '';
+export function DateTime({ value, dateOnly = false }: { value: string; dateOnly?: boolean }) {
+    const { language, t } = useLanguage();
+    const timestamp = new Date(value.length === 10 ? value + 'T12:00:00+06:00' : value);
+    if (Number.isNaN(timestamp.getTime())) return null;
+    const local = new Date(timestamp.getTime() + 6 * 60 * 60 * 1000);
+    const day = local.toISOString().slice(0, 10);
+    const tomorrow = new Date(Date.now() + 30 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const formatted =
+        day === today()
+            ? t('date.today')
+            : day === tomorrow
+              ? t('date.tomorrow')
+              : new Intl.DateTimeFormat(locales[language], {
+                    timeZone: 'Asia/Bishkek',
+                    day: 'numeric',
+                    month: 'short',
+                    weekday: 'short',
+                }).format(timestamp);
+    const time = new Intl.DateTimeFormat(locales[language], {
+        timeZone: 'Asia/Bishkek',
+        hour: '2-digit',
+        minute: '2-digit',
+    }).format(timestamp);
+    return (
+        <time dateTime={value}>{dateOnly ? formatted : t('date.dayAtTime', { day: formatted, time })}</time>
+    );
+}
+const tones: Record<string, string> = {
+    BOOKED: 'waiting',
+    PUBLISHED: 'active',
+    OPEN: 'active',
+    PENDING: 'waiting',
+    WAITING_PRICE: 'waiting',
+    PRICE_OFFERED: 'waiting',
+    CONFIRMED: 'success',
+    ACCEPTED: 'success',
+    DRIVER_SELECTED: 'success',
+    COMPLETED: 'neutral',
+    CANCELLED: 'muted',
+    REJECTED: 'danger',
+    NOT_SELECTED: 'muted',
+    WITHDRAWN: 'muted',
+    CLOSED: 'muted',
+};
+export function Status({ kind, status }: { kind: string; status: string }) {
+    const { t } = useLanguage();
+    return (
+        <span className={`sg-status sg-status--${tones[status] || 'neutral'}`}>
+            {t(`status.${kind}.${status}`)}
+        </span>
+    );
+}
+export function RouteTitle({ from, to }: { from: Place | null; to: Place | null }) {
+    const same = from?.localityKey === to?.localityKey;
+    const label = (place: Place | null) => (same ? place?.label : place?.localityName || place?.label);
+    return (
+        <>
+            <span>{label(from)}</span>
+            <Icon name="arrow-right" size={20} />
+            <span>{label(to)}</span>
+        </>
+    );
+}
+export function Modal({
+    title,
+    children,
+    onClose,
+}: {
+    title: string;
+    children: ReactNode;
+    onClose: () => void;
+}) {
+    const ref = useRef<HTMLDialogElement>(null);
+    const { t } = useLanguage();
+    useEffect(() => {
+        ref.current?.showModal();
+        return () => ref.current?.close();
+    }, []);
+    return (
+        <dialog
+            ref={ref}
+            className="sg-sheet"
+            aria-label={t(title)}
+            onCancel={onClose}
+            onClick={(event) => {
+                if (event.target === event.currentTarget) onClose();
+            }}
+        >
+            <div className="sg-sheet__body">
+                <span className="sg-sheet__grab" aria-hidden="true" />
+                <div className="sg-sheet__head">
+                    <h2 className="sg-sheet__title">{t(title)}</h2>
+                    <button
+                        className="sg-icon-btn"
+                        type="button"
+                        aria-label={t('common.close')}
+                        onClick={onClose}
+                    >
+                        <Icon name="close" />
+                    </button>
+                </div>
+                {children}
+            </div>
+        </dialog>
+    );
+}
+export function Action({
+    label,
+    confirm,
+    confirmDetails,
+    action,
+    variant = 'outline',
+    className = '',
+}: {
+    label: string;
+    confirm?: string;
+    confirmDetails?: ReactNode;
+    action: () => Promise<unknown>;
+    variant?: string;
+    className?: string;
+}) {
+    const { t } = useLanguage();
+    const lock = useRef(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<unknown>();
+    const [asking, setAsking] = useState(false);
+    async function run() {
+        if (lock.current) return;
+        lock.current = true;
+        setBusy(true);
+        setError(undefined);
+        setAsking(false);
+        try {
+            await action();
+        } catch (caught) {
+            setError(caught);
+        } finally {
+            lock.current = false;
+            setBusy(false);
+        }
+    }
+    return (
+        <>
+            <button
+                type="button"
+                className={`sg-btn sg-btn--${variant} ${className}`}
+                disabled={busy}
+                aria-busy={busy}
+                onClick={() => (confirm ? setAsking(true) : void run())}
+            >
+                {t(label)}
+            </button>
+            <FormError error={error} />
+            {asking && (
+                <Modal title={confirm!} onClose={() => setAsking(false)}>
+                    {confirmDetails}
+                    <button className="sg-btn sg-btn--primary" onClick={() => void run()}>
+                        {t('common.yes')}
+                    </button>
+                    <button className="sg-btn sg-btn--ghost" onClick={() => setAsking(false)}>
+                        {t('common.no')}
+                    </button>
+                </Modal>
+            )}
+        </>
+    );
+}
+export function Guest({ next }: { next: string }) {
+    const { t } = useLanguage();
+    return (
+        <State state="empty" title="my.guestTitle" text="my.guestText">
+            <Link className="sg-btn sg-btn--primary" to={`/login.html?${new URLSearchParams({ next })}`}>
+                {t('nav.login')}
+            </Link>
+        </State>
+    );
+}

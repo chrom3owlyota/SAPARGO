@@ -1,0 +1,179 @@
+export type Language = 'ru' | 'ky';
+export type Role = 'client' | 'driver';
+export type Layout = 'auto' | 'mobile' | 'desktop';
+export type VehicleType = 'CAR' | 'MINIVAN' | 'PORTER' | 'GAZELLE' | 'TRUCK';
+export type BodyType = 'OPEN' | 'CLOSED' | 'TENT' | 'REFRIGERATED' | 'OTHER';
+export interface Person {
+    id: string;
+    name: string;
+}
+export interface Place {
+    label: string;
+    localityKey: string;
+    localityName: string;
+    latitude?: number;
+    longitude?: number;
+}
+export interface Vehicle {
+    id: string;
+    type: VehicleType;
+    brand: string;
+    model: string;
+    color: string;
+    passengerCapacity: number;
+    loadCapacityKg: string | number | null;
+    bodyType: BodyType | null;
+    licensePlate?: string;
+}
+export interface Account extends Person {
+    email: string;
+    phone: string | null;
+    language: Language;
+    roles: string[];
+    vehicle: Vehicle | null;
+}
+export interface Page<T> {
+    items: T[];
+    page: number;
+    size: number;
+    totalElements: number;
+}
+export interface FreeTransport {
+    id: string;
+    driver: Person;
+    vehicle: Vehicle;
+    mode: 'ROUTE' | 'AREA';
+    from: Place | null;
+    to: Place | null;
+    area: Place | null;
+    availableFrom: string;
+    availableUntil: string;
+    conditions: string | null;
+    priceUnit: 'PER_TRIP' | 'PER_HOUR' | 'NEGOTIABLE';
+    price: string | null;
+    status: 'OPEN' | 'BOOKED' | 'WITHDRAWN' | 'COMPLETED';
+    active: boolean;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface FreeTransportRequest {
+    id: string;
+    freeTransportId: string;
+    client: Person;
+    date: string;
+    description: string;
+    comment: string | null;
+    status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'COMPLETED' | 'CLOSED';
+    createdAt: string;
+    updatedAt: string;
+}
+export interface Contacts {
+    client: Person & { phone: string };
+    driver: Person & { phone: string };
+    licensePlate: string;
+}
+export interface Review {
+    id: string;
+    author: Person;
+    rating: number;
+    text: string;
+    createdAt: string;
+}
+export interface PublicProfile extends Person {
+    registeredAt: string;
+    vehicle: Pick<Vehicle, 'type' | 'brand'> | null;
+    completedTransports: number;
+    rating: number | null;
+    reviewsCount: number;
+}
+export interface TimedRoute {
+    id: string;
+    from: Place;
+    to: Place;
+    departureAt: string;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface Trip extends TimedRoute {
+    driver: Person;
+    vehicle: Vehicle;
+    offeredSeats: number;
+    availableSeats: number;
+    pricePerPassenger: string;
+    allowsParcels: boolean;
+    allowsBaggage: boolean;
+    allowsPickupAtAddress: boolean;
+    pickupArea: string | null;
+    allowsSmallCargo: boolean;
+    comment: string | null;
+    acceptingRequests: boolean;
+}
+export interface Cargo extends TimedRoute {
+    client: Person;
+    vehicleType: VehicleType;
+    cargoType: string;
+    weightKg: string;
+    dimensions: string | null;
+    budget: string;
+    comment: string | null;
+    loaders: number;
+    acceptingOffers: boolean;
+}
+export interface Parcel {
+    id: string;
+    sender: Person;
+    from: Place;
+    to: Place;
+    category: string;
+    description: string;
+    weightKg: string;
+    dimensions: string | null;
+    date: string;
+    budget: string;
+    status: string;
+    active: boolean;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface Ride extends TimedRoute {
+    passenger: Person;
+    passengers: number;
+    baggage: boolean;
+    desiredPrice: string;
+    comment: string | null;
+    contactMethod: string;
+    active: boolean;
+}
+export type PublicationType = 'trip' | 'cargo' | 'parcel' | 'ride' | 'free-transport';
+export type Publication = Trip | Cargo | Parcel | Ride | FreeTransport;
+export interface Offer {
+    id: string;
+    cargoRequestId?: string;
+    parcelOrderId?: string;
+    rideRequestId?: string;
+    driver: Person;
+    vehicle: Vehicle;
+    price: string;
+    comment: string | null;
+    pickupAt?: string;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
+    canReview?: boolean;
+    myReview?: Review | null;
+}
+export interface TripRequest {
+    id: string;
+    tripId: string;
+    passenger?: Person;
+    sender?: Person;
+    status: string;
+    agreedPrice?: string;
+    price?: string;
+    description?: string;
+    createdAt: string;
+    updatedAt: string;
+    canReview: boolean;
+    myReview: Review | null;
+}

@@ -44,6 +44,9 @@ public class StaticAssetsConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        registry.addResourceHandler("/assets/react/js/**")
+                .addResourceLocations("classpath:/static/assets/react/js/")
+                .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable());
         for (String directory : DIRECTORIES) {
             String location = "classpath:/static/" + directory + "/";
             registry.addResourceHandler(assetPrefix + "/" + directory + "/**")

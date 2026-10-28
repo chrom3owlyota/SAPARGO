@@ -1,0 +1,305 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { ApiError, request } from '../api';
+import { useSession } from '../session';
+import { useLanguage } from '../i18n';
+import type { Account, PublicProfile } from '../types';
+import { Action, Field, FormError, Icon } from '../components/ui';
+import { LanguageSwitch, LayoutSwitch } from '../components/Shell';
+import { PhotoPicker } from '../components/PhotoPicker';
+import { VehicleArt } from '../components/VehicleArt';
+import { VehicleForm } from '../components/VehicleForm';
+import { normalizePhone, validPhone } from '../components/PhoneField';
+
+function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Account }) {
+    const { t } = useLanguage();
+    const { setAccount } = useSession();
+    const [value, setValue] = useState(account[name] || '');
+    const [busy, setBusy] = useState(false);
+    const [fieldError, setFieldError] = useState('');
+    const [error, setError] = useState<unknown>();
+    const [saved, setSaved] = useState(false);
+    async function submit(event: FormEvent) {
+        event.preventDefault();
+        if (busy) return;
+        const next = name === 'phone' ? normalizePhone(value) : value.trim();
+        const invalid = !next
+            ? 'required'
+            : name === 'phone'
+              ? validPhone(next)
+                  ? ''
+                  : 'invalid_phone'
+              : next.length > 100
+                ? 'too_long'
+                : '';
+        setFieldError(invalid);
+        setError(undefined);
+        setSaved(false);
+        if (invalid) return;
+        setBusy(true);
+        try {
+            setAccount(
+                await request<Account>(`/api/account/${name}`, { method: 'PATCH', body: { [name]: next } }),
+            );
+            setValue(next);
+            setSaved(true);
+        } catch (caught) {
+            setError(caught);
+            if (caught instanceof ApiError) setFieldError(caught.fieldErrors[name] || '');
+        } finally {
+            setBusy(false);
+        }
+    }
+    return (
+        <form className="sg-form profile-form" id={`${name}-form`} noValidate onSubmit={submit}>
+            <FormError error={error} />
+            <Field
+                id={`profile-${name}-input`}
+                name={name}
+                label={`fields.${name}`}
+                error={fieldError}
+                hint={name === 'phone' ? 'profile.phoneHint' : undefined}
+            >
+                <input
+                    className="sg-input"
+                    id={`profile-${name}-input`}
+                    autoComplete={name === 'phone' ? 'tel' : 'name'}
+                    type={name === 'phone' ? 'tel' : 'text'}
+                    value={value}
+                    onChange={(event) => {
+                        setValue(event.target.value);
+                        setSaved(false);
+                    }}
+                />
+            </Field>
+            <button className="sg-btn sg-btn--outline" disabled={busy}>
+                {t(name === 'name' ? 'profile.saveName' : 'profile.savePhone')}
+            </button>
+            {saved && <p role="status">{t(`profile.${name}Saved`)}</p>}
+        </form>
+    );
+}
+export default function ProfilePage() {
+    const { account, setRole, logout } = useSession();
+    const { t } = useLanguage();
+    const location = useLocation();
+    const navigate = useNavigate();
+    const [editing, setEditing] = useState(location.hash === '#vehicle' && !account?.vehicle);
+    const [added, setAdded] = useState(false);
+    const rating = useQuery({
+        queryKey: ['public-profile', account?.id],
+        queryFn: ({ signal }) => request<PublicProfile>(`/api/users/${account!.id}`, { signal }),
+        enabled: !!account,
+    });
+    if (!account) return null;
+    const vehicle = account.vehicle;
+    const publicUrl = `/user.html?id=${account.id}`;
+    const menu = [
+        ['/?view=my', 'inbox', 'profileUi.myOrders'],
+        ['/favorites.html', 'heart', 'profileUi.favorites'],
+        [`${publicUrl}#reviews`, 'star', 'publicProfile.reviewsTitle'],
+        ['/notifications.html', 'bell', 'profileUi.notifications'],
+        ...(account.roles.includes('ADMIN') ? [['/admin.html', 'settings', 'profileUi.admin']] : []),
+    ];
+    return (
+        <div className="sg-page">
+            <div className="sg-container profile">
+                <div className="profile-page-heading">
+                    <h1>{t('nav.profile')}</h1>
+                </div>
+                <section className="profile-identity sg-card">
+                    <div className="profile__head">
+                        <span className="sg-avatar profile__avatar" aria-hidden="true">
+                            {account.name.trim().charAt(0).toUpperCase()}
+                        </span>
+                        <div className="profile__title">
+                            <h2>{account.name}</h2>
+                            <Link className="sg-inline-action profile-rating" to={`${publicUrl}#reviews`}>
+                                <Icon name="star" size={16} />
+                                {rating.data?.rating != null
+                                    ? t('reviews.summary', {
+                                          average: rating.data.rating,
+                                          count: rating.data.reviewsCount,
+                                      })
+                                    : t('profileUi.noReviews')}
+                                <Icon name="chevron-right" size={16} />
+                            </Link>
+                        </div>
+                        <Link
+                            className="sg-btn sg-btn--outline sg-btn--sm profile-public-link"
+                            to={publicUrl}
+                        >
+                            <Icon name="eye" size={18} />
+                            {t('profile.viewPublic')}
+                        </Link>
+                    </div>
+                    <details className="profile-photo-preview">
+                        <summary className="sg-inline-action">{t('profileUi.profilePhoto')}</summary>
+                        <div className="profile-photo-preview__body">
+                            <PhotoPicker limit={1} />
+                        </div>
+                    </details>
+                </section>
+                <div className="profile__grid">
+                    <div className="profile__column">
+                        <nav className="sg-card profile-menu" aria-label={t('profileUi.sections')}>
+                            {menu.map(([to, icon, label]) => (
+                                <Link key={to} to={to} className="profile-menu__item">
+                                    <span>
+                                        <Icon name={icon} />
+                                    </span>
+                                    <span>{t(label)}</span>
+                                    <span>
+                                        <Icon name="chevron-right" />
+                                    </span>
+                                </Link>
+                            ))}
+                        </nav>
+                        <section className="sg-card profile-section profile-vehicle" id="vehicle">
+                            <div className="profile-section__heading">
+                                <Icon name="car" />
+                                <h2>{t('profileUi.myVehicle')}</h2>
+                            </div>
+                            {editing ? (
+                                <VehicleForm
+                                    onClose={() => setEditing(false)}
+                                    onAdded={() => {
+                                        setEditing(false);
+                                        setAdded(true);
+                                    }}
+                                />
+                            ) : vehicle ? (
+                                <div id="vehicle-view">
+                                    <VehicleArt type={vehicle.type} className="profile-vehicle__art" />
+                                    <div className="profile-vehicle__name">
+                                        {vehicle.brand} {vehicle.model}
+                                    </div>
+                                    <dl className="profile-info">
+                                        {(
+                                            [
+                                                'type',
+                                                'color',
+                                                'licensePlate',
+                                                'passengerCapacity',
+                                                'loadCapacityKg',
+                                                'bodyType',
+                                            ] as const
+                                        )
+                                            .filter((name) => vehicle[name] != null)
+                                            .map((name) => (
+                                                <div className="profile-info__row" key={name}>
+                                                    <dt>{t(`vehicle.fields.${name}`)}</dt>
+                                                    <dd>
+                                                        {name === 'type'
+                                                            ? t(`vehicleType.${vehicle.type}`)
+                                                            : name === 'bodyType'
+                                                              ? t(`bodyType.${vehicle.bodyType}`)
+                                                              : vehicle[name]}
+                                                    </dd>
+                                                </div>
+                                            ))}
+                                    </dl>
+                                    <div className="profile-animal-settings">
+                                        <h3>{t('profileUi.vehicleAnimalTitle')}</h3>
+                                        <label className="profile-animal-settings__choice">
+                                            <input type="checkbox" disabled />
+                                            {t('profileUi.vehicleAnimalSuitable')}
+                                        </label>
+                                        <p className="sg-hint">{t('profileUi.vehicleAnimalPending')}</p>
+                                    </div>
+                                    <button
+                                        className="sg-btn sg-btn--outline"
+                                        onClick={() => setEditing(true)}
+                                    >
+                                        {t('profile.editVehicle')}
+                                    </button>
+                                </div>
+                            ) : (
+                                <div id="vehicle-empty">
+                                    <p className="sg-muted">{t('profileUi.becomeDriverText')}</p>
+                                    <button
+                                        className="sg-btn sg-btn--primary"
+                                        onClick={() => setEditing(true)}
+                                    >
+                                        {t('profileUi.becomeDriver')}
+                                    </button>
+                                </div>
+                            )}
+                            {added && (
+                                <div className="profile-driver-ready" role="status">
+                                    <h3>{t('profileUi.driverReady')}</h3>
+                                    <p>{t('profileUi.driverReadyText')}</p>
+                                    <Link
+                                        className="sg-btn sg-btn--primary"
+                                        to="/"
+                                        onClick={() => setRole('driver')}
+                                    >
+                                        {t('profileUi.openDriver')}
+                                    </Link>
+                                    <button className="sg-btn sg-btn--ghost" onClick={() => setAdded(false)}>
+                                        {t('profileUi.stayHere')}
+                                    </button>
+                                </div>
+                            )}
+                        </section>
+                    </div>
+                    <div className="profile__column">
+                        <details className="sg-card profile-details" id="personal-details">
+                            <summary>
+                                <Icon name="user" />
+                                <span>{t('profile.dataTitle')}</span>
+                                <Icon name="chevron-down" />
+                            </summary>
+                            <div className="profile-details__body">
+                                <PersonalField name="name" account={account} />
+                                <PersonalField name="phone" account={account} />
+                                <dl className="profile-info">
+                                    <div className="profile-info__row">
+                                        <dt>{t('fields.email')}</dt>
+                                        <dd>{account.email}</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        </details>
+                        <details
+                            className="sg-card profile-details"
+                            id="settings"
+                            open={location.hash === '#settings' || undefined}
+                        >
+                            <summary>
+                                <Icon name="settings" />
+                                <span>{t('profileUi.settings')}</span>
+                                <Icon name="chevron-down" />
+                            </summary>
+                            <div className="profile-details__body">
+                                <div className="profile-setting">
+                                    <h3>{t('language.label')}</h3>
+                                    <LanguageSwitch />
+                                </div>
+                                <div className="profile-setting">
+                                    <h3>{t('layout.label')}</h3>
+                                    <p className="sg-hint">{t('profileUi.layoutHint')}</p>
+                                    <LayoutSwitch />
+                                </div>
+                                <Link className="sg-inline-action" to="/forgot-password.html">
+                                    {t('profileUi.passwordReset')}
+                                    <Icon name="chevron-right" size={18} />
+                                </Link>
+                            </div>
+                        </details>
+                        <Action
+                            label="nav.logout"
+                            variant="ghost"
+                            className="profile-logout"
+                            action={async () => {
+                                await logout();
+                                navigate('/');
+                            }}
+                        />
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}

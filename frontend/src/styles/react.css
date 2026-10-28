@@ -1,0 +1,171 @@
+.sg-spinner {
+    width: 28px;
+    height: 28px;
+    border: 2px solid #e6ddd5;
+    border-top-color: #695d50;
+    border-radius: 50%;
+    animation: sg-spin 0.8s linear infinite;
+}
+@keyframes sg-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+.sg-dropdown--react {
+    display: block;
+    position: absolute;
+    right: 0;
+    top: 100%;
+    z-index: 60;
+}
+.sg-inline-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    color: var(--sg-text, #242421);
+    text-decoration: none;
+    background: linear-gradient(115deg, #fff8f2, #f4efec);
+    font-weight: 500;
+}
+.sg-inline-action:hover {
+    background: linear-gradient(115deg, #ffefdf, #eee9e6);
+    text-decoration: none;
+}
+.profile-public-link {
+    text-decoration: none;
+}
+.vehicle-art {
+    width: 100px;
+    height: 50px;
+    flex-shrink: 0;
+}
+.profile-vehicle__art {
+    width: 160px;
+    height: 80px;
+    float: right;
+}
+.order-card__description {
+    overflow-wrap: anywhere;
+}
+.feed-search--react .feed-search__route {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    grid-column: span 2;
+}
+.feed-search--react .feed-search__route .feed-search__swap {
+    position: static;
+    margin: 29px 0 0;
+    transform: none;
+    width: 44px;
+    height: 48px;
+    justify-self: center;
+    align-self: start;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #fff5eb, #f1eeec);
+}
+.feed-search--react .sg-field {
+    min-width: 0;
+}
+@media (max-width: 767px) {
+    .feed-search--react .feed-search__route {
+        grid-column: 1 / -1;
+        grid-template-columns: minmax(0, 1fr) 44px;
+        column-gap: 8px;
+        row-gap: 12px;
+    }
+    .feed-search--react .feed-search__from {
+        grid-column: 1;
+        grid-row: 1;
+    }
+    .feed-search--react .feed-search__to {
+        grid-column: 1;
+        grid-row: 2;
+    }
+    .feed-search--react .feed-search__route .feed-search__swap {
+        grid-column: 2;
+        grid-row: 1 / 3;
+        align-self: center;
+        margin: 20px 0 0;
+        transform: rotate(90deg);
+    }
+}
+html[data-layout='mobile'] .feed-search--react .feed-search__route {
+    grid-column: 1 / -1;
+}
+@media (prefers-reduced-motion: reduce) {
+    .sg-spinner {
+        animation: none;
+    }
+}
+#root {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+.profile-menu__item {
+    text-decoration: none;
+}
+.profile-photo-preview > summary.sg-inline-action {
+    color: var(--sg-ink);
+    text-decoration: none;
+    padding: 8px 14px;
+}
+html[data-layout='mobile'] .profile-public-link {
+    padding: 10px 16px;
+    background: linear-gradient(120deg, #fff3e8, #f7eff5);
+}
+.profile-vehicle__art {
+    float: none;
+    justify-self: end;
+}
+.sg-footer__settings {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: none;
+}
+html[data-layout='mobile'] .feed-search--react .feed-search__route {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    column-gap: 8px;
+    row-gap: 12px;
+}
+html[data-layout='mobile'] .feed-search--react .feed-search__from {
+    grid-column: 1;
+    grid-row: 1;
+}
+html[data-layout='mobile'] .feed-search--react .feed-search__to {
+    grid-column: 1;
+    grid-row: 2;
+}
+html[data-layout='mobile'] .feed-search--react .feed-search__route .feed-search__swap {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+    margin: 20px 0 0;
+    transform: rotate(90deg);
+}
+html[data-layout='desktop'] .feed-search--react .feed-search__route {
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+    grid-column: span 2;
+}
+html[data-layout='desktop'] .feed-search--react .feed-search__from {
+    grid-column: 1;
+    grid-row: 1;
+}
+html[data-layout='desktop'] .feed-search--react .feed-search__to {
+    grid-column: 3;
+    grid-row: 1;
+}
+html[data-layout='desktop'] .feed-search--react .feed-search__route .feed-search__swap {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    margin: 29px 0 0;
+    transform: none;
+}
