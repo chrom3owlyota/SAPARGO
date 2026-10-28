@@ -81,12 +81,18 @@ class FavoriteServiceImplTest {
     void addsFavoriteForCurrentUser() {
         Favorite saved = favorite(owner, listingId);
 
-        when(favorites.existsByUserAndListingTypeAndListingId(
+        when(favorites.findByUserAndListingTypeAndListingId(
                 owner, FavoriteListingType.TRIP, listingId
-        )).thenReturn(false);
+        )).thenReturn(Optional.empty(), Optional.of(saved));
 
-        when(favorites.saveAndFlush(any(Favorite.class)))
-                .thenReturn(saved);
+        when(trips.existsById(listingId)).thenReturn(true);
+
+        when(favorites.insertIfAbsent(
+                any(UUID.class),
+                eq(owner.getId()),
+                eq(FavoriteListingType.TRIP.name()),
+                eq(listingId)
+        )).thenReturn(1);
 
         FavoriteResponse result = service.add(
                 new FavoriteCreateRequest(
@@ -99,16 +105,17 @@ class FavoriteServiceImplTest {
         assertTrue(result.available());
         assertEquals("Поездка", result.title());
 
-        verify(favorites).saveAndFlush(any(Favorite.class));
+        verify(favorites).insertIfAbsent(
+                any(UUID.class),
+                eq(owner.getId()),
+                eq(FavoriteListingType.TRIP.name()),
+                eq(listingId)
+        );
     }
 
     @Test
     void repeatedAddReturnsExistingFavoriteWithoutSavingDuplicate() {
         Favorite existing = favorite(owner, listingId);
-
-        when(favorites.existsByUserAndListingTypeAndListingId(
-                owner, FavoriteListingType.TRIP, listingId
-        )).thenReturn(true);
 
         when(favorites.findByUserAndListingTypeAndListingId(
                 owner, FavoriteListingType.TRIP, listingId
@@ -123,11 +130,19 @@ class FavoriteServiceImplTest {
         assertEquals(listingId, result.listingId());
         assertTrue(result.available());
 
-        verify(favorites, never()).saveAndFlush(any(Favorite.class));
+        verify(favorites, never()).insertIfAbsent(
+                any(UUID.class),
+                eq(owner.getId()),
+                eq(FavoriteListingType.TRIP.name()),
+                eq(listingId)
+        );
     }
-
     @Test
     void rejectsAddingMissingListing() {
+        when(favorites.findByUserAndListingTypeAndListingId(
+                owner, FavoriteListingType.TRIP, listingId
+        )).thenReturn(Optional.empty());
+
         when(trips.existsById(listingId)).thenReturn(false);
 
         ApiException exception = assertThrows(
@@ -140,8 +155,14 @@ class FavoriteServiceImplTest {
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatus());
         assertEquals("listing_not_found", exception.getCode());
 
-        verify(favorites, never()).saveAndFlush(any(Favorite.class));
+        verify(favorites, never()).insertIfAbsent(
+                any(UUID.class),
+                eq(owner.getId()),
+                eq(FavoriteListingType.TRIP.name()),
+                eq(listingId)
+        );
     }
+
 
     @Test
     void returnsOnlyFavoritesFromRepositoryForCurrentUser() {

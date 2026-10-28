@@ -65,10 +65,21 @@ public class FavoriteServiceImpl implements FavoriteService {
 
         ensureListingExists(request.listingType(), request.listingId());
 
-        Favorite favorite = favoriteRepository.saveAndFlush(
-                new Favorite(user, request.listingType(), request.listingId()));
+        favoriteRepository.insertIfAbsent(
+                UUID.randomUUID(),
+                user.getId(),
+                request.listingType().name(),
+                request.listingId()
+        );
 
-        return toResponse(favorite);
+        return favoriteRepository
+                .findByUserAndListingTypeAndListingId(
+                        user, request.listingType(), request.listingId())
+                .map(this::toResponse)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        "favorite_save_failed"
+                ));
     }
 
     @Transactional(readOnly = true)
