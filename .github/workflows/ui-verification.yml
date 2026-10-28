@@ -51,6 +51,9 @@ jobs:
         timeout-minutes: 10
         working-directory: e2e
         run: |
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/apt-mirrors.txt
+          fi
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: JavaScript and component checks

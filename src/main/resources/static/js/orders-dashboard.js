@@ -31,7 +31,7 @@ async function parents(records, idKey, loader) {
 }
 
 function detailHref(type, id) {
-    return `/details.html?type=${type}&id=${encodeURIComponent(id)}`;
+    return `/details.html?type=${type}&id=${encodeURIComponent(id)}&from=my`;
 }
 
 function belongsToScope(active, scope) {

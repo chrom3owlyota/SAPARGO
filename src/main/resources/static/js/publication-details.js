@@ -763,7 +763,13 @@ function showCreatedNotice() {
 }
 
 async function start() {
-    account = await initPage({ active: 'home' });
+    const fromMy = query.get('from') === 'my';
+    account = await initPage({ active: fromMy ? 'my' : 'search' });
+    if (fromMy) {
+        const back = document.querySelector('.details-crumbs a');
+        back.href = '/?view=my';
+        setText(back, 'nav.my');
+    }
 
     setText(document.getElementById('crumb-current'), CRUMBS[type]);
 

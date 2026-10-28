@@ -83,7 +83,9 @@ for (const width of [360, 1440]) {
                 if (url === 'forgot-password.html' || url === 'reset-password.html?token=valid' || url.startsWith('animals')) {
                     await expect(page.locator('button[type="submit"]')).toBeDisabled();
                 }
-                await testInfo.attach(url, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+                const screenshot = testInfo.outputPath(`${language}-${width}-${url.replace(/[^a-z0-9.-]/gi, '-')}.png`);
+                await page.screenshot({ path: screenshot, fullPage: true });
+                await testInfo.attach(url, { path: screenshot, contentType: 'image/png' });
             }
             expect(apiCalls.every(url => ['/api/account', '/api/account/language'].includes(url))).toBe(true);
         });

@@ -136,7 +136,6 @@ class Scenario {
         });
         context.setDefaultTimeout(15000);
         context.setDefaultNavigationTimeout(30000);
-        await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
         const page = await context.newPage();
         page.on('pageerror', error => this.errors.push(`${role}: ${error.stack || error.message}`));
         const suffix = randomUUID().slice(0, 8);
@@ -353,9 +352,6 @@ class Scenario {
                     await this.info.attach(`${actor.role}: экран`, { path: screenshot, contentType: 'image/png' });
                 }
             } finally {
-                const trace = this.info.outputPath(`${label}-trace.zip`);
-                await actor.context.tracing.stop(failed ? { path: trace } : {});
-                if (failed) await this.info.attach(`${actor.role}: trace`, { path: trace, contentType: 'application/zip' });
                 const video = actor.page.video();
                 await actor.context.close();
                 if (demo || failed) await this.info.attach(`${actor.role}: видео`, { path: await video.path(), contentType: 'video/webm' });

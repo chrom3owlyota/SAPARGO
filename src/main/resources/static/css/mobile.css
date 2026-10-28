@@ -1,6 +1,6 @@
 .sg-bottom { display: none; }
 .sg-layout-switch { max-width: 300px; }
-.sg-layout-switch .sg-segmented__option { min-height: 44px; padding: 8px 12px; font-size: .85rem; }
+.sg-layout-switch .sg-segmented__option { min-height: 44px; padding: 8px 8px; font-size: .85rem; white-space: nowrap; }
 
 .sg-sheet {
     width: min(100% - 32px, 480px);

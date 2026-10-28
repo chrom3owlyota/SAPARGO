@@ -129,7 +129,7 @@ test('Цена посылки требует ответа, подтверждё�
     const { orders } = await loadOrders(client, 'client');
     assert.equal(orders[0].group, 'attention');
     assert.equal(orders[0].price, 120);
-    assert.equal(orders[0].href, '/details.html?type=trip&id=trip');
+    assert.equal(orders[0].href, '/details.html?type=trip&id=trip&from=my');
     assert.equal(orders[1].price, 350);
     assert.equal(calls.filter(url => url.pathname === '/api/trips/trip').length, 1);
 });

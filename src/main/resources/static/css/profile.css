@@ -42,6 +42,7 @@
 .profile-setting p { margin: 0; }
 .profile-setting .sg-segmented { width: 100%; }
 .profile-setting .sg-segmented__option { flex: 1; min-width: 0; }
+.profile-layout .sg-segmented__option { flex: 1 1 auto; padding: 10px 8px; font-size: .85rem; white-space: nowrap; }
 .profile-settings-link { width: fit-content; min-height: 44px; display: inline-flex; align-items: center; color: var(--sg-ink); text-decoration: underline; text-underline-offset: 4px; }
 .profile-logout { justify-self: start; color: var(--sg-muted); }
 .profile-driver-ready { display: grid; gap: 12px; padding: 20px; border-radius: 22px; background: linear-gradient(135deg, #fff0db, #f8edf5); }
