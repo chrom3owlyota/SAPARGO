@@ -464,7 +464,7 @@ test('Посылки и пассажирские заявки разделены
         await expect(page.locator('#my-list .order-card')).toHaveCount(active ? 4 : 6);
         for (const kind of ['parcel', 'ride']) for (const state of states) {
             const belongsToActive = state.name === 'open' || state.name === 'selected';
-            await expect(page.locator(`#my-list a[href="/details.html?type=${kind}&id=${kind}-${state.name}"]`))
+            await expect(page.locator(`#my-list a[href="/details.html?type=${kind}&id=${kind}-${state.name}&from=my"]`))
                 .toHaveCount(belongsToActive === active ? 1 : 0);
         }
         await noOverflow(page);

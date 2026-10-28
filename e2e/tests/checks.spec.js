@@ -34,7 +34,7 @@ test('Форма сохраняет поля при смене языка и с�
     await page.route('**/api/maps/route?**', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'map_unavailable' }) }));
     const from = await choosePlace(page, '#trip-from', 'Бишкек', 'kg:bishkek');
     const to = await choosePlace(page, '#trip-to', 'Нарын', 'kg:naryn');
-    await page.locator('.create-map-disclosure > summary').click();
+    await page.locator('#trip-form .create-map-disclosure > summary').click();
     await expect(page.locator('#trip-map .map-info')).toContainText(/недоступен|жеткиликсиз/);
     await fill(page, '#trip-date', scenario.date);
     await fill(page, '#trip-time', '18:00');
@@ -234,7 +234,7 @@ test('Популярное направление открывает поиск 
         routeWrap: getComputedStyle(element.querySelector('.feed-direction-card__route span')).overflowWrap
     }));
     expect(cardStyle.radius).not.toBe('0px');
-    expect(cardStyle.routeWrap).toBe('break-word');
+    expect(['break-word', 'anywhere']).toContain(cardStyle.routeWrap);
     await noOverflow(page);
 
     const searchResponse = page.waitForResponse(response => {

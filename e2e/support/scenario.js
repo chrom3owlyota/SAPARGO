@@ -308,7 +308,7 @@ class Scenario {
         await expect(actor.page.locator(`[data-my-scope="${scope}"]`)).toHaveAttribute('aria-selected', 'true');
         await actor.page.locator(`[data-my-tab="${tab}"]`).click();
         const row = actor.page.locator('#my-list .order-card').filter({
-            has: actor.page.locator(`a[href="/details.html?type=${publication.kind}&id=${publication.id}"]`)
+            has: actor.page.locator(`a[href="/details.html?type=${publication.kind}&id=${publication.id}&from=my"]`)
         });
         await expect(row).toHaveCount(1);
         await status(row, kind, expectedStatus);
