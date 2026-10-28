@@ -40,6 +40,74 @@ async function checkScreen(page, testInfo, name) {
     await testInfo.attach(name, { path: screenshot, contentType: 'image/png' });
 }
 
+test('Главная, поиск и мои заказы переключаются без загрузки документа и общих файлов', async ({ page }, testInfo) => {
+    await login(page, 'client1@demo.test', testInfo.project.metadata.language);
+    await ready(page, '/');
+    await page.evaluate(() => { window.navigationCheck = 'same-document'; });
+    const documents = [];
+    const assets = [];
+    const requests = [];
+    page.on('request', request => {
+        const url = new URL(request.url());
+        if (request.isNavigationRequest()) documents.push(url.pathname);
+        if (/\/(?:assets|i18n|vendor)\//.test(url.pathname)) assets.push(url.pathname);
+        if (url.pathname.startsWith('/api/my/')) requests.push(url.pathname);
+    });
+    const nav = key => page.locator(`[data-nav="${key}"]:visible`).first();
+    await nav('search').click();
+    await expect(page.locator('html')).toHaveAttribute('data-view', 'search');
+    await expect(page.locator('#search-form')).toBeVisible();
+    await nav('my').click();
+    await expect(page.locator('html')).toHaveAttribute('data-view', 'my');
+    await expect(page.locator('#my-list .sg-state--loading')).toHaveCount(0);
+    const initialRequests = requests.length;
+    expect(initialRequests).toBeGreaterThan(0);
+    await nav('home').click();
+    await expect(page.locator('html')).toHaveAttribute('data-view', 'home');
+    await page.goBack();
+    await expect(page.locator('html')).toHaveAttribute('data-view', 'my');
+    await expect(page.locator('#my-list .sg-state--loading')).toHaveCount(0);
+    expect(requests.length).toBeGreaterThan(initialRequests);
+    await page.goBack();
+    await expect(page.locator('html')).toHaveAttribute('data-view', 'search');
+    await page.goForward();
+    await expect(page.locator('html')).toHaveAttribute('data-view', 'my');
+    expect(await page.evaluate(() => window.navigationCheck)).toBe('same-document');
+    expect(documents).toEqual([]);
+    expect(assets).toEqual([]);
+});
+
+test('Общие файлы берутся из кеша при переходе на отдельную страницу', async ({ page }) => {
+    await ready(page, '/');
+    test.skip(!await page.locator('script[src^="/assets/"]').count(), 'Версии файлов включаются на сервере');
+    await ready(page, '/profile.html');
+    const resources = await page.evaluate(() => performance.getEntriesByType('resource')
+        .filter(entry => /\/assets\/[^/]+\/(?:css\/common\.css|js\/layout\.js|i18n\/ru\.json|vendor\/onest\/onest-variable\.woff2)$/.test(new URL(entry.name).pathname))
+        .map(entry => ({ url: entry.name, transferred: entry.transferSize })));
+    expect(resources.length).toBe(4);
+    expect(resources.filter(entry => entry.transferred !== 0)).toEqual([]);
+});
+
+test('Запрос аккаунта не ждёт загрузки переводов', async ({ page }) => {
+    let translationsRequested = false;
+    let releaseTranslations;
+    const waiting = new Promise(resolve => { releaseTranslations = resolve; });
+    await page.route('**/i18n/ru.json', async route => {
+        translationsRequested = true;
+        await waiting;
+        await route.continue();
+    });
+    const accountRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/api/account');
+    await page.goto('/', { waitUntil: 'commit' });
+    try {
+        await accountRequest;
+        await expect.poll(() => translationsRequested).toBe(true);
+    } finally {
+        releaseTranslations();
+    }
+    await expect(page.locator('body')).toHaveClass(/is-ready/);
+});
+
 test('Клиент: страницы, язык, навигация и отсутствие водительского переключателя', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

@@ -187,10 +187,11 @@ function footer() {
             h('a', { href: '/profile.html#settings', class: 'sg-footer__settings', i18n: 'shell.settings' })));
 }
 
-async function loadAccount() {
+async function loadAccount(translationsReady) {
     try {
         return await services.getAccount();
     } catch {
+        await translationsReady;
         const main = document.querySelector('main');
         const wasHidden = main?.hidden;
         if (main) main.hidden = true;
@@ -257,8 +258,8 @@ function syncLanguageWithAccount() {
 
 export async function initPage({ active = 'home' } = {}) {
     activePage = normaliseActive(active);
-    await initI18n();
-    account = await loadAccount();
+    const translationsReady = initI18n();
+    [account] = await Promise.all([loadAccount(translationsReady), translationsReady]);
     if (account?.language && account.language !== getLanguage()) await setLanguage(account.language);
     document.documentElement.dataset.role = getRole(account);
     const main = document.querySelector('main');

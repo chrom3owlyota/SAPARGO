@@ -19,6 +19,12 @@ spring:
     enabled: true
     change-log: classpath:/db/changelog/master.yaml
 
+server:
+  compression:
+    enabled: true
+    min-response-size: 1024
+    mime-types: text/html,text/css,text/javascript,application/javascript,image/svg+xml
+
 sapargo:
   maps:
     nominatim-url: ${MAP_NOMINATIM_URL:https://nominatim.openstreetmap.org}

@@ -28,7 +28,8 @@ function storeLanguage(language) {
 async function loadDictionary(language) {
     if (dictionaries[language]) return dictionaries[language];
     try {
-        const response = await fetch(`/i18n/${FILES[language]}.json`, { cache: 'no-cache' });
+        const url = new URL(`../i18n/${FILES[language]}.json`, import.meta.url);
+        const response = await fetch(url);
         dictionaries[language] = response.ok ? await response.json() : {};
     } catch {
         dictionaries[language] = {};
@@ -135,9 +136,8 @@ export async function setLanguage(language, { persist = true } = {}) {
 }
 
 export async function initI18n() {
-    await loadDictionary(DEFAULT_LANGUAGE);
     const language = readStoredLanguage() || DEFAULT_LANGUAGE;
-    await loadDictionary(language);
+    await Promise.all([...new Set([DEFAULT_LANGUAGE, language])].map(loadDictionary));
     current = language;
     translate(document);
     document.addEventListener('click', event => {

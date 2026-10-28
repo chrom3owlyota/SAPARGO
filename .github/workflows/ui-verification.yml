@@ -65,6 +65,8 @@ jobs:
         working-directory: e2e
         run: node --test support/*.test.js
       - name: Start application
+        env:
+          SAPARGO_ASSETS_VERSIONED: "true"
         run: |
           java -jar target/sapargo-0.0.1-SNAPSHOT.jar > application.log 2>&1 &
           for attempt in $(seq 1 60); do

@@ -781,6 +781,7 @@ function restoreSearchFromUrl() {
 }
 
 function showView(view) {
+    if (view !== 'search') search.token++;
     currentView = view;
     document.documentElement.dataset.view = view;
     elements.homeSections.hidden = view !== 'home';
@@ -816,6 +817,22 @@ function applyMyScope() {
 }
 
 function bindTabs() {
+    document.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest('a[href]');
+        if (!link || link.hasAttribute('download') || link.target && link.target !== '_self') return;
+        const url = new URL(link.href);
+        if (url.origin !== location.origin || !['/', '/index.html'].includes(url.pathname)) return;
+        if (!['', '#search', '#my', '#my-history'].includes(url.hash)) return;
+        if (url.searchParams.has('view') && !['home', 'search', 'my'].includes(url.searchParams.get('view'))) return;
+        if (url.searchParams.has('mode') && !availableModes().includes(url.searchParams.get('mode'))) return;
+        event.preventDefault();
+        if (url.href !== location.href) history.pushState(null, '', url.pathname + url.search + url.hash);
+        link.closest('dialog')?.close();
+        restoreSearchFromUrl();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        document.querySelector('main')?.focus({ preventScroll: true });
+    });
     document.querySelectorAll('[data-my-tab]').forEach(button => button.addEventListener('click', () => {
         myTab = button.dataset.myTab;
         writeMyUrl();
