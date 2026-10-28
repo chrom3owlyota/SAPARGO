@@ -70,6 +70,8 @@ jobs:
       - name: Order flow with real API
         working-directory: frontend
         run: npx playwright test --config playwright.live.config.ts --output live-test-results
+      - name: Build Docker image
+        run: docker build --tag sapargo:react-ci .
       - name: Reports
         if: always()
         uses: actions/upload-artifact@v4
