@@ -2,7 +2,7 @@ import { services } from './services.js';
 import { getLanguage, setText, translate } from './i18n.js';
 import { h } from './ui.js';
 
-const SEARCH_DELAY = 600;
+const SEARCH_DELAY = 300;
 const bindings = new WeakMap();
 let nextId = 0;
 

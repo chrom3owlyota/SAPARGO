@@ -36,7 +36,7 @@ public class MapServiceImpl implements MapService {
     private static final int CACHE_SIZE = 500;
 
     private static final long NOMINATIM_PAUSE_MILLIS = 1000;
-    private static final long PHOTON_PAUSE_NANOS = Duration.ofMillis(500).toNanos();
+    private static final long PHOTON_PAUSE_NANOS = Duration.ofMillis(250).toNanos();
 
     private static final Set<String> SETTLEMENT_TYPES = Set.of("city", "town", "village", "hamlet");
 
