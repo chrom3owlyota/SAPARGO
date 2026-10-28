@@ -203,6 +203,77 @@ class ReviewServiceImplTest {
         verify(reviews, never()).saveAndFlush(any());
     }
 
+
+    @ParameterizedTest
+    @EnumSource(
+            value = FreeTransportRequestStatus.class,
+            names = "COMPLETED",
+            mode = EnumSource.Mode.EXCLUDE
+    )
+    void freeTransportRequiresCompletedRequest(FreeTransportRequestStatus status) {
+        freeTransportRequest.setStatus(status);
+
+        assertFalse(service.state(ReviewType.FREE_TRANSPORT, id).canReview());
+        assertCode("invalid_state",
+                () -> service.create(ReviewType.FREE_TRANSPORT, id, input));
+        verify(reviews, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = ParcelOrderStatus.class,
+            names = "COMPLETED",
+            mode = EnumSource.Mode.EXCLUDE
+    )
+    void parcelOrderRequiresCompletedOrder(ParcelOrderStatus status) {
+        parcelOrder.setStatus(status);
+
+        assertFalse(service.state(ReviewType.PARCEL_ORDER, id).canReview());
+        assertCode("invalid_state",
+                () -> service.create(ReviewType.PARCEL_ORDER, id, input));
+        verify(reviews, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = RideRequestStatus.class,
+            names = "COMPLETED",
+            mode = EnumSource.Mode.EXCLUDE
+    )
+    void rideRequiresCompletedRequest(RideRequestStatus status) {
+        rideRequest.setStatus(status);
+
+        assertFalse(service.state(ReviewType.RIDE, id).canReview());
+        assertCode("invalid_state",
+                () -> service.create(ReviewType.RIDE, id, input));
+        verify(reviews, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void parcelOrderWithoutAcceptedDriverCannotBeReviewed() {
+        when(parcelOffers.findByParcelOrder_IdAndStatus(
+                id, ParcelOfferStatus.ACCEPTED
+        )).thenReturn(List.of());
+
+        assertFalse(service.state(ReviewType.PARCEL_ORDER, id).canReview());
+        assertCode("invalid_state",
+                () -> service.create(ReviewType.PARCEL_ORDER, id, input));
+        verify(reviews, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void rideWithoutAcceptedDriverCannotBeReviewed() {
+        when(rideOffers.findByRideRequestIdAndStatus(
+                id, RideOfferStatus.ACCEPTED
+        )).thenReturn(List.of());
+
+        assertFalse(service.state(ReviewType.RIDE, id).canReview());
+        assertCode("invalid_state",
+                () -> service.create(ReviewType.RIDE, id, input));
+        verify(reviews, never()).saveAndFlush(any());
+    }
+
+
     @Test
     void cargoWithoutSelectedDriverCannotBeReviewed() {
         when(offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED)).thenReturn(List.of());
