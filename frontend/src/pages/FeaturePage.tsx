@@ -5,6 +5,7 @@ import { useSession } from '../session';
 import { Field, Guest, Icon, State } from '../components/ui';
 import { PlaceInput, emptyPlace } from '../components/PlaceInput';
 import { PhotoPicker } from '../components/PhotoPicker';
+import { useDraft } from '../useDraft';
 
 export default function FeaturePage({
     feature,
@@ -174,8 +175,26 @@ function PasswordForm({ reset }: { reset: boolean }) {
 }
 function AnimalForm({ search }: { search: boolean }) {
     const { t } = useLanguage();
-    const [from, setFrom] = useState(emptyPlace);
-    const [to, setTo] = useState(emptyPlace);
+    const { account } = useSession();
+    const [draft, setDraft] = useDraft(`sapargo.react.animals.${account?.id || 'guest'}.${search}`, () => ({
+        from: emptyPlace(),
+        to: emptyPlace(),
+        type: '',
+        count: '',
+        date: '',
+        time: '',
+        vehicle: '',
+        budget: '',
+        comment: '',
+    }));
+    function field(name: 'type' | 'count' | 'date' | 'time' | 'vehicle' | 'budget' | 'comment') {
+        return {
+            value: draft[name],
+            onChange: (
+                event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
+            ) => setDraft((current) => ({ ...current, [name]: event.target.value })),
+        };
+    }
     return (
         <form className="account-form" onSubmit={(event) => event.preventDefault()}>
             <div className="account-note">
@@ -185,7 +204,7 @@ function AnimalForm({ search }: { search: boolean }) {
             <div className="sg-card account-form__card">
                 <div className="account-form__group">
                     <Field id="animal-type" label="future.animals.type">
-                        <select className="sg-select" id="animal-type">
+                        <select className="sg-select" id="animal-type" {...field('type')}>
                             <option value="">
                                 {t(search ? 'future.animals.any' : 'future.animals.choose')}
                             </option>
@@ -197,32 +216,47 @@ function AnimalForm({ search }: { search: boolean }) {
                         </select>
                     </Field>
                     {!search && (
-                        <Field id="animal-count" label="future.animals.count">
-                            <input className="sg-input" id="animal-count" type="number" min="1" step="1" />
+                        <Field id="animal-count" {...field('count')} label="future.animals.count">
+                            <input
+                                className="sg-input"
+                                id="animal-count"
+                                {...field('count')}
+                                type="number"
+                                min="1"
+                                step="1"
+                            />
                         </Field>
                     )}
                 </div>
                 <div className="account-form__group">
                     <Field id="animal-from" label="search.from">
-                        <PlaceInput id="animal-from" value={from} onChange={setFrom} />
+                        <PlaceInput
+                            id="animal-from"
+                            value={draft.from}
+                            onChange={(from) => setDraft((current) => ({ ...current, from }))}
+                        />
                     </Field>
                     <Field id="animal-to" label="search.to">
-                        <PlaceInput id="animal-to" value={to} onChange={setTo} />
+                        <PlaceInput
+                            id="animal-to"
+                            value={draft.to}
+                            onChange={(to) => setDraft((current) => ({ ...current, to }))}
+                        />
                     </Field>
                 </div>
                 <div className="account-form__group">
-                    <Field id="animal-date" label="search.date">
-                        <input className="sg-input" id="animal-date" type="date" />
+                    <Field id="animal-date" {...field('date')} label="search.date">
+                        <input className="sg-input" id="animal-date" {...field('date')} type="date" />
                     </Field>
                     {!search && (
-                        <Field id="animal-time" label="future.animals.time">
-                            <input className="sg-input" id="animal-time" type="time" />
+                        <Field id="animal-time" {...field('time')} label="future.animals.time">
+                            <input className="sg-input" id="animal-time" {...field('time')} type="time" />
                         </Field>
                     )}
                 </div>
                 <div className="account-form__group">
                     <Field id="animal-vehicle" label="future.animals.vehicleType">
-                        <select className="sg-select" id="animal-vehicle">
+                        <select className="sg-select" id="animal-vehicle" {...field('vehicle')}>
                             <option value="">
                                 {t(search ? 'future.animals.any' : 'future.animals.choose')}
                             </option>
@@ -234,15 +268,27 @@ function AnimalForm({ search }: { search: boolean }) {
                         </select>
                     </Field>
                     {!search && (
-                        <Field id="animal-budget" label="future.animals.budget">
-                            <input className="sg-input" id="animal-budget" type="number" min="0" step=".01" />
+                        <Field id="animal-budget" {...field('budget')} label="future.animals.budget">
+                            <input
+                                className="sg-input"
+                                id="animal-budget"
+                                {...field('budget')}
+                                type="number"
+                                min="0"
+                                step=".01"
+                            />
                         </Field>
                     )}
                 </div>
                 {!search && (
                     <>
-                        <Field id="animal-comment" label="future.animals.comment">
-                            <textarea className="sg-textarea" id="animal-comment" maxLength={1000} />
+                        <Field id="animal-comment" {...field('comment')} label="future.animals.comment">
+                            <textarea
+                                className="sg-textarea"
+                                id="animal-comment"
+                                {...field('comment')}
+                                maxLength={1000}
+                            />
                         </Field>
                         <PhotoPicker />
                     </>

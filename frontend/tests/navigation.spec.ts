@@ -198,3 +198,15 @@ for (const url of [
         expect(errors).toEqual([]);
     });
 }
+
+test('animal draft survives reload', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/animals.html');
+    await page.locator('#animal-type').selectOption('HORSE');
+    await page.locator('#animal-date').fill(future());
+    await page.locator('#animal-vehicle').selectOption('TRUCK');
+    await page.reload();
+    await expect(page.locator('#animal-type')).toHaveValue('HORSE');
+    await expect(page.locator('#animal-date')).toHaveValue(future());
+    await expect(page.locator('#animal-vehicle')).toHaveValue('TRUCK');
+});
