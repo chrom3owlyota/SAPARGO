@@ -3,6 +3,8 @@ package kg.attractor.sapargo.repository;
 
 import kg.attractor.sapargo.models.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import java.util.UUID;
 import java.util.Collection;
 
@@ -12,4 +14,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByEmailIgnoreCase(String email);
     boolean existsByEmailIgnoreCase(String email);
     long countByIdIn(Collection<UUID> ids);
+
+    @Query("select u.sessionVersion from User u where lower(u.email) = lower(:email)")
+    Optional<Integer> findSessionVersionByEmail(@Param("email") String email);
 }
