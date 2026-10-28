@@ -209,6 +209,7 @@ test('Животные: поля, выбранный маршрут и созд�
 test('Кнопка избранного: состояние приходит с сервера, добавление и удаление меняют его', async ({ page }) => {
     const errors = await prepare(page, { connected: true });
     await page.goto('/favorites.html');
+    await expect(page.getByRole('heading', { name: 'Бишкек → Ош', exact: true })).toBeVisible();
     await page.evaluate(async () => {
         const { createFavoriteButton } = await import('/js/favorite-button.js');
         const button = createFavoriteButton({ account: { id: 'future-client' }, publication: { type: 'trip', id: 'trip-one' } });
