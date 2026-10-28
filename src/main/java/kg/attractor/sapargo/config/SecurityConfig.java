@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.config;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -13,8 +14,18 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfException;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+
 @Configuration
 public class SecurityConfig {
+    private static final String[] ADMIN_PAGES = {"/admin.html", "/admin-user.html"};
+
+    private static boolean isAdminPage(HttpServletRequest request) {
+        return Arrays.asList(ADMIN_PAGES).contains(request.getRequestURI());
+    }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -36,6 +47,8 @@ public class SecurityConfig {
             SecurityErrorWriter errors,
             SecurityContextRepository securityContextRepository) throws Exception {
         http.authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.GET, ADMIN_PAGES).hasRole("ADMIN")
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/auth.html", "/create.html",
                         "/details.html", "/profile.html", "/user.html", "/map-demo.html",
                         "/css/**", "/js/**", "/images/**", "/vendor/**",
@@ -55,11 +68,24 @@ public class SecurityConfig {
 
         http.securityContext(context -> context.securityContextRepository(securityContextRepository));
         http.exceptionHandling(exceptions -> exceptions
-                .authenticationEntryPoint((request, response, exception) ->
-                        errors.write(response, 401, "authentication_required"))
-                .accessDeniedHandler((request, response, exception) ->
-                        errors.write(response, 403,
-                                exception instanceof CsrfException ? "csrf_invalid" : "forbidden")));
+                .authenticationEntryPoint((request, response, exception) -> {
+                    if (isAdminPage(request)) {
+                        String next = request.getRequestURI()
+                                + (request.getQueryString() == null ? "" : "?" + request.getQueryString());
+                        response.sendRedirect("/auth.html?mode=login&next="
+                                + URLEncoder.encode(next, StandardCharsets.UTF_8));
+                        return;
+                    }
+                    errors.write(response, 401, "authentication_required");
+                })
+                .accessDeniedHandler((request, response, exception) -> {
+                    if (isAdminPage(request) && !(exception instanceof CsrfException)) {
+                        response.sendRedirect("/");
+                        return;
+                    }
+                    errors.write(response, 403,
+                            exception instanceof CsrfException ? "csrf_invalid" : "forbidden");
+                }));
 
         http.requestCache(cache -> cache.disable());
 
