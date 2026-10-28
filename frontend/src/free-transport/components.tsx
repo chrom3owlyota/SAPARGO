@@ -1,3 +1,4 @@
+import { RatingBadge } from '../components/RatingBadge';
 import { Link } from 'react-router';
 import { useLanguage } from '../i18n';
 import { Avatar, DateTime, Money, RouteTitle, Status } from '../components/ui';
@@ -63,6 +64,7 @@ export function FreeTransportCard({ item }: { item: FreeTransport }) {
             <div className="feed-card__person">
                 <Avatar name={item.driver.name} />
                 <span>{item.driver.name}</span>
+                <RatingBadge userId={item.driver.id} />
             </div>
             <div className="feed-card__footer">
                 <strong className="feed-card__price">

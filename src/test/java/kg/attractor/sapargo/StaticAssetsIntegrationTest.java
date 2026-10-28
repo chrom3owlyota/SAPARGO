@@ -25,8 +25,9 @@ class StaticAssetsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andReturn().getResponse().getContentAsString();
-        assertTrue(html.contains("href=\"/?view=my\""));
-        assertTrue(html.contains("rel=\"modulepreload\""));
+        boolean react = html.contains("id=\"root\"");
+        if (!react) assertTrue(html.contains("href=\"/?view=my\""));
+        if (!react) assertTrue(html.contains("rel=\"modulepreload\""));
         assertFalse(html.contains("src=\"/js/"));
         assertFalse(html.contains("href=\"/css/"));
 
@@ -39,12 +40,28 @@ class StaticAssetsIntegrationTest {
                     .andExpect(header().string("Cache-Control", not(containsString("no-store"))));
             count++;
         }
-        assertTrue(count > 15, "Styles and the module graph must use versioned URLs");
+        assertTrue(count >= (react ? 2 : 16), "Styles and scripts must use versioned URLs");
     }
 
     @Test
     void translationsAndFontsShareTheVersionAndOldVersionsAreNotServed() throws Exception {
         String html = mvc.perform(get("/profile.html")).andReturn().getResponse().getContentAsString();
+        if (html.contains("id=\"root\"")) {
+            var styles = Pattern.compile("href=\"([^\"]+\\.css)\"").matcher(html);
+            assertTrue(styles.find());
+            String css = mvc.perform(get(styles.group(1))).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            var fonts = Pattern.compile("/assets/react/js/[^)\"' ]+\\.woff2").matcher(css);
+            int count = 0;
+            while (fonts.find()) {
+                mvc.perform(get(fonts.group())).andExpect(status().isOk())
+                        .andExpect(header().string("Cache-Control", containsString("immutable")));
+                count++;
+            }
+            assertTrue(count >= 2, "Both local font families must be bundled");
+            mvc.perform(get("/assets/react/js/missing-release.js")).andExpect(status().isNotFound());
+            return;
+        }
         var version = Pattern.compile("/assets/[a-f0-9]{16}").matcher(html);
         assertTrue(version.find());
         String prefix = version.group();

@@ -12,8 +12,8 @@
     "build": "npm run check && vite build && node scripts/html-aliases.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "playwright test",
-    "format": "prettier --write src tests *.ts",
-    "format:check": "prettier --check src tests *.ts"
+    "format": "prettier --write src tests live-tests *.ts",
+    "format:check": "prettier --check src tests live-tests *.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.105.0",

@@ -1,3 +1,4 @@
+import { RatingBadge } from '../components/RatingBadge';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -90,6 +91,7 @@ export function PublicationCard({ item, mode }: { item: Publication; mode: Mode 
             <div className="feed-card__person">
                 <Avatar name={person.name} />
                 <span>{person.name}</span>
+                <RatingBadge userId={person.id} />
             </div>
             <div className="feed-card__footer">
                 <strong className="feed-card__price">
