@@ -1,0 +1,20 @@
+name: sapargo-demo
+
+services:
+  credentials:
+    mem_limit: 64m
+
+  db:
+    mem_limit: 512m
+    logging:
+      driver: local
+
+  app:
+    image: ${SAPARGO_IMAGE:?Set SAPARGO_IMAGE in .env to the loaded image tag}
+    pull_policy: never
+    mem_limit: 1g
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m -XX:+ExitOnOutOfMemoryError"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+    logging:
+      driver: local

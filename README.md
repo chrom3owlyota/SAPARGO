@@ -81,6 +81,24 @@ docker compose down
 
 Логи приложения: `docker compose logs --tail=100 app`. В образе Maven собирает приложение с пропуском выполнения тестов; запуск Java- и браузерных тестов описан ниже.
 
+## Демонстрационный сервер
+
+Для сервера с 2 ГБ памяти используется `compose.server.yaml` вместе с основным `compose.yaml`. Контейнер приложения ограничен 1 ГБ, Java heap — 512 МБ, PostgreSQL — 512 МБ. После запуска проверить расход памяти через `docker stats --no-stream`. Это начальные настройки для небольшой демонстрации.
+
+Образ приложения собрать для `linux/amd64` на рабочем компьютере и перенести на сервер через `docker save` / `docker load`. В папку запуска скопировать оба Compose-файла. В `.env` записать `SAPARGO_IMAGE` с тегом загруженного образа, например `SAPARGO_IMAGE=sapargo:demo`.
+
+На сервере из этой папки:
+
+```bash
+docker compose -f compose.yaml -f compose.server.yaml config --quiet
+docker compose -f compose.yaml -f compose.server.yaml up -d --no-build
+docker compose -f compose.yaml -f compose.server.yaml ps -a
+```
+
+Проект называется `sapargo-demo` и использует отдельные тома с базой и паролем. Профиль `mentor` добавляет демонстрационные данные. У `app` и `db` ожидается статус `healthy`, у `credentials` — `Exited (0)`. Приложение слушает только `127.0.0.1:18080`; внешний доступ и HTTPS настраиваются через Nginx на сервере. PostgreSQL наружу не публикуется. Nginx должен сам задавать заголовки `X-Forwarded-For`, `X-Forwarded-Proto` и `Host`.
+
+Для обновления загрузить новый образ, заменить тег в `.env` и повторить запуск с теми же двумя Compose-файлами. Перед обновлением с миграциями сохранить резервную копию БД. Не менять имя проекта и не удалять тома: в них хранится история работы.
+
 ## Требования для запуска без Docker
 
 - JDK 17 и PostgreSQL 18.
