@@ -59,7 +59,6 @@ async function details(actor, publication) {
 }
 
 async function choosePlace(page, selector, query, localityKey) {
-    await fill(page, selector, query);
     const field = page.locator('.sg-field').filter({ has: page.locator(selector) });
     const controls = field.locator('.sg-place-search');
     const [response] = await Promise.all([
@@ -67,13 +66,13 @@ async function choosePlace(page, selector, query, localityKey) {
             const url = new URL(r.url());
             return url.pathname === '/api/maps/places' && url.searchParams.get('q') === query;
         }),
-        controls.locator('button').first().click()
+        fill(page, selector, query)
     ]);
     expect(response.status(), `Поиск адреса «${query}»: ${await response.text()}`).toBe(200);
     const data = await response.json();
     const point = data.items.find(item => item.localityKey === localityKey);
-    expect(point, `Нет точки «${query}» в ${localityKey}; проверьте доступ к Nominatim`).toBeTruthy();
-    await controls.getByRole('button', { name: point.label, exact: true }).first().click();
+    expect(point, `Нет точки «${query}» в ${localityKey}; проверьте доступ к Photon`).toBeTruthy();
+    await controls.getByRole('option', { name: point.label, exact: true }).first().click();
     await expect(page.locator(selector)).toHaveValue(point.label);
     return point;
 }

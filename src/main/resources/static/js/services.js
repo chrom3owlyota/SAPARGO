@@ -34,7 +34,8 @@ const serverServices = {
     updateVehicle: vehicle => put('/api/account/vehicle', vehicle),
     getPublicProfile: id => apiRequest(`/api/users/${encodeURIComponent(id)}`),
 
-    searchPlaces: (q, language) => apiRequest(query('/api/maps/places', { q, language })),
+    searchPlaces: (q, language, { signal, suggest = false } = {}) =>
+        apiRequest(query('/api/maps/places', { q, language, ...(suggest ? { suggest: true } : {}) }), { signal }),
     popularDirections: () => apiRequest('/api/directions/popular'),
 
     searchTrips: params => apiRequest(query('/api/trips', params)),

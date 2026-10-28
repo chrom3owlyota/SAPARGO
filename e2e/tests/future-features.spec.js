@@ -190,8 +190,7 @@ test('Животные: поля, выбранный маршрут и созд�
     for (const [name, label] of [['from', 'Бишкек'], ['to', 'Кант']]) {
         const field = page.locator(`[name="${name}"]`).locator('..');
         await field.locator('input').fill(label);
-        await field.locator('.sg-place-search > button').click();
-        await field.getByRole('button', { name: label, exact: true }).click();
+        await field.getByRole('option', { name: label, exact: true }).click();
     }
     await page.locator('[name="date"]').fill('2099-01-01');
     await page.locator('[name="time"]').fill('12:30');

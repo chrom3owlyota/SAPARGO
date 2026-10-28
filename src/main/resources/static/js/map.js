@@ -1,3 +1,4 @@
+import { bindPlaceInput, setPlace } from './place-input.js';
 import { apiRequest } from './api.js';
 import { t, has, getLanguage } from './i18n.js';
 
@@ -141,87 +142,24 @@ function createPointField(titleKey, onSelect, onClear) {
     input.maxLength = 200;
     input.placeholder = text('placeholder');
 
-    const button = element('button', 'map-button', text('search'));
-    button.type = 'button';
-    row.append(input, button);
-
-    const hint = element('p', 'map-hint');
-    hint.hidden = true;
-    const results = element('ul', 'map-results');
+    row.append(input);
     const selected = element('p', 'map-selected');
     selected.hidden = true;
-
-    field.append(label, row, hint, results, selected);
+    field.append(label, row, selected);
 
     function showSelected(place) {
         selected.textContent = `${text('selected')}: ${place.label} · ${text('locality')}: ${place.localityName}`;
         selected.hidden = false;
     }
-
-    function choose(place) {
-        results.replaceChildren();
-        showMessage(hint, '');
-        input.value = place.label;
-        showSelected(place);
-        onSelect(toLocation(place));
-    }
-
-    async function search() {
-        const query = input.value.trim();
-        results.replaceChildren();
-        if (query.length < 2) {
-            showMessage(hint, text('query_too_short'));
-            return;
-        }
-
-        button.disabled = true;
-        button.textContent = text('searching');
-        showMessage(hint, '');
-        try {
-            const params = new URLSearchParams({ q: query, language: getLanguage() });
-            const data = await apiRequest(`/api/maps/places?${params}`);
-            const items = Array.isArray(data?.items) ? data.items : [];
-            if (items.length === 0) {
-                showMessage(hint, text('nothing_found'));
-                return;
-            }
-            showMessage(hint, text('chooseResult'));
-            for (const place of items) {
-                const item = element('li');
-                const choice = element('button', 'map-result');
-                choice.type = 'button';
-                choice.append(element('span', '', place.label),
-                    element('small', '', `${text('locality')}: ${place.localityName}`));
-                choice.addEventListener('click', () => choose(place));
-                item.append(choice);
-                results.append(item);
-            }
-        } catch (error) {
-            showMessage(hint, errorText(error));
-        } finally {
-            button.disabled = false;
-            button.textContent = text('search');
-        }
-    }
-
-    button.addEventListener('click', search);
-    input.addEventListener('keydown', event => {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            search();
-        }
-    });
-    input.addEventListener('input', () => {
-        if (!selected.hidden) {
-            selected.hidden = true;
-            onClear();
-        }
-    });
+    bindPlaceInput(input, { onChange: place => {
+        if (place) { showSelected(place); onSelect(toLocation(place)); }
+        else { selected.hidden = true; onClear(); }
+    } });
 
     return {
         element: field,
         setValue(place) {
-            input.value = place.label;
+            setPlace(input, place);
             showSelected(place);
         }
     };

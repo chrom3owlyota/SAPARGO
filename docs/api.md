@@ -243,11 +243,11 @@ Email и пароль через API не меняются. Телефон дл�
 
 ## 10. Карта
 
-Поиск адресов использует Nominatim, маршруты — OSRM. Ключ населённого пункта одинаков для его адресов и обоих языков; правила ключей и настройки описаны в [maps.md](maps.md).
+Автоподсказки адресов используют Photon, ручной поиск по кнопке использует Nominatim, маршруты строит OSRM. Ключ населённого пункта одинаков для его адресов и обоих языков; правила ключей и настройки описаны в [maps.md](maps.md).
 
 | Метод и адрес | Запрос | Успех | Ошибки |
 | --- | --- | --- | --- |
-| GET `/api/maps/places` | Все; `q`: 2–200 символов, `language`: ru/ky (по умолчанию ru) | 200 `{"items":[LocationResponse]}`, максимум 10; пустой список, если нет совпадений | 400 invalid_request; 503 map_unavailable; 429 map_rate_limited |
+| GET `/api/maps/places` | Все; `q`: 2–200 символов, `language`: ru/ky (по умолчанию ru), `suggest=true` для подсказок (по умолчанию false) | 200 `{"items":[LocationResponse]}`, максимум 10; пустой список, если нет совпадений | 400 invalid_request; 503 map_unavailable; 429 map_rate_limited |
 | GET `/api/maps/route` | Все; `fromLatitude`, `fromLongitude`, `toLatitude`, `toLongitude`: координаты | 200 `{"geometry":{"type":"LineString","coordinates":[[74.5698,42.8746],[75.9911,41.4287]]},"distanceMeters":310000,"durationSeconds":18000}` | 422 route_not_found; 503 map_unavailable; 429 map_rate_limited |
 
 Пример geometry показывает только формат: реальный ответ содержит все точки автомобильного маршрута поставщика, а не две точки прямой линии. В GeoJSON сначала долгота, затем широта. Distance/duration — неотрицательные числа. Карту отображает `map.js`. Лимиты запросов, таймауты и кеш описаны в [maps.md](maps.md). Произвольные URL поставщика из браузера сервер не принимает.

@@ -2,6 +2,7 @@
 .map-field { display: grid; gap: 6px; }
 .map-field__label { font-weight: 500; }
 .map-field__row { display: flex; gap: 8px; }
+.map-field__row > .sg-place-input { flex: 1; }
 .map-field__row input { flex: 1; min-width: 0; padding: 12px 14px; border: 1px solid var(--sg-border,#ddd5cd); border-radius: 15px; background: #fff; color: var(--sg-ink,#24211e); }
 .map-button { padding: 11px 17px; border: 0; border-radius: 999px; background: #24211e; color: #fff; cursor: pointer; white-space: nowrap; }
 .map-button:disabled { opacity: .6; cursor: wait; }

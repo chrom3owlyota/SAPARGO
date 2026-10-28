@@ -49,6 +49,15 @@ class MapControllerTests {
     }
 
     @Test
+    void suggestionsAreAvailableWithoutLogin() throws Exception {
+        LocationResponse place = new LocationResponse("Бишкек", 42.8746, 74.5698, "kg:bishkek", "Бишкек");
+        when(mapService.suggestPlaces("Биш", "ky")).thenReturn(new PlacesResponse(List.of(place)));
+        mvc.perform(get("/api/maps/places").param("q", "Биш").param("language", "ky").param("suggest", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].localityKey").value("kg:bishkek"));
+    }
+
+    @Test
     void placesWithoutQueryReturn400() throws Exception {
         mvc.perform(get("/api/maps/places"))
                 .andExpect(status().isBadRequest())

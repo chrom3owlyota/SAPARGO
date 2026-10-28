@@ -6,7 +6,7 @@ const path = require('node:path');
 const { chromium } = require('@playwright/test');
 
 const root = path.resolve(__dirname, '../../src/main/resources/static');
-const assets = new Set(['/js/map.js', '/js/api.js', '/js/i18n.js', '/i18n/ru.json', '/i18n/kg.json', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css']);
+const assets = new Set(['/js/map.js', '/js/place-input.js', '/js/services.js', '/js/ui.js', '/js/icons.js', '/js/api.js', '/js/i18n.js', '/i18n/ru.json', '/i18n/kg.json', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css']);
 const html = '<!doctype html><html><head><link rel="stylesheet" href="/vendor/leaflet/leaflet.css"><style>.map-canvas{height:400px;width:600px}</style></head><body><div id="route"></div><script src="/vendor/leaflet/leaflet.js"></script></body></html>';
 const routeData = {
     distanceMeters: 12000,

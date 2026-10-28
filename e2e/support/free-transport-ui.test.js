@@ -93,7 +93,6 @@ async function open(t, url, options = {}) {
 async function choose(page, selector, label) {
     await page.locator(selector).fill(label);
     const field = page.locator(selector).locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," sg-field ")][1]');
-    await field.locator('.sg-place-search > button').click();
     await field.locator('.sg-place-choice').click();
 }
 async function fillForm(page, mode = 'ROUTE') {
