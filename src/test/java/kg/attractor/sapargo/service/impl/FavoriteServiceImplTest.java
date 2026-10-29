@@ -237,4 +237,43 @@ class FavoriteServiceImplTest {
 
         return favorite;
     }
+
+
+    @Test
+    void returnsUnavailableWhenListingWasDeleted() {
+        Favorite existing = favorite(owner, listingId);
+
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner))
+                .thenReturn(List.of(existing));
+        when(trips.findById(listingId))
+                .thenReturn(Optional.empty());
+
+        List<FavoriteResponse> result = service.getMine();
+
+        assertEquals(1, result.size());
+        assertFalse(result.get(0).available());
+        assertEquals("Объявление недоступно", result.get(0).title());
+        assertEquals("UNAVAILABLE", result.get(0).status());
+    }
+
+    @Test
+    void keepsCompletedListingWithCurrentStatus() {
+        Favorite existing = favorite(owner, listingId);
+
+        Trip completedTrip = new Trip();
+        completedTrip.setId(listingId);
+        completedTrip.setStatus(TripStatus.COMPLETED);
+
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner))
+                .thenReturn(List.of(existing));
+        when(trips.findById(listingId))
+                .thenReturn(Optional.of(completedTrip));
+
+        List<FavoriteResponse> result = service.getMine();
+
+        assertEquals(1, result.size());
+        assertTrue(result.get(0).available());
+        assertEquals("COMPLETED", result.get(0).status());
+    }
+
 }
