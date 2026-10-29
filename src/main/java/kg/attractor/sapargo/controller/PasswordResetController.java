@@ -1,0 +1,40 @@
+package kg.attractor.sapargo.controller;
+
+import jakarta.validation.Valid;
+import kg.attractor.sapargo.dto.PasswordResetCheckRequest;
+import kg.attractor.sapargo.dto.PasswordResetConfirmRequest;
+import kg.attractor.sapargo.dto.PasswordResetRequest;
+import kg.attractor.sapargo.service.PasswordResetService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/auth/password-reset")
+public class PasswordResetController {
+    private final PasswordResetService passwordResetService;
+
+    public PasswordResetController(PasswordResetService passwordResetService) {
+        this.passwordResetService = passwordResetService;
+    }
+
+    @PostMapping
+    public ResponseEntity<Void> request(@Valid @RequestBody PasswordResetRequest request) {
+        passwordResetService.requestReset(request.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/check")
+    public ResponseEntity<Void> check(@Valid @RequestBody PasswordResetCheckRequest request) {
+        passwordResetService.checkToken(request.token());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/confirm")
+    public ResponseEntity<Void> confirm(@Valid @RequestBody PasswordResetConfirmRequest request) {
+        passwordResetService.resetPassword(request);
+        return ResponseEntity.noContent().build();
+    }
+}
