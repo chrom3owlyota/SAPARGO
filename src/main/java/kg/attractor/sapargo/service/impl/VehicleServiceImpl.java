@@ -72,7 +72,7 @@ public class VehicleServiceImpl implements VehicleService {
     public Vehicle update(User owner, VehicleRequest request) {
         Vehicle vehicle = vehicleRepository.findByOwnerIdForUpdate(owner.getId())
                 .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "vehicle_required"));
-        if (isInUse(vehicle)) {
+        if (isInUse(vehicle) && !sameExceptAnimalSupport(vehicle, request)) {
             throw new ApiException(HttpStatus.CONFLICT, "vehicle_in_use");
         }
         validateConditionalFields(request, "");
@@ -84,11 +84,11 @@ public class VehicleServiceImpl implements VehicleService {
         OffsetDateTime now = OffsetDateTime.now();
         return tripRepository.existsByVehicle_IdAndStatusAndDepartureAtAfter(vehicle.getId(), TripStatus.PUBLISHED, now)
                 || cargoOfferRepository.isVehicleInUse(vehicle.getId(), now, CargoOfferStatus.PENDING,
-                        CargoOfferStatus.ACCEPTED, CargoRequestStatus.OPEN, CargoRequestStatus.DRIVER_SELECTED)
+                CargoOfferStatus.ACCEPTED, CargoRequestStatus.OPEN, CargoRequestStatus.DRIVER_SELECTED)
                 || freeTransportRepository.existsByVehicle_IdAndStatusAndAvailableUntilAfter(
-                        vehicle.getId(), FreeTransportStatus.OPEN, now)
+                vehicle.getId(), FreeTransportStatus.OPEN, now)
                 || freeTransportRequestRepository.existsByFreeTransport_Vehicle_IdAndStatus(
-                        vehicle.getId(), FreeTransportRequestStatus.ACCEPTED);
+                vehicle.getId(), FreeTransportRequestStatus.ACCEPTED);
     }
 
     private void apply(Vehicle vehicle, VehicleRequest request) {
@@ -100,6 +100,23 @@ public class VehicleServiceImpl implements VehicleService {
         vehicle.setPassengerCapacity(request.passengerCapacity());
         vehicle.setLoadCapacityKg(request.loadCapacityKg());
         vehicle.setBodyType(request.bodyType());
+        vehicle.setSupportsAnimalTransport(request.supportsAnimalTransport());
+    }
+
+    private boolean sameExceptAnimalSupport(Vehicle vehicle, VehicleRequest request) {
+        return vehicle.getType() == request.type()
+                && vehicle.getBrand().equals(request.brand().trim())
+                && vehicle.getModel().equals(request.model().trim())
+                && vehicle.getLicensePlate().equals(request.licensePlate().trim())
+                && vehicle.getColor().equals(request.color().trim())
+                && vehicle.getPassengerCapacity() == request.passengerCapacity()
+                && sameDecimal(vehicle.getLoadCapacityKg(), request.loadCapacityKg())
+                && vehicle.getBodyType() == request.bodyType();
+    }
+
+    private boolean sameDecimal(java.math.BigDecimal first, java.math.BigDecimal second) {
+        if (first == null || second == null) return first == second;
+        return first.compareTo(second) == 0;
     }
 
     private void validateConditionalFields(VehicleRequest request, String fieldPrefix) {
