@@ -2,7 +2,9 @@ name: React verification
 
 on:
   push:
-    branches: [feature/81-react-ui]
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +20,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: sapargo_test
           POSTGRES_USER: sapargo
@@ -49,7 +51,10 @@ jobs:
           npm run format:check --prefix frontend
           npm run build --prefix frontend
       - name: Backend and database tests
-        run: bash ./mvnw -B -ntp -Preact clean verify
+        run: bash ./mvnw -B -ntp clean verify
+      - name: Demo startup and existing data
+        timeout-minutes: 6
+        run: python3 .github/scripts/check-demo-startup.py
       - name: Install browser
         working-directory: frontend
         run: npx playwright install --with-deps chromium
@@ -57,8 +62,6 @@ jobs:
         working-directory: frontend
         run: npm test
       - name: Start Spring with React
-        env:
-          SAPARGO_ASSETS_VERSIONED: 'true'
         run: |
           java -jar target/sapargo-0.0.1-SNAPSHOT.jar > application-react.log 2>&1 &
           for attempt in $(seq 1 60); do
@@ -80,6 +83,7 @@ jobs:
           retention-days: 7
           path: |
             target/surefire-reports/
+            target/demo-startup-*.log
             frontend/test-results/
             frontend/live-test-results/
             application-react.log

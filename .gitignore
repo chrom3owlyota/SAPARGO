@@ -10,10 +10,6 @@ application-local.yml
 application-local.yaml
 application-local.properties
 
-e2e/node_modules/
-e2e/test-results/
-e2e/playwright-report/
-e2e/.runs/
 
 frontend/node_modules/
 frontend/dist/

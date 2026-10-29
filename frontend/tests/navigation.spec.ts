@@ -210,3 +210,102 @@ test('animal draft survives reload', async ({ page }) => {
     await expect(page.locator('#animal-date')).toHaveValue(future());
     await expect(page.locator('#animal-vehicle')).toHaveValue('TRUCK');
 });
+
+test('client without a vehicle has no driver switch or driver publication form', async ({ page }) => {
+    await mockApi(page);
+    await page.route('**/api/account', (route) =>
+        route.fulfill({ json: { ...account, roles: ['CLIENT'], vehicle: null } }),
+    );
+    await page.goto('/create.html');
+    await expect(page.locator('.create-chooser')).toBeVisible();
+    await expect(page.locator('[data-role-choice]')).toHaveCount(0);
+    await page.goto('/create.html?type=free-transport');
+    await expect(page.locator('main a[href="/profile.html#vehicle"]')).toBeVisible();
+    await expect(page.locator('#free-transport-form')).toHaveCount(0);
+});
+
+test('address text must be selected and suggestions work with the keyboard', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/?view=search');
+    const from = page.locator('#search-from');
+    await from.fill('Бишкек');
+    await expect(page.getByRole('option', { name: place.label })).toBeVisible();
+    await page.locator('#search-form button[type=submit]').click();
+    await expect(from).toHaveAttribute('aria-invalid', 'true');
+    await from.focus();
+    await expect(page.getByRole('option', { name: place.label })).toBeVisible();
+    await from.press('ArrowDown');
+    await from.press('Enter');
+    await expect(from).toHaveValue(place.label);
+    await page.locator('#search-form button[type=submit]').click();
+    await expect(page).toHaveURL(/fromKey=bishkek/);
+    await expect(from).toHaveAttribute('aria-invalid', 'false');
+});
+
+test('search restores filters on reload and back, and clears passenger filters for parcels', async ({
+    page,
+}) => {
+    await mockApi(page);
+    await page.goto('/?view=search&mode=passenger&minSeats=2&maxPrice=500');
+    await expect(page.locator('#search-minSeats')).toHaveValue('2');
+    await page.reload();
+    await expect(page.locator('#search-maxPrice')).toHaveValue('500');
+    const parcelRequest = page.waitForRequest((request) => {
+        const url = new URL(request.url());
+        return url.pathname === '/api/trips' && url.searchParams.get('mode') === 'parcel';
+    });
+    await page.locator('[data-mode="parcel"]').click();
+    const url = new URL((await parcelRequest).url());
+    expect(url.searchParams.has('minSeats')).toBe(false);
+    expect(url.searchParams.has('maxPrice')).toBe(false);
+    await page.goBack();
+    await expect(page.locator('#search-minSeats')).toHaveValue('2');
+    await expect(page.locator('#search-maxPrice')).toHaveValue('500');
+});
+
+test('free transport limits condition input to 1000 characters', async ({ page }) => {
+    await mockApi(page);
+    await page.addInitScript(() => localStorage.setItem('sapargo.role.user-1', 'driver'));
+    let posts = 0;
+    await page.route('**/api/free-transports', (route) => {
+        if (route.request().method() === 'POST') posts++;
+        return route.fallback();
+    });
+    await page.goto('/create.html?type=free-transport');
+    const conditions = page.locator('#free-transport-conditions');
+    await conditions.fill('а'.repeat(1001));
+    await expect(conditions).toHaveValue('а'.repeat(1000));
+    expect(posts).toBe(0);
+});
+
+test('photo picker rejects unsupported files and keeps local preview after language change', async ({
+    page,
+}) => {
+    await mockApi(page);
+    await page.goto('/profile.html');
+    await page.locator('.profile-photo-preview summary').click();
+    const picker = page.locator('.photo-picker').first();
+    await picker.locator('input[type=file]').setInputFiles({
+        name: 'notes.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('text'),
+    });
+    await expect(picker.locator('[role=alert]')).toBeVisible();
+    await expect(picker.locator('img')).toHaveCount(0);
+    await picker.locator('input[type=file]').setInputFiles({
+        name: 'avatar.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZkVQAAAAASUVORK5CYII=',
+            'base64',
+        ),
+    });
+    await expect(picker.locator('img')).toHaveCount(1);
+    if ((await page.locator('[data-language="ky"]:visible').count()) === 0)
+        await page.locator('.sg-header__menu').click();
+    await page.locator('[data-language="ky"]:visible').click();
+    if (await page.locator('dialog').count()) await page.keyboard.press('Escape');
+    await expect(picker.locator('img')).toHaveCount(1);
+    await picker.locator('.photo-picker__remove').click();
+    await expect(picker.locator('img')).toHaveCount(0);
+});

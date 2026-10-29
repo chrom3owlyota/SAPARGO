@@ -40,10 +40,7 @@ public class SecurityConfig {
                         "/details.html", "/profile.html", "/user.html", "/map-demo.html",
                         "/login.html", "/register.html", "/forgot-password.html", "/reset-password.html",
                         "/notifications.html", "/favorites.html", "/animals.html",
-                        "/css/**", "/js/**", "/images/**", "/vendor/**",
-                        "/i18n/**", "/favicon.ico",
-                        "/assets/*/css/**", "/assets/*/js/**", "/assets/*/vendor/**",
-                        "/assets/*/images/**", "/assets/*/i18n/**").permitAll()
+                        "/assets/react/js/**", "/favicon.ico").permitAll()
                 .requestMatchers(HttpMethod.GET, "/admin.html").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/csrf", "/api/trips", "/api/trips/{id}",
                         "/api/cargo-requests", "/api/cargo-requests/{id}",

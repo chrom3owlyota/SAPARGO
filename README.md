@@ -1,6 +1,6 @@
 # SaparGO
 
-Транспортный маркетплейс для Кыргызстана: пассажирские поездки, посылки и грузовые перевозки. Интерфейс на русском и кыргызском языках.
+Транспортный маркетплейс для Кыргызстана: пассажирские поездки, посылки и грузовые перевозки. Интерфейс на русском и кыргызском языках. Сервер: Java 17, Spring Boot и PostgreSQL. Фронт: React, TypeScript, Vite, React Router, TanStack Query и Leaflet.
 
 ## Локальный запуск через Docker
 
@@ -85,7 +85,7 @@ docker compose down
 
 Для сервера с 2 ГБ памяти используется `compose.server.yaml` вместе с основным `compose.yaml`. Контейнер приложения ограничен 1 ГБ, Java heap — 512 МБ, PostgreSQL — 512 МБ. После запуска проверить расход памяти через `docker stats --no-stream`. Это начальные настройки для небольшой демонстрации.
 
-В серверной конфигурации включён `SAPARGO_ASSETS_VERSIONED=true`. Адреса стилей, скриптов, шрифтов и переводов содержат версию, рассчитанную по содержимому файлов при запуске. Браузер сохраняет их в кеше, а после обновления образа получает новые адреса. HTML и ответы API не сохраняются. При работе из редактора настройка выключена, чтобы кеш не мешал редактированию файлов.
+Vite добавляет хеш содержимого в имена стилей, скриптов и шрифтов. Spring разрешает длительное кэширование этих файлов. После обновления сборки браузер получает новые адреса. HTML и ответы API не кэшируются. Отдельная настройка кэша для сервера не нужна.
 
 Для сервера `95.85.47.136` подготовлен `deploy/nginx.conf`: HTTPS, HTTP/2, сжатие общих файлов и перенаправление с HTTP. Конфигурация ожидает сертификат `/etc/letsencrypt/live/sapargo-ip/`, полученный через Certbot с webroot `/var/www/letsencrypt`. Путь проверки сертификата на порту 80 остаётся доступен для продления.
 
@@ -93,9 +93,9 @@ docker compose down
 
 ```bash
 sed -i 's/\r$//' deploy/apply-nginx.sh
-bash deploy/apply-nginx.sh
+sudo bash deploy/apply-nginx.sh
 curl --fail --silent --show-error -o /dev/null -w 'HTTP %{http_code}\n' https://95.85.47.136/
-/snap/bin/certbot renew --cert-name sapargo-ip --dry-run
+sudo /snap/bin/certbot renew --cert-name sapargo-ip --dry-run
 ```
 
 Скрипт сохраняет предыдущую конфигурацию Nginx и восстанавливает её при ошибке проверки или перезагрузки. На другом сервере заменить IP, пути сертификата и адрес приложения в конфигурации. Закрытые ответы API не сжимаются и не кешируются.
@@ -105,23 +105,23 @@ curl --fail --silent --show-error -o /dev/null -w 'HTTP %{http_code}\n' https://
 На сервере из этой папки:
 
 ```bash
-docker compose -f compose.yaml -f compose.server.yaml config --quiet
-docker compose -f compose.yaml -f compose.server.yaml up -d --no-build
-docker compose -f compose.yaml -f compose.server.yaml ps -a
+sudo docker compose -f compose.yaml -f compose.server.yaml config --quiet
+sudo docker compose -f compose.yaml -f compose.server.yaml up -d --no-build
+sudo docker compose -f compose.yaml -f compose.server.yaml ps -a
 ```
 
 Проект называется `sapargo-demo` и использует отдельные тома с базой и паролем. Профиль `mentor` добавляет демонстрационные данные. У `app` и `db` ожидается статус `healthy`, у `credentials` — `Exited (0)`. Приложение слушает только `127.0.0.1:18080`; внешний доступ и HTTPS настраиваются через Nginx на сервере. PostgreSQL наружу не публикуется. Nginx должен сам задавать заголовки `X-Forwarded-For`, `X-Forwarded-Proto` и `Host`.
 
-Для обновления загрузить новый образ, заменить тег в `.env` и повторить запуск с теми же двумя Compose-файлами. Перед обновлением с миграциями сохранить резервную копию БД. Не менять имя проекта и не удалять тома: в них хранится история работы.
+Подключаться к серверу под своим пользователем с `sudo`, например `ssh yan@95.85.47.136`. Для обновления загрузить новый образ, заменить тег в `.env` и выполнить `sudo docker compose -f compose.yaml -f compose.server.yaml up -d --no-deps --no-build --wait --wait-timeout 180 app`. Перед обновлением с миграциями сохранить резервную копию БД. Не менять имя проекта и не удалять тома: в них хранится история работы.
 
 ## Требования для запуска без Docker
 
 - JDK 17 и PostgreSQL 18.
 - Maven запускается через Wrapper из репозитория.
-- Node.js 22+ нужен только для браузерных тестов и записи демонстрации.
+- Node.js 24 нужен для сборки и разработки React, а также браузерных проверок. В работающем Docker-контейнере Node.js не нужен.
 - Для поиска адресов и маршрутов нужен интернет.
 
-Сервер: Spring Boot, Spring Security, Spring Data JPA, Liquibase. Интерфейс: HTML, CSS, JavaScript, UIkit и Leaflet.
+Исходники интерфейса находятся в `frontend/src`. Сборка создаётся в `frontend/dist` и включается Maven в JAR. Старого интерфейса в `src/main/resources/static` больше нет.
 
 ## Подготовка проекта
 
@@ -168,6 +168,18 @@ CREATE DATABASE sapargo_test OWNER sapargo;
 | `DB_USERNAME` | `sapargo` |
 | `DB_PASSWORD` | Обязательный пароль локальной роли PostgreSQL |
 
+## Сборка интерфейса
+
+Перед первым запуском без Docker выполнить из корня проекта:
+
+```powershell
+npm.cmd ci --prefix frontend
+npm.cmd run build --prefix frontend
+.\mvnw.cmd clean process-resources
+```
+
+Повторять сборку после обновления исходников фронта. После изменения `package-lock.json` сначала повторить `npm.cmd ci --prefix frontend`. `clean` убирает из `target` старые страницы и файлы предыдущей сборки.
+
 ## Запуск в PowerShell
 
 ```powershell
@@ -189,11 +201,23 @@ Remove-Variable dbSecret
 
 В `Run → Edit Configurations` выбрать `SapargoApplication` с главным классом `kg.attractor.sapargo.SapargoApplication` и JDK 17. В `Environment variables` задать `DB_URL`, `DB_USERNAME` и `DB_PASSWORD`.
 
+Сначала собрать интерфейс по командам выше и обновить Maven-проект в IDEA. Обычный Run запускает Spring с React-сборкой на порту 8080. Maven-профиль `react` больше не требуется.
+
 Конфигурацию с паролем не сохранять через `Store as project file`. Перед запуском остановить другой экземпляр приложения на порту 8080.
+
+## Разработка интерфейса
+
+При работающем Spring открыть второй терминал редактора и выполнить:
+
+```powershell
+npm.cmd run dev --prefix frontend
+```
+
+Открыть [127.0.0.1:5173](http://127.0.0.1:5173/). Vite обновляет страницы при правках, запросы `/api` передаёт Spring на порту 8080. Проверять вход и остальные действия в одной вкладке с этим адресом, не переключаясь между `localhost` и `127.0.0.1`.
 
 ## Сборка и тесты
 
-Java-тесты используют настоящую PostgreSQL. Запускать их на отдельной тестовой базе:
+Сначала собрать интерфейс по инструкции выше. Java-тесты используют настоящую PostgreSQL. Запускать их на отдельной тестовой базе:
 
 ```powershell
 Set-Location "C:\work\SAPARGO"
@@ -208,11 +232,12 @@ Remove-Variable dbSecret
 
 JAR находится в `target/`, отчёты Java-тестов — в `target/surefire-reports/`. Для обычного запуска снова использовать настройки базы `sapargo`.
 
-Браузерные проверки и запись видео запускаются отдельно: [инструкция Playwright](docs/browser-tests.md).
+Браузерные проверки запускаются отдельно: [инструкция Playwright](docs/browser-tests.md).
 
 ## Документация
 
 - [Функции и сценарии прототипа](docs/prototype.md)
+- [Подключение новых разделов к React](docs/frontend-connections.md)
 - [API](docs/api.md) и [примеры регистрации](docs/account-auth.md)
 - [Посылки и грузовые предложения](docs/offers.md)
 - [Структура проекта](docs/structure.md) и [модель БД](docs/database-model.md)

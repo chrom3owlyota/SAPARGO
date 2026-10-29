@@ -16,6 +16,5 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m -XX:+ExitOnOutOfMemoryError"
       SERVER_FORWARD_HEADERS_STRATEGY: framework
-      SAPARGO_ASSETS_VERSIONED: "true"
     logging:
       driver: local

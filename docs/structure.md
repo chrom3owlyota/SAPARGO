@@ -18,26 +18,32 @@
 
 ## Интерфейс
 
-Файлы находятся в `src/main/resources/static` и открываются через приложение.
+Исходники находятся в `frontend/src`. Vite создаёт `frontend/dist`, Maven кладёт его в `static` внутри JAR. Docker собирает фронт и сервер, а затем запускает только Java.
 
-| Файлы | Назначение |
+| Каталог или файл | Назначение |
 | --- | --- |
-| `index.html`, `js/feed.js` | Лента, поиск и раздел «Мои» |
-| `auth.html`, `js/auth.js` | Вход, регистрация и добавление автомобиля |
-| `create.html`, `js/publication-form.js` | Создание поездки или грузовой заявки |
-| `details.html`, `js/publication-details.js` | Публикация, заявки и решения участников |
-| `profile.html`, `css/profile.css`, `js/profile.js` | Личный профиль: имя, телефон, автомобиль |
-| `user.html`, `js/user-profile.js` | Публичный профиль пользователя |
-| `js/vehicle-form.js` | Общая форма автомобиля для регистрации и профиля |
-| `js/api.js`, `js/services.js` | Запросы к серверу и CSRF |
-| `js/layout.js`, `js/ui.js` | Общие элементы, форматирование и ошибки |
-| `js/place-input.js`, `js/map.js` | Выбор адресов и отображение маршрута |
-| `js/i18n.js`, `i18n/ru.json`, `i18n/kg.json` | Языки интерфейса; код кыргызского в API — `ky` |
-| `css/` | Общие стили и стили страниц |
-| `vendor/` | UIkit, Leaflet и шрифт Onest |
+| `App.tsx` | Маршруты, проверка сессии и переходы |
+| `pages` | Главная, поиск, публикации, профиль и остальные страницы |
+| `components` | Поля, карта, фотографии, отзывы и общие элементы |
+| `publications` | Формы и действия пассажирских, грузовых и посылочных сценариев |
+| `free-transport` | Объявления свободного транспорта и запросы |
+| `orders` | Заявки, предложения и история |
+| `api.ts` | HTTP-запросы, CSRF и ошибки API |
+| `session.tsx` | Аккаунт и режим клиента или водителя |
+| `useDraft.ts` | Черновики форм в текущей вкладке |
+| `i18n.tsx`, `i18n` | Переводы RU/KY; код кыргызского в API: `ky` |
+| `layout.tsx`, `styles`, `assets` | Мобильный и настольный режимы, стили, изображения и шрифты |
 
-Рабочие страницы используют серверные данные. `map-demo.html` служит отдельной страницей проверки карты.
+Прямые ссылки вида `profile.html` и `details.html?type=…&id=…` сохранены. `frontend/scripts/html-aliases.mjs` создаёт для них точки входа в React при сборке.
 
-## Тесты
+Подготовленные разделы без API описаны в [frontend-connections.md](frontend-connections.md).
 
-Java-тесты находятся в `src/test/java`, браузерные — в `e2e/`. Запуск описан в [README](../README.md#сборка-и-тесты) и [инструкции Playwright](browser-tests.md).
+## Проверки и запуск
+
+- `src/test/java`: Java, API и PostgreSQL.
+- `frontend/tests`: интерфейс с подготовленными ответами API.
+- `frontend/live-tests`: сценарии с настоящим Spring и тестовой БД.
+- `.github/scripts/check-demo-startup.py`: демонстрационные данные, четыре входа и сохранение изменений после перезапуска.
+- `.github/workflows/react-verification.yml`: общий прогон для PR в `main` и изменений в `main`.
+
+Команды запуска находятся в [README](../README.md), браузерные проверки в [browser-tests.md](browser-tests.md).

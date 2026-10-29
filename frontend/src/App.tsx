@@ -4,17 +4,17 @@ import { useSession } from './session';
 import { Shell } from './components/Shell';
 import { State } from './components/ui';
 import { useLanguage } from './i18n';
+import Home from './pages/HomePage';
+import Search from './pages/SearchPage';
+import My from './pages/MyPage';
+import Profile from './pages/ProfilePage';
+import Auth from './pages/AuthPage';
 
 const MapDemo = lazy(() => import('./pages/MapDemoPage'));
 const Create = lazy(() => import('./pages/CreatePage'));
 const PublicProfile = lazy(() => import('./pages/PublicProfilePage'));
 const Details = lazy(() => import('./pages/DetailsPage'));
 const Feature = lazy(() => import('./pages/FeaturePage'));
-const Home = lazy(() => import('./pages/HomePage'));
-const Search = lazy(() => import('./pages/SearchPage'));
-const My = lazy(() => import('./pages/MyPage'));
-const Profile = lazy(() => import('./pages/ProfilePage'));
-const Auth = lazy(() => import('./pages/AuthPage'));
 
 function SessionGate({ children, required = false }: { children: ReactNode; required?: boolean }) {
     const { account, pending, error, refresh } = useSession();

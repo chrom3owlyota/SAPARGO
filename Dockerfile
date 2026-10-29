@@ -17,8 +17,7 @@ RUN sed -i 's/\r$//' mvnw \
     && ./mvnw -B -ntp -DskipTests dependency:go-offline
 
 COPY src/ src/
-RUN rm -rf src/main/resources/static
-COPY --from=frontend /frontend/dist/ src/main/resources/static/
+COPY --from=frontend /frontend/dist/ frontend/dist/
 
 RUN ./mvnw -B -ntp -DskipTests package
 
