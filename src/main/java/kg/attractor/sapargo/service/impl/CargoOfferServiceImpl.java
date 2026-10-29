@@ -16,6 +16,7 @@ import kg.attractor.sapargo.repository.CargoOfferRepository;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.CargoOfferService;
+import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.service.UserService;
 import kg.attractor.sapargo.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.UUID;
 import java.util.List;
@@ -48,26 +50,30 @@ public class CargoOfferServiceImpl implements CargoOfferService {
     private final VehicleRepository vehicleRepository;
     private final UserService userService;
     private final ReviewService reviewService;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     @Autowired
     public CargoOfferServiceImpl(CargoOfferRepository cargoOfferRepository,
                                  CargoRequestRepository cargoRequestRepository,
                                  VehicleRepository vehicleRepository,
-                                 UserService userService, ReviewService reviewService) {
-        this(cargoOfferRepository, cargoRequestRepository, vehicleRepository, userService, reviewService, Clock.systemUTC());
+                                 UserService userService, ReviewService reviewService,
+                                 NotificationService notificationService) {
+        this(cargoOfferRepository, cargoRequestRepository, vehicleRepository, userService, reviewService,
+                notificationService, Clock.systemUTC());
     }
 
     CargoOfferServiceImpl(CargoOfferRepository cargoOfferRepository,
                           CargoRequestRepository cargoRequestRepository,
                           VehicleRepository vehicleRepository,
                           UserService userService, ReviewService reviewService,
-                          Clock clock) {
+                          NotificationService notificationService, Clock clock) {
         this.cargoOfferRepository = cargoOfferRepository;
         this.cargoRequestRepository = cargoRequestRepository;
         this.vehicleRepository = vehicleRepository;
         this.userService = userService;
         this.reviewService = reviewService;
+        this.notificationService = notificationService;
         this.clock = clock;
     }
 
@@ -104,7 +110,9 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         offer.setPrice(money(request.price()));
         offer.setComment(trimToNull(request.comment()));
         offer.setStatus(CargoOfferStatus.PENDING);
-        return response(cargoOfferRepository.saveAndFlush(offer));
+        CargoOffer saved = cargoOfferRepository.saveAndFlush(offer);
+        notificationService.cargoOfferReceived(saved);
+        return response(saved);
     }
 
     @Override
@@ -182,12 +190,16 @@ public class CargoOfferServiceImpl implements CargoOfferService {
 
         offer.setStatus(CargoOfferStatus.ACCEPTED);
         cargo.setStatus(CargoRequestStatus.DRIVER_SELECTED);
+        List<CargoOffer> notSelected = new ArrayList<>();
         for (CargoOffer other : cargoOfferRepository.findByCargoRequest_IdAndStatus(cargo.getId(), CargoOfferStatus.PENDING)) {
             if (!other.getId().equals(offer.getId())) {
                 other.setStatus(CargoOfferStatus.NOT_SELECTED);
+                notSelected.add(other);
             }
         }
         cargoOfferRepository.flush();
+        notificationService.cargoOfferAccepted(offer);
+        notSelected.forEach(notificationService::cargoOfferNotSelected);
         return response(offer);
     }
 
