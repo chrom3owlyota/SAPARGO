@@ -12,6 +12,7 @@ import kg.attractor.sapargo.models.RideRequest;
 import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
@@ -100,17 +101,17 @@ public class TripMatchServiceImpl implements TripMatchService {
 
         List<RideRequestResponse> rides = availableSeats == 0 ? List.of()
                 : rideRequests.findTripMatches(RideRequestStatus.OPEN, now, rangeStart, rangeEnd,
-                        fromKey, toKey, driver.getId(), availableSeats, limit)
-                .stream().map(this::rideResponse).toList();
+                fromKey, toKey, driver.getId(), availableSeats, limit)
+                  .stream().map(this::rideResponse).toList();
 
         LocalDate today = LocalDate.now(clock.withZone(BISHKEK));
         List<ParcelOrderResponse> parcels = !trip.isAllowsParcels() ? List.of()
                 : parcelOrders.findTripMatches(ParcelOrderStatus.OPEN, today, dateFrom, dateTo,
-                        fromKey, toKey, driver.getId(), limit)
-                .stream().map(TripMatchServiceImpl::parcelResponse).toList();
+                fromKey, toKey, driver.getId(), limit)
+                  .stream().map(TripMatchServiceImpl::parcelResponse).toList();
 
         List<CargoRequestResponse> cargo = cargoRequests.findTripMatches(CargoRequestStatus.OPEN, now,
-                        rangeStart, rangeEnd, fromKey, toKey, trip.getVehicle().getType(), driver.getId(), limit)
+                        rangeStart, rangeEnd, fromKey, toKey, trip.getVehicle().getType(), CargoRequestKind.CARGO, driver.getId(), limit)
                 .stream().map(TripMatchServiceImpl::cargoResponse).toList();
 
         return new TripMatchesResponse(trip.getId(), dateFrom, dateTo, availableSeats, rides, parcels, cargo);
@@ -135,9 +136,11 @@ public class TripMatchServiceImpl implements TripMatchService {
     private static CargoRequestResponse cargoResponse(CargoRequest request) {
         return new CargoRequestResponse(request.getId(), toSummary(request.getClient()),
                 location(request.getFrom()), location(request.getTo()), toBishkek(request.getDepartureAt()),
-                request.getVehicleType(), request.getCargoType(), request.getWeightKg().setScale(3),
+                request.getVehicleType(), request.getCargoType(),
+                request.getWeightKg() == null ? null : request.getWeightKg().setScale(3),
                 request.getDimensions(), money(request.getBudget()), request.getComment(), request.getLoaders(),
-                request.getStatus(), true, toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()));
+                request.getStatus(), true, toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()),
+                request.getRequestType(), request.getAnimalType(), request.getAnimalCount());
     }
 
     private static LocationResponse location(Location value) {
