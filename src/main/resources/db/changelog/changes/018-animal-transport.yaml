@@ -1,0 +1,74 @@
+databaseChangeLog:
+  - changeSet:
+      id: 018-animal-transport
+      author: yaguzov
+      changes:
+        - addColumn:
+            tableName: cargo_requests
+            columns:
+              - column:
+                  name: request_type
+                  type: varchar(20)
+                  defaultValue: CARGO
+                  constraints:
+                    nullable: false
+              - column:
+                  name: animal_type
+                  type: varchar(20)
+              - column:
+                  name: animal_count
+                  type: integer
+        - dropNotNullConstraint:
+            tableName: cargo_requests
+            columnName: cargo_type
+            columnDataType: varchar(200)
+        - dropNotNullConstraint:
+            tableName: cargo_requests
+            columnName: weight_kg
+            columnDataType: numeric(12,3)
+        - dropNotNullConstraint:
+            tableName: cargo_requests
+            columnName: dimensions
+            columnDataType: varchar(1000)
+        - addColumn:
+            tableName: vehicles
+            columns:
+              - column:
+                  name: supports_animal_transport
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE cargo_requests
+              DROP CONSTRAINT ck_cargo_requests_vehicle_type;
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE cargo_requests
+              ADD CONSTRAINT ck_cargo_requests_vehicle_type
+              CHECK (
+                (request_type = 'CARGO' AND vehicle_type IN ('PORTER', 'GAZELLE', 'TRUCK'))
+                OR
+                (request_type = 'ANIMALS' AND vehicle_type IN ('CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'))
+              );
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE cargo_requests
+              ADD CONSTRAINT ck_cargo_requests_kind
+              CHECK (
+                (request_type = 'CARGO' AND cargo_type IS NOT NULL AND weight_kg IS NOT NULL
+                  AND weight_kg > 0 AND dimensions IS NOT NULL AND animal_type IS NULL AND animal_count IS NULL)
+                OR
+                (request_type = 'ANIMALS' AND cargo_type IS NULL AND weight_kg IS NULL
+                  AND dimensions IS NULL AND animal_type IS NOT NULL AND animal_count IS NOT NULL AND animal_count > 0)
+              );
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE cargo_requests
+              ADD CONSTRAINT ck_cargo_requests_request_type
+              CHECK (request_type IN ('CARGO', 'ANIMALS'));
