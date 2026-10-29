@@ -9,6 +9,7 @@ import kg.attractor.sapargo.models.Role;
 import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.BodyType;
 import kg.attractor.sapargo.models.enums.CargoOfferStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
@@ -317,6 +318,7 @@ class FullJpaPersistenceIntegrationTest {
                         fromDate,
                         toDate,
                         VehicleType.PORTER,
+                        CargoRequestKind.CARGO,
                         Pageable.unpaged()
                 ).getContent();
 

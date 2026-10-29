@@ -1,6 +1,7 @@
 package kg.attractor.sapargo;
 
 import kg.attractor.sapargo.dto.CargoRequestCreateRequest;
+import kg.attractor.sapargo.dto.AnimalRequestCreateRequest;
 import kg.attractor.sapargo.dto.CargoRequestResponse;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.dto.TripCreateRequest;
@@ -9,6 +10,8 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
+import kg.attractor.sapargo.models.enums.AnimalType;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.UserRepository;
@@ -111,6 +114,27 @@ class TripCargoExtrasIntegrationTest {
 
         assertEquals(3, publications.getCargo(withLoaders.id()).loaders());
         assertEquals(0, publications.getCargo(withoutLoaders.id()).loaders());
+    }
+
+    @Test
+    void animalRequestDoesNotNeedCargoMeasurementsAndIsSeparatedFromCargoSearch() {
+        User client = user(false);
+        CargoRequestResponse animal = as(client, () -> publications.createAnimalRequest(
+                new AnimalRequestCreateRequest(location("A"), location("B"), future(), AnimalType.SHEEP,
+                        new BigDecimal("12"), VehicleType.TRUCK, new BigDecimal("8000"), null)));
+
+        CargoRequestResponse loaded = publications.getAnimalRequest(animal.id());
+        var animals = publications.searchAnimals(routeKey, routeKey, null, VehicleType.TRUCK, 0, 20);
+        var cargo = publications.searchCargo(routeKey, routeKey, null, VehicleType.TRUCK, 0, 20);
+
+        assertEquals(CargoRequestKind.ANIMALS, loaded.requestType());
+        assertEquals(AnimalType.SHEEP, loaded.animalType());
+        assertEquals(12, loaded.animalCount());
+        assertNull(loaded.cargoType());
+        assertNull(loaded.weightKg());
+        assertNull(loaded.dimensions());
+        assertTrue(animals.items().stream().anyMatch(item -> item.id().equals(animal.id())));
+        assertFalse(cargo.items().stream().anyMatch(item -> item.id().equals(animal.id())));
     }
 
     @Test
