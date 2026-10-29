@@ -59,6 +59,9 @@ const serverServices = {
     cancelTrip: id => post(`/api/trips/${id}/cancel`),
     completeTrip: id => post(`/api/trips/${id}/complete`),
     tripMatches: id => apiRequest(`/api/trips/${id}/matches`),
+    notifications: params => apiRequest(query('/api/notifications', params)),
+    unreadNotificationCount: () => apiRequest('/api/notifications/unread-count'),
+    readNotification: id => post(`/api/notifications/${encodeURIComponent(id)}/read`),
 
     searchCargo: params => apiRequest(query('/api/cargo-requests', params)),
     getCargo: id => apiRequest(`/api/cargo-requests/${id}`),

@@ -740,3 +740,51 @@ body:not(.is-ready) main { visibility: hidden; }
 .sg-place-choice:hover, .sg-place-choice:focus { background: #eaf5ef; }
 
 .sg-save-notice { padding-top: 16px; padding-bottom: 16px; }
+
+.sg-notify { position: relative; display: flex; align-items: center; }
+.sg-notify__toggle { position: relative; }
+
+.sg-notify__badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--sg-danger);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 750;
+    line-height: 20px;
+    text-align: center;
+}
+
+.sg-notify__panel:not(.uk-drop) { display: none; }
+.sg-notify__panel.uk-dropdown { width: min(380px, calc(100vw - 24px)); padding: 0; }
+.sg-notify__head { padding: 12px 14px; border-bottom: 1px solid var(--sg-border); color: var(--sg-ink); }
+.sg-notify__scroll { max-height: min(70vh, 480px); overflow-y: auto; overscroll-behavior: contain; }
+.sg-notify__list { list-style: none; margin: 0; padding: 4px; display: grid; gap: 2px; }
+.sg-notify__list:empty { display: none; }
+
+.sg-notify__item {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px;
+    border-radius: var(--sg-radius-sm);
+    color: var(--sg-text);
+    text-decoration: none;
+}
+
+.sg-notify__item:hover, .sg-notify__item:focus-visible { background: var(--sg-bg); color: var(--sg-text); text-decoration: none; }
+.sg-notify__item[aria-busy="true"] { opacity: 0.6; }
+.sg-notify__dot { width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: transparent; }
+.sg-notify__item.is-unread .sg-notify__dot { background: var(--sg-accent); }
+.sg-notify__item.is-unread .sg-notify__text { color: var(--sg-ink); font-weight: 650; }
+.sg-notify__body { display: grid; gap: 3px; min-width: 0; }
+.sg-notify__text { overflow-wrap: anywhere; font-size: 0.92rem; }
+.sg-notify__time { color: var(--sg-muted); font-size: 0.8rem; }
+.sg-notify__state:empty { display: none; }
+.sg-notify__state .sg-state { margin: 8px; padding: 24px 12px; }
+.sg-notify__more { display: flex; margin: 4px auto 10px; }
