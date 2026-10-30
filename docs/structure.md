@@ -41,7 +41,5 @@ Java-код находится в `src/main/java/kg/attractor/sapargo`.
 - `deploy`: настройки Nginx на серваке и скрипт их применения. Обычный запуск бэка из IDEA их не использует.
 - `docs`: инструкции и описание приложения.
 - `src/test/java`: проверки Java-кода, API и работы с PostgreSQL.
-- `frontend/tests`: проверки интерфейса с подготовленными ответами API.
-- `frontend/live-tests`: сценарии с запущенным бэком и тестовой БД.
 
-Запуск описан в [README](../README.md), проверки интерфейса в [browser-tests.md](browser-tests.md), незавершённые подключения в [frontend-connections.md](frontend-connections.md).
+Запуск описан в [README](../README.md), незавершённые подключения в [frontend-connections.md](frontend-connections.md).
