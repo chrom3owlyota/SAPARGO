@@ -5,10 +5,10 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 public record TripResponse(UUID id, UserSummaryResponse driver, PublicVehicleResponse vehicle,
-        LocationResponse from, LocationResponse to, OffsetDateTime departureAt,
-        int offeredSeats, int availableSeats,
-        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal pricePerPassenger,
+                           LocationResponse from, LocationResponse to, OffsetDateTime departureAt,
+                           int offeredSeats, int availableSeats,
+                           @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal pricePerPassenger,
                            boolean allowsParcels, boolean allowsBaggage,
                            boolean allowsPickupAtAddress, String pickupArea, boolean allowsSmallCargo,
-                           String comment, TripStatus status,
-        boolean acceptingRequests, OffsetDateTime createdAt, OffsetDateTime updatedAt) {}
+                           boolean allowsAnimals, String comment, TripStatus status,
+                           boolean acceptingRequests, OffsetDateTime createdAt, OffsetDateTime updatedAt) {}

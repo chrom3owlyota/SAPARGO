@@ -68,8 +68,14 @@ public class PublicationService {
     public PageResponse<TripResponse> searchTrips(String from, String to, LocalDate date,
                                                   String mode, Integer minSeats, BigDecimal maxPrice,
                                                   VehicleType vehicleType, int page, int size) {
+        return searchTrips(from, to, date, mode, minSeats, maxPrice, vehicleType, null, page, size);
+    }
+
+    public PageResponse<TripResponse> searchTrips(String from, String to, LocalDate date,
+                                                  String mode, Integer minSeats, BigDecimal maxPrice,
+                                                  VehicleType vehicleType, Boolean allowsAnimals, int page, int size) {
         if (!"passenger".equals(mode) && !"parcel".equals(mode)) throw invalid("mode");
-        if ("parcel".equals(mode) && (minSeats != null || maxPrice != null)) {
+        if ("parcel".equals(mode) && (minSeats != null || maxPrice != null || allowsAnimals != null)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
         Pageable pageable = searchPage(page, size);
@@ -78,7 +84,7 @@ public class PublicationService {
         OffsetDateTime dateTo = dateFrom.plusDays(1);
         return tripPage(trips.search(TripStatus.PUBLISHED, now, trimToNull(from), trimToNull(to),
                 date != null, dateFrom, dateTo, "parcel".equals(mode), PassengerRequestStatus.CONFIRMED,
-                minSeats, maxPrice, vehicleType, pageable));
+                minSeats, maxPrice, vehicleType, "passenger".equals(mode) ? allowsAnimals : null, pageable));
     }
 
     public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
@@ -225,7 +231,7 @@ public class PublicationService {
                 trip.getPricePerPassenger() == null ? null : money(trip.getPricePerPassenger()),
                 trip.isAllowsParcels(), trip.isAllowsBaggage(),
                 trip.isAllowsPickupAtAddress(), trip.getPickupArea(), trip.isAllowsSmallCargo(),
-                trip.getComment(), trip.getStatus(),
+                trip.isAllowsAnimals(), trip.getComment(), trip.getStatus(),
                 trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now()),
                 toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()));
     }
