@@ -208,6 +208,9 @@ html[data-layout='desktop'] .feed-search--react .feed-search__route .feed-search
     mask: url('../assets/contour-lines.svg') right top / auto 100% no-repeat;
     opacity: 0.19;
 }
+[data-layout='mobile'] .dashboard-intro::after {
+    mask-position: center top;
+}
 .dashboard-hero::after,
 .dashboard-services::after {
     content: none;
@@ -272,6 +275,9 @@ html[data-layout='desktop'] .feed-search--react .feed-search__route .feed-search
 }
 .feed-card--linked {
     position: relative;
+}
+.feed-card__details {
+    position: static;
 }
 .feed-card__details::after {
     content: '';

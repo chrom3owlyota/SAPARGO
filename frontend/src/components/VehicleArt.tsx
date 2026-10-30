@@ -52,37 +52,48 @@ export function VehicleArt({ type = 'CAR', className = '' }: { type?: VehicleTyp
                     <path
                         d={
                             van
-                                ? 'm23 62 10-28 83-14 43 14 36 32 26 10v18L61 107 20 90Z'
-                                : 'm22 70 38-17 31-28 43-7 37 15 22 26 27 15v20L61 107 20 90Z'
+                                ? 'M27 72 34 38q2-9 14-9h92q12 0 19 10l23 28 25 7q10 3 10 13v9H25q-6 0-6-7v-9q0-6 8-8Z'
+                                : 'M24 73 48 66l22-25q6-7 17-7h47q12 0 21 9l24 24 27 7q11 3 11 13v9H25q-6 0-6-7v-8q0-6 5-8Z'
                         }
                         fill={`url(#${id}-body)`}
+                        stroke="#9eafb3"
+                        strokeWidth=".8"
                     />
-                    <path d={van ? 'm33 34 83-14 43 14-85 17Z' : 'm91 25 43-7 37 15-55 12Z'} fill="#fcfbf5" />
                     <path
-                        d={van ? 'm79 54 77-15 29 27-102 18Z' : 'm118 48 50-10 22 25-87 16Z'}
+                        d={
+                            van
+                                ? 'M43 36h41v29H36Zm47 0h30v29H90Zm36 0h13q8 0 14 8l17 21h-44Z'
+                                : 'M82 41h24v24H58l19-21q2-3 5-3Zm30 0h21q8 0 15 7l17 17h-53Z'
+                        }
                         fill={`url(#${id}-glass)`}
                     />
-                    <path d={van ? 'm39 40 30 13 4 29-44-16Z' : 'm88 32 22 15-17 31-28-20Z'} fill="#628794" />
-                    <path d={van ? 'm117 47 2 30' : 'm143 44 11 25'} stroke="#d6e1e0" strokeWidth="4" />
-                    <path d="m193 66 27 12-39 12-92-2 12-10Z" fill="#f4f6f1" />
-                    <path d="m181 90 39-12v16l-40 12Z" fill={`url(#${id}-front)`} />
-                    <path d="m25 80 34 13 112-17" stroke="#87999f" strokeWidth="1.5" fill="none" />
-                    <path d="m99 87 2 11m42-18 2 11" stroke="#a2b0b2" strokeWidth="1.2" />
                     <path
-                        d="m105 87 10-2m34-5 9-2"
-                        stroke="#71878c"
-                        strokeWidth="2.4"
-                        strokeLinecap="round"
+                        d={van ? 'M44 38h94q7 0 11 6' : 'M82 43h49q7 0 12 5'}
+                        fill="none"
+                        stroke="#cee1e4"
+                        strokeWidth="2"
+                        opacity=".7"
                     />
-                    <path d="m185 90 11-3v5l-11 3Zm22-7 11-3v5l-11 3Z" fill="#fff1c2" />
-                    <path d="m196 94 13-4v4l-13 4Z" fill="#586d75" />
-                    <path d="m24 76 10 4v6l-10-4Z" fill="#d78670" />
-                    <path d="m94 76-7-5 9-3 6 6Z" fill="#dee6e3" />
+                    <path
+                        d="m178 69 26 7q8 3 9 7l-32-4-153 2"
+                        fill="none"
+                        stroke="#fffefa"
+                        strokeWidth="3"
+                        opacity=".8"
+                    />
+                    <path d="M26 89h186v5H26Z" fill="#738992" opacity=".5" />
+                    <path d="M106 69v21m58-21 6 21" stroke="#a4b4ba" strokeWidth="1" />
+                    <path d="M93 73h7m49 0h7" stroke="#607985" strokeWidth="2.5" strokeLinecap="round" />
+                    <path d="m199 76 13 5v5h-15Z" fill="#fff3d2" stroke="#c3b999" strokeWidth=".5" />
+                    <path d="M22 77h9v7h-9Z" fill="#cd7e69" />
+                    <path d="M199 90h13" stroke="#455d67" strokeWidth="3" strokeLinecap="round" />
+                    <path d="m164 64 9 3q4 2 2 5l-10-1Z" fill="#d5dfe1" stroke="#8da2aa" strokeWidth=".7" />
+                    <path d="M42 96a17 17 0 0 1 34 0m84 0a17 17 0 0 1 34 0" fill="#435862" />
                 </>
             )}
             {[
-                { x: 69, y: 96 },
-                { x: 177, y: 94 },
+                { x: cargo ? 69 : 59, y: 96 },
+                { x: 177, y: cargo ? 94 : 96 },
             ].map(({ x, y }) => (
                 <g key={x} transform={`translate(${x} ${y}) rotate(-8)`}>
                     <ellipse rx="12" ry="15" fill="#263740" />

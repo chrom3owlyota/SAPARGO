@@ -238,17 +238,25 @@ export function Modal({
     const ref = useRef<HTMLDialogElement>(null);
     const { t } = useLanguage();
     useEffect(() => {
-        ref.current?.showModal();
-        return () => ref.current?.close();
+        const dialog = ref.current;
+        dialog?.showModal();
+        return () => dialog?.close();
     }, []);
+    function close() {
+        ref.current?.close();
+        onClose();
+    }
     return (
         <dialog
             ref={ref}
             className="sg-sheet"
             aria-label={t(title)}
-            onCancel={onClose}
+            onCancel={(event) => {
+                event.preventDefault();
+                close();
+            }}
             onClick={(event) => {
-                if (event.target === event.currentTarget) onClose();
+                if (event.target === event.currentTarget) close();
             }}
         >
             <div className="sg-sheet__body">
@@ -259,7 +267,7 @@ export function Modal({
                         className="sg-icon-btn"
                         type="button"
                         aria-label={t('common.close')}
-                        onClick={onClose}
+                        onClick={close}
                     >
                         <Icon name="close" />
                     </button>
