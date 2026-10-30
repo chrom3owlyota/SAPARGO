@@ -114,7 +114,7 @@ for (const type of Object.keys(endpoints) as (keyof typeof endpoints)[]) {
                 await form.locator('.sg-date input[type=text]').fill(day);
                 await form.locator('.sg-date input[type=time]').fill('09:00');
             }
-            await form.locator('button').click();
+            await form.locator('.sg-btn--primary').click();
             await expect(driverPage.locator('.details-offer')).toHaveCount(1);
             const customerPage = await customer.newPage();
             await customerPage.goto(url);
