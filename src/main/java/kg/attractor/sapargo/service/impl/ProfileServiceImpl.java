@@ -46,7 +46,7 @@ public class ProfileServiceImpl implements ProfileService {
     public PublicUserResponse getPublicProfile(UUID userId) {
         User user = userService.findById(userId);
         PublicUserVehicleResponse vehicle = vehicleRepository.findByOwner_Id(userId)
-                .map(value -> new PublicUserVehicleResponse(value.getType(), value.getBrand()))
+                .map(value -> new PublicUserVehicleResponse(value.getId(), value.getType(), value.getBrand()))
                 .orElse(null);
         var rating = reviewService.ratings(List.of(userId)).get(0);
         return new PublicUserResponse(user.getId(), user.getName(), toBishkek(user.getCreatedAt()), vehicle,
@@ -56,7 +56,7 @@ public class ProfileServiceImpl implements ProfileService {
     private long countCompletedTransports(UUID userId) {
         return tripRepository.countByDriver_IdAndStatus(userId, TripStatus.COMPLETED)
                 + cargoOfferRepository.countCompletedAsDriver(userId, CargoOfferStatus.ACCEPTED,
-                        CargoRequestStatus.COMPLETED)
+                CargoRequestStatus.COMPLETED)
                 + cargoRequestRepository.countByClient_IdAndStatus(userId, CargoRequestStatus.COMPLETED);
     }
 }

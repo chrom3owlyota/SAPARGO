@@ -16,6 +16,10 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Vehicle v where v.owner.id = :ownerId")
     Optional<Vehicle> findByOwnerIdForUpdate(@Param("ownerId") UUID ownerId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select v from Vehicle v where v.id = :id")
+    Optional<Vehicle> findByIdForUpdate(@Param("id") UUID id);
+
     boolean existsByOwner_Id(UUID ownerId);
     boolean existsByLicensePlateIgnoreCase(String licensePlate);
 }
