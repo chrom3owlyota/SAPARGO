@@ -44,8 +44,6 @@ npx.cmd playwright test --config playwright.live.config.ts --output live-test-re
 
 Java-тесты `TripSearchFiltersIntegrationTest` и `PopularDirectionsIntegrationTest` проверяют фильтры и подсчёт популярных маршрутов. На главной дополнительно проверить независимость блоков: ошибка одного запроса не должна скрывать остальные. Поиск должен сохранять выбранные фильтры в адресе страницы и восстанавливать их после обновления.
 
-## Отчёты и CI
+## Отчёты
 
 Материалы ошибок сохраняются в `frontend/test-results` и `frontend/live-test-results`. Для просмотра трассы выполнить `npx.cmd playwright show-trace путь-к-trace.zip` из `frontend`.
-
-`React verification` запускает сборку, Java-тесты с PostgreSQL 18, проверку демонстрационных данных и перезапуска, оба браузерных набора и Docker-сборку. Работает для PR в `main` и изменений в `main`. Для другой ветки доступен ручной запуск. Отчёты доступны в артефакте workflow. Результаты конкретного прогона указывать в PR, а не переносить в постоянные инструкции.

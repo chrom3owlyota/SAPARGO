@@ -43,7 +43,5 @@
 - `src/test/java`: Java, API и PostgreSQL.
 - `frontend/tests`: интерфейс с подготовленными ответами API.
 - `frontend/live-tests`: сценарии с настоящим Spring и тестовой БД.
-- `.github/scripts/check-demo-startup.py`: демонстрационные данные, четыре входа и сохранение изменений после перезапуска.
-- `.github/workflows/react-verification.yml`: общий прогон для PR в `main` и изменений в `main`.
 
 Команды запуска находятся в [README](../README.md), браузерные проверки в [browser-tests.md](browser-tests.md).
