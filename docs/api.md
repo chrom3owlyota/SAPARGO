@@ -42,7 +42,7 @@
 | `PhoneUpdateRequest` | `phone`: международный формат `+` и 8–15 цифр, первая цифра ненулевая, например `+996700123456`; пробелы/скобки/дефисы фронт убирает перед отправкой |
 | `LanguageUpdateRequest` | `language`: ru/ky |
 | `NameUpdateRequest` | `name`: 1–100, как при регистрации |
-| `TripCreateRequest` | `from`, `to`: LocationRequest; `departureAt`; `offeredSeats`: целое 0..passengerCapacity автомобиля; `pricePerPassenger`: деньги, обязательно при offeredSeats > 0, иначе null; `allowsParcels`, `allowsBaggage`: boolean; `comment`: необязательно ≤1000. Есть хотя бы место или allowsParcels=true |
+| `TripCreateRequest` | `from`, `to`: LocationRequest; `departureAt`; `offeredSeats`: целое 0..passengerCapacity автомобиля; `pricePerPassenger`: деньги, обязательно при offeredSeats > 0, иначе null; `allowsParcels`, `allowsBaggage`, `allowsAnimals`: boolean; `allowsAnimals` необязательно и по умолчанию false; `comment`: необязательно ≤1000. Есть хотя бы место или allowsParcels=true |
 | `CargoRequestCreateRequest` | `from`, `to`, `departureAt`; `vehicleType`: PORTER/GAZELLE/TRUCK; `cargoType`: 1–200; `weightKg`; `dimensions`: 1–1000, например размеры нескольких предметов в см; `budget`: деньги; `comment`: необязательно ≤1000 |
 | `AnimalRequestCreateRequest` | `from`, `to`, `departureAt`; `animalType`: HORSES/COWS/SHEEP/GOATS/OTHER; `animalCount`: целое 1–2147483647; `vehicleType`: тип автомобиля; `budget`: деньги; `comment`: необязательно ≤1000. Вес, габариты, грузчики и `cargoType` не передаются |
 | `SeatsUpdateRequest` | `offeredSeats`: целое 0..вместимость авто, не ниже числа подтверждённых пассажиров; если offeredSeats > 0, в поездке уже должна быть цена за место |
@@ -59,13 +59,13 @@
 | DTO | Поля |
 | --- | --- |
 | `AccountResponse` | `id`, `name`, `email`, `phone` (null допустим), `roles` (массив CLIENT/DRIVER), `language`, `vehicle` (VehicleResponse или null) |
-| `TripResponse` | `id`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `from`, `to`, `departureAt`, `offeredSeats`, `availableSeats`, `pricePerPassenger`, `allowsParcels`, `allowsBaggage`, `comment`, `status`, `acceptingRequests` (boolean), `createdAt`, `updatedAt` |
+| `TripResponse` | `id`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `from`, `to`, `departureAt`, `offeredSeats`, `availableSeats`, `pricePerPassenger`, `allowsParcels`, `allowsBaggage`, `allowsAnimals`, `comment`, `status`, `acceptingRequests` (boolean), `createdAt`, `updatedAt` |
 | `CargoRequestResponse` | `id`, `client` (UserSummaryResponse), `from`, `to`, `departureAt`, `vehicleType`, `cargoType`, `weightKg`, `dimensions`, `budget`, `comment`, `status`, `acceptingOffers` (boolean), `createdAt`, `updatedAt`, `requestType` (CARGO/ANIMALS), `animalType`, `animalCount`. Для ANIMALS поля `cargoType`, `weightKg`, `dimensions` равны null |
 | `PassengerRequestResponse` | `id`, `tripId`, `passenger` (UserSummaryResponse), `status`, `agreedPrice` (null до подтверждения), `createdAt`, `updatedAt` |
 | `ParcelRequestResponse` | `id`, `tripId`, `sender` (UserSummaryResponse), `description`, `price` (null до цены), `status`, `createdAt`, `updatedAt` |
 | `CargoOfferResponse` | `id`, `cargoRequestId`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `price`, `comment`, `status`, `createdAt`, `updatedAt` |
 | `TransportContactsResponse` | `client`: объект id/name/phone; `driver`: объект id/name/phone; `licensePlate`: строка |
-| `PublicUserResponse` | `id`, `name`, `registeredAt`, `vehicle` (`{"type","brand"}` или null), `completedTransports` (целое ≥ 0), `rating` (число или null), `reviewsCount` (целое ≥ 0). Подробности в разделе 12 |
+| `PublicUserResponse` | `id`, `name`, `registeredAt`, `vehicle` (`{"id","type","brand"}` или null), `completedTransports` (целое ≥ 0), `rating` (число или null), `reviewsCount` (целое ≥ 0). Подробности в разделе 12 |
 
 Поиск возвращает страницу TripResponse или CargoRequestResponse. «Мои» возвращает те же DTO, включая закрытые записи. Списки заявок возвращают страницу соответствующего Response, не смешанный массив разных типов. Публичные подробности не включают телефоны, email, списки пассажиров или предложения других водителей. Приватные списки загружаются отдельными запросами.
 
@@ -74,7 +74,7 @@
 Пример TripResponse (для примеров ниже `trip` означает полный объект этой формы):
 
 ```json
-{"id":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","driver":{"id":"2c4e8a91-5b6d-4f20-a7c3-91d2e5f6a8b4","name":"Водитель"},"vehicle":{"id":"9a1c5e72-3d84-4b6f-8e20-c7a9d1f4b563","type":"CAR","brand":"Toyota","model":"Camry","color":"Белый","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
+{"id":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","driver":{"id":"2c4e8a91-5b6d-4f20-a7c3-91d2e5f6a8b4","name":"Водитель"},"vehicle":{"id":"9a1c5e72-3d84-4b6f-8e20-c7a9d1f4b563","type":"CAR","brand":"Toyota","model":"Camry","color":"Белый","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"allowsAnimals":false,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
 ```
 
 Ключи `example:*` только для примера JSON; не создаются из названий городов. Правила формирования ключей описаны в [maps.md](maps.md).
@@ -121,7 +121,7 @@ Email и пароль через API не меняются. Телефон дл�
 | POST `/api/cargo-requests/{id}/cancel` | Автор либо выбранный водитель; без тела | 200 CargoRequestResponse, status=CANCELLED | 409 invalid_state |
 | POST `/api/cargo-requests/{id}/complete` | Только выбранный водитель; без тела | 200 CargoRequestResponse, status=COMPLETED | 409 invalid_state |
 
-Фильтры поездок: `mode=passenger|parcel` (по умолчанию `passenger`), `fromLocalityKey`, `toLocalityKey`, `date`, `minSeats`, `maxPrice`, `vehicleType`, `page`, `size`. Фильтры грузовых заявок: `fromLocalityKey`, `toLocalityKey`, `date`, `vehicleType`, `page`, `size`. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи населённых пунктов кодируются через `URLSearchParams`. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
+Фильтры поездок: `mode=passenger|parcel` (по умолчанию `passenger`), `fromLocalityKey`, `toLocalityKey`, `date`, `minSeats`, `maxPrice`, `vehicleType`, `allowsAnimals`, `page`, `size`. Фильтры грузовых заявок: `fromLocalityKey`, `toLocalityKey`, `date`, `vehicleType`, `page`, `size`. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи населённых пунктов кодируются через `URLSearchParams`. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
 
 Параметры `GET /api/trips`:
 
@@ -130,10 +130,11 @@ Email и пароль через API не меняются. Телефон дл�
 | `minSeats` | Целое число от `1` и выше | Только `mode=passenger`; выбирает поездки, где свободных мест не меньше значения. Свободные места вычисляются как `offeredSeats` минус подтверждённые заявки пассажиров. |
 | `maxPrice` | Неотрицательное десятичное число, максимум 2 знака после точки, например `600`, `600.5`, `600.00` | Только `mode=passenger`; цена за одного пассажира должна быть не выше значения. |
 | `vehicleType` | `CAR`, `MINIVAN`, `PORTER`, `GAZELLE`, `TRUCK` | `mode=passenger` и `mode=parcel`; фильтрует по типу автомобиля поездки. |
+| `allowsAnimals` | `true` или `false` | Только `mode=passenger`; `true` — только поездки, в которых водитель разрешил перевозку животных, `false` — только поездки с запретом. Без параметра показываются оба варианта. |
 
-Параметры `minSeats` и `maxPrice` не поддерживаются в режиме `parcel`; передача этих параметров в режиме `parcel` возвращает `400 invalid_request`. Для `vehicleType` регистр имеет значение. Неверный формат, значение вне допустимого диапазона или неизвестный тип транспорта возвращает `400 invalid_request`. Отсутствующий параметр не ограничивает выдачу. Быстрые даты «Сегодня» и «Завтра» в форме вычисляются по часовому поясу `Asia/Bishkek` (UTC+06:00), а выбор даты вручную остаётся доступен.
+Параметры `minSeats`, `maxPrice` и `allowsAnimals` не поддерживаются в режиме `parcel`; передача этих параметров в режиме `parcel` возвращает `400 invalid_request`. Для `vehicleType` регистр имеет значение. Неверный формат, значение вне допустимого диапазона или неизвестный тип транспорта возвращает `400 invalid_request`. Отсутствующий параметр не ограничивает выдачу. Быстрые даты «Сегодня» и «Завтра» в форме вычисляются по часовому поясу `Asia/Bishkek` (UTC+06:00), а выбор даты вручную остаётся доступен.
 
-Пример запроса с несколькими фильтрами: `GET /api/trips?mode=passenger&fromLocalityKey=example%3Ab%3Ag&toLocalityKey=example%3An%3Ag&date=2026-10-15&minSeats=4&maxPrice=600&vehicleType=MINIVAN`. Запрос `GET /api/trips?minSeats=abc` возвращает `400` и `{"status":400,"code":"invalid_request","fieldErrors":{}}`. Успешный запрос возвращает страницу с `TripResponse` выше; пустой результат — 200 `{"items":[],"page":0,"size":20,"totalElements":0}`.
+Пример запроса с несколькими фильтрами: `GET /api/trips?mode=passenger&fromLocalityKey=example%3Ab%3Ag&toLocalityKey=example%3An%3Ag&date=2026-10-15&minSeats=4&maxPrice=600&vehicleType=MINIVAN&allowsAnimals=true`. Запрос `GET /api/trips?minSeats=abc` возвращает `400` и `{"status":400,"code":"invalid_request","fieldErrors":{}}`. Успешный запрос возвращает страницу с `TripResponse` выше; пустой результат — 200 `{"items":[],"page":0,"size":20,"totalElements":0}`.
 
 Активная лента исключает прошедшее время и закрытые публикации. Для passenger нужны availableSeats > 0, для parcel — allowsParcels=true независимо от числа мест. Cargo — только OPEN до departureAt. В деталях старые записи доступны по ссылке, но действия ограничены статусом/временем.
 
@@ -503,6 +504,14 @@ RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`
 
 Поиск (второй этап задачи): в `GET /api/trips` с `mode=parcel` добавляется необязательный параметр `smallCargo=true` — выдаются только поездки с allowsSmallCargo=true. Без параметра выдача не меняется: все поездки с allowsParcels=true. Параметр с `mode=passenger` или значение, отличное от true, — 400 invalid_request. Карточки поездок показывают отметки «Небольшой груз» и «Заберу по адресу», карточки грузовых заявок — число грузчиков, если оно больше 0.
 
+## 15.1. Перевозка животных в пассажирской поездке
+
+Задача: водитель указывает, разрешено ли пассажиру ехать с животным. Поле `allowsAnimals` в `TripCreateRequest` необязательное; если его нет, используется `false`. Значение сохраняется в таблице `trips` (`allows_animals`) и возвращается в `TripResponse`. Старые поездки получают `false` при применении миграции `020-trip-animal-setting`.
+
+В `GET /api/trips` фильтр `allowsAnimals=true|false` доступен только в режиме `passenger` и может использоваться вместе с маршрутом, датой, минимальным количеством мест, максимальной ценой и типом автомобиля. Если параметр не передан, выдача не ограничивается этим условием; при `mode=parcel` передача фильтра возвращает `400 invalid_request`. Карточка поездки и подробности показывают «Животные разрешены/запрещены» (RU/KY). Это не заменяет отдельные заявки на перевозку животных по разделу 11 ТЗ: там водитель должен иметь автомобиль, помеченный как подходящий для перевозки животных.
+
+Пример запроса публикации: `{"allowsAnimals": true}`.
+
 ## 16. Заказы на обратный путь (#58)
 
 ТЗ, раздел 32: «Выполнил заказ — найди заказ на обратный путь». Новых адресов, таблиц и миграций нет; блок работает на фронте (`js/return-trip.js`) и использует только существующие публичные адреса поиска.
@@ -743,7 +752,7 @@ TripMatchesResponse:
 }
 ```
 
-`animalType` принимает HORSES, COWS, SHEEP, GOATS или OTHER. `animalCount` — целое число от 1 до 2147483647 (верхняя граница типа Integer); дробное, нулевое и отрицательное значения не принимаются. `departureAt` должен быть в будущем и иметь смещение +06:00. `comment` и фотографии необязательны; на момент этой версии в репозитории нет общей реализации загрузки фотографий из задачи #56, поэтому изображения в этой форме пока не передаются. У заявки на животных `cargoType`, `weightKg` и `dimensions` не требуются и хранятся как null. Для обычных грузовых заявок обязательность этих полей сохраняется; правила целостности закреплены в БД ограничением CHECK.
+`animalType` принимает HORSES, COWS, SHEEP, GOATS или OTHER. `animalCount` — целое число от 1 до 2147483647 (верхняя граница типа Integer); дробное, нулевое и отрицательное значения не принимаются. `departureAt` должен быть в будущем и иметь смещение +06:00. `comment` и фотографии необязательны. Фотографии заявки на животных загружаются тем же API `/api/photos` с `ownerType=CARGO_REQUEST`, как описано в разделе «Фотографии (задача #56)». У заявки на животных `cargoType`, `weightKg` и `dimensions` не требуются и хранятся как null. Для обычных грузовых заявок обязательность этих полей сохраняется; правила целостности закреплены в БД ограничением CHECK.
 
 Водитель может отправить предложение через существующий `POST /api/cargo-requests/{id}/offers` только если тип его автомобиля точно совпадает с `vehicleType` заявки и у автомобиля установлено `supportsAnimalTransport=true`. Проверка выполняется на сервере. Перед принятием ожидающего предложения сервер повторно проверяет тип и отметку; после снятия отметки ожидающее предложение нельзя принять (`409 vehicle_not_suitable_for_animals`). Уже принятое предложение и заказ не отменяются, если водитель позже снимет отметку. Остальные предложения при выборе перевозчика закрываются по существующим правилам: PENDING → NOT_SELECTED, заявка получает DRIVER_SELECTED и исчезает из открытого поиска. Контакты выдаются только участникам после выбора перевозчика в разрешённом статусе. Предложение на собственную заявку запрещено существующей проверкой self-request.
 
