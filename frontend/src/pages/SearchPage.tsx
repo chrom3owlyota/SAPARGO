@@ -385,7 +385,10 @@ export default function SearchPage() {
                 </div>
                 <div className="feed-results">
                     <div className="feed-results__head">
-                        <h2>{t(`feed.titles.${mode}`)}</h2>
+                        <div>
+                            <h2>{t(`feed.titles.${mode}`)}</h2>
+                            <p className="sg-muted">{t(`feed.subtitles.${mode}`)}</p>
+                        </div>
                         <button
                             className="sg-btn sg-btn--ghost sg-btn--sm"
                             onClick={() => {

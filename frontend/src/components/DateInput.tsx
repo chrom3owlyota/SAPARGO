@@ -13,7 +13,11 @@ export function displayDate(value: string) {
 }
 
 function readDate(value: string) {
-    const trimmed = value.trim();
+    const text = value.trim();
+    const digits = /^[\d.]+$/.test(text) ? text.replace(/\./g, '') : text;
+    const trimmed = /^\d{1,8}$/.test(digits)
+        ? [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('.')
+        : digits;
     const iso = /^\d{2}\.\d{2}\.\d{4}$/.test(trimmed) ? trimmed.split('.').reverse().join('-') : trimmed;
     return validDate(iso) ? iso : trimmed;
 }

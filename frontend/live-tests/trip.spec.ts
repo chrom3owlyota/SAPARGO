@@ -70,7 +70,7 @@ test('passenger request, confirmation, completed trip and review', async ({ brow
         const url = `/details.html?type=trip&id=${trip.id}`;
         const passengerPage = await passenger.newPage();
         await passengerPage.goto(url);
-        await passengerPage.getByRole('button', { name: 'Отправить заявку на место', exact: true }).click();
+        await passengerPage.getByRole('button', { name: 'Забронировать', exact: true }).click();
         await expect(passengerPage.locator('.details-item .sg-status--waiting')).toBeVisible();
         const driverPage = await driver.newPage();
         await driverPage.goto(url);

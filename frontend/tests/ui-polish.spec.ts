@@ -44,13 +44,13 @@ const later = {
     departureAt: `${date}T12:00:00+06:00`,
     vehicle: { ...trip.vehicle, type: 'CAR' },
 };
-async function mock(page: Page, guest = false) {
+async function mock(page: Page, guest = false, language: 'ru' | 'ky' = 'ru') {
     await page.route('**/api/**', async (route) => {
         const path = new URL(route.request().url()).pathname;
         if (path === '/api/account')
             return route.fulfill({
                 status: guest ? 401 : 200,
-                json: guest ? { code: 'authentication_required' } : account,
+                json: guest ? { code: 'authentication_required' } : { ...account, language },
             });
         if (path === '/api/account/language')
             return route.fulfill({ json: { ...account, language: route.request().postDataJSON().language } });
@@ -82,7 +82,7 @@ async function mock(page: Page, guest = false) {
 
 test('guest home shows routes and one nearest listing per service, full search keeps other listings', async ({
     page,
-}) => {
+}, testInfo) => {
     await mock(page, true);
     await page.goto('/');
     await expect(page.locator('.dashboard-how')).toBeVisible();
@@ -96,20 +96,23 @@ test('guest home shows routes and one nearest listing per service, full search k
         'href',
         '/details.html?type=trip&id=trip-1',
     );
+    await page.screenshot({ path: testInfo.outputPath('guest-home.png'), fullPage: true });
     await section.getByRole('link', { name: 'Смотреть все' }).click();
     await expect(page.locator('#results .feed-card')).toHaveCount(2);
 });
 
 test('manual calendar input rejects impossible dates, selected date survives reload and keyboard close returns focus', async ({
     page,
-}) => {
+}, testInfo) => {
     await mock(page);
     await page.goto('/?view=search');
     await page.locator('#search-date').fill('31.02.2027');
     await page.locator('#search-submit').click();
     await expect(page.locator('#search-date')).toHaveAttribute('aria-invalid', 'true');
     await expect(page).not.toHaveURL(/date=/);
-    await page.locator('#search-date').fill(dotted);
+    await page.locator('#search-date').fill('');
+    await page.locator('#search-date').pressSequentially(dotted.replace(/\./g, ''));
+    await expect(page.locator('#search-date')).toHaveValue(dotted);
     await page.locator('#search-submit').click();
     await expect(page).toHaveURL(new RegExp(`date=${date}`));
     await page.reload();
@@ -117,6 +120,7 @@ test('manual calendar input rejects impossible dates, selected date survives rel
     const open = page.getByRole('button', { name: 'Выбрать дату', exact: true });
     await open.click();
     await expect(page.getByRole('dialog')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('calendar.png') });
     await page.keyboard.press('Escape');
     await expect(open).toBeFocused();
     await open.click();
@@ -134,7 +138,7 @@ test('collapsed filters show applied values and reset clears them', async ({ pag
     await expect(page.locator('#search-minSeats')).toHaveValue('2');
     await page.getByRole('button', { name: 'Скрыть фильтры' }).click();
     await expect(page.locator('.search-applied')).toContainText('900');
-    await page.getByRole('button', { name: 'Сбросить', exact: true }).click();
+    await page.getByRole('button', { name: 'Сбросить поиск', exact: true }).click();
     await expect(page.locator('.search-applied')).toBeEmpty();
 });
 
@@ -181,10 +185,11 @@ test('booking creates one pending request and clearly asks for driver confirmati
 
 test('profile keeps short registration date, separate email, settings and bottom navigation', async ({
     page,
-}) => {
+}, testInfo) => {
     await mock(page);
     await page.goto('/profile.html');
     await expect(page.locator('.profile-since')).toHaveText('С нами с 28.10.2026');
+    await page.screenshot({ path: testInfo.outputPath('profile.png'), fullPage: true });
     await expect(page.locator('.profile-email')).toContainText(`Email: ${account.email}`);
     await page.locator('.profile-page-heading').getByRole('link').click();
     await expect(page.locator('#settings')).toHaveAttribute('open', '');
@@ -205,3 +210,21 @@ test('animal search stays explicitly unavailable and supports Kyrgyz calendar', 
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
+
+for (const url of [
+    '/',
+    '/?view=search',
+    '/profile.html',
+    '/details.html?type=trip&id=trip-1',
+    '/animals.html?view=search',
+]) {
+    test(`Kyrgyz interface fits the screen: ${url}`, async ({ page }) => {
+        await mock(page, false, 'ky');
+        await page.goto(url);
+        await expect(page.locator('main')).toBeVisible();
+        await expect(page.locator('.sg-spinner')).toHaveCount(0);
+        const text = await page.locator('main').innerText();
+        expect(text).not.toMatch(/\b(?:calendar|date|dashboard|search|profileUi|future)\.[a-zA-Z][\w.]+/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    });
+}

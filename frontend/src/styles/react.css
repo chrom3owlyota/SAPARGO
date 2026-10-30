@@ -508,7 +508,7 @@ html[data-layout='desktop'] .feed-search--react .feed-search__route .feed-search
 }
 
 .feed-card--linked form,
-.feed-card--linked .review-editor {
+.feed-card--linked .review-widget {
     position: relative;
     z-index: 2;
 }
