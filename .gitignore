@@ -14,3 +14,6 @@ e2e/node_modules/
 e2e/test-results/
 e2e/playwright-report/
 e2e/.runs/
+
+# Uploaded photo files (stored outside PostgreSQL)
+/var/photos/
