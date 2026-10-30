@@ -51,6 +51,22 @@ class PublicationTimeJsonTest {
         verify(publications).createTrip(request.capture());
         assertEquals(departure, request.getValue().departureAt());
         assertEquals(BISHKEK, request.getValue().departureAt().getOffset());
+        assertEquals(false, request.getValue().allowsAnimals());
+    }
+
+    @Test
+    void tripCreationAcceptsAnimalTransportSetting() throws Exception {
+        OffsetDateTime departure = future();
+        String body = """
+                {"from":%s,"to":%s,"departureAt":"%s","offeredSeats":3,
+                 "allowsParcels":false,"allowsBaggage":true,"allowsAnimals":true,
+                 "pricePerPassenger":"700"}
+                """.formatted(LOCATION, LOCATION, departure);
+        mvc.perform(post("/api/trips").with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isCreated());
+        ArgumentCaptor<TripCreateRequest> request = ArgumentCaptor.forClass(TripCreateRequest.class);
+        verify(publications).createTrip(request.capture());
+        assertEquals(true, request.getValue().allowsAnimals());
     }
 
     @Test

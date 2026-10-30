@@ -63,13 +63,14 @@ class TripCargoExtrasIntegrationTest {
         User driver = user(true);
         TripResponse created = as(driver, () -> publications.createTrip(new TripCreateRequest(null,
                 location("A"), location("B"), future(), 2, true, false, null, new BigDecimal("700"),
-                true, " Асанбай ", true)));
+                true, " Асанбай ", true, true)));
 
         TripResponse loaded = publications.getTrip(created.id());
 
         assertTrue(loaded.allowsPickupAtAddress());
         assertEquals("Асанбай", loaded.pickupArea());
         assertTrue(loaded.allowsSmallCargo());
+        assertTrue(loaded.allowsAnimals());
     }
 
     @Test
@@ -83,6 +84,7 @@ class TripCargoExtrasIntegrationTest {
         assertFalse(loaded.allowsPickupAtAddress());
         assertNull(loaded.pickupArea());
         assertFalse(loaded.allowsSmallCargo());
+        assertFalse(loaded.allowsAnimals());
     }
 
     @Test
