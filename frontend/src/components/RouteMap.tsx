@@ -93,7 +93,13 @@ export function RouteMap({
             {info && (
                 <p className="map-info">
                     {t('mapWidget.distance')}: {info.distance} {t('mapWidget.km')} · {t('mapWidget.duration')}
-                    : {info.duration} {t('mapWidget.minutes')}
+                    :{' '}
+                    {info.duration >= 60
+                        ? t('date.durationHours', { count: Math.floor(info.duration / 60) })
+                        : ''}{' '}
+                    {info.duration % 60 || info.duration < 60
+                        ? t('date.durationMinutes', { count: info.duration % 60 })
+                        : ''}
                 </p>
             )}
             {message && (

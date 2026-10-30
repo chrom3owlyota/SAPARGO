@@ -1,3 +1,4 @@
+import { validDate } from '../components/DateInput';
 import type { Account, Place, PublicationType } from '../types';
 import { bishkekDateTime, today } from '../components/ui';
 import type { PlaceValue } from '../components/PlaceInput';
@@ -103,8 +104,10 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
         body.availableUntil = bishkekDateTime(draft.availableUntil);
         const start = Date.parse(String(body.availableFrom)),
             end = Date.parse(String(body.availableUntil));
-        if (!Number.isFinite(start)) errors.availableFrom = 'required';
-        if (!Number.isFinite(end)) errors.availableUntil = 'required';
+        if (!validDate(draft.availableFrom.split('T')[0]) || !Number.isFinite(start))
+            errors.availableFrom = 'invalid';
+        if (!validDate(draft.availableUntil.split('T')[0]) || !Number.isFinite(end))
+            errors.availableUntil = 'invalid';
         else if (end <= Date.now()) errors.availableUntil = 'must_be_future';
         else if (end <= start) errors.availableUntil = 'period_order';
         body.priceUnit = draft.priceUnit;
@@ -114,6 +117,7 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
         body.from = point('from');
         body.to = point('to');
         if (!draft.date) errors.date = 'required';
+        else if (!validDate(draft.date)) errors.date = 'invalid';
         else if (draft.date < today()) errors.date = type === 'parcel' ? 'date_not_past' : 'must_be_future';
         if (type === 'parcel') body.date = draft.date;
         else {

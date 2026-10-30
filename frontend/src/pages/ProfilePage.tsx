@@ -5,7 +5,7 @@ import { ApiError, request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { Account, PublicProfile } from '../types';
-import { Action, Field, FormError, Icon } from '../components/ui';
+import { Action, DateTime, Field, FormError, Icon } from '../components/ui';
 import { LanguageSwitch, LayoutSwitch } from '../components/Shell';
 import { PhotoPicker } from '../components/PhotoPicker';
 import { VehicleArt } from '../components/VehicleArt';
@@ -107,6 +107,13 @@ export default function ProfilePage() {
             <div className="sg-container profile">
                 <div className="profile-page-heading">
                     <h1>{t('nav.profile')}</h1>
+                    <Link
+                        className="sg-icon-btn"
+                        to="/profile.html#settings"
+                        aria-label={t('shell.settings')}
+                    >
+                        <Icon name="gear" />
+                    </Link>
                 </div>
                 <section className="profile-identity sg-card">
                     <div className="profile__head">
@@ -115,6 +122,15 @@ export default function ProfilePage() {
                         </span>
                         <div className="profile__title">
                             <h2>{account.name}</h2>
+                            <p className="profile-email">
+                                {t('fields.email')}: {account.email}
+                            </p>
+                            {rating.data?.registeredAt && (
+                                <p className="profile-since sg-muted">
+                                    {t('publicProfile.since')}{' '}
+                                    <DateTime value={rating.data.registeredAt} numeric />
+                                </p>
+                            )}
                             <Link className="sg-inline-action profile-rating" to={`${publicUrl}#reviews`}>
                                 <Icon name="star" size={16} />
                                 {rating.data?.rating != null

@@ -31,16 +31,16 @@ export function PopularDirections() {
                 ) : (
                     result.data.items.map((item) => (
                         <Link
-                            className="feed-direction"
+                            className="feed-direction-card"
                             key={`${item.from.localityKey}:${item.to.localityKey}`}
                             to={`/?${new URLSearchParams({ view: 'search', fromKey: item.from.localityKey, fromName: item.from.localityName, toKey: item.to.localityKey, toName: item.to.localityName })}`}
                         >
-                            <span className="sg-route">
-                                {item.from.localityName}
+                            <span className="feed-direction-card__route">
+                                <span>{item.from.localityName}</span>
                                 <Icon name="arrow-right" size={18} />
-                                {item.to.localityName}
+                                <span>{item.to.localityName}</span>
                             </span>
-                            <span className="sg-muted">
+                            <span className="feed-direction-card__count">
                                 {t('dashboard.publicationCount', { count: item.publicationCount })}
                             </span>
                         </Link>

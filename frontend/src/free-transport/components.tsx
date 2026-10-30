@@ -49,7 +49,7 @@ export function TransportStatus({ item }: { item: FreeTransport }) {
 export function FreeTransportCard({ item }: { item: FreeTransport }) {
     const { t } = useLanguage();
     return (
-        <article className="sg-card feed-card">
+        <article className="sg-card feed-card feed-card--linked">
             <div className="feed-card__top">
                 <span className="sg-chip">{t('freeTransport.title')}</span>
                 <span className="sg-muted">{t(`freeTransport.modes.${item.mode}`)}</span>
@@ -71,7 +71,7 @@ export function FreeTransportCard({ item }: { item: FreeTransport }) {
                     <Price item={item} />
                 </strong>
                 <Link
-                    className="sg-btn sg-btn--outline sg-btn--sm"
+                    className="sg-btn sg-btn--outline sg-btn--sm feed-card__details"
                     to={`/details.html?type=free-transport&id=${item.id}`}
                 >
                     {t('card.details')}

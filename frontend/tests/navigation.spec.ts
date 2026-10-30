@@ -146,8 +146,10 @@ test('free transport draft survives API failure, language switch and navigation'
     await page.locator('#free-transport-mode').selectOption('AREA');
     await page.locator('#free-transport-area').fill('Бишкек');
     await page.getByRole('option', { name: place.label }).click();
-    await page.locator('#free-transport-availableFrom').fill(`${future()}T10:00`);
-    await page.locator('#free-transport-availableUntil').fill(`${future()}T18:00`);
+    await page.locator('#free-transport-availableFrom').fill(future());
+    await page.locator('#free-transport-availableFrom-time').fill('10:00');
+    await page.locator('#free-transport-availableUntil').fill(future());
+    await page.locator('#free-transport-availableUntil-time').fill('18:00');
     await page.locator('#free-transport-priceUnit').selectOption('NEGOTIABLE');
     await page.locator('#free-transport-conditions').fill('Аккуратная перевозка');
     await page.locator('#free-transport-form button[type=submit]').click();
@@ -207,7 +209,7 @@ test('animal draft survives reload', async ({ page }) => {
     await page.locator('#animal-vehicle').selectOption('TRUCK');
     await page.reload();
     await expect(page.locator('#animal-type')).toHaveValue('HORSE');
-    await expect(page.locator('#animal-date')).toHaveValue(future());
+    await expect(page.locator('#animal-date')).toHaveValue(future().split('-').reverse().join('.'));
     await expect(page.locator('#animal-vehicle')).toHaveValue('TRUCK');
 });
 

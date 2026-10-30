@@ -1,3 +1,4 @@
+import { DateInput } from '../components/DateInput';
 import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -146,6 +147,14 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         maxLength={maxLength}
                         aria-invalid={!!errors[name]}
                         onChange={(event) => update(name, event.target.value)}
+                    />
+                ) : inputType === 'date' || inputType === 'datetime-local' ? (
+                    <DateInput
+                        id={id}
+                        value={String(draft[name])}
+                        error={errors[name]}
+                        withTime={inputType === 'datetime-local'}
+                        onChange={(value) => update(name, value)}
                     />
                 ) : (
                     <input

@@ -68,8 +68,10 @@ for (const type of Object.keys(endpoints) as (keyof typeof endpoints)[]) {
         await page.getByRole('option', { name: to.label }).click();
         const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
         if (type === 'free-transport') {
-            await page.locator(`#${type}-availableFrom`).fill(`${day}T08:00`);
-            await page.locator(`#${type}-availableUntil`).fill(`${day}T20:00`);
+            await page.locator(`#${type}-availableFrom`).fill(day);
+            await page.locator(`#${type}-availableFrom-time`).fill('08:00');
+            await page.locator(`#${type}-availableUntil`).fill(day);
+            await page.locator(`#${type}-availableUntil-time`).fill('20:00');
             await page.locator(`#${type}-price`).fill('1500');
         } else {
             await page.locator(`#${type}-date`).fill(day);

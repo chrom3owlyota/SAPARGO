@@ -42,7 +42,7 @@ export default function PublicProfilePage() {
                         <div className="profile__title">
                             <h1>{user.name}</h1>
                             <p className="sg-muted">
-                                {t('publicProfile.since')} <DateTime value={user.registeredAt} dateOnly />
+                                {t('publicProfile.since')} <DateTime value={user.registeredAt} numeric />
                             </p>
                         </div>
                         {account?.id === id && (

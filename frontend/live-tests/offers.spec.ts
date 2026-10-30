@@ -110,7 +110,10 @@ for (const type of Object.keys(endpoints) as (keyof typeof endpoints)[]) {
             await driverPage.goto(url);
             const form = driverPage.locator('.details-inline-form');
             await form.locator('input[type=number]').fill('450');
-            if (type === 'parcel') await form.locator('input[type=datetime-local]').fill(`${day}T09:00`);
+            if (type === 'parcel') {
+                await form.locator('.sg-date input[type=text]').fill(day);
+                await form.locator('.sg-date input[type=time]').fill('09:00');
+            }
             await form.locator('button').click();
             await expect(driverPage.locator('.details-offer')).toHaveCount(1);
             const customerPage = await customer.newPage();

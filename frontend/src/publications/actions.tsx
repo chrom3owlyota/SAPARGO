@@ -1,3 +1,4 @@
+import { DateInput } from '../components/DateInput';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -130,6 +131,14 @@ export function ActionForm({
                             maxLength={1000}
                             value={values[field.name]}
                             onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
+                        />
+                    ) : field.type === 'datetime-local' ? (
+                        <DateInput
+                            id={`${formId}-${field.name}`}
+                            value={values[field.name]}
+                            error={errors[field.name]}
+                            withTime
+                            onChange={(value) => setValues({ ...values, [field.name]: value })}
                         />
                     ) : (
                         <input

@@ -1,3 +1,4 @@
+import { DateInput } from '../components/DateInput';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -274,15 +275,13 @@ function RequestForm({ item }: { item: FreeTransport }) {
         <form className="free-transport-request-form" noValidate onSubmit={submit}>
             <FormError error={error} />
             <Field id="free-request-date" name="date" label="freeTransport.requests.date" error={errors.date}>
-                <input
+                <DateInput
                     id="free-request-date"
-                    className="sg-input"
-                    type="date"
-                    name="date"
+                    error={errors.date}
                     value={values.date}
                     min={[today(), item.availableFrom.slice(0, 10)].sort().at(-1)}
                     max={new Date(Date.parse(item.availableUntil) + 21600000 - 1).toISOString().slice(0, 10)}
-                    onChange={(event) => setValues({ ...values, date: event.target.value })}
+                    onChange={(date) => setValues({ ...values, date })}
                 />
             </Field>
             {(['description', 'comment'] as const).map((name) => (

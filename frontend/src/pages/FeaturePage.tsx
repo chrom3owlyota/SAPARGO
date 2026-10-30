@@ -1,3 +1,4 @@
+import { DateInput } from '../components/DateInput';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useLanguage } from '../i18n';
@@ -246,7 +247,11 @@ function AnimalForm({ search }: { search: boolean }) {
                 </div>
                 <div className="account-form__group">
                     <Field id="animal-date" {...field('date')} label="search.date">
-                        <input className="sg-input" id="animal-date" {...field('date')} type="date" />
+                        <DateInput
+                            id="animal-date"
+                            value={draft.date}
+                            onChange={(date) => setDraft((current) => ({ ...current, date }))}
+                        />
                     </Field>
                     {!search && (
                         <Field id="animal-time" {...field('time')} label="future.animals.time">
