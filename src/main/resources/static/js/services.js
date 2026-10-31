@@ -62,6 +62,8 @@ const serverServices = {
     cancelTrip: id => post(`/api/trips/${id}/cancel`),
     completeTrip: id => post(`/api/trips/${id}/complete`),
     tripMatches: id => apiRequest(`/api/trips/${id}/matches`),
+    adminUsers: params => apiRequest(query('/api/admin/users', params)),
+    adminUser: id => apiRequest(`/api/admin/users/${encodeURIComponent(id)}`),
 
     searchCargo: params => apiRequest(query('/api/cargo-requests', params)),
     getCargo: id => apiRequest(`/api/cargo-requests/${id}`),

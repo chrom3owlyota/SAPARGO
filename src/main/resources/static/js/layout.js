@@ -21,6 +21,10 @@ const PUBLISH_ITEMS = [
 
 let account = null;
 
+function isAdmin() {
+    return Boolean(account?.roles?.includes('ADMIN'));
+}
+
 function languageSwitch(extraClass = '') {
     return h('div', { class: `sg-lang ${extraClass}`, role: 'group', 'data-i18n-aria': 'language.label', 'aria-label': 'Язык' },
         h('button', { type: 'button', class: 'sg-lang__option', dataset: { language: 'ky' }, lang: 'ky', text: 'КЫР', 'aria-pressed': 'false' }),
@@ -162,6 +166,9 @@ function accountMenuItems() {
     if (!account.vehicle) {
         items.push(h('li', {}, h('a', { href: '/profile.html#vehicle' }, icon('plus-circle'), h('span', { i18n: 'nav.addVehicle' }))));
     }
+    if (isAdmin()) {
+        items.push(h('li', {}, h('a', { href: '/admin.html' }, icon('cog'), h('span', { i18n: 'nav.admin' }))));
+    }
     const logoutButton = h('button', { type: 'button', class: 'sg-menu__button' }, icon('sign-out'), h('span', { i18n: 'nav.logout' }));
     logoutButton.addEventListener('click', () => doLogout(logoutButton));
     items.push(h('li', {}, logoutButton));
@@ -202,6 +209,8 @@ function header(active) {
                         icon(item.icon), h('span', { i18n: item.i18n }))),
                     account ? h('a', { class: `sg-offcanvas__link${active === 'profile' ? ' is-active' : ''}`, href: '/profile.html' },
                         icon('user'), h('span', { i18n: 'nav.profile' })) : null,
+                    isAdmin() ? h('a', { class: `sg-offcanvas__link${active === 'admin' ? ' is-active' : ''}`, href: '/admin.html' },
+                        icon('cog'), h('span', { i18n: 'nav.admin' })) : null,
                     account ? h('button', {
                         type: 'button', class: 'sg-menu__button sg-offcanvas__link',
                         on: { click: event => doLogout(event.currentTarget) }

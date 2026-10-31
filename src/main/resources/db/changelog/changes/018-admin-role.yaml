@@ -1,0 +1,22 @@
+databaseChangeLog:
+  - changeSet:
+      id: 018-admin-role
+      author: Dastan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE roles
+              DROP CONSTRAINT ck_roles_role_name;
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE roles
+              ADD CONSTRAINT ck_roles_role_name
+              CHECK (role_name IN ('CLIENT', 'DRIVER', 'ADMIN'));
+        - insert:
+            tableName: roles
+            columns:
+              - column:
+                  name: role_name
+                  value: ADMIN
