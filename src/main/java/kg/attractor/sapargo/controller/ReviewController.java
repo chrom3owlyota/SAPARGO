@@ -51,6 +51,47 @@ public class ReviewController {
         return reviews.state(CARGO, id);
     }
 
+
+    @PostMapping("/free-transport-requests/{id}/reviews")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ReviewResponse freeTransport(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReviewCreateRequest request) {
+        return reviews.create(FREE_TRANSPORT, id, request);
+    }
+
+    @PostMapping("/parcel-orders/{id}/reviews")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ReviewResponse parcelOrder(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReviewCreateRequest request) {
+        return reviews.create(PARCEL_ORDER, id, request);
+    }
+
+    @PostMapping("/ride-requests/{id}/reviews")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ReviewResponse ride(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReviewCreateRequest request) {
+        return reviews.create(RIDE, id, request);
+    }
+
+    @GetMapping("/free-transport-requests/{id}/review")
+    public ReviewStateResponse freeTransportState(@PathVariable UUID id) {
+        return reviews.state(FREE_TRANSPORT, id);
+    }
+
+    @GetMapping("/parcel-orders/{id}/review")
+    public ReviewStateResponse parcelOrderState(@PathVariable UUID id) {
+        return reviews.state(PARCEL_ORDER, id);
+    }
+
+    @GetMapping("/ride-requests/{id}/review")
+    public ReviewStateResponse rideState(@PathVariable UUID id) {
+        return reviews.state(RIDE, id);
+    }
+
+
     @GetMapping("/users/{id}/reviews")
     public ReviewPageResponse received(@PathVariable UUID id,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {

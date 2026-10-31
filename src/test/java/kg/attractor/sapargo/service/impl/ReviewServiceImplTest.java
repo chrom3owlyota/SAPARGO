@@ -35,7 +35,32 @@ class ReviewServiceImplTest {
     private final CargoOfferRepository offers = mock(CargoOfferRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final UserService current = mock(UserService.class);
-    private final ReviewServiceImpl service = new ReviewServiceImpl(reviews, passengers, parcels, cargo, offers, users, current);
+    private final FreeTransportRequestRepository freeTransportRequests =
+            mock(FreeTransportRequestRepository.class);
+    private final ParcelOrderRepository parcelOrders =
+            mock(ParcelOrderRepository.class);
+    private final ParcelOfferRepository parcelOffers =
+            mock(ParcelOfferRepository.class);
+    private final RideRequestRepository rideRequests =
+            mock(RideRequestRepository.class);
+    private final RideOfferRepository rideOffers =
+            mock(RideOfferRepository.class);
+
+    private final ReviewServiceImpl service = new ReviewServiceImpl(
+            reviews,
+            passengers,
+            parcels,
+            cargo,
+            offers,
+            freeTransportRequests,
+            parcelOrders,
+            parcelOffers,
+            rideRequests,
+            rideOffers,
+            users,
+            current
+    );
+
     private final User client = user();
     private final User driver = user();
     private final UUID id = UUID.randomUUID();
@@ -43,6 +68,11 @@ class ReviewServiceImplTest {
     private final ParcelRequest parcel = new ParcelRequest();
     private final CargoRequest shipment = new CargoRequest();
     private final CargoOffer offer = new CargoOffer();
+    private final FreeTransportRequest freeTransportRequest = new FreeTransportRequest();
+    private final ParcelOrder parcelOrder = new ParcelOrder();
+    private final RideRequest rideRequest = new RideRequest();
+    private final ParcelOffer parcelOffer = new ParcelOffer();
+    private final RideOffer rideOffer = new RideOffer();
     private final ReviewCreateRequest input = new ReviewCreateRequest(BigDecimal.valueOf(5), "  Хорошая поездка  ");
 
     @BeforeEach
@@ -66,9 +96,47 @@ class ReviewServiceImplTest {
         offer.setCargoRequest(shipment);
         offer.setStatus(CargoOfferStatus.ACCEPTED);
         offer.setVehicle(vehicle);
+        FreeTransport freeTransport = new FreeTransport();
+        freeTransport.setDriver(driver);
+
+        freeTransportRequest.setId(id);
+        freeTransportRequest.setClient(client);
+        freeTransportRequest.setFreeTransport(freeTransport);
+        freeTransportRequest.setStatus(FreeTransportRequestStatus.COMPLETED);
+
+        parcelOrder.setId(id);
+        parcelOrder.setSender(client);
+        parcelOrder.setStatus(ParcelOrderStatus.COMPLETED);
+
+        rideRequest.setId(id);
+        rideRequest.setPassenger(client);
+        rideRequest.setStatus(RideRequestStatus.COMPLETED);
+        parcelOffer.setId(UUID.randomUUID());
+        parcelOffer.setParcelOrder(parcelOrder);
+        parcelOffer.setVehicle(vehicle);
+        parcelOffer.setStatus(ParcelOfferStatus.ACCEPTED);
+
+        rideOffer.setId(UUID.randomUUID());
+        rideOffer.setRideRequest(rideRequest);
+        rideOffer.setDriver(driver);
+        rideOffer.setStatus(RideOfferStatus.ACCEPTED);
         when(passengers.findById(id)).thenReturn(Optional.of(passenger));
         when(parcels.findById(id)).thenReturn(Optional.of(parcel));
         when(cargo.findById(id)).thenReturn(Optional.of(shipment));
+        when(freeTransportRequests.findById(id))
+                .thenReturn(Optional.of(freeTransportRequest));
+
+        when(parcelOrders.findById(id))
+                .thenReturn(Optional.of(parcelOrder));
+
+        when(parcelOffers.findByParcelOrder_IdAndStatus(id, ParcelOfferStatus.ACCEPTED))
+                .thenReturn(List.of(parcelOffer));
+
+        when(rideRequests.findById(id))
+                .thenReturn(Optional.of(rideRequest));
+
+        when(rideOffers.findByRideRequestIdAndStatus(id, RideOfferStatus.ACCEPTED))
+                .thenReturn(List.of(rideOffer));
         when(offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED)).thenReturn(List.of(offer));
         when(current.getCurrentUser()).thenReturn(client);
         when(reviews.saveAndFlush(any())).thenAnswer(call -> {
@@ -135,6 +203,77 @@ class ReviewServiceImplTest {
         verify(reviews, never()).saveAndFlush(any());
     }
 
+
+    @ParameterizedTest
+    @EnumSource(
+            value = FreeTransportRequestStatus.class,
+            names = "COMPLETED",
+            mode = EnumSource.Mode.EXCLUDE
+    )
+    void freeTransportRequiresCompletedRequest(FreeTransportRequestStatus status) {
+        freeTransportRequest.setStatus(status);
+
+        assertFalse(service.state(ReviewType.FREE_TRANSPORT, id).canReview());
+        assertCode("invalid_state",
+                () -> service.create(ReviewType.FREE_TRANSPORT, id, input));
+        verify(reviews, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = ParcelOrderStatus.class,
+            names = "COMPLETED",
+            mode = EnumSource.Mode.EXCLUDE
+    )
+    void parcelOrderRequiresCompletedOrder(ParcelOrderStatus status) {
+        parcelOrder.setStatus(status);
+
+        assertFalse(service.state(ReviewType.PARCEL_ORDER, id).canReview());
+        assertCode("invalid_state",
+                () -> service.create(ReviewType.PARCEL_ORDER, id, input));
+        verify(reviews, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = RideRequestStatus.class,
+            names = "COMPLETED",
+            mode = EnumSource.Mode.EXCLUDE
+    )
+    void rideRequiresCompletedRequest(RideRequestStatus status) {
+        rideRequest.setStatus(status);
+
+        assertFalse(service.state(ReviewType.RIDE, id).canReview());
+        assertCode("invalid_state",
+                () -> service.create(ReviewType.RIDE, id, input));
+        verify(reviews, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void parcelOrderWithoutAcceptedDriverCannotBeReviewed() {
+        when(parcelOffers.findByParcelOrder_IdAndStatus(
+                id, ParcelOfferStatus.ACCEPTED
+        )).thenReturn(List.of());
+
+        assertFalse(service.state(ReviewType.PARCEL_ORDER, id).canReview());
+        assertCode("invalid_state",
+                () -> service.create(ReviewType.PARCEL_ORDER, id, input));
+        verify(reviews, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void rideWithoutAcceptedDriverCannotBeReviewed() {
+        when(rideOffers.findByRideRequestIdAndStatus(
+                id, RideOfferStatus.ACCEPTED
+        )).thenReturn(List.of());
+
+        assertFalse(service.state(ReviewType.RIDE, id).canReview());
+        assertCode("invalid_state",
+                () -> service.create(ReviewType.RIDE, id, input));
+        verify(reviews, never()).saveAndFlush(any());
+    }
+
+
     @Test
     void cargoWithoutSelectedDriverCannotBeReviewed() {
         when(offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED)).thenReturn(List.of());
@@ -160,6 +299,15 @@ class ReviewServiceImplTest {
             case PASSENGER -> when(reviews.findByAuthor_IdAndPassengerRequest_Id(client.getId(), id)).thenReturn(Optional.of(existing));
             case PARCEL -> when(reviews.findByAuthor_IdAndParcelRequest_Id(client.getId(), id)).thenReturn(Optional.of(existing));
             case CARGO -> when(reviews.findByAuthor_IdAndCargoRequest_Id(client.getId(), id)).thenReturn(Optional.of(existing));
+            case FREE_TRANSPORT ->
+                    when(reviews.findByAuthor_IdAndFreeTransportRequest_Id(
+                            client.getId(), id)).thenReturn(Optional.of(existing));
+            case PARCEL_ORDER ->
+                    when(reviews.findByAuthor_IdAndParcelOrder_Id(
+                            client.getId(), id)).thenReturn(Optional.of(existing));
+            case RIDE ->
+                    when(reviews.findByAuthor_IdAndRideRequest_Id(
+                            client.getId(), id)).thenReturn(Optional.of(existing));
         }
         assertFalse(service.state(type, id).canReview());
         assertEquals(existing.getId(), service.state(type, id).myReview().id());
@@ -168,15 +316,34 @@ class ReviewServiceImplTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"uq_reviews_passenger", "uq_reviews_parcel", "uq_reviews_cargo"})
-    void databaseDuplicateBecomesConflict(String constraint) {
-        doThrow(new DataIntegrityViolationException("duplicate",
-                new ConstraintViolationException("duplicate", new SQLException(), constraint))).when(reviews).saveAndFlush(any());
-        assertCode("review_exists", () -> service.create(ReviewType.PASSENGER, id, input));
+    @CsvSource({
+            "PASSENGER,uq_reviews_passenger",
+            "PARCEL,uq_reviews_parcel",
+            "CARGO,uq_reviews_cargo",
+            "FREE_TRANSPORT,uq_reviews_free_transport",
+            "PARCEL_ORDER,uq_reviews_parcel_order",
+            "RIDE,uq_reviews_ride"
+    })
+    void databaseDuplicateBecomesConflict(ReviewType type, String constraint) {
+        doThrow(new DataIntegrityViolationException(
+                "duplicate",
+                new ConstraintViolationException(
+                        "duplicate", new SQLException(), constraint
+                )
+        )).when(reviews).saveAndFlush(any());
+
+        assertCode("review_exists", () -> service.create(type, id, input));
     }
 
     @ParameterizedTest
-    @CsvSource({"PASSENGER,uq_reviews_passenger", "PARCEL,uq_reviews_parcel", "CARGO,uq_reviews_cargo"})
+    @CsvSource({
+            "PASSENGER,uq_reviews_passenger",
+            "PARCEL,uq_reviews_parcel",
+            "CARGO,uq_reviews_cargo",
+            "FREE_TRANSPORT,uq_reviews_free_transport",
+            "PARCEL_ORDER,uq_reviews_parcel_order",
+            "RIDE,uq_reviews_ride"
+    })
     void postgresDuplicateWithoutHibernateConstraintBecomesConflict(ReviewType type, String constraint) {
         var failure = postgresFailure("23505", constraint);
         doThrow(failure).when(reviews).saveAndFlush(any());
@@ -300,6 +467,21 @@ class ReviewServiceImplTest {
                 own.setCargoRequest(shipment);
                 when(reviews.findByAuthor_IdAndCargoRequest_IdIn(eq(client.getId()), any())).thenReturn(List.of(own));
             }
+            case FREE_TRANSPORT -> {
+                own.setFreeTransportRequest(freeTransportRequest);
+                when(reviews.findByAuthor_IdAndFreeTransportRequest_Id(
+                        client.getId(), id)).thenReturn(Optional.of(own));
+            }
+            case PARCEL_ORDER -> {
+                own.setParcelOrder(parcelOrder);
+                when(reviews.findByAuthor_IdAndParcelOrder_Id(
+                        client.getId(), id)).thenReturn(Optional.of(own));
+            }
+            case RIDE -> {
+                own.setRideRequest(rideRequest);
+                when(reviews.findByAuthor_IdAndRideRequest_Id(
+                        client.getId(), id)).thenReturn(Optional.of(own));
+            }
         }
         var clientState = batchState(type, client);
         assertFalse(clientState.canReview());
@@ -364,9 +546,16 @@ class ReviewServiceImplTest {
 
     private ReviewStateResponse batchState(ReviewType type, User viewer) {
         return switch (type) {
-            case PASSENGER -> service.passengerStates(List.of(passenger), viewer).get(id);
-            case PARCEL -> service.parcelStates(List.of(parcel), viewer).get(id);
-            case CARGO -> service.offerStates(List.of(offer), viewer).get(offer.getId());
+            case PASSENGER ->
+                    service.passengerStates(List.of(passenger), viewer).get(id);
+            case PARCEL ->
+                    service.parcelStates(List.of(parcel), viewer).get(id);
+            case CARGO ->
+                    service.offerStates(List.of(offer), viewer).get(offer.getId());
+            case FREE_TRANSPORT, PARCEL_ORDER, RIDE -> {
+                when(current.getCurrentUser()).thenReturn(viewer);
+                yield service.state(type, id);
+            }
         };
     }
 

@@ -26,20 +26,42 @@ public class ReviewServiceImpl implements ReviewService {
     private final ParcelRequestRepository parcels;
     private final CargoRequestRepository cargo;
     private final CargoOfferRepository offers;
+    private final FreeTransportRequestRepository freeTransportRequests;
+    private final ParcelOrderRepository parcelOrders;
+    private final ParcelOfferRepository parcelOffers;
+    private final RideRequestRepository rideRequests;
+    private final RideOfferRepository rideOffers;
     private final UserRepository users;
     private final UserService currentUsers;
 
-    public ReviewServiceImpl(ReviewRepository reviews, PassengerRequestRepository passengers,
-            ParcelRequestRepository parcels, CargoRequestRepository cargo, CargoOfferRepository offers,
-            UserRepository users, UserService currentUsers) {
+
+    public ReviewServiceImpl(
+            ReviewRepository reviews,
+            PassengerRequestRepository passengers,
+            ParcelRequestRepository parcels,
+            CargoRequestRepository cargo,
+            CargoOfferRepository offers,
+            FreeTransportRequestRepository freeTransportRequests,
+            ParcelOrderRepository parcelOrders,
+            ParcelOfferRepository parcelOffers,
+            RideRequestRepository rideRequests,
+            RideOfferRepository rideOffers,
+            UserRepository users,
+            UserService currentUsers) {
         this.reviews = reviews;
         this.passengers = passengers;
         this.parcels = parcels;
         this.cargo = cargo;
         this.offers = offers;
+        this.freeTransportRequests = freeTransportRequests;
+        this.parcelOrders = parcelOrders;
+        this.parcelOffers = parcelOffers;
+        this.rideRequests = rideRequests;
+        this.rideOffers = rideOffers;
         this.users = users;
         this.currentUsers = currentUsers;
     }
+
 
     @Override
     @Transactional
@@ -56,6 +78,9 @@ public class ReviewServiceImpl implements ReviewService {
         review.setPassengerRequest(target.passenger());
         review.setParcelRequest(target.parcel());
         review.setCargoRequest(target.cargo());
+        review.setFreeTransportRequest(target.freeTransportRequest());
+        review.setParcelOrder(target.parcelOrder());
+        review.setRideRequest(target.rideRequest());
         review.setRating(request.rating().shortValueExact());
         review.setText(trimToNull(request.text()));
         try {
@@ -69,8 +94,18 @@ public class ReviewServiceImpl implements ReviewService {
                         && postgres.getServerErrorMessage() != null) {
                     constraint = postgres.getServerErrorMessage().getConstraint();
                 }
-                if (constraint != null && Set.of("uq_reviews_passenger", "uq_reviews_parcel", "uq_reviews_cargo")
-                        .contains(constraint)) throw conflict("review_exists");
+
+                if (constraint != null && Set.of(
+                        "uq_reviews_passenger",
+                        "uq_reviews_parcel",
+                        "uq_reviews_cargo",
+                        "uq_reviews_free_transport",
+                        "uq_reviews_parcel_order",
+                        "uq_reviews_ride"
+                ).contains(constraint)) {
+                    throw conflict("review_exists");
+                }
+
             }
             throw exception;
         }
@@ -170,38 +205,94 @@ public class ReviewServiceImpl implements ReviewService {
         return result;
     }
 
+
     private Optional<Review> mine(ReviewType type, UUID id, UUID author) {
         return switch (type) {
-            case PASSENGER -> reviews.findByAuthor_IdAndPassengerRequest_Id(author, id);
-            case PARCEL -> reviews.findByAuthor_IdAndParcelRequest_Id(author, id);
-            case CARGO -> reviews.findByAuthor_IdAndCargoRequest_Id(author, id);
+            case PASSENGER ->
+                    reviews.findByAuthor_IdAndPassengerRequest_Id(author, id);
+            case PARCEL ->
+                    reviews.findByAuthor_IdAndParcelRequest_Id(author, id);
+            case CARGO ->
+                    reviews.findByAuthor_IdAndCargoRequest_Id(author, id);
+            case FREE_TRANSPORT ->
+                    reviews.findByAuthor_IdAndFreeTransportRequest_Id(author, id);
+            case PARCEL_ORDER ->
+                    reviews.findByAuthor_IdAndParcelOrder_Id(author, id);
+            case RIDE ->
+                    reviews.findByAuthor_IdAndRideRequest_Id(author, id);
         };
     }
+
+
 
     private Target target(ReviewType type, UUID id, User author) {
         return switch (type) {
             case PASSENGER -> {
-                PassengerRequest request = passengers.findById(id).orElseThrow(OfferMapper::notFound);
-                User recipient = counterpart(author, request.getPassenger(), request.getTrip().getDriver());
-                yield new Target(recipient, request.getStatus() == PassengerRequestStatus.COMPLETED,
-                        request, null, null);
+                PassengerRequest request = passengers.findById(id)
+                        .orElseThrow(OfferMapper::notFound);
+                User recipient = counterpart(
+                        author, request.getPassenger(), request.getTrip().getDriver());
+                yield new Target(recipient,
+                        request.getStatus() == PassengerRequestStatus.COMPLETED,
+                        request, null, null, null, null, null);
             }
             case PARCEL -> {
-                ParcelRequest request = parcels.findById(id).orElseThrow(OfferMapper::notFound);
-                User recipient = counterpart(author, request.getSender(), request.getTrip().getDriver());
-                yield new Target(recipient, request.getStatus() == ParcelRequestStatus.COMPLETED,
-                        null, request, null);
+                ParcelRequest request = parcels.findById(id)
+                        .orElseThrow(OfferMapper::notFound);
+                User recipient = counterpart(
+                        author, request.getSender(), request.getTrip().getDriver());
+                yield new Target(recipient,
+                        request.getStatus() == ParcelRequestStatus.COMPLETED,
+                        null, request, null, null, null, null);
             }
             case CARGO -> {
-                CargoRequest request = cargo.findById(id).orElseThrow(OfferMapper::notFound);
-                List<CargoOffer> selected = offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED);
-                User driver = selected.size() == 1 ? selected.get(0).getVehicle().getOwner() : null;
+                CargoRequest request = cargo.findById(id)
+                        .orElseThrow(OfferMapper::notFound);
+                List<CargoOffer> selected =
+                        offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED);
+                User driver = selected.size() == 1
+                        ? selected.get(0).getVehicle().getOwner() : null;
                 User recipient = counterpart(author, request.getClient(), driver);
-                yield new Target(recipient, request.getStatus() == CargoRequestStatus.COMPLETED,
-                        null, null, request);
+                yield new Target(recipient,
+                        request.getStatus() == CargoRequestStatus.COMPLETED,
+                        null, null, request, null, null, null);
+            }
+            case FREE_TRANSPORT -> {
+                FreeTransportRequest request = freeTransportRequests.findById(id)
+                        .orElseThrow(OfferMapper::notFound);
+                User recipient = counterpart(
+                        author, request.getClient(), request.getFreeTransport().getDriver());
+                yield new Target(recipient,
+                        request.getStatus() == FreeTransportRequestStatus.COMPLETED,
+                        null, null, null, request, null, null);
+            }
+            case PARCEL_ORDER -> {
+                ParcelOrder order = parcelOrders.findById(id)
+                        .orElseThrow(OfferMapper::notFound);
+                List<ParcelOffer> selected =
+                        parcelOffers.findByParcelOrder_IdAndStatus(id, ParcelOfferStatus.ACCEPTED);
+                User driver = selected.size() == 1
+                        ? selected.get(0).getVehicle().getOwner() : null;
+                User recipient = counterpart(author, order.getSender(), driver);
+                yield new Target(recipient,
+                        order.getStatus() == ParcelOrderStatus.COMPLETED,
+                        null, null, null, null, order, null);
+            }
+            case RIDE -> {
+                RideRequest request = rideRequests.findById(id)
+                        .orElseThrow(OfferMapper::notFound);
+                List<RideOffer> selected =
+                        rideOffers.findByRideRequestIdAndStatus(id, RideOfferStatus.ACCEPTED);
+                User driver = selected.size() == 1
+                        ? selected.get(0).getDriver() : null;
+                User recipient = counterpart(author, request.getPassenger(), driver);
+                yield new Target(recipient,
+                        request.getStatus() == RideRequestStatus.COMPLETED,
+                        null, null, null, null, null, request);
             }
         };
     }
+
 
     private static User counterpart(User author, User client, User driver) {
         if (author.getId().equals(client.getId())) return driver;
@@ -214,7 +305,16 @@ public class ReviewServiceImpl implements ReviewService {
                 review.getText(), toBishkek(review.getCreatedAt()));
     }
 
-    private record Target(User recipient, boolean completed, PassengerRequest passenger,
-                          ParcelRequest parcel, CargoRequest cargo) {
-    }
+
+    private record Target(
+            User recipient,
+            boolean completed,
+            PassengerRequest passenger,
+            ParcelRequest parcel,
+            CargoRequest cargo,
+            FreeTransportRequest freeTransportRequest,
+            ParcelOrder parcelOrder,
+            RideRequest rideRequest
+    ) {}
+
 }
