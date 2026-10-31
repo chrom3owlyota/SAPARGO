@@ -22,13 +22,16 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
     private final TripRepository tripRepository;
     private final UserService userService;
     private final ReviewService reviewService;
+    private final RestrictionService restrictionService;
 
     public PassengerRequestServiceImpl(PassengerRequestRepository passengerRequestRepository,
-                                       TripRepository tripRepository, UserService userService, ReviewService reviewService) {
+                                       TripRepository tripRepository, UserService userService, ReviewService reviewService,
+                                       RestrictionService restrictionService) {
         this.passengerRequestRepository = passengerRequestRepository;
         this.tripRepository = tripRepository;
         this.userService = userService;
         this.reviewService = reviewService;
+        this.restrictionService = restrictionService;
     }
 
     @Override
@@ -38,10 +41,12 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         if (passenger.getRoles().stream().noneMatch(r -> r.getRoleName() == RoleName.CLIENT)) {
             throw forbidden();
         }
+        restrictionService.requireCanAct(passenger);
         if (!hasPhone(passenger)) throw conflict("phone_required");
         Trip trip = tripRepository.findByIdForUpdate(tripId).orElseThrow(OfferMapper::notFound);
         if (isDriver(trip, passenger)) throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
         ensureOpen(trip);
+        ensureListed(trip);
         if (passengerRequestRepository.existsByTrip_IdAndPassenger_IdAndStatusIn(tripId, passenger.getId(),
                 List.of(PassengerRequestStatus.PENDING, PassengerRequestStatus.CONFIRMED))) {
             throw conflict("duplicate_request");
@@ -97,9 +102,12 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         PassengerRequest request = loadForChange(id, user);
         if (!isDriver(request.getTrip(), user)) throw forbidden();
         if (request.getStatus() == PassengerRequestStatus.CONFIRMED) return response(request);
+        restrictionService.requireCanAct(user);
         expire(request);
         ensureOpen(request.getTrip());
+        if (request.getTrip().getRemovedAt() != null) throw conflict("publication_closed");
         if (request.getStatus() != PassengerRequestStatus.PENDING) throw conflict("invalid_state");
+        restrictionService.requireAvailable(request.getPassenger());
         ensureSeat(request.getTrip());
         if (request.getTrip().getPricePerPassenger() == null) throw conflict("price_required");
         request.setAgreedPrice(money(request.getTrip().getPricePerPassenger()));
@@ -165,6 +173,12 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
 
     private static void ensureOpen(Trip trip) {
         if (trip.getStatus() != TripStatus.PUBLISHED || !trip.getDepartureAt().isAfter(OffsetDateTime.now())) {
+            throw conflict("publication_closed");
+        }
+    }
+
+    private void ensureListed(Trip trip) {
+        if (trip.getRemovedAt() != null || restrictionService.isRestricted(trip.getDriver().getId())) {
             throw conflict("publication_closed");
         }
     }

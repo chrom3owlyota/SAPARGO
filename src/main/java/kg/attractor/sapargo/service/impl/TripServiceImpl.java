@@ -9,6 +9,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.TripRepository;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.TripService;
 import kg.attractor.sapargo.service.UserService;
 import kg.attractor.sapargo.service.VehicleService;
@@ -22,21 +23,25 @@ public class TripServiceImpl implements TripService {
     private final TripRepository tripRepository;
     private final UserService userService;
     private final VehicleService vehicleService;
+    private final RestrictionService restrictionService;
 
     public TripServiceImpl(
             TripRepository tripRepository,
             UserService userService,
-            VehicleService vehicleService
+            VehicleService vehicleService,
+            RestrictionService restrictionService
     ) {
         this.tripRepository = tripRepository;
         this.userService = userService;
         this.vehicleService = vehicleService;
+        this.restrictionService = restrictionService;
     }
 
     @Override
     @Transactional
     public Trip create(TripCreateRequest request) {
         User driver = userService.getCurrentUser();
+        restrictionService.requireCanAct(driver);
 
         boolean isDriver = driver.getRoles().stream()
                 .anyMatch(role -> role.getRoleName() == RoleName.DRIVER);

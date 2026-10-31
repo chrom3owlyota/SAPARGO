@@ -11,6 +11,7 @@ import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.FreeTransportRepository;
 import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ class FreeTransportServiceImplTest {
     @Mock VehicleRepository vehicles;
     @Mock UserService users;
     @Mock FreeTransportRequestRepository requests;
+    @Mock RestrictionService restrictions;
     @Mock EntityManager entityManager;
     private FreeTransportServiceImpl service;
     private User driver;
@@ -49,7 +51,7 @@ class FreeTransportServiceImplTest {
 
     @BeforeEach
     void setup() {
-        service = new FreeTransportServiceImpl(transports, vehicles, users, requests,
+        service = new FreeTransportServiceImpl(transports, vehicles, users, requests, restrictions,
                 Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
         ReflectionTestUtils.setField(service, "entityManager", entityManager);
         driver = new User();

@@ -9,6 +9,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,9 @@ class CargoRequestServiceImplTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private RestrictionService restrictionService;
+
     private CargoRequestServiceImpl cargoRequestService;
 
     private User client;
@@ -44,7 +48,8 @@ class CargoRequestServiceImplTest {
     void setUp() {
         cargoRequestService = new CargoRequestServiceImpl(
                 cargoRequestRepository,
-                userService
+                userService,
+                restrictionService
         );
 
         Role clientRole = new Role();
