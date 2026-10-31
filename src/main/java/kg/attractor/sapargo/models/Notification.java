@@ -29,13 +29,24 @@ public class Notification {
     @Column(nullable = false, length = 40)
     private NotificationType type;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "cargo_request_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cargo_request_id")
     private CargoRequest cargoRequest;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "cargo_offer_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cargo_offer_id")
     private CargoOffer cargoOffer;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "admin_action_id")
+    private AdminAction adminAction;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "restriction_id")
+    private UserRestriction restriction;
+
+    @Column(length = 300)
+    private String link;
 
     @Column(name = "read_at")
     private OffsetDateTime readAt;

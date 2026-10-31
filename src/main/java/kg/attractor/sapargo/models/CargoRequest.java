@@ -131,6 +131,12 @@ public class CargoRequest {
     @Column(nullable = false, length = 30)
     private CargoRequestStatus status = CargoRequestStatus.OPEN;
 
+    @Column(name = "removed_at")
+    private OffsetDateTime removedAt;
+
+    @Column(name = "removal_reason", length = 1000)
+    private String removalReason;
+
     @OneToMany(mappedBy = "cargoRequest")
     private List<CargoOffer> offers = new ArrayList<>();
 

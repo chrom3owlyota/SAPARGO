@@ -126,6 +126,12 @@ public class Trip {
     @Column(nullable = false, length = 20)
     private TripStatus status = TripStatus.PUBLISHED;
 
+    @Column(name = "removed_at")
+    private OffsetDateTime removedAt;
+
+    @Column(name = "removal_reason", length = 1000)
+    private String removalReason;
+
     @OneToMany(mappedBy = "trip")
     private List<PassengerRequest> passengerRequests = new ArrayList<>();
 
