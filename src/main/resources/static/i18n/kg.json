@@ -1212,5 +1212,18 @@
     "language": "Тил",
     "notFoundTitle": "Колдонуучу табылган жок",
     "notFoundText": "Шилтемени текшериңиз же колдонуучуну тизмеден табыңыз."
+  },
+  "notifications": {
+    "title": "Билдирмелер",
+    "open": "Билдирмелер",
+    "openUnread": "Билдирмелер, окула элек: {count}",
+    "unreadMark": "Окула элек. ",
+    "emptyTitle": "Билдирмелер азырынча жок",
+    "emptyText": "Бул жерде жүк өтүнүчтөрү боюнча жаңы сунуштар жана чечимдер пайда болот.",
+    "types": {
+      "CARGO_OFFER_RECEIVED": "{driver} «{cargo}» жүгүн {from} → {to} ташууга {price} сунуштайт",
+      "CARGO_OFFER_ACCEPTED": "«{cargo}» {from} → {to} өтүнүчү боюнча {price} сунушуңуз кабыл алынды",
+      "CARGO_OFFER_NOT_SELECTED": "«{cargo}» {from} → {to} өтүнүчү боюнча башка ташуучу тандалды"
+    }
   }
 }

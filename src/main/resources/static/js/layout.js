@@ -1,6 +1,7 @@
 import { initI18n, setLanguage, getLanguage, translate } from './i18n.js';
 import { h, icon, avatar, notify, notifyError, runBusy, renderState } from './ui.js';
 import { services, isDemo } from './services.js';
+import { notificationBell } from './notifications.js';
 
 const NAV_ITEMS = [
     { key: 'create-free-transport', href: '/create.html?type=free-transport', i18n: 'freeTransport.publish', icon: 'nut' },
@@ -198,6 +199,7 @@ function header(active) {
                 languageSwitch('sg-header__lang'),
                 h('a', { class: 'sg-btn sg-btn--primary sg-header__publish', href: '/create.html?type=trip' },
                     icon('plus'), h('span', { i18n: 'nav.publish' })),
+                account ? notificationBell() : null,
                 accountArea(),
                 h('button', { type: 'button', class: 'sg-icon-btn sg-header__menu', 'uk-toggle': `target: #${offcanvasId}`, 'data-i18n-aria': 'nav.openMenu', 'aria-label': 'Меню' }, icon('menu')))),
         h('div', { id: offcanvasId, 'uk-offcanvas': 'flip: true; overlay: true' },

@@ -64,6 +64,9 @@ const serverServices = {
     tripMatches: id => apiRequest(`/api/trips/${id}/matches`),
     adminUsers: params => apiRequest(query('/api/admin/users', params)),
     adminUser: id => apiRequest(`/api/admin/users/${encodeURIComponent(id)}`),
+    notifications: params => apiRequest(query('/api/notifications', params)),
+    unreadNotificationCount: () => apiRequest('/api/notifications/unread-count'),
+    readNotification: id => post(`/api/notifications/${encodeURIComponent(id)}/read`),
 
     searchCargo: params => apiRequest(query('/api/cargo-requests', params)),
     getCargo: id => apiRequest(`/api/cargo-requests/${id}`),

@@ -1,0 +1,84 @@
+databaseChangeLog:
+  - changeSet:
+      id: 019-notifications
+      author: Dastan
+      changes:
+        - createTable:
+            tableName: notifications
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: recipient_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: varchar(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: cargo_request_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: cargo_offer_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: read_at
+                  type: timestamp with time zone
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: notifications
+            baseColumnNames: recipient_id
+            constraintName: fk_notifications_recipient
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: notifications
+            baseColumnNames: cargo_request_id
+            constraintName: fk_notifications_cargo_request
+            referencedTableName: cargo_requests
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: notifications
+            baseColumnNames: cargo_offer_id
+            constraintName: fk_notifications_cargo_offer
+            referencedTableName: cargo_offers
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addUniqueConstraint:
+            tableName: notifications
+            columnNames: recipient_id, type, cargo_offer_id
+            constraintName: uq_notifications_recipient_type_offer
+        - createIndex:
+            tableName: notifications
+            indexName: idx_notifications_recipient_created
+            columns:
+              - column:
+                  name: recipient_id
+              - column:
+                  name: created_at
+                  descending: true
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE notifications
+              ADD CONSTRAINT ck_notifications_type
+              CHECK (type IN ('CARGO_OFFER_RECEIVED', 'CARGO_OFFER_ACCEPTED', 'CARGO_OFFER_NOT_SELECTED'));
