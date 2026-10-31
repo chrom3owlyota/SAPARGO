@@ -1,13 +1,17 @@
 package kg.attractor.sapargo.config;
 
 import jakarta.servlet.http.HttpServletRequest;
+import kg.attractor.sapargo.dto.ApiErrorResponse;
+import kg.attractor.sapargo.models.UserRestriction;
 import kg.attractor.sapargo.repository.UserRepository;
 import kg.attractor.sapargo.security.SessionVersionFilter;
+import kg.attractor.sapargo.service.RestrictionService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -21,6 +25,8 @@ import org.springframework.security.web.csrf.CsrfException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.Optional;
 
 @Configuration
 public class SecurityConfig {
@@ -50,8 +56,10 @@ public class SecurityConfig {
             HttpSecurity http,
             SecurityErrorWriter errors,
             SecurityContextRepository securityContextRepository,
-            ObjectProvider<UserRepository> userRepository) throws Exception {
+            ObjectProvider<UserRepository> userRepository,
+            ObjectProvider<RestrictionService> restrictionService) throws Exception {
         UserRepository users = userRepository.getIfAvailable();
+        RestrictionService restrictions = restrictionService.getIfAvailable();
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, ADMIN_PAGES).hasRole("ADMIN")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -108,6 +116,17 @@ public class SecurityConfig {
                 .passwordParameter("password")
                 .securityContextRepository(securityContextRepository)
                 .successHandler((request, response, authentication) -> {
+                    if (users != null && restrictions != null) {
+                        Optional<UserRestriction> block = users.findByEmailIgnoreCase(authentication.getName())
+                                .flatMap(user -> restrictions.activeLogin(user.getId()));
+                        if (block.isPresent()) {
+                            request.getSession().invalidate();
+                            SecurityContextHolder.clearContext();
+                            errors.write(response, new ApiErrorResponse(403, "account_blocked", Map.of(),
+                                    restrictions.toResponse(block.get())));
+                            return;
+                        }
+                    }
                     if (users != null) {
                         users.findSessionVersionByEmail(authentication.getName()).ifPresent(version ->
                                 request.getSession().setAttribute(SessionVersionFilter.SESSION_VERSION, version));
