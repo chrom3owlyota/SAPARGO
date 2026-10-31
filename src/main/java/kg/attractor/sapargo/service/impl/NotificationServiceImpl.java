@@ -3,11 +3,13 @@ package kg.attractor.sapargo.service.impl;
 import kg.attractor.sapargo.dto.NotificationResponse;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.UnreadCountResponse;
+import kg.attractor.sapargo.models.AdminAction;
 import kg.attractor.sapargo.models.CargoOffer;
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.Notification;
 import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.UserRestriction;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import kg.attractor.sapargo.repository.NotificationRepository;
 import kg.attractor.sapargo.service.NotificationService;
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.UUID;
 
 import static kg.attractor.sapargo.service.impl.OfferMapper.money;
@@ -28,6 +31,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
 @Service
 @Transactional(readOnly = true)
 public class NotificationServiceImpl implements NotificationService {
+    private static final String PROFILE_LINK = "/profile.html";
+
     private final NotificationRepository notifications;
     private final UserService users;
     private final Clock clock;
@@ -59,6 +64,31 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
     public void cargoOfferNotSelected(CargoOffer offer) {
         create(offer.getVehicle().getOwner(), NotificationType.CARGO_OFFER_NOT_SELECTED, offer);
+    }
+
+    @Override
+    @Transactional
+    public void accountRestricted(UserRestriction restriction, AdminAction action) {
+        createModeration(restriction.getUser(), NotificationType.ACCOUNT_RESTRICTED, action, restriction, PROFILE_LINK);
+    }
+
+    @Override
+    @Transactional
+    public void accountRestrictionLifted(UserRestriction restriction, AdminAction action) {
+        createModeration(restriction.getUser(), NotificationType.ACCOUNT_RESTRICTION_LIFTED, action, restriction,
+                PROFILE_LINK);
+    }
+
+    @Override
+    @Transactional
+    public void listingRemoved(User author, AdminAction action, String link) {
+        createModeration(author, NotificationType.LISTING_REMOVED, action, null, link);
+    }
+
+    @Override
+    @Transactional
+    public void orderCancelledByAdmin(Collection<User> participants, AdminAction action, String link) {
+        participants.forEach(user -> createModeration(user, NotificationType.ORDER_CANCELLED_BY_ADMIN, action, null, link));
     }
 
     @Override
@@ -94,13 +124,36 @@ public class NotificationServiceImpl implements NotificationService {
         notifications.save(notification);
     }
 
+    private void createModeration(User recipient, NotificationType type, AdminAction action,
+                                  UserRestriction restriction, String link) {
+        if (notifications.existsByRecipient_IdAndAdminAction_Id(recipient.getId(), action.getId())) return;
+        Notification notification = new Notification();
+        notification.setRecipient(recipient);
+        notification.setType(type);
+        notification.setAdminAction(action);
+        notification.setRestriction(restriction);
+        notification.setLink(link);
+        notifications.save(notification);
+    }
+
     private static NotificationResponse response(Notification notification) {
+        AdminAction action = notification.getAdminAction();
+        if (action != null) {
+            UserRestriction restriction = notification.getRestriction();
+            return new NotificationResponse(notification.getId(), notification.getType(),
+                    notification.getReadAt() != null, toBishkek(notification.getReadAt()),
+                    toBishkek(notification.getCreatedAt()), null, null, null, null, null, null, null, action.getReason(),
+                    restriction == null ? null : restriction.getType(),
+                    restriction == null ? null : toBishkek(restriction.getEndsAt()),
+                    restriction == null ? action.getTargetKind() : null,
+                    restriction == null ? action.getTargetId() : null, notification.getLink());
+        }
         CargoRequest cargo = notification.getCargoRequest();
         CargoOffer offer = notification.getCargoOffer();
         return new NotificationResponse(notification.getId(), notification.getType(), notification.getReadAt() != null,
                 toBishkek(notification.getReadAt()), toBishkek(notification.getCreatedAt()),
                 cargo.getId(), offer.getId(), cargo.getCargoType(), place(cargo.getFrom()), place(cargo.getTo()),
-                money(offer.getPrice()), offer.getVehicle().getOwner().getName(),
+                money(offer.getPrice()), offer.getVehicle().getOwner().getName(), null, null, null, null, null,
                 "/details.html?type=cargo&id=" + cargo.getId());
     }
 

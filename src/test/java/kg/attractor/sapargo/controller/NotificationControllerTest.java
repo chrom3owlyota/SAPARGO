@@ -100,6 +100,6 @@ class NotificationControllerTest {
         OffsetDateTime created = OffsetDateTime.of(2026, 10, 29, 18, 20, 0, 0, ZoneOffset.ofHours(6));
         return new NotificationResponse(id, NotificationType.CARGO_OFFER_RECEIVED, readAt != null, readAt, created,
                 cargoId, UUID.randomUUID(), "Мебель", "Бишкек", "Токмок", new BigDecimal("2800.00"), "Водитель 2",
-                "/details.html?type=cargo&id=" + cargoId);
+                null, null, null, null, null, "/details.html?type=cargo&id=" + cargoId);
     }
 }

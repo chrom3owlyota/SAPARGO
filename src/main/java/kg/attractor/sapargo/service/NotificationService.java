@@ -3,14 +3,26 @@ package kg.attractor.sapargo.service;
 import kg.attractor.sapargo.dto.NotificationResponse;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.UnreadCountResponse;
+import kg.attractor.sapargo.models.AdminAction;
 import kg.attractor.sapargo.models.CargoOffer;
+import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.UserRestriction;
 
+import java.util.Collection;
 import java.util.UUID;
 
 public interface NotificationService {
     void cargoOfferReceived(CargoOffer offer);
     void cargoOfferAccepted(CargoOffer offer);
     void cargoOfferNotSelected(CargoOffer offer);
+
+    void accountRestricted(UserRestriction restriction, AdminAction action);
+
+    void accountRestrictionLifted(UserRestriction restriction, AdminAction action);
+
+    void listingRemoved(User author, AdminAction action, String link);
+
+    void orderCancelledByAdmin(Collection<User> participants, AdminAction action, String link);
     PageResponse<NotificationResponse> findMine(int page, int size);
     UnreadCountResponse unreadCount();
     NotificationResponse markRead(UUID id);

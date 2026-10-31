@@ -1,6 +1,6 @@
 import { services } from './services.js';
-import { translate } from './i18n.js';
-import { h, icon, dateTimeEl, formatMoney, renderState, runBusy } from './ui.js';
+import { t, translate } from './i18n.js';
+import { h, icon, dateTimeEl, formatDateTime, formatMoney, renderState, runBusy } from './ui.js';
 
 const PAGE_SIZE = 20;
 const REFRESH_MS = 30000;
@@ -12,10 +12,15 @@ function badgeText(count) {
 function notificationItem(notification, onOpen) {
     const params = {
         driver: notification.driverName,
-        price: formatMoney(notification.price),
+        price: notification.price == null ? '' : formatMoney(notification.price),
         cargo: notification.cargoType,
         from: notification.from,
-        to: notification.to
+        to: notification.to,
+        reason: notification.reason,
+        restriction: notification.restrictionType ? t(`notifications.restrictions.${notification.restrictionType}`) : '',
+        until: notification.endsAt
+            ? t('notifications.until', { date: formatDateTime(notification.endsAt) })
+            : t('notifications.permanent')
     };
     const link = h('a', {
             class: `sg-notify__item${notification.read ? '' : ' is-unread'}`,

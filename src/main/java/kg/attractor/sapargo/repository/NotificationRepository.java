@@ -11,13 +11,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
-    @EntityGraph(attributePaths = {"cargoRequest", "cargoOffer", "cargoOffer.vehicle", "cargoOffer.vehicle.owner"})
+    @EntityGraph(attributePaths = {"cargoRequest", "cargoOffer", "cargoOffer.vehicle", "cargoOffer.vehicle.owner", "adminAction", "restriction"})
     Page<Notification> findByRecipient_Id(UUID recipientId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"cargoRequest", "cargoOffer", "cargoOffer.vehicle", "cargoOffer.vehicle.owner"})
+    @EntityGraph(attributePaths = {"cargoRequest", "cargoOffer", "cargoOffer.vehicle", "cargoOffer.vehicle.owner", "adminAction", "restriction"})
     Optional<Notification> findByIdAndRecipient_Id(UUID id, UUID recipientId);
 
     long countByRecipient_IdAndReadAtIsNull(UUID recipientId);
 
     boolean existsByRecipient_IdAndTypeAndCargoOffer_Id(UUID recipientId, NotificationType type, UUID cargoOfferId);
+
+    boolean existsByRecipient_IdAndAdminAction_Id(UUID recipientId, UUID adminActionId);
 }

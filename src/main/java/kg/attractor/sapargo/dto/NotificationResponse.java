@@ -2,6 +2,7 @@ package kg.attractor.sapargo.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.NotificationType;
+import kg.attractor.sapargo.models.enums.RestrictionType;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -20,6 +21,11 @@ public record NotificationResponse(
         String to,
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal price,
         String driverName,
+        String reason,
+        RestrictionType restrictionType,
+        OffsetDateTime endsAt,
+        String targetType,
+        UUID targetId,
         String link
 ) {
 }
