@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 020-trip-animal-setting
+      author: yaguzov
+      changes:
+        - addColumn:
+            tableName: trips
+            columns:
+              - column:
+                  name: allows_animals
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false

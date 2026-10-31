@@ -1,12 +1,14 @@
 package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.CargoRequestCreateRequest;
+import kg.attractor.sapargo.dto.AnimalRequestCreateRequest;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.RoleName;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.service.CargoRequestService;
 import kg.attractor.sapargo.service.UserService;
@@ -67,7 +69,39 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         cargoRequest.setComment(OfferMapper.trimToNull(request.comment()));
         cargoRequest.setLoaders(request.loaders() == null ? 0 : request.loaders());
 
+        cargoRequest.setRequestType(CargoRequestKind.CARGO);
         return cargoRequestRepository.save(cargoRequest);
+    }
+
+    @Override
+    @Transactional
+    public CargoRequest createAnimals(AnimalRequestCreateRequest request) {
+        User client = userService.getCurrentUser();
+        boolean isClient = client.getRoles().stream()
+                .anyMatch(role -> role.getRoleName() == RoleName.CLIENT);
+        if (!isClient) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "forbidden");
+        }
+        if (client.getPhone() == null || client.getPhone().isBlank()) {
+            throw new ApiException(HttpStatus.CONFLICT, "phone_required");
+        }
+        PublicationService.validateDeparture(request.departureAt());
+        CargoRequest animalRequest = new CargoRequest();
+        animalRequest.setClient(client);
+        animalRequest.setFrom(toLocation(request.from()));
+        animalRequest.setTo(toLocation(request.to()));
+        animalRequest.setDepartureAt(request.departureAt());
+        animalRequest.setRequestType(CargoRequestKind.ANIMALS);
+        animalRequest.setCargoType(null);
+        animalRequest.setAnimalType(request.animalType());
+        animalRequest.setAnimalCount(request.animalCount().intValueExact());
+        animalRequest.setVehicleType(request.vehicleType());
+        animalRequest.setWeightKg(null);
+        animalRequest.setDimensions(null);
+        animalRequest.setBudget(OfferMapper.money(request.budget()));
+        animalRequest.setComment(OfferMapper.trimToNull(request.comment()));
+        animalRequest.setLoaders(0);
+        return cargoRequestRepository.save(animalRequest);
     }
 
     private Location toLocation(LocationRequest request) {

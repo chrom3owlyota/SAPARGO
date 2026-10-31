@@ -54,6 +54,7 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
                 (select count(p) from PassengerRequest p where p.trip = t and p.status = :confirmed)) >= :minSeats)
           and (:maxPrice is null or t.pricePerPassenger <= :maxPrice)
           and (:vehicleType is null or t.vehicle.type = :vehicleType)
+          and (:allowsAnimals is null or t.allowsAnimals = :allowsAnimals)
         """)
     Page<Trip> search(@Param("status") TripStatus status, @Param("now") OffsetDateTime now,
                       @Param("fromKey") String fromKey, @Param("toKey") String toKey,
@@ -61,7 +62,16 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
                       @Param("dateTo") OffsetDateTime dateTo, @Param("parcelsOnly") boolean parcelsOnly,
                       @Param("confirmed") PassengerRequestStatus confirmed,
                       @Param("minSeats") Integer minSeats, @Param("maxPrice") BigDecimal maxPrice,
-                      @Param("vehicleType") VehicleType vehicleType, Pageable pageable);
+                      @Param("vehicleType") VehicleType vehicleType,
+                      @Param("allowsAnimals") Boolean allowsAnimals, Pageable pageable);
+
+    default Page<Trip> search(TripStatus status, OffsetDateTime now, String fromKey, String toKey,
+                              boolean filterDate, OffsetDateTime dateFrom, OffsetDateTime dateTo,
+                              boolean parcelsOnly, PassengerRequestStatus confirmed, Integer minSeats,
+                              BigDecimal maxPrice, VehicleType vehicleType, Pageable pageable) {
+        return search(status, now, fromKey, toKey, filterDate, dateFrom, dateTo, parcelsOnly,
+                confirmed, minSeats, maxPrice, vehicleType, null, pageable);
+    }
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Trip t where t.id = :id")

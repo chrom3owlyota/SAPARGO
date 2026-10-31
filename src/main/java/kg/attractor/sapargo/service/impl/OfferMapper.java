@@ -69,7 +69,8 @@ final class OfferMapper {
                 vehicle.getColor(),
                 vehicle.getPassengerCapacity(),
                 vehicle.getLoadCapacityKg(),
-                vehicle.getBodyType());
+                vehicle.getBodyType(),
+                vehicle.isSupportsAnimalTransport());
     }
 
     static TransportContactsResponse toContacts(User client, User driver, Vehicle vehicle) {

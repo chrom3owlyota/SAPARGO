@@ -1,0 +1,32 @@
+databaseChangeLog:
+  - changeSet:
+      id: 019-photos
+      author: yaguzov
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              CREATE TABLE photos (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                profile_owner_id uuid REFERENCES users(id) ON DELETE CASCADE,
+                vehicle_id uuid REFERENCES vehicles(id) ON DELETE CASCADE,
+                cargo_request_id uuid REFERENCES cargo_requests(id) ON DELETE CASCADE,
+                parcel_order_id uuid REFERENCES parcel_orders(id) ON DELETE CASCADE,
+                parcel_request_id uuid REFERENCES parcel_requests(id) ON DELETE CASCADE,
+                storage_key varchar(80) NOT NULL UNIQUE,
+                content_type varchar(30) NOT NULL,
+                size_bytes bigint NOT NULL,
+                created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_photos_single_owner CHECK (
+                  num_nonnulls(profile_owner_id, vehicle_id, cargo_request_id, parcel_order_id, parcel_request_id) = 1
+                ),
+                CONSTRAINT ck_photos_content_type CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp')),
+                CONSTRAINT ck_photos_size CHECK (size_bytes > 0 AND size_bytes <= 5242880)
+              );
+
+              CREATE UNIQUE INDEX uq_photos_profile_avatar
+                ON photos(profile_owner_id) WHERE profile_owner_id IS NOT NULL;
+              CREATE INDEX ix_photos_vehicle ON photos(vehicle_id, created_at, id) WHERE vehicle_id IS NOT NULL;
+              CREATE INDEX ix_photos_cargo_request ON photos(cargo_request_id, created_at, id) WHERE cargo_request_id IS NOT NULL;
+              CREATE INDEX ix_photos_parcel_order ON photos(parcel_order_id, created_at, id) WHERE parcel_order_id IS NOT NULL;
+              CREATE INDEX ix_photos_parcel_request ON photos(parcel_request_id, created_at, id) WHERE parcel_request_id IS NOT NULL;

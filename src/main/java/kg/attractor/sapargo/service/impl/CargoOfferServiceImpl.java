@@ -12,6 +12,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.CargoOfferStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.repository.CargoOfferRepository;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
@@ -84,13 +85,16 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         if (!hasPhone(driver)) {
             throw conflict("phone_required");
         }
-        Vehicle vehicle = vehicleRepository.findByOwner_Id(driver.getId())
+        Vehicle vehicle = vehicleRepository.findByOwnerIdForUpdate(driver.getId())
                 .orElseThrow(() -> conflict("vehicle_required"));
         if (!acceptsOffers(cargo)) {
             throw conflict("publication_closed");
         }
         if (vehicle.getType() != cargo.getVehicleType()) {
             throw conflict("vehicle_type_mismatch");
+        }
+        if (cargo.getRequestType() == CargoRequestKind.ANIMALS && !vehicle.isSupportsAnimalTransport()) {
+            throw conflict("vehicle_not_suitable_for_animals");
         }
         boolean hasActiveOffer = cargoOfferRepository.existsByCargoRequest_IdAndVehicle_Owner_IdAndStatusIn(
                 cargoRequestId, driver.getId(), EnumSet.of(CargoOfferStatus.PENDING, CargoOfferStatus.ACCEPTED));
@@ -178,6 +182,14 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         }
         if (offer.getStatus() != CargoOfferStatus.PENDING) {
             throw conflict("invalid_state");
+        }
+        Vehicle currentVehicle = vehicleRepository.findByOwnerIdForUpdate(offer.getVehicle().getOwner().getId())
+                .orElseThrow(() -> conflict("vehicle_required"));
+        if (currentVehicle.getType() != cargo.getVehicleType()) {
+            throw conflict("vehicle_type_mismatch");
+        }
+        if (cargo.getRequestType() == CargoRequestKind.ANIMALS && !currentVehicle.isSupportsAnimalTransport()) {
+            throw conflict("vehicle_not_suitable_for_animals");
         }
 
         offer.setStatus(CargoOfferStatus.ACCEPTED);

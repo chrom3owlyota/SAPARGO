@@ -16,6 +16,11 @@ public record PublicVehicleResponse(
         int passengerCapacity,
         @JsonFormat(shape = JsonFormat.Shape.STRING)
         BigDecimal loadCapacityKg,
-        BodyType bodyType
+        BodyType bodyType,
+        boolean supportsAnimalTransport
 ) {
+        public PublicVehicleResponse(UUID id, VehicleType type, String brand, String model, String color,
+                                     int passengerCapacity, BigDecimal loadCapacityKg, BodyType bodyType) {
+                this(id, type, brand, model, color, passengerCapacity, loadCapacityKg, bodyType, false);
+        }
 }

@@ -162,7 +162,8 @@ public class AuthServiceImpl implements AuthService {
                 vehicle.getColor(),
                 vehicle.getPassengerCapacity(),
                 vehicle.getLoadCapacityKg(),
-                vehicle.getBodyType()
+                vehicle.getBodyType(),
+                vehicle.isSupportsAnimalTransport()
         );
 
         return new AccountResponse(

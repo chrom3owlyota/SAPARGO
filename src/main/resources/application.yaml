@@ -30,6 +30,11 @@ spring:
       "[mail.smtp.timeout]": 10000
       "[mail.smtp.writetimeout]": 10000
 
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 32MB
+
 sapargo:
   app-url: ${APP_URL:http://localhost:8080}
   mail:
