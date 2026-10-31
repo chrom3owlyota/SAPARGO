@@ -107,3 +107,9 @@
 }
 
 .auth-soon__list li { display: inline-flex; align-items: center; gap: 8px; }
+
+.auth-card__forgot { justify-self: end; font-size: 0.92rem; margin-top: -8px; }
+
+.auth-reset .auth-card,
+.auth-reset .auth-signed { max-width: 480px; width: 100%; margin: 0 auto; }
+.auth-reset__warning { color: #8a4b0f; }
