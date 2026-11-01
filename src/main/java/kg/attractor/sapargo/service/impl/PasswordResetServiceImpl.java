@@ -5,7 +5,7 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.PasswordResetToken;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.repository.PasswordResetTokenRepository;
-import kg.attractor.sapargo.repository.UserRepository;
+import kg.attractor.sapargo.service.UserService;
 import kg.attractor.sapargo.service.PasswordResetService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,7 +34,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(30);
     private static final int TOKEN_BYTES = 32;
 
-    private final UserRepository users;
+    private final UserService users;
     private final PasswordResetTokenRepository tokens;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetRateLimiter rateLimiter;
@@ -43,7 +43,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     private final SecureRandom random = new SecureRandom();
 
     public PasswordResetServiceImpl(
-            UserRepository users,
+            UserService users,
             PasswordResetTokenRepository tokens,
             PasswordEncoder passwordEncoder,
             PasswordResetRateLimiter rateLimiter,
@@ -64,7 +64,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "too_many_requests");
         }
 
-        Optional<User> found = users.findByEmailIgnoreCase(normalized);
+        Optional<User> found = users.findOptionalByEmail(normalized);
         if (found.isEmpty()) {
             return;
         }
@@ -100,9 +100,12 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     public void resetPassword(PasswordResetConfirmRequest request) {
         validatePassword(request);
 
-        PasswordResetToken token = ensureUsable(tokens.findForUpdate(hash(request.token())));
+        String tokenHash = hash(request.token());
+        UUID userId = tokens.findUserIdByTokenHash(tokenHash)
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "reset_link_invalid"));
+        User user = users.findByIdForUpdate(userId);
+        PasswordResetToken token = ensureUsable(tokens.findForUpdate(tokenHash));
         OffsetDateTime now = OffsetDateTime.now();
-        User user = token.getUser();
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setSessionVersion(user.getSessionVersion() + 1);
         users.save(user);

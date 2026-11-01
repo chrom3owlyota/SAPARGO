@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.UUID;
 
 public interface AdminActionService {
+    java.util.Optional<AdminAction> findOrderCancellation(kg.attractor.sapargo.models.enums.OrderType type, UUID id);
+
     AdminAction record(User admin, AdminActionType action, AdminTargetType targetType, String targetKind,
                        UUID targetId, UUID userId, String reason, Map<String, ?> changes);
 

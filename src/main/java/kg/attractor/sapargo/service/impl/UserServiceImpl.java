@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.Optional;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -28,6 +29,12 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public void requireAllExist(java.util.Collection<UUID> ids) {
+        if (userRepository.countByIdIn(ids) != ids.size()) throw OfferMapper.notFound();
+    }
+
+    @Override
     public User findById(UUID id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "not_found"));
@@ -35,7 +42,18 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User findByEmail(String email) {
-        return userRepository.findByEmailIgnoreCase(normalizeEmail(email))
+        return findOptionalByEmail(email)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "not_found"));
+    }
+
+    @Override
+    public Optional<User> findOptionalByEmail(String email) {
+        return userRepository.findByEmailIgnoreCase(normalizeEmail(email));
+    }
+
+    @Override
+    public User findByIdForUpdate(UUID id) {
+        return userRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "not_found"));
     }
 

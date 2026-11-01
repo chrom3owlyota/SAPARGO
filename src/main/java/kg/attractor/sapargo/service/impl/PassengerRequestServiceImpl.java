@@ -5,6 +5,7 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.*;
 import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.*;
+import kg.attractor.sapargo.service.TripService;
 import kg.attractor.sapargo.service.*;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -19,16 +20,16 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 @Service
 public class PassengerRequestServiceImpl implements PassengerRequestService {
     private final PassengerRequestRepository passengerRequestRepository;
-    private final TripRepository tripRepository;
+    private final TripService trips;
     private final UserService userService;
     private final ReviewService reviewService;
     private final RestrictionService restrictionService;
 
     public PassengerRequestServiceImpl(PassengerRequestRepository passengerRequestRepository,
-                                       TripRepository tripRepository, UserService userService, ReviewService reviewService,
+                                       TripService trips, UserService userService, ReviewService reviewService,
                                        RestrictionService restrictionService) {
         this.passengerRequestRepository = passengerRequestRepository;
-        this.tripRepository = tripRepository;
+        this.trips = trips;
         this.userService = userService;
         this.reviewService = reviewService;
         this.restrictionService = restrictionService;
@@ -43,7 +44,7 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         }
         restrictionService.requireCanAct(passenger);
         if (!hasPhone(passenger)) throw conflict("phone_required");
-        Trip trip = tripRepository.findByIdForUpdate(tripId).orElseThrow(OfferMapper::notFound);
+        Trip trip = trips.lockEntity(tripId);
         if (isDriver(trip, passenger)) throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
         ensureOpen(trip);
         ensureListed(trip);
@@ -63,7 +64,7 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
     @Transactional
     public PageResponse<PassengerRequestResponse> findByTrip(UUID tripId, int page, int size) {
         User user = userService.getCurrentUser();
-        Trip trip = tripRepository.findById(tripId).orElseThrow(OfferMapper::notFound);
+        Trip trip = trips.findEntity(tripId);
         if (!isDriver(trip, user)) throw forbidden();
         closeExpired();
         return responses(passengerRequestRepository.findByTrip_Id(tripId, pageRequest(page, size)), user);
@@ -150,12 +151,12 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         if (request.getStatus() != PassengerRequestStatus.CONFIRMED
                 && request.getStatus() != PassengerRequestStatus.COMPLETED) throw conflict("contacts_unavailable");
         Trip trip = request.getTrip();
-        return toContacts(request.getPassenger(), trip.getDriver(), trip.getVehicle());
+        return toContacts(request.getPassenger(), trip.getDriver(), trip.getVehicle(), trip.getVehicleSnapshot());
     }
 
     private PassengerRequest loadForChange(UUID id, User user) {
         UUID tripId = passengerRequestRepository.findTripIdById(id).orElseThrow(OfferMapper::notFound);
-        tripRepository.findByIdForUpdate(tripId).orElseThrow(OfferMapper::notFound);
+        trips.lockEntity(tripId);
         PassengerRequest request = passengerRequestRepository.findById(id).orElseThrow(OfferMapper::notFound);
         checkParticipant(request, user);
         return request;

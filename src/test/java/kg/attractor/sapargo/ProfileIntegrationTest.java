@@ -39,6 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class ProfileIntegrationTest {
+    @Autowired kg.attractor.sapargo.service.TransportStatisticsService statistics;
+    @Autowired kg.attractor.sapargo.service.impl.MyActivityService activity;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired PublicationService publications;
@@ -195,7 +197,7 @@ class ProfileIntegrationTest {
         mvc.perform(get("/api/users/{id}", passenger.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.vehicle").isEmpty())
-                .andExpect(jsonPath("$.completedTransports").value(0));
+                .andExpect(jsonPath("$.completedTransports").value(1));
         mvc.perform(get("/api/users/{id}", UUID.randomUUID()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("not_found"));
@@ -219,6 +221,23 @@ class ProfileIntegrationTest {
     }
 
     @Test
+    void completedTripCountsOnceForDriverAndIncludesParcelSender() {
+        User driver = account(VehicleType.CAR);
+        User passenger = account(null);
+        User sender = account(null);
+        TripResponse trip = trip(driver, future());
+        UUID seat = as(passenger, () -> passengers.create(trip.id())).id();
+        UUID parcel = as(sender, () -> parcels.create(trip.id(), new ParcelCreateRequest("Документы"))).id();
+        as(driver, () -> passengers.confirm(seat));
+        as(driver, () -> parcels.quote(parcel, new PriceRequest(new BigDecimal("200.00"))));
+        as(sender, () -> parcels.accept(parcel));
+        as(driver, () -> publications.finishTrip(trip.id(), true));
+        assertEquals(1, statistics.completedBy(driver.getId()));
+        assertEquals(1, statistics.completedBy(passenger.getId()));
+        assertEquals(1, statistics.completedBy(sender.getId()));
+    }
+
+    @Test
     void scopeSplitsTripsAndPassengerRequestsOnServer() throws Exception {
         User driver = account(VehicleType.CAR);
         User passenger = account(null);
@@ -232,6 +251,14 @@ class ProfileIntegrationTest {
         assertIds(List.of(request), as(passenger, () -> passengers.findMine(MyScope.ACTIVE, 0, 20)).items(), PassengerRequestResponse::id);
         assertIds(List.of(parcel), as(passenger, () -> parcels.findMine(MyScope.ACTIVE, 0, 20)).items(), ParcelRequestResponse::id);
 
+        mvc.perform(get("/api/my/activity").with(user(passenger.getEmail())).param("role", "client"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.items[0].route.from.localityKey").exists());
+        mvc.perform(get("/api/my/activity")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/my/activity").with(user(passenger.getEmail())).param("size", "51"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/my/activity").with(user(passenger.getEmail())).param("role", "admin"))
+                .andExpect(status().isBadRequest());
         as(driver, () -> publications.finishTrip(trip.id(), true));
 
         assertTrue(as(driver, () -> publications.myTrips(MyScope.ACTIVE, 0, 20)).items().isEmpty());
@@ -241,6 +268,8 @@ class ProfileIntegrationTest {
         assertTrue(as(passenger, () -> passengers.findMine(MyScope.ACTIVE, 0, 20)).items().isEmpty());
         assertIds(List.of(request), as(passenger, () -> passengers.findMine(MyScope.HISTORY, 0, 20)).items(), PassengerRequestResponse::id);
         assertIds(List.of(parcel), as(passenger, () -> parcels.findMine(MyScope.HISTORY, 0, 20)).items(), ParcelRequestResponse::id);
+        var cards = as(driver, () -> activity.find("driver", "history", "orders", 0, 20));
+        assertEquals(trip.id(), cards.items().get(0).reviewTripId());
         assertEquals(1, as(passenger, () -> passengers.findMine(null, 0, 20)).totalElements());
     }
 

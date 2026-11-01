@@ -22,43 +22,12 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 @Transactional(readOnly = true)
 public class ReviewServiceImpl implements ReviewService {
     private final ReviewRepository reviews;
-    private final PassengerRequestRepository passengers;
-    private final ParcelRequestRepository parcels;
-    private final CargoRequestRepository cargo;
-    private final CargoOfferRepository offers;
-    private final FreeTransportRequestRepository freeTransportRequests;
-    private final ParcelOrderRepository parcelOrders;
-    private final ParcelOfferRepository parcelOffers;
-    private final RideRequestRepository rideRequests;
-    private final RideOfferRepository rideOffers;
-    private final UserRepository users;
+    private final ReviewTargetRepository targets;
     private final UserService currentUsers;
 
-
-    public ReviewServiceImpl(
-            ReviewRepository reviews,
-            PassengerRequestRepository passengers,
-            ParcelRequestRepository parcels,
-            CargoRequestRepository cargo,
-            CargoOfferRepository offers,
-            FreeTransportRequestRepository freeTransportRequests,
-            ParcelOrderRepository parcelOrders,
-            ParcelOfferRepository parcelOffers,
-            RideRequestRepository rideRequests,
-            RideOfferRepository rideOffers,
-            UserRepository users,
-            UserService currentUsers) {
+    public ReviewServiceImpl(ReviewRepository reviews, ReviewTargetRepository targets, UserService currentUsers) {
         this.reviews = reviews;
-        this.passengers = passengers;
-        this.parcels = parcels;
-        this.cargo = cargo;
-        this.offers = offers;
-        this.freeTransportRequests = freeTransportRequests;
-        this.parcelOrders = parcelOrders;
-        this.parcelOffers = parcelOffers;
-        this.rideRequests = rideRequests;
-        this.rideOffers = rideOffers;
-        this.users = users;
+        this.targets = targets;
         this.currentUsers = currentUsers;
     }
 
@@ -180,7 +149,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public ReviewPageResponse received(UUID userId, int page, int size) {
         var pageable = pageRequest(page, size);
-        if (!users.existsById(userId)) throw notFound();
+        currentUsers.findById(userId);
         var found = reviews.findReceived(userId, pageable);
         return new ReviewPageResponse(found.map(row -> new ReviewResponse(row.getId(), new UserSummaryResponse(row.getAuthorId(), row.getAuthorName()),
                 row.getRating(), row.getText(), toBishkek(row.getCreatedAt()))).getContent(), page, size,
@@ -192,7 +161,7 @@ public class ReviewServiceImpl implements ReviewService {
         if (userIds == null || userIds.isEmpty() || userIds.size() > 50 || userIds.stream().anyMatch(Objects::isNull))
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         List<UUID> ids = userIds.stream().distinct().toList();
-        if (users.countByIdIn(ids) != ids.size()) throw notFound();
+        currentUsers.requireAllExist(ids);
         Map<UUID, RatingResponse> totals = totals(ids);
         return ids.stream().map(id -> new UserRatingResponse(id, totals.get(id).average(), totals.get(id).count())).toList();
     }
@@ -226,71 +195,10 @@ public class ReviewServiceImpl implements ReviewService {
 
 
     private Target target(ReviewType type, UUID id, User author) {
-        return switch (type) {
-            case PASSENGER -> {
-                PassengerRequest request = passengers.findById(id)
-                        .orElseThrow(OfferMapper::notFound);
-                User recipient = counterpart(
-                        author, request.getPassenger(), request.getTrip().getDriver());
-                yield new Target(recipient,
-                        request.getStatus() == PassengerRequestStatus.COMPLETED,
-                        request, null, null, null, null, null);
-            }
-            case PARCEL -> {
-                ParcelRequest request = parcels.findById(id)
-                        .orElseThrow(OfferMapper::notFound);
-                User recipient = counterpart(
-                        author, request.getSender(), request.getTrip().getDriver());
-                yield new Target(recipient,
-                        request.getStatus() == ParcelRequestStatus.COMPLETED,
-                        null, request, null, null, null, null);
-            }
-            case CARGO -> {
-                CargoRequest request = cargo.findById(id)
-                        .orElseThrow(OfferMapper::notFound);
-                List<CargoOffer> selected =
-                        offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED);
-                User driver = selected.size() == 1
-                        ? selected.get(0).getVehicle().getOwner() : null;
-                User recipient = counterpart(author, request.getClient(), driver);
-                yield new Target(recipient,
-                        request.getStatus() == CargoRequestStatus.COMPLETED,
-                        null, null, request, null, null, null);
-            }
-            case FREE_TRANSPORT -> {
-                FreeTransportRequest request = freeTransportRequests.findById(id)
-                        .orElseThrow(OfferMapper::notFound);
-                User recipient = counterpart(
-                        author, request.getClient(), request.getFreeTransport().getDriver());
-                yield new Target(recipient,
-                        request.getStatus() == FreeTransportRequestStatus.COMPLETED,
-                        null, null, null, request, null, null);
-            }
-            case PARCEL_ORDER -> {
-                ParcelOrder order = parcelOrders.findById(id)
-                        .orElseThrow(OfferMapper::notFound);
-                List<ParcelOffer> selected =
-                        parcelOffers.findByParcelOrder_IdAndStatus(id, ParcelOfferStatus.ACCEPTED);
-                User driver = selected.size() == 1
-                        ? selected.get(0).getVehicle().getOwner() : null;
-                User recipient = counterpart(author, order.getSender(), driver);
-                yield new Target(recipient,
-                        order.getStatus() == ParcelOrderStatus.COMPLETED,
-                        null, null, null, null, order, null);
-            }
-            case RIDE -> {
-                RideRequest request = rideRequests.findById(id)
-                        .orElseThrow(OfferMapper::notFound);
-                List<RideOffer> selected =
-                        rideOffers.findByRideRequestIdAndStatus(id, RideOfferStatus.ACCEPTED);
-                User driver = selected.size() == 1
-                        ? selected.get(0).getDriver() : null;
-                User recipient = counterpart(author, request.getPassenger(), driver);
-                yield new Target(recipient,
-                        request.getStatus() == RideRequestStatus.COMPLETED,
-                        null, null, null, null, null, request);
-            }
-        };
+        var subject = targets.find(type, id).orElseThrow(OfferMapper::notFound);
+        User recipient = counterpart(author, subject.client(), subject.driver());
+        return new Target(recipient, subject.completed(), subject.passenger(), subject.parcel(), subject.cargo(),
+                subject.freeTransportRequest(), subject.parcelOrder(), subject.rideRequest());
     }
 
 

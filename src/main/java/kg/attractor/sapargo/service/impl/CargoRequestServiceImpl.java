@@ -37,6 +37,18 @@ public class CargoRequestServiceImpl implements CargoRequestService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public CargoRequest findEntity(java.util.UUID id) {
+        return cargoRequestRepository.findById(id).orElseThrow(OfferMapper::notFound);
+    }
+
+    @Override
+    @Transactional
+    public CargoRequest lockEntity(java.util.UUID id) {
+        return cargoRequestRepository.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+    }
+
+    @Override
     @Transactional
     public CargoRequest create(CargoRequestCreateRequest request) {
         User client = userService.getCurrentUser();

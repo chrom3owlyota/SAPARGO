@@ -50,6 +50,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class FreeTransportIntegrationTest {
     private static final ZoneId BISHKEK = ZoneId.of("Asia/Bishkek");
+    @Autowired kg.attractor.sapargo.service.TransportStatisticsService statistics;
+    @Autowired kg.attractor.sapargo.service.impl.MyActivityService activity;
     @Autowired FreeTransportService transports;
     @Autowired FreeTransportRequestService requests;
     @Autowired VehicleService vehicleService;
@@ -295,6 +297,13 @@ class FreeTransportIntegrationTest {
         assertEquals(1, as(first, () -> requests.findMine(MyScope.ACTIVE, transport.id(), 0, 20)).totalElements());
         assertEquals(driver.getPhone(), as(first, () -> requests.getContacts(chosen.id())).driver().phone());
         assertEquals(FreeTransportRequestStatus.COMPLETED, as(driver, () -> requests.complete(chosen.id())).status());
+        assertEquals(1, statistics.completedBy(driver.getId()));
+        assertEquals(1, statistics.completedBy(first.getId()));
+        assertEquals(0, statistics.completedBy(second.getId()));
+        var history = as(first, () -> activity.find("client", "history", "orders", 0, 20)).items().get(0);
+        assertEquals("freeTransportRequest", history.review().type());
+        assertEquals(FreeTransportMode.AREA.name(), history.route().mode());
+        assertNotNull(history.route().area());
         assertEquals(FreeTransportStatus.COMPLETED, transports.findById(transport.id()).status());
         assertEquals(0, as(first, () -> requests.findMine(MyScope.ACTIVE, transport.id(), 0, 20)).totalElements());
         assertEquals(1, as(first, () -> requests.findMine(MyScope.HISTORY, transport.id(), 0, 20)).totalElements());

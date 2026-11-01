@@ -15,6 +15,9 @@ import java.util.UUID;
 public interface PasswordResetTokenRepository extends JpaRepository<PasswordResetToken, UUID> {
     Optional<PasswordResetToken> findByTokenHash(String tokenHash);
 
+    @Query("select t.user.id from PasswordResetToken t where t.tokenHash = :hash")
+    Optional<UUID> findUserIdByTokenHash(@Param("hash") String hash);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from PasswordResetToken t join fetch t.user where t.tokenHash = :hash")
     Optional<PasswordResetToken> findForUpdate(@Param("hash") String hash);

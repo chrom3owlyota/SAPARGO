@@ -163,7 +163,7 @@ sudo docker compose -f compose.yaml -f compose.server.yaml up -d --no-build
 sudo docker compose -f compose.yaml -f compose.server.yaml ps -a
 ```
 
-Проект называется `sapargo-demo` и использует отдельные тома с базой и паролем. Профиль `mentor` добавляет демонстрационные данные. У `app` и `db` ожидается статус `healthy`, у `credentials` - `Exited (0)`. Приложение слушает только `127.0.0.1:18080`; внешний доступ и HTTPS настраиваются через Nginx на сервере. PostgreSQL наружу не публикуется. Nginx должен сам задавать заголовки `X-Forwarded-For`, `X-Forwarded-Proto` и `Host`.
+Проект называется `sapargo-demo` и использует отдельные тома с базой и паролем. Профиль `mentor` добавляет демонстрационные данные. У `app` и `db` ожидается статус `healthy`, у `credentials` - `Exited (0)`. Приложение слушает только `127.0.0.1:18080`; внешний доступ и HTTPS настраиваются через Nginx на сервере. PostgreSQL наружу не публикуется. Nginx должен сам задавать заголовки `X-Forwarded-For`, `X-Forwarded-Proto` и `Host`. В серверном Compose включён `Secure` для cookie сессии, поэтому эта конфигурация требует HTTPS. Обычный локальный запуск по HTTP работает без этого override.
 
 Подключаться к серверу под своим пользователем с `sudo`, например `ssh yan@95.85.47.136`. Для обновления загрузить новый образ, заменить тег в `.env` и выполнить `sudo docker compose -f compose.yaml -f compose.server.yaml up -d --no-deps --no-build --wait --wait-timeout 180 app`. Перед обновлением с миграциями сохранить резервную копию БД. Не менять имя проекта и не удалять тома: в них хранится история работы.
 

@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 022-user-version
+      author: Yan
+      changes:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false

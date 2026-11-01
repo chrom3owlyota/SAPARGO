@@ -42,6 +42,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 class ParcelOfferIntegrationTest {
+    @Autowired kg.attractor.sapargo.service.VehicleService vehicleService;
+    @Autowired kg.attractor.sapargo.service.TransportStatisticsService statistics;
+    @Autowired kg.attractor.sapargo.service.impl.MyActivityService activity;
     @Autowired ParcelOfferService offers;
     @Autowired ParcelOrderService orders;
     @Autowired UserRepository users;
@@ -145,8 +148,20 @@ class ParcelOfferIntegrationTest {
         expectCode("not_found", () -> as(stranger, () -> offers.getContacts(first.id())));
         expectCode("contacts_unavailable", () -> as(driver2, () -> offers.getContacts(second.id())));
 
+        Vehicle car = vehicles.findByOwner_Id(driver1.getId()).orElseThrow();
+        var change = new kg.attractor.sapargo.dto.VehicleRequest(car.getType(), "Changed", car.getModel(),
+                car.getLicensePlate(), car.getColor(), car.getPassengerCapacity(), null, null, false);
+        expectCode("vehicle_in_use", () -> vehicleService.update(driver1, change));
         expectCode("forbidden", () -> as(sender, () -> offers.complete(order.id())));
         as(driver1, () -> offers.complete(order.id()));
+        assertEquals(1, statistics.completedBy(sender.getId()));
+        assertEquals(1, statistics.completedBy(driver1.getId()));
+        assertEquals(0, statistics.completedBy(driver2.getId()));
+        var history = as(sender, () -> activity.find("client", "history", "orders", 0, 20)).items().get(0);
+        assertEquals("parcelOrder", history.review().type());
+        assertEquals(driver1.getId(), history.person().id());
+        vehicleService.update(driver1, change);
+        assertEquals(car.getBrand(), as(sender, () -> offers.findById(first.id())).vehicle().brand());
         String firstUpdatedAt = jdbc.queryForObject(
                 "select updated_at::text from parcel_orders where id = ?", String.class, order.id());
         assertEquals(ParcelOrderStatus.COMPLETED, orders.findById(order.id()).status());

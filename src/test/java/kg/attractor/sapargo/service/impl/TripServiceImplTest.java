@@ -94,7 +94,7 @@ class TripServiceImplTest {
     @Test
     void shouldCreateTripForDriverWithOwnVehicle() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerId(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
         when(tripRepository.save(any(Trip.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -130,7 +130,7 @@ class TripServiceImplTest {
     @Test
     void shouldRejectSeatsAboveVehicleCapacity() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerId(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
 
         TripCreateRequest invalidRequest = new TripCreateRequest(
                 request.vehicleId(),
@@ -155,7 +155,7 @@ class TripServiceImplTest {
     @Test
     void shouldSavePickupAreaAndSmallCargo() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerId(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
         when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Trip result = tripService.create(withExtras(true, "  Асанбай, 7 микрорайон  ", true, true));
@@ -168,7 +168,7 @@ class TripServiceImplTest {
     @Test
     void shouldDropPickupAreaWithoutPickupFlag() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerId(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
         when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Trip result = tripService.create(withExtras(false, "Асанбай", false, true));
@@ -181,7 +181,7 @@ class TripServiceImplTest {
     @Test
     void shouldRejectSmallCargoWithoutParcels() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerId(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> tripService.create(withExtras(false, null, true, false)));

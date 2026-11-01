@@ -22,4 +22,36 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
 
     boolean existsByOwner_Id(UUID ownerId);
     boolean existsByLicensePlateIgnoreCase(String licensePlate);
+
+    @Query(value = """
+            select exists (
+                select 1 from trips t where t.vehicle_id = :id and t.status = 'PUBLISHED'
+                  and (t.departure_at > current_timestamp
+                    or exists (select 1 from passenger_requests p where p.trip_id = t.id and p.status = 'CONFIRMED')
+                    or exists (select 1 from parcel_requests p where p.trip_id = t.id and p.status = 'CONFIRMED'))
+                union all
+                select 1 from cargo_offers o join cargo_requests c on c.id = o.cargo_request_id
+                  where o.vehicle_id = :id and (
+                    (o.status = 'PENDING' and c.status = 'OPEN' and c.departure_at > current_timestamp)
+                    or (o.status = 'ACCEPTED' and c.status = 'DRIVER_SELECTED'))
+                union all
+                select 1 from parcel_offers o join parcel_orders p on p.id = o.parcel_order_id
+                  where o.vehicle_id = :id and (
+                    (o.status = 'PENDING' and p.status = 'OPEN'
+                      and p.delivery_date >= cast(current_timestamp at time zone 'Asia/Bishkek' as date))
+                    or (o.status = 'ACCEPTED' and p.status = 'DRIVER_SELECTED'))
+                union all
+                select 1 from ride_offers o join ride_requests r on r.id = o.ride_request_id
+                  join vehicles v on v.owner_id = o.driver_id
+                  where v.id = :id and (
+                    (o.status = 'PENDING' and r.status = 'OPEN' and r.departure_at > current_timestamp)
+                    or (o.status = 'ACCEPTED' and r.status = 'DRIVER_SELECTED'))
+                union all
+                select 1 from free_transports f where f.vehicle_id = :id and (
+                    (f.status = 'OPEN' and f.available_until > current_timestamp)
+                    or exists (select 1 from free_transport_requests r
+                      where r.free_transport_id = f.id and r.status = 'ACCEPTED'))
+            )
+            """, nativeQuery = true)
+    boolean isInUse(@Param("id") UUID vehicleId);
 }

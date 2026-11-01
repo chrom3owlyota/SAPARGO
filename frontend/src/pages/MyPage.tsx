@@ -46,7 +46,11 @@ export default function MyPage() {
                         </button>
                     ))}
                 </div>
-                <Orders scope={scope} publications={publications} />
+                <Orders
+                    key={`${account?.id}:${role}:${scope}:${publications}`}
+                    scope={scope}
+                    publications={publications}
+                />
                 {account?.vehicle && (
                     <button
                         className="sg-btn sg-btn--outline"

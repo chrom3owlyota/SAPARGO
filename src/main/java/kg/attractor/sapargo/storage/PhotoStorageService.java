@@ -212,6 +212,7 @@ public class PhotoStorageService {
         }
         if (isWebp(bytes)) {
             validateWebpContainer(bytes);
+            validateDecodedImage(bytes);
             return new DetectedImage("image/webp", ".webp");
         }
         throw new ApiException(HttpStatus.BAD_REQUEST, "photo_invalid_format", java.util.Map.of("file", "photo_invalid_format"));

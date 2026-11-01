@@ -9,7 +9,6 @@ import kg.attractor.sapargo.dto.RideRequestResponse;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.RideOffer;
 import kg.attractor.sapargo.models.RideRequest;
-import kg.attractor.sapargo.models.Role;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.ContactMethod;
@@ -542,6 +541,99 @@ class RideOfferIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Autowired private kg.attractor.sapargo.service.VehicleService vehicleService;
+    @Autowired private kg.attractor.sapargo.service.TransportStatisticsService statistics;
+
+    @Test
+    void insufficientCapacityIsRejectedWhenOfferingAndWhenAccepting() {
+        User passenger = account("+996700100001");
+        User driver = account("+996700100002");
+        vehicle(driver);
+        UUID requestId = createRequest(passenger);
+        jdbc.update("update vehicles set passenger_capacity = 1 where owner_id = ?", driver.getId());
+        assertEquals("vehicle_capacity_insufficient", assertThrows(ApiException.class,
+                () -> createOffer(driver, requestId, "500.00")).getCode());
+        jdbc.update("update vehicles set passenger_capacity = 2 where owner_id = ?", driver.getId());
+        UUID offerId = createOffer(driver, requestId, "500.00");
+        jdbc.update("update vehicles set passenger_capacity = 1 where owner_id = ?", driver.getId());
+        assertEquals("vehicle_capacity_insufficient", assertThrows(ApiException.class,
+                () -> as(passenger, () -> rideOfferService.accept(offerId))).getCode());
+        assertEquals(RideRequestStatus.OPEN, rideRequests.findById(requestId).orElseThrow().getStatus());
+    }
+
+    @Test
+    void agreedVehicleCannotChangeAndHistoryKeepsItsOriginalDetails() {
+        User passenger = account("+996700100001");
+        User driver = account("+996700100002");
+        vehicle(driver);
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+        as(passenger, () -> rideOfferService.accept(offerId));
+        Vehicle car = vehicles.findByOwner_Id(driver.getId()).orElseThrow();
+        var change = new kg.attractor.sapargo.dto.VehicleRequest(VehicleType.CAR, "Changed", car.getModel(),
+                car.getLicensePlate(), car.getColor(), 1, null, null, false);
+        assertEquals("vehicle_in_use", assertThrows(ApiException.class,
+                () -> vehicleService.update(driver, change)).getCode());
+        as(driver, () -> rideRequestService.complete(requestId));
+        vehicleService.update(driver, change);
+        RideOfferResponse history = as(passenger, () -> rideOfferService.findById(offerId));
+        assertEquals("Test", history.vehicle().brand());
+        assertEquals(4, history.vehicle().passengerCapacity());
+        assertEquals(1, statistics.completedBy(driver.getId()));
+        assertEquals(1, statistics.completedBy(passenger.getId()));
+    }
+
+    @Test
+    void staleAccountCannotOverwriteANewPasswordOrSessionVersion() {
+        User stale = account("+996700100001");
+        User current = users.findById(stale.getId()).orElseThrow();
+        current.setPassword("new-password-hash");
+        current.setSessionVersion(current.getSessionVersion() + 1);
+        users.saveAndFlush(current);
+        stale.setName("Old profile edit");
+        assertThrows(org.springframework.dao.OptimisticLockingFailureException.class,
+                () -> users.saveAndFlush(stale));
+        User saved = users.findById(stale.getId()).orElseThrow();
+        assertEquals("new-password-hash", saved.getPassword());
+        assertEquals(1, saved.getSessionVersion());
+    }
+
+    @Autowired private kg.attractor.sapargo.service.impl.MyActivityService activity;
+
+    @Test
+    void activityPagesArePrivateAndKeepAcceptedRideInHistory() {
+        User passenger = account("+996700100001");
+        User driver = account("+996700100002");
+        User outsider = account("+996700100003");
+        vehicle(driver);
+        UUID requestId = createRequest(passenger);
+        UUID offerId = createOffer(driver, requestId, "500.00");
+        createRequest(passenger);
+        createRequest(passenger);
+        var first = as(passenger, () -> activity.find("client", "active", "publications", 0, 2));
+        var second = as(passenger, () -> activity.find("client", "active", "publications", 1, 2));
+        assertEquals(3, first.totalElements());
+        assertEquals(2, first.items().size());
+        assertEquals(1, second.items().size());
+        assertTrue(first.items().stream().noneMatch(row -> row.id().equals(second.items().get(0).id())));
+        assertEquals("attention", first.items().get(0).group());
+        assertEquals(requestId, first.items().get(0).targetId());
+        assertEquals(1, as(passenger, () -> activity.find("client", "active", "orders", 0, 20)).totalElements());
+        assertEquals(0, as(outsider, () -> activity.find("client", "active", "publications", 0, 20)).totalElements());
+        assertEquals(1, as(driver, () -> activity.find("driver", "active", "orders", 0, 20)).totalElements());
+        as(passenger, () -> rideOfferService.accept(offerId));
+        var agreed = as(passenger, () -> activity.find("client", "active", "orders", 0, 20)).items().get(0);
+        assertEquals("agreed", agreed.group());
+        assertEquals(driver.getId(), agreed.person().id());
+        assertEquals("Test", agreed.vehicle().brand());
+        as(driver, () -> rideRequestService.complete(requestId));
+        var history = as(driver, () -> activity.find("driver", "history", "orders", 0, 20)).items().get(0);
+        assertEquals("COMPLETED", history.status());
+        assertEquals("ride", history.review().type());
+        assertEquals(passenger.getId(), history.review().recipient().id());
+        assertEquals(0, as(driver, () -> activity.find("driver", "active", "orders", 0, 20)).totalElements());
     }
 
     private Callable<String> acceptAt(
