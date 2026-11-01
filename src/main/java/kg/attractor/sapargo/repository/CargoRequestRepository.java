@@ -26,7 +26,7 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
             c.from.localityKey, max(coalesce(c.from.localityName, c.from.label)),
             c.to.localityKey, max(coalesce(c.to.localityName, c.to.label)), count(c))
         from CargoRequest c
-        where c.status = :status and c.createdAt >= :since
+        where c.status = :status and c.createdAt >= :since and c.removedAt is null
           and c.from.localityKey is not null and trim(c.from.localityKey) <> ''
           and c.to.localityKey is not null and trim(c.to.localityKey) <> ''
         group by c.from.localityKey, c.to.localityKey
@@ -47,6 +47,8 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
           and (:filterDate = false or (c.departureAt >= :dateFrom and c.departureAt < :dateTo))
           and c.vehicleType = coalesce(:vehicleType, c.vehicleType)
           and c.requestType = :requestType
+          and c.removedAt is null and not exists (select r.id from UserRestriction r where r.user = c.client
+            and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))
         """)
     Page<CargoRequest> search(@Param("status") CargoRequestStatus status, @Param("now") OffsetDateTime now,
                               @Param("fromKey") String fromKey, @Param("toKey") String toKey,
@@ -61,6 +63,8 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
           and c.departureAt >= :dateFrom and c.departureAt < :dateTo
           and c.from.localityKey = :fromKey and c.to.localityKey = :toKey
           and c.vehicleType = :vehicleType and c.requestType = :requestType and c.client.id <> :driverId
+          and c.removedAt is null and not exists (select r.id from UserRestriction r where r.user = c.client
+            and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))
         order by c.departureAt asc, c.id asc
         """)
     List<CargoRequest> findTripMatches(@Param("status") CargoRequestStatus status, @Param("now") OffsetDateTime now,

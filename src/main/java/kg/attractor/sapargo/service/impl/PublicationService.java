@@ -144,7 +144,8 @@ public class PublicationService {
     @Transactional
     public TripResponse changeSeats(UUID id, int seats) {
         Trip trip = lockOwnTrip(id);
-        if (trip.getStatus() != TripStatus.PUBLISHED || !trip.getDepartureAt().isAfter(OffsetDateTime.now()))
+        if (trip.getStatus() != TripStatus.PUBLISHED || !trip.getDepartureAt().isAfter(OffsetDateTime.now())
+                || trip.getRemovedAt() != null)
             throw conflict("publication_closed");
         if (seats < 0 || seats > trip.getVehicle().getPassengerCapacity() || (seats == 0 && !trip.isAllowsParcels()))
             throw invalid("offeredSeats");
@@ -232,7 +233,8 @@ public class PublicationService {
                 trip.isAllowsParcels(), trip.isAllowsBaggage(),
                 trip.isAllowsPickupAtAddress(), trip.getPickupArea(), trip.isAllowsSmallCargo(),
                 trip.isAllowsAnimals(), trip.getComment(), trip.getStatus(),
-                trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now()),
+                trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now())
+                        && trip.getRemovedAt() == null,
                 toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()));
     }
     private CargoRequestResponse cargoResponse(CargoRequest request) {
@@ -242,7 +244,8 @@ public class PublicationService {
                 request.getWeightKg() == null ? null : request.getWeightKg().setScale(3),
                 request.getDimensions(), money(request.getBudget()), request.getComment(), request.getLoaders(),
                 request.getStatus(),
-                request.getStatus() == CargoRequestStatus.OPEN && request.getDepartureAt().isAfter(OffsetDateTime.now()),
+                request.getStatus() == CargoRequestStatus.OPEN && request.getDepartureAt().isAfter(OffsetDateTime.now())
+                        && request.getRemovedAt() == null,
                 toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()),
                 request.getRequestType(), request.getAnimalType(), request.getAnimalCount());
     }

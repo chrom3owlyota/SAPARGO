@@ -1,12 +1,17 @@
 package kg.attractor.sapargo.config;
 
+import jakarta.servlet.http.HttpServletRequest;
+import kg.attractor.sapargo.dto.ApiErrorResponse;
+import kg.attractor.sapargo.models.UserRestriction;
 import kg.attractor.sapargo.repository.UserRepository;
 import kg.attractor.sapargo.security.SessionVersionFilter;
+import kg.attractor.sapargo.service.RestrictionService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -17,8 +22,20 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfException;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Optional;
+
 @Configuration
 public class SecurityConfig {
+    private static final String[] ADMIN_PAGES = {"/admin.html", "/admin-user.html"};
+
+    private static boolean isAdminPage(HttpServletRequest request) {
+        return Arrays.asList(ADMIN_PAGES).contains(request.getRequestURI());
+    }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -39,9 +56,13 @@ public class SecurityConfig {
             HttpSecurity http,
             SecurityErrorWriter errors,
             SecurityContextRepository securityContextRepository,
-            ObjectProvider<UserRepository> userRepository) throws Exception {
+            ObjectProvider<UserRepository> userRepository,
+            ObjectProvider<RestrictionService> restrictionService) throws Exception {
         UserRepository users = userRepository.getIfAvailable();
+        RestrictionService restrictions = restrictionService.getIfAvailable();
         http.authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.GET, ADMIN_PAGES).hasRole("ADMIN")
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/auth.html", "/reset-password.html", "/create.html",
                         "/details.html", "/profile.html", "/user.html", "/map-demo.html",
                         "/css/**", "/js/**", "/images/**", "/vendor/**",
@@ -67,11 +88,24 @@ public class SecurityConfig {
             http.addFilterAfter(new SessionVersionFilter(users), SecurityContextHolderFilter.class);
         }
         http.exceptionHandling(exceptions -> exceptions
-                .authenticationEntryPoint((request, response, exception) ->
-                        errors.write(response, 401, "authentication_required"))
-                .accessDeniedHandler((request, response, exception) ->
-                        errors.write(response, 403,
-                                exception instanceof CsrfException ? "csrf_invalid" : "forbidden")));
+                .authenticationEntryPoint((request, response, exception) -> {
+                    if (isAdminPage(request)) {
+                        String next = request.getRequestURI()
+                                + (request.getQueryString() == null ? "" : "?" + request.getQueryString());
+                        response.sendRedirect("/auth.html?mode=login&next="
+                                + URLEncoder.encode(next, StandardCharsets.UTF_8));
+                        return;
+                    }
+                    errors.write(response, 401, "authentication_required");
+                })
+                .accessDeniedHandler((request, response, exception) -> {
+                    if (isAdminPage(request) && !(exception instanceof CsrfException)) {
+                        response.sendRedirect("/");
+                        return;
+                    }
+                    errors.write(response, 403,
+                            exception instanceof CsrfException ? "csrf_invalid" : "forbidden");
+                }));
 
         http.requestCache(cache -> cache.disable());
 
@@ -82,6 +116,17 @@ public class SecurityConfig {
                 .passwordParameter("password")
                 .securityContextRepository(securityContextRepository)
                 .successHandler((request, response, authentication) -> {
+                    if (users != null && restrictions != null) {
+                        Optional<UserRestriction> block = users.findByEmailIgnoreCase(authentication.getName())
+                                .flatMap(user -> restrictions.activeLogin(user.getId()));
+                        if (block.isPresent()) {
+                            request.getSession().invalidate();
+                            SecurityContextHolder.clearContext();
+                            errors.write(response, new ApiErrorResponse(403, "account_blocked", Map.of(),
+                                    restrictions.toResponse(block.get())));
+                            return;
+                        }
+                    }
                     if (users != null) {
                         users.findSessionVersionByEmail(authentication.getName()).ifPresent(version ->
                                 request.getSession().setAttribute(SessionVersionFilter.SESSION_VERSION, version));

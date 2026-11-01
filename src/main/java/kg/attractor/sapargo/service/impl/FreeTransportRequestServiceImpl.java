@@ -12,6 +12,7 @@ import kg.attractor.sapargo.repository.FreeTransportRepository;
 import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.FreeTransportRequestService;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
@@ -38,20 +39,24 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
     private final FreeTransportRepository transports;
     private final VehicleRepository vehicles;
     private final UserService users;
+    private final RestrictionService restrictions;
     private final Clock clock;
 
     @Autowired
     public FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
-            FreeTransportRepository transports, VehicleRepository vehicles, UserService users) {
-        this(requests, transports, vehicles, users, Clock.systemUTC());
+            FreeTransportRepository transports, VehicleRepository vehicles, UserService users,
+            RestrictionService restrictions) {
+        this(requests, transports, vehicles, users, restrictions, Clock.systemUTC());
     }
 
     FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
-            FreeTransportRepository transports, VehicleRepository vehicles, UserService users, Clock clock) {
+            FreeTransportRepository transports, VehicleRepository vehicles, UserService users,
+            RestrictionService restrictions, Clock clock) {
         this.requests = requests;
         this.transports = transports;
         this.vehicles = vehicles;
         this.users = users;
+        this.restrictions = restrictions;
         this.clock = clock;
     }
 
@@ -60,11 +65,13 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
     public FreeTransportRequestResponse create(UUID transportId, FreeTransportRequestCreateRequest body) {
         User client = users.getCurrentUser();
         if (client.getRoles().stream().noneMatch(role -> role.getRoleName() == RoleName.CLIENT)) throw forbidden();
+        restrictions.requireCanAct(client);
         if (!hasPhone(client)) throw conflict("phone_required");
         FreeTransport transport = transports.findByIdForUpdate(transportId).orElseThrow(OfferMapper::notFound);
         if (isDriver(transport, client)) throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
         OffsetDateTime now = now();
         ensureOpen(transport, now);
+        if (restrictions.isRestricted(transport.getDriver().getId())) throw conflict("publication_closed");
         validate(body, transport, now);
         requests.closePastDates(transportId, PENDING, CLOSED, today(now), now);
         if (requests.existsByFreeTransport_IdAndClient_IdAndStatusIn(transportId, client.getId(),
@@ -115,9 +122,11 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         vehicles.findByOwnerIdForUpdate(driver.getId()).orElseThrow(() -> conflict("vehicle_required"));
         OffsetDateTime now = now();
         if (request.getStatus() == ACCEPTED) return response(request, now);
+        restrictions.requireCanAct(driver);
         ensurePending(request, now);
         ensureOpen(transport, now);
         if (!hasPhone(driver) || !hasPhone(request.getClient())) throw conflict("phone_required");
+        restrictions.requireAvailable(request.getClient());
         request.setStatus(ACCEPTED);
         transport.setStatus(FreeTransportStatus.BOOKED);
         requests.saveAndFlush(request);
@@ -195,7 +204,8 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
     }
 
     private static void ensureOpen(FreeTransport transport, OffsetDateTime now) {
-        if (transport.getStatus() != FreeTransportStatus.OPEN || !transport.getAvailableUntil().isAfter(now)) {
+        if (transport.getStatus() != FreeTransportStatus.OPEN || !transport.getAvailableUntil().isAfter(now)
+                || transport.getRemovedAt() != null) {
             throw conflict("publication_closed");
         }
     }

@@ -11,6 +11,7 @@ import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.service.CargoRequestService;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,19 +24,23 @@ public class CargoRequestServiceImpl implements CargoRequestService {
 
     private final CargoRequestRepository cargoRequestRepository;
     private final UserService userService;
+    private final RestrictionService restrictionService;
 
     public CargoRequestServiceImpl(
             CargoRequestRepository cargoRequestRepository,
-            UserService userService
+            UserService userService,
+            RestrictionService restrictionService
     ) {
         this.cargoRequestRepository = cargoRequestRepository;
         this.userService = userService;
+        this.restrictionService = restrictionService;
     }
 
     @Override
     @Transactional
     public CargoRequest create(CargoRequestCreateRequest request) {
         User client = userService.getCurrentUser();
+        restrictionService.requireCanAct(client);
 
         boolean isClient = client.getRoles().stream()
                 .anyMatch(role -> role.getRoleName() == RoleName.CLIENT);
@@ -77,6 +82,7 @@ public class CargoRequestServiceImpl implements CargoRequestService {
     @Transactional
     public CargoRequest createAnimals(AnimalRequestCreateRequest request) {
         User client = userService.getCurrentUser();
+        restrictionService.requireCanAct(client);
         boolean isClient = client.getRoles().stream()
                 .anyMatch(role -> role.getRoleName() == RoleName.CLIENT);
         if (!isClient) {

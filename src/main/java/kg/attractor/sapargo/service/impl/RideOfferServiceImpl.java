@@ -16,6 +16,7 @@ import kg.attractor.sapargo.models.enums.RideRequestStatus;
 import kg.attractor.sapargo.repository.RideOfferRepository;
 import kg.attractor.sapargo.repository.RideRequestRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.RideOfferService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.data.domain.Page;
@@ -50,6 +51,7 @@ public class RideOfferServiceImpl implements RideOfferService {
     private final RideRequestRepository requests;
     private final VehicleRepository vehicles;
     private final UserService users;
+    private final RestrictionService restrictions;
     private final Clock clock;
 
 
@@ -59,12 +61,14 @@ public class RideOfferServiceImpl implements RideOfferService {
             RideOfferRepository offers,
             RideRequestRepository requests,
             VehicleRepository vehicles,
-            UserService users
+            UserService users,
+            RestrictionService restrictions
     ) {
         this.offers = offers;
         this.requests = requests;
         this.vehicles = vehicles;
         this.users = users;
+        this.restrictions = restrictions;
         this.clock = Clock.systemUTC();
     }
 
@@ -73,6 +77,7 @@ public class RideOfferServiceImpl implements RideOfferService {
     @Transactional
     public RideOfferResponse create(UUID rideRequestId, RideOfferCreateRequest request) {
         User driver = users.getCurrentUser();
+        restrictions.requireCanAct(driver);
 
         RideRequest ride = requests.findByIdForUpdate(rideRequestId)
                 .orElseThrow(OfferMapper::notFound);
@@ -89,7 +94,9 @@ public class RideOfferServiceImpl implements RideOfferService {
                 .orElseThrow(() -> conflict("vehicle_required"));
 
         if (ride.getStatus() != RideRequestStatus.OPEN
-                || !ride.getDepartureAt().isAfter(OffsetDateTime.now(clock))) {
+                || !ride.getDepartureAt().isAfter(OffsetDateTime.now(clock))
+                || ride.getRemovedAt() != null
+                || restrictions.isRestricted(ride.getPassenger().getId())) {
             throw conflict("publication_closed");
         }
 
@@ -213,18 +220,23 @@ public class RideOfferServiceImpl implements RideOfferService {
             return response(offer);
         }
 
+        restrictions.requireCanAct(user);
+
         if (ride.getStatus() == RideRequestStatus.DRIVER_SELECTED) {
             throw conflict("driver_already_selected");
         }
 
         if (ride.getStatus() != RideRequestStatus.OPEN
-                || !ride.getDepartureAt().isAfter(OffsetDateTime.now(clock))) {
+                || !ride.getDepartureAt().isAfter(OffsetDateTime.now(clock))
+                || ride.getRemovedAt() != null) {
             throw conflict("publication_closed");
         }
 
         if (offer.getStatus() != RideOfferStatus.PENDING) {
             throw conflict("invalid_state");
         }
+
+        restrictions.requireAvailable(offer.getDriver());
 
         offer.setStatus(RideOfferStatus.ACCEPTED);
         ride.setStatus(RideRequestStatus.DRIVER_SELECTED);

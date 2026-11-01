@@ -58,7 +58,7 @@
 
 | DTO | Поля |
 | --- | --- |
-| `AccountResponse` | `id`, `name`, `email`, `phone` (null допустим), `roles` (массив CLIENT/DRIVER), `language`, `vehicle` (VehicleResponse или null) |
+| `AccountResponse` | `id`, `name`, `email`, `phone` (null допустим), `roles` (массив CLIENT/DRIVER), `language`, `vehicle` (VehicleResponse или null), `restriction` (действующее ограничение аккаунта или null, раздел 23) |
 | `TripResponse` | `id`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `from`, `to`, `departureAt`, `offeredSeats`, `availableSeats`, `pricePerPassenger`, `allowsParcels`, `allowsBaggage`, `allowsAnimals`, `comment`, `status`, `acceptingRequests` (boolean), `createdAt`, `updatedAt` |
 | `CargoRequestResponse` | `id`, `client` (UserSummaryResponse), `from`, `to`, `departureAt`, `vehicleType`, `cargoType`, `weightKg`, `dimensions`, `budget`, `comment`, `status`, `acceptingOffers` (boolean), `createdAt`, `updatedAt`, `requestType` (CARGO/ANIMALS), `animalType`, `animalCount`. Для ANIMALS поля `cargoType`, `weightKg`, `dimensions` равны null |
 | `PassengerRequestResponse` | `id`, `tripId`, `passenger` (UserSummaryResponse), `status`, `agreedPrice` (null до подтверждения), `createdAt`, `updatedAt` |
@@ -240,6 +240,8 @@ Email и пароль через API не меняются. Телефон дл�
 Коды профиля: `vehicle_in_use` — автомобиль нельзя изменить, пока он используется в действующей перевозке (раздел 12).
 
 Коды восстановления пароля: `too_many_requests` (429), `reset_link_invalid`, `reset_link_expired`, `reset_link_used` (400) — раздел 19.
+
+Коды модерации: `account_restricted`, `account_blocked` (403, в ответе есть поле `restriction`), `counterparty_unavailable`, `participant_not_blocked`, `restriction_already_active`, `restriction_not_active`, `cannot_restrict_admin` (409) — раздел 23.
 
 Общие коды: `invalid_request`, `validation_failed`, `authentication_required`, `invalid_credentials`, `csrf_invalid`, `forbidden`, `not_found`, `method_not_allowed`, `unsupported_media_type`, `internal_error`. Коды fieldErrors: `required`, `invalid_email`, `invalid_length`, `out_of_range`, `invalid_precision`, `must_be_future`, `invalid`. Фронт переводит их на RU/KY и имеет общий текст для неизвестного кода. Локальные ошибки JS: `network_error`, `invalid_response`, `request_failed`.
 
@@ -808,3 +810,268 @@ TripMatchesResponse:
 Возможные ошибки: `400 photo_required`, `400 photo_invalid_format`, `400 photo_invalid_content`, `400 photo_read_failed`, `400 owner_required`, `400 invalid_multipart_request`, `401 authentication_required`, `403 forbidden`, `404 not_found`, `409 photo_limit_reached`, `413 photo_too_large`, `500 photo_storage_failed`. В ответе ошибки используется общий формат `ApiErrorResponse`, а где применимо — поле `fieldErrors.file`. Ошибка `photo_limit_reached` означает превышение лимита на объект или недопустимое число фото для аватара. При полном или неуспешном запросе новые временные файлы удаляются; при неудачной замене прежняя запись и файл не меняются.
 
 Фотографии `PARCEL_REQUEST` приватны: прочитать список или содержимое может только отправитель этой заявки либо водитель соответствующей поездки. Удаление и замена доступны только отправителю как владельцу заявки. Проверка выполняется сервером как при запросе списка, так и по прямой ссылке на байты, а не только скрытием элементов в интерфейсе.
+
+## 21. Раздел администратора, этап 1 (#72)
+
+Первый этап админ-панели по ТЗ, раздел 26: защищённый вход, список пользователей с поиском и просмотр профиля и автомобиля без изменения. Ограничения пользователей, снятие объявлений, разбор заказов и журнал действий описаны в разделе 23. Жалобы, комиссии и статистика выполняются отдельно.
+
+Роль `ADMIN` добавляется миграцией `018-admin-role` в таблицу `roles` рядом с CLIENT и DRIVER. Администратор входит через общую форму `/auth.html`; отдельной формы и отдельного пароля нет. Роль хранится в `user_roles`, поэтому сохраняется после повторного входа и перезапуска приложения. Новая роль учитывается после следующего входа: права текущей сессии назначаются при входе.
+
+Получить роль через API нельзя: регистрация выдаёт только CLIENT (и DRIVER при указании автомобиля), изменение профиля и автомобиля роль ADMIN не выдаёт и не принимает. Первый администратор назначается при запуске приложения: если задана переменная окружения `SAPARGO_ADMIN_EMAIL` (свойство `sapargo.admin.email`), аккаунту с этим email добавляется роль ADMIN. Аккаунт должен быть уже зарегистрирован обычным способом; пароль администратора нигде не хранится. Повторный запуск роль не дублирует, другие роли не меняются. Если аккаунт не найден, приложение запускается и пишет предупреждение в лог. Порядок описан в README.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/admin/users` | Только ADMIN; q, page, size | 200 страница AdminUserSummaryResponse | 401 authentication_required; 403 forbidden; 400 invalid_request |
+| GET `/api/admin/users/{id}` | Только ADMIN | 200 AdminUserResponse | 401 authentication_required; 403 forbidden; 404 not_found; 400 invalid_request |
+| GET `/admin.html`, `/admin-user.html` | Только ADMIN | Страница раздела | Без входа — переадресация на `/auth.html?mode=login&next=…`; без роли ADMIN — переадресация на главную |
+
+Проверка роли выполняется в SecurityConfig для страниц и для всех адресов `/api/admin/**`. Ссылка на раздел в меню показывается только администратору, но доступ определяется сервером, а не скрытием ссылки.
+
+Поиск `q` необязателен, обрезается по краям, длина до 100 символов (иначе 400 invalid_request). Пустой `q` возвращает всех пользователей. Совпадение ищется без учёта регистра как подстрока в имени или email; для телефона из `q` берутся только цифры, и если они есть, ищется подстрока в номере (`700 12` находит `+996700123456`). Символы `%` и `_` в запросе ищутся буквально. Сортировка: createdAt DESC, id DESC. Пагинация и формат страницы — по разделу 1.
+
+AdminUserSummaryResponse:
+
+```json
+{
+  "id": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+  "name": "Водитель 1",
+  "email": "driver1@demo.test",
+  "phone": "+996700000001",
+  "roles": ["CLIENT", "DRIVER"],
+  "hasVehicle": true,
+  "createdAt": "2026-10-20T10:15:00+06:00"
+}
+```
+
+AdminUserResponse содержит `id`, `name`, `email`, `phone` (строка или null), `roles`, `language` (`ru` или `ky`), `createdAt`, `updatedAt` и `vehicle` — VehicleResponse из раздела 5 (тип, марка, модель, госномер, цвет, пассажирские места, грузоподъёмность, тип кузова) или null, если автомобиля нет. Отсутствие автомобиля — обычный ответ 200 с `vehicle: null`, а не ошибка.
+
+В ответах нет хеша пароля, идентификаторов сессии, CSRF-токенов и других служебных данных. Оба адреса только читают данные: записи пользователя и автомобиля не изменяются, `updatedAt` остаётся прежним.
+
+## 22. Уведомления о предложениях по грузовым заявкам, этап 1 (#73)
+
+Пользователь узнаёт о новых предложениях и о выборе перевозчика по грузовой заявке, не проверяя её вручную (ТЗ, раздел 19). Этап 1 охватывает только предложения по грузовым заявкам (раздел 7). События модерации добавлены в тот же механизм и описаны в разделе 23. Уведомления по другим видам перевозок, отмены и завершения заказов, подбор заявок, email, Telegram и push выполняются отдельно.
+
+События и получатели:
+
+| Тип | Когда создаётся | Получатель | Ссылка |
+| --- | --- | --- | --- |
+| `CARGO_OFFER_RECEIVED` | Водитель успешно отправил предложение цены (`POST /api/cargo-requests/{id}/offers`, 201) | Автор грузовой заявки | `/details.html?type=cargo&id={cargoRequestId}` |
+| `CARGO_OFFER_ACCEPTED` | Автор выбрал предложение (`POST /api/cargo-offers/{id}/accept`, переход PENDING → ACCEPTED) | Водитель выбранного предложения | `/details.html?type=cargo&id={cargoRequestId}` |
+| `CARGO_OFFER_NOT_SELECTED` | Тот же выбор перевёл другое ожидающее предложение в NOT_SELECTED | Водитель каждого такого предложения | `/details.html?type=cargo&id={cargoRequestId}` |
+
+Уведомление создаётся в той же транзакции, что и действие, и только после его успешного выполнения. Ошибка действия (400, 403, 404, 409) уведомление не создаёт. Повторное принятие уже принятого предложения возвращает его без изменений и не создаёт новых уведомлений. Предложения, закрытые по истечении срока заявки, отозванные и закрытые при отмене заявки, уведомлений этапа 1 не создают. Дубли дополнительно исключены ограничением уникальности (получатель, тип, предложение) в таблице `notifications`. Миграция `019-notifications` создаёт таблицу; при удалении пользователя, заявки или предложения связанные уведомления удаляются вместе с ними.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/notifications` | Вошедший; page, size | 200 страница NotificationResponse своих уведомлений | 401 authentication_required; 400 invalid_request |
+| GET `/api/notifications/unread-count` | Вошедший | 200 `{"count": 2}` | 401 authentication_required |
+| POST `/api/notifications/{id}/read` | Только получатель; без тела, CSRF | 200 NotificationResponse с `read=true` | 401 authentication_required; 404 not_found; 400 invalid_request |
+
+Список содержит только уведомления текущего пользователя, сортировка createdAt DESC, id DESC — новые сначала. Получение списка не меняет состояние прочтения. Отметка о прочтении выполняется для одного уведомления: первая отметка задаёт `readAt`, повторная возвращает запись без изменений, поэтому счётчик уменьшается один раз. Чужое или несуществующее уведомление — 404 not_found без данных записи. Уведомления и время прочтения хранятся в базе и сохраняются после выхода из аккаунта и перезапуска приложения.
+
+NotificationResponse:
+
+```json
+{
+  "id": "2b7f0c1a-9d3e-4f51-8a62-7c1d0e9f3b44",
+  "type": "CARGO_OFFER_RECEIVED",
+  "read": false,
+  "readAt": null,
+  "createdAt": "2026-10-29T18:20:00+06:00",
+  "cargoRequestId": "5a1e2d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+  "cargoOfferId": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+  "cargoType": "Мебель",
+  "from": "Бишкек",
+  "to": "Токмок",
+  "price": "2800.00",
+  "driverName": "Водитель 2",
+  "link": "/details.html?type=cargo&id=5a1e2d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f"
+}
+```
+
+`from` и `to` — названия населённых пунктов заявки (localityName, если его нет — label), `price` — цена предложения строкой с 2 знаками, `driverName` — имя водителя предложения. Текст уведомления формирует интерфейс по `type` на RU или KY. Телефоны и контакты в уведомления не входят: переход по ссылке открывает подробности заявки с её текущим состоянием и обычными правами доступа.
+
+Интерфейс: у вошедшего пользователя в шапке есть значок уведомлений со счётчиком непрочитанных. Счётчик обновляется запросом `unread-count` каждые 30 секунд и при возвращении на вкладку, список загружается при открытии. Открытие списка не отмечает уведомления прочитанными. Нажатие на уведомление отмечает его прочитанным и открывает ссылку.
+
+## 23. Модерация: ограничения, объявления, заказы и журнал (#86)
+
+Второй этап админ-панели продолжает раздел 21. Администратор работает через отдельную учётку с ролью `ADMIN` и обычный вход. Все адреса `/api/admin/**` доступны только роли ADMIN: гость получает `401 authentication_required`, обычный пользователь — `403 forbidden`. Проверки роли и ограничений выполняются на сервере. Изменяющие запросы требуют CSRF, ошибки и страницы — по разделам 1 и 9. Интерфейс на React подключается к этим адресам отдельно.
+
+Администратор не выполняет действия клиента или водителя: создание публикаций, заявок, предложений и их принятие с аккаунта ADMIN возвращают `403 forbidden`. Чужие профили, цены, маршруты и условия администратор не редактирует, перевозки принудительно не завершает. Ограничить аккаунт другого администратора нельзя: `409 cannot_restrict_admin`.
+
+### Ограничения пользователей
+
+| Тип | Действие |
+| --- | --- |
+| `ACTIONS` | Запрет новых действий. Пользователь входит в аккаунт, видит причину и работает с уже принятыми заказами по обычным правилам |
+| `LOGIN` | Полная блокировка входа. Открытые сессии сразу перестают работать, новый вход отклоняется |
+
+У ограничения обязательна причина и указан срок `endsAt` либо отметка `permanent=true` («Бессрочно»). Временное ограничение перестаёт действовать автоматически в момент `endsAt`: доступ и видимость объявлений проверяются по текущему времени при каждом запросе, фоновое задание не нужно. Ручное снятие требует пояснения.
+
+Статусы ограничения: `ACTIVE` — действует; `EXPIRED` — истёк срок; `LIFTED` — снято администратором.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/admin/users/{id}/restrictions` | ADMIN | 200 `{"active":[AdminRestrictionResponse],"history":[AdminRestrictionResponse]}` | 404 not_found |
+| POST `/api/admin/users/{id}/restrictions` | ADMIN; RestrictionCreateRequest | 201 AdminRestrictionResponse | 400 validation_failed; 404 not_found; 409 restriction_already_active/cannot_restrict_admin |
+| POST `/api/admin/restrictions/{id}/lift` | ADMIN; `{"reason":"..."}` | 200 AdminRestrictionResponse со статусом LIFTED | 400 validation_failed; 404 not_found; 409 restriction_not_active |
+
+RestrictionCreateRequest:
+
+| Поле | Правило |
+| --- | --- |
+| `type` | Обязательно: ACTIONS или LOGIN. Неизвестное значение — 400 invalid_request |
+| `reason` | Обязательно, 1–1000 символов после обрезки пробелов |
+| `permanent` | true — бессрочно, `endsAt` тогда не передаётся (иначе `endsAt: invalid`) |
+| `endsAt` | Обязательно при `permanent=false` (`required`); ISO 8601 со смещением +06:00 (`invalid`), позже текущего времени (`must_be_future`) |
+
+Пример: `{"type":"ACTIONS","reason":"Жалобы клиентов","permanent":false,"endsAt":"2026-11-10T18:00:00+06:00"}`.
+
+AdminRestrictionResponse: `id`, `userId`, `type`, `status`, `reason`, `permanent`, `endsAt` (null для бессрочного), `createdAt`, `createdBy` (id/name администратора), `liftedAt`, `liftedBy`, `liftReason`. `history` содержит все ограничения пользователя, новые сначала; `active` — только действующие.
+
+У пользователя одновременно может быть одно действующее ограничение каждого типа. Повторное создание того же типа — `409 restriction_already_active`, новая запись не появляется. Повторное снятие уже снятого ограничения возвращает его без изменений и не создаёт записи в журнале и уведомления. Истёкшее ограничение снять нельзя: `409 restriction_not_active`. Создание и снятие блокируют строку пользователя или ограничения, поэтому параллельные запросы не создают дублей. В базе это дополнительно закреплено частичным уникальным индексом.
+
+Пользователь видит своё ограничение в `GET /api/account`, поле `restriction`: `{"type":"ACTIONS","reason":"Жалобы клиентов","permanent":false,"endsAt":"2026-11-10T18:00:00+06:00","createdAt":"..."}` или null. Если действуют оба типа, показывается LOGIN.
+
+### Что запрещено при ограничении
+
+При действующем ограничении любого типа пользователь получает `403 account_restricted` с полем `restriction` (та же форма, что в AccountResponse) на действиях:
+
+- создание поездки, грузовой заявки, заявки на перевозку животных, заявки на посылку, заявки «Мне нужно ехать», объявления свободного транспорта;
+- отправка заявки пассажира, запроса на посылку, предложения по грузу, посылке и заявке «Мне нужно ехать», запроса на свободный транспорт, предложение цены за посылку;
+- заключение договорённости: подтверждение пассажира, принятие цены посылки, принятие предложений по грузу, посылке и заявке «Мне нужно ехать», принятие запроса на свободный транспорт.
+
+Второй участник тоже не может заключить новую договорённость с ограниченным пользователем, в том числе принять его ранее отправленное предложение или подтвердить его ранее отправленную заявку: `409 counterparty_unavailable`. Действия над объявлением ограниченного автора по прямой ссылке (новая заявка, предложение, запрос) возвращают `409 publication_closed`.
+
+Разрешено: вход (для ACTIONS), чтение, отмена и отклонение, отзыв своих предложений, завершение принятых заказов, контакты и отзывы по принятым и завершённым заказам, изменение профиля. Ограничение само по себе не отменяет принятые заказы.
+
+Пример ошибки:
+
+```json
+{"status":403,"code":"account_restricted","fieldErrors":{},"restriction":{"type":"ACTIONS","reason":"Жалобы клиентов","permanent":false,"endsAt":"2026-11-10T18:00:00+06:00","createdAt":"2026-11-01T12:00:00+06:00"}}
+```
+
+### Полная блокировка входа
+
+При создании ограничения LOGIN увеличивается `session_version` пользователя, поэтому все его открытые сессии завершаются (раздел 19): следующий запрос получает `401 authentication_required`. Вход с верным паролем возвращает `403 account_blocked` с полем `restriction`, сессия не создаётся. Неверный пароль по-прежнему даёт `401 invalid_credentials`, поэтому причина блокировки раскрывается только владельцу пароля. После снятия или истечения блокировки вход работает обычным образом.
+
+### Видимость объявлений
+
+Открытые объявления пользователя с действующим ограничением любого типа скрываются из поиска поездок, грузовых заявок и заявок на животных, заявок на посылку, заявок «Мне нужно ехать», свободного транспорта, подбора заказов для поездки (раздел 18) и списка объявлений в публичном профиле. Записи не меняются: после снятия или истечения ограничения в поиск возвращаются только актуальные объявления — открытые и не просроченные. Объявления, отдельно снятые модератором, не возвращаются. По прямой ссылке подробности остаются доступными.
+
+### Объявления
+
+Типы объявлений `ListingType`: `TRIP` (поездка), `CARGO` (грузовая заявка), `ANIMALS` (заявка на перевозку животных), `PARCEL_ORDER` (заявка на посылку), `RIDE_REQUEST` (заявка «Мне нужно ехать»), `FREE_TRANSPORT` (свободный транспорт).
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/admin/listings` | ADMIN; type, authorId, status, removed, q, page, size | 200 страница AdminListingResponse | 400 invalid_request |
+| POST `/api/admin/listings/{type}/{id}/remove` | ADMIN; `{"reason":"..."}` | 200 AdminListingResponse | 400 validation_failed/invalid_request; 404 not_found |
+
+Фильтры необязательны и действуют вместе: `type` — ListingType; `authorId` — UUID автора; `status` — статус записи своего типа (например PUBLISHED, OPEN, DRIVER_SELECTED, BOOKED); `removed=true|false` — снятые модератором или нет; `q` — до 100 символов, подстрока без учёта регистра в имени автора и названиях пунктов. Сортировка createdAt DESC, id DESC.
+
+AdminListingResponse: `type`, `id`, `author` (id/name), `status`, `from`, `to` (названия пунктов; для свободного транспорта в районе `from` — район, `to` — null), `departureAt` (для свободного транспорта — начало доступности), `date` (для заявки на посылку), `createdAt`, `active` (открыто и не просрочено), `removed`, `removedAt`, `removalReason`, `authorRestricted`, `visibleInSearch` (active, не снято и автор без ограничения), `link` (страница подробностей).
+
+Снятие объявления:
+
+- причина обязательна; запись и её история сохраняются, статус объявления не меняется;
+- объявление исчезает из поиска и подбора, в ответах подробностей `acceptingRequests`, `acceptingOffers` или `active` становятся false, новые заявки и предложения к нему, а также подтверждение ожидающих — `409 publication_closed`;
+- ожидающие заявки и предложения закрываются: заявки пассажиров и запросы посылок — CLOSED, предложения по грузу, посылке и заявке «Мне нужно ехать» — NOT_SELECTED, запросы на свободный транспорт — CLOSED;
+- принятые заказы сохраняются и продолжаются по обычным правилам;
+- автор получает уведомление `LISTING_REMOVED` с причиной;
+- повторное снятие возвращает объявление без изменений, не создаёт записи в журнале и уведомления;
+- ID другого типа (например заявка на животных с type=CARGO) — 404 not_found.
+
+### Заказы
+
+Типы заказов `OrderType` и что считается заказом:
+
+| Тип | Заказ | ID | Заказчик и водитель | Статус |
+| --- | --- | --- | --- | --- |
+| `PASSENGER` | Заявка пассажира на поездку | PassengerRequest | пассажир, водитель поездки | статус заявки |
+| `PARCEL` | Запрос посылки в поездке | ParcelRequest | отправитель, водитель поездки | статус запроса |
+| `CARGO`, `ANIMALS` | Грузовая заявка или заявка на животных с принятым предложением | CargoRequest | автор, водитель принятого предложения | статус заявки |
+| `PARCEL_ORDER` | Заявка на посылку с принятым предложением | ParcelOrder | отправитель, водитель принятого предложения | статус заявки |
+| `RIDE` | Заявка «Мне нужно ехать» с выбранным водителем | RideRequest | пассажир, выбранный водитель | статус заявки |
+| `FREE_TRANSPORT` | Запрос на свободный транспорт | FreeTransportRequest | клиент, водитель объявления | статус запроса |
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/admin/orders` | ADMIN; type, status, participantId, page, size | 200 страница AdminOrderSummaryResponse | 400 invalid_request |
+| GET `/api/admin/orders/{type}/{id}` | ADMIN | 200 AdminOrderResponse | 404 not_found |
+| POST `/api/admin/orders/{type}/{id}/cancel` | ADMIN; `{"reason":"..."}` | 200 AdminOrderResponse | 400 validation_failed; 404 not_found; 409 invalid_state/participant_not_blocked |
+| GET `/api/orders/{type}/{id}/history` | Только участники заказа | 200 OrderHistoryResponse | 401 authentication_required; 404 not_found |
+
+`participantId` находит заказы, где пользователь заказчик или водитель. Сортировка createdAt DESC, id DESC.
+
+AdminOrderSummaryResponse: `type`, `id`, `status`, `customer`, `driver` (id/name), `from`, `to`, `departureAt`, `date`, `price` (строка с 2 знаками или null), `createdAt`, `updatedAt`.
+
+AdminOrderResponse: `type`, `id`, `status`, `createdAt`, `updatedAt`, `conditions`, `participants`, `history`, `adminActions`, `cancellable`, `link`.
+
+- `conditions`: `from`, `to`, `area` (LocationResponse или null), `departureAt`, `date`, `price`, `priceUnit` (для свободного транспорта), `passengers`, `description`, `comment`, `vehicle` (PublicVehicleResponse или null).
+- `participants`: два объекта `{role: CUSTOMER|DRIVER, id, name, email, phone, activeRestrictions: [AdminRestrictionResponse]}`.
+- `history`: StatusHistoryResponse по порядку времени. Для заказов с предложением в историю входят переходы и заявки, и выбранного предложения.
+- `adminActions`: записи журнала по этому заказу.
+- `cancellable`: заказ в принятом состоянии, ещё не отменён администратором, и у одного из участников действует блокировка LOGIN.
+
+StatusHistoryResponse: `entity` (PASSENGER_REQUEST, PARCEL_REQUEST, CARGO_REQUEST, CARGO_OFFER, PARCEL_ORDER, PARCEL_OFFER, RIDE_REQUEST, RIDE_OFFER, FREE_TRANSPORT_REQUEST), `entityId`, `status`, `changedAt`, `byAdmin`, `reason` (причина только для изменений администратора, иначе null).
+
+История статусов записывается в базе триггером на каждое создание записи и изменение её статуса, включая массовые закрытия по времени. Для записей, созданных до миграции `021-moderation`, история начинается с текущего статуса на момент `updatedAt`.
+
+Административная отмена:
+
+- доступна только для принятого заказа: CONFIRMED для PASSENGER и PARCEL, DRIVER_SELECTED для CARGO, ANIMALS, PARCEL_ORDER и RIDE, ACCEPTED для FREE_TRANSPORT; иначе `409 invalid_state`;
+- хотя бы у одного участника должна действовать блокировка LOGIN; запрет ACTIONS не подходит: `409 participant_not_blocked`;
+- причина обязательна;
+- изменения повторяют обычную отмену заказа: заявка или запрос получает CANCELLED; у RIDE выбранное предложение тоже получает CANCELLED; у FREE_TRANSPORT объявление получает WITHDRAWN;
+- оба участника получают уведомление `ORDER_CANCELLED_BY_ADMIN` с причиной;
+- в истории заказа изменение отмечено `byAdmin=true` с причиной;
+- повторный запрос возвращает заказ без изменений: второй отмены, записи в журнале и уведомлений не появляется.
+
+OrderHistoryResponse для участника: `type`, `id`, `status`, `cancelledByAdmin`, `cancellationReason`, `history`. Имя и ID администратора участникам не показываются. Посторонний пользователь получает 404.
+
+### Журнал действий администратора
+
+| Метод и адрес | Доступ и запрос | Ответ |
+| --- | --- | --- |
+| GET `/api/admin/actions` | ADMIN; adminId, action, targetType, targetKind, targetId, userId, page, size | 200 страница AdminActionResponse, новые сначала |
+
+Каждое изменение администратора записывается в таблицу `admin_actions` в той же транзакции, что и само действие. AdminActionResponse: `id`, `admin` (id/name), `action`, `targetType`, `targetKind`, `targetId`, `userId` (кого касается действие), `reason`, `changes` (JSON с изменёнными полями), `createdAt`.
+
+| action | targetType / targetKind / targetId | userId | changes |
+| --- | --- | --- | --- |
+| `RESTRICTION_APPLIED` | RESTRICTION / null / ID ограничения | пользователь | `restrictionId`, `type`, `permanent`, `endsAt` |
+| `RESTRICTION_LIFTED` | RESTRICTION / null / ID ограничения | пользователь | `restrictionId`, `type`, `status: {from: ACTIVE, to: LIFTED}` |
+| `LISTING_REMOVED` | LISTING / ListingType / ID объявления | автор | `removed: {from: false, to: true}`, `status`, `closedPending` |
+| `ORDER_CANCELLED` | ORDER / OrderType / ID заказа | заблокированный участник | `status: {from, to: CANCELLED}`, `blockedUserId` |
+
+Запись создаётся только при фактическом изменении, повтор того же действия её не дублирует. Служба `AdminActionService.record(...)` используется и другими задачами: жалобы (#87) и административный просмотр переписки по жалобе (#89) добавляют свои значения `action` и `targetType`.
+
+### Уведомления модерации
+
+В механизм раздела 22 добавлены типы:
+
+| Тип | Получатель | Ссылка |
+| --- | --- | --- |
+| `ACCOUNT_RESTRICTED` | Пользователь, которому введено ограничение | `/profile.html` |
+| `ACCOUNT_RESTRICTION_LIFTED` | Пользователь после ручного снятия | `/profile.html` |
+| `LISTING_REMOVED` | Автор снятого объявления | подробности объявления |
+| `ORDER_CANCELLED_BY_ADMIN` | Оба участника заказа | подробности объявления, к которому относится заказ |
+
+NotificationResponse дополнен полями `reason`, `restrictionType`, `endsAt` (для ограничений), `targetType` (ListingType или OrderType) и `targetId` (для объявлений и заказов). У уведомлений по грузовым предложениям эти поля null, у уведомлений модерации null — поля груза (`cargoRequestId`, `cargoOfferId`, `cargoType`, `from`, `to`, `price`, `driverName`). Пользователь с блокировкой LOGIN увидит уведомление после окончания блокировки. При автоматическом истечении срока уведомление не создаётся. Дубли исключены ограничением уникальности (получатель, действие администратора).
+
+### Хранение
+
+Миграция `021-moderation`:
+
+- `user_restrictions` — ограничения: тип, причина, срок, кто и когда ввёл, кто, когда и почему снял;
+- `admin_actions` — журнал действий администратора;
+- `status_history` — история статусов, заполняется триггерами;
+- колонки `removed_at`, `removal_reason` в таблицах `trips`, `cargo_requests`, `parcel_orders`, `ride_requests`, `free_transports`;
+- новые типы и ссылки в `notifications`.
+
+Все данные сохраняются после перезапуска. Записи физически не удаляются.
+
+### Проверка без интерфейса
+
+Проверки находятся в `ModerationIntegrationTest` и `ModerationScenariosIntegrationTest`: права доступа к `/api/admin/**`, ограничения во всех видах перевозок, принятие ранее отправленных предложений, истечение и ручное снятие, завершение сессий и отказ во входе, снятие объявлений, административная отмена, история, журнал, уведомления и повторные запросы. Вручную: первый администратор назначается по README (раздел 21). Затем выполните вход под ним и вызовите адреса этого раздела с CSRF-токеном из `GET /api/csrf`.

@@ -1,6 +1,7 @@
 import { initI18n, setLanguage, getLanguage, translate } from './i18n.js';
 import { h, icon, avatar, notify, notifyError, runBusy, renderState } from './ui.js';
 import { services, isDemo } from './services.js';
+import { notificationBell } from './notifications.js';
 
 const NAV_ITEMS = [
     { key: 'create-free-transport', href: '/create.html?type=free-transport', i18n: 'freeTransport.publish', icon: 'nut' },
@@ -20,6 +21,10 @@ const PUBLISH_ITEMS = [
 ];
 
 let account = null;
+
+function isAdmin() {
+    return Boolean(account?.roles?.includes('ADMIN'));
+}
 
 function languageSwitch(extraClass = '') {
     return h('div', { class: `sg-lang ${extraClass}`, role: 'group', 'data-i18n-aria': 'language.label', 'aria-label': 'Язык' },
@@ -162,6 +167,9 @@ function accountMenuItems() {
     if (!account.vehicle) {
         items.push(h('li', {}, h('a', { href: '/profile.html#vehicle' }, icon('plus-circle'), h('span', { i18n: 'nav.addVehicle' }))));
     }
+    if (isAdmin()) {
+        items.push(h('li', {}, h('a', { href: '/admin.html' }, icon('cog'), h('span', { i18n: 'nav.admin' }))));
+    }
     const logoutButton = h('button', { type: 'button', class: 'sg-menu__button' }, icon('sign-out'), h('span', { i18n: 'nav.logout' }));
     logoutButton.addEventListener('click', () => doLogout(logoutButton));
     items.push(h('li', {}, logoutButton));
@@ -191,6 +199,7 @@ function header(active) {
                 languageSwitch('sg-header__lang'),
                 h('a', { class: 'sg-btn sg-btn--primary sg-header__publish', href: '/create.html?type=trip' },
                     icon('plus'), h('span', { i18n: 'nav.publish' })),
+                account ? notificationBell() : null,
                 accountArea(),
                 h('button', { type: 'button', class: 'sg-icon-btn sg-header__menu', 'uk-toggle': `target: #${offcanvasId}`, 'data-i18n-aria': 'nav.openMenu', 'aria-label': 'Меню' }, icon('menu')))),
         h('div', { id: offcanvasId, 'uk-offcanvas': 'flip: true; overlay: true' },
@@ -202,6 +211,8 @@ function header(active) {
                         icon(item.icon), h('span', { i18n: item.i18n }))),
                     account ? h('a', { class: `sg-offcanvas__link${active === 'profile' ? ' is-active' : ''}`, href: '/profile.html' },
                         icon('user'), h('span', { i18n: 'nav.profile' })) : null,
+                    isAdmin() ? h('a', { class: `sg-offcanvas__link${active === 'admin' ? ' is-active' : ''}`, href: '/admin.html' },
+                        icon('cog'), h('span', { i18n: 'nav.admin' })) : null,
                     account ? h('button', {
                         type: 'button', class: 'sg-menu__button sg-offcanvas__link',
                         on: { click: event => doLogout(event.currentTarget) }

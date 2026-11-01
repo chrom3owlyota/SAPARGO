@@ -63,6 +63,7 @@ services:
       SPRING_CONFIG_IMPORT: configtree:/run/secrets/
       SPRING_PROFILES_ACTIVE: mentor
       SAPARGO_PHOTOS_DIR: /var/lib/sapargo/photos
+      SAPARGO_ADMIN_EMAIL: ${SAPARGO_ADMIN_EMAIL:-}
       TZ: Asia/Bishkek
     ports:
       - "127.0.0.1:18080:8080"

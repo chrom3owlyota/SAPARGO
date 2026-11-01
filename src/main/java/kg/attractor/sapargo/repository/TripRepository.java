@@ -28,7 +28,7 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
             t.from.localityKey, max(coalesce(t.from.localityName, t.from.label)),
             t.to.localityKey, max(coalesce(t.to.localityName, t.to.label)), count(t))
         from Trip t
-        where t.status = :status and t.createdAt >= :since
+        where t.status = :status and t.createdAt >= :since and t.removedAt is null
           and t.from.localityKey is not null and trim(t.from.localityKey) <> ''
           and t.to.localityKey is not null and trim(t.to.localityKey) <> ''
         group by t.from.localityKey, t.to.localityKey
@@ -55,6 +55,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
           and (:maxPrice is null or t.pricePerPassenger <= :maxPrice)
           and (:vehicleType is null or t.vehicle.type = :vehicleType)
           and (:allowsAnimals is null or t.allowsAnimals = :allowsAnimals)
+          and t.removedAt is null and not exists (select r.id from UserRestriction r where r.user = t.driver
+            and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))
         """)
     Page<Trip> search(@Param("status") TripStatus status, @Param("now") OffsetDateTime now,
                       @Param("fromKey") String fromKey, @Param("toKey") String toKey,

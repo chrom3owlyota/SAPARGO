@@ -15,6 +15,7 @@ import kg.attractor.sapargo.repository.ParcelOfferRepository;
 import kg.attractor.sapargo.models.ParcelOffer;
 import kg.attractor.sapargo.models.enums.ParcelOfferStatus;
 import kg.attractor.sapargo.service.ParcelOrderService;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -33,22 +34,26 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
     private final ParcelOrderRepository orders;
     private final UserService users;
     private final ParcelOfferRepository offers;
+    private final RestrictionService restrictions;
 
     @Autowired
-    public ParcelOrderServiceImpl(ParcelOrderRepository orders, ParcelOfferRepository offers, UserService users) {
+    public ParcelOrderServiceImpl(ParcelOrderRepository orders, ParcelOfferRepository offers, UserService users,
+                                  RestrictionService restrictions) {
         this.orders = orders;
         this.offers = offers;
         this.users = users;
+        this.restrictions = restrictions;
     }
 
-    ParcelOrderServiceImpl(ParcelOrderRepository orders, UserService users) {
-        this(orders, null, users);
+    ParcelOrderServiceImpl(ParcelOrderRepository orders, UserService users, RestrictionService restrictions) {
+        this(orders, null, users, restrictions);
     }
 
     @Override
     @Transactional
     public ParcelOrderResponse create(ParcelOrderCreateRequest request) {
         User sender = users.getCurrentUser();
+        restrictions.requireCanAct(sender);
         if (!OfferMapper.hasPhone(sender)) {
             throw OfferMapper.conflict("phone_required");
         }
@@ -141,7 +146,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
                 toLocationResponse(order.getFrom()), toLocationResponse(order.getTo()), order.getCategory(),
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
                 order.getDeliveryDate(), OfferMapper.money(order.getBudget()), order.getStatus(),
-                isActive(order, today), OfferMapper.toBishkek(order.getCreatedAt()),
+                isActive(order, today) && order.getRemovedAt() == null, OfferMapper.toBishkek(order.getCreatedAt()),
                 OfferMapper.toBishkek(order.getUpdatedAt()));
     }
 

@@ -18,9 +18,13 @@ public class SecurityErrorWriter {
     }
 
     public void write(HttpServletResponse response, int status, String code) throws IOException {
-        response.setStatus(status);
+        write(response, ApiErrorResponse.of(status, code));
+    }
+
+    public void write(HttpServletResponse response, ApiErrorResponse body) throws IOException {
+        response.setStatus(body.status());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write(objectMapper.writeValueAsString(ApiErrorResponse.of(status, code)));
+        response.getWriter().write(objectMapper.writeValueAsString(body));
     }
 }

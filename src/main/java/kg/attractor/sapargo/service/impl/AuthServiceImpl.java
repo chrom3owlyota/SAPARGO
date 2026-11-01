@@ -173,7 +173,8 @@ public class AuthServiceImpl implements AuthService {
                 user.getPhone(),
                 user.getRoles().stream().map(role -> role.getRoleName()).toList(),
                 user.getLanguage().name().toLowerCase(Locale.ROOT),
-                vehicleResponse
+                vehicleResponse,
+                null
         );
     }
 
