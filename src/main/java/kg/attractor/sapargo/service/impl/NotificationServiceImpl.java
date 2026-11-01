@@ -108,7 +108,7 @@ public class NotificationServiceImpl implements NotificationService {
         UUID userId = users.getCurrentUser().getId();
         Notification notification = notifications.findByIdAndRecipient_Id(id, userId).orElseThrow(OfferMapper::notFound);
         if (notification.getReadAt() == null) {
-            notification.setReadAt(OffsetDateTime.now(clock));
+            notification.setReadAt(OffsetDateTime.now(clock).truncatedTo(java.time.temporal.ChronoUnit.MICROS));
             notifications.flush();
         }
         return response(notification);

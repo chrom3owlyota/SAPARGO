@@ -82,7 +82,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     private static VehicleResponse vehicle(Vehicle vehicle) {
         return new VehicleResponse(vehicle.getId(), vehicle.getType(), vehicle.getBrand(), vehicle.getModel(),
                 vehicle.getLicensePlate(), vehicle.getColor(), vehicle.getPassengerCapacity(),
-                vehicle.getLoadCapacityKg(), vehicle.getBodyType());
+                vehicle.getLoadCapacityKg(), vehicle.getBodyType(), vehicle.isSupportsAnimalTransport());
     }
 
     private static String escape(String value) {
