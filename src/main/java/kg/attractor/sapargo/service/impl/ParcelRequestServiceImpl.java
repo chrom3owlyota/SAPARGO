@@ -13,7 +13,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
 import kg.attractor.sapargo.models.enums.TripStatus;
 import kg.attractor.sapargo.repository.ParcelRequestRepository;
-import kg.attractor.sapargo.repository.TripRepository;
+import kg.attractor.sapargo.service.TripService;
 import kg.attractor.sapargo.service.ParcelRequestService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
@@ -50,7 +50,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
             EnumSet.of(ParcelRequestStatus.CONFIRMED, ParcelRequestStatus.COMPLETED);
 
     private final ParcelRequestRepository parcelRequestRepository;
-    private final TripRepository tripRepository;
+    private final TripService trips;
     private final UserService userService;
     private final ReviewService reviewService;
     private final RestrictionService restrictionService;
@@ -58,19 +58,19 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
 
     @Autowired
     public ParcelRequestServiceImpl(ParcelRequestRepository parcelRequestRepository,
-                                    TripRepository tripRepository,
+                                    TripService trips,
                                     UserService userService, ReviewService reviewService,
                                     RestrictionService restrictionService) {
-        this(parcelRequestRepository, tripRepository, userService, reviewService, restrictionService,
+        this(parcelRequestRepository, trips, userService, reviewService, restrictionService,
                 Clock.systemUTC());
     }
 
     ParcelRequestServiceImpl(ParcelRequestRepository parcelRequestRepository,
-                             TripRepository tripRepository,
+                             TripService trips,
                              UserService userService, ReviewService reviewService,
                              RestrictionService restrictionService, Clock clock) {
         this.parcelRequestRepository = parcelRequestRepository;
-        this.tripRepository = tripRepository;
+        this.trips = trips;
         this.userService = userService;
         this.reviewService = reviewService;
         this.restrictionService = restrictionService;
@@ -82,7 +82,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
     public ParcelRequestResponse create(UUID tripId, ParcelCreateRequest request) {
         User sender = userService.getCurrentUser();
         restrictionService.requireCanAct(sender);
-        Trip trip = tripRepository.findByIdForUpdate(tripId).orElseThrow(OfferMapper::notFound);
+        Trip trip = trips.lockEntity(tripId);
 
         if (isDriver(trip, sender)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
@@ -110,7 +110,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
     @Transactional
     public PageResponse<ParcelRequestResponse> findByTrip(UUID tripId, int page, int size) {
         User user = userService.getCurrentUser();
-        Trip trip = tripRepository.findById(tripId).orElseThrow(OfferMapper::notFound);
+        Trip trip = trips.findEntity(tripId);
         if (!isDriver(trip, user)) {
             throw forbidden();
         }
@@ -257,7 +257,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
             throw conflict("contacts_unavailable");
         }
         Trip trip = parcel.getTrip();
-        return toContacts(parcel.getSender(), trip.getDriver(), trip.getVehicle());
+        return toContacts(parcel.getSender(), trip.getDriver(), trip.getVehicle(), trip.getVehicleSnapshot());
     }
 
     private ParcelRequestResponse response(ParcelRequest parcel) {
@@ -267,7 +267,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
 
     private ParcelRequest loadForChange(UUID id, User user) {
         UUID tripId = parcelRequestRepository.findTripIdById(id).orElseThrow(OfferMapper::notFound);
-        tripRepository.findByIdForUpdate(tripId).orElseThrow(OfferMapper::notFound);
+        trips.lockEntity(tripId);
         ParcelRequest parcel = parcelRequestRepository.findById(id).orElseThrow(OfferMapper::notFound);
         if (!isParticipant(parcel, user)) {
             throw notFound();

@@ -12,6 +12,7 @@ import kg.attractor.sapargo.models.CargoOffer;
 import kg.attractor.sapargo.models.ParcelRequest;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.VehicleSnapshot;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -24,7 +25,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.function.Function;
 
-final class OfferMapper {
+public final class OfferMapper {
     static final ZoneId BISHKEK = ZoneId.of("Asia/Bishkek");
     private static final int MAX_PAGE_SIZE = 50;
 
@@ -48,7 +49,7 @@ final class OfferMapper {
                 offer.getId(),
                 offer.getCargoRequest().getId(),
                 toSummary(offer.getVehicle().getOwner()),
-                toPublicVehicle(offer.getVehicle()),
+                toPublicVehicle(offer.getVehicle(), offer.getVehicleSnapshot()),
                 offer.getPrice(),
                 offer.getComment(),
                 offer.getStatus(),
@@ -60,7 +61,15 @@ final class OfferMapper {
         return new UserSummaryResponse(user.getId(), user.getName());
     }
 
-    static PublicVehicleResponse toPublicVehicle(Vehicle vehicle) {
+    public static PublicVehicleResponse toPublicVehicle(Vehicle vehicle) {
+        return toPublicVehicle(VehicleSnapshot.from(vehicle));
+    }
+
+    public static PublicVehicleResponse toPublicVehicle(Vehicle vehicle, VehicleSnapshot snapshot) {
+        return toPublicVehicle(snapshot == null ? VehicleSnapshot.from(vehicle) : snapshot);
+    }
+
+    public static PublicVehicleResponse toPublicVehicle(VehicleSnapshot vehicle) {
         return new PublicVehicleResponse(
                 vehicle.getId(),
                 vehicle.getType(),
@@ -74,17 +83,25 @@ final class OfferMapper {
     }
 
     static TransportContactsResponse toContacts(User client, User driver, Vehicle vehicle) {
+        return toContacts(client, driver, VehicleSnapshot.from(vehicle));
+    }
+
+    static TransportContactsResponse toContacts(User client, User driver, Vehicle vehicle, VehicleSnapshot snapshot) {
+        return toContacts(client, driver, snapshot == null ? VehicleSnapshot.from(vehicle) : snapshot);
+    }
+
+    static TransportContactsResponse toContacts(User client, User driver, VehicleSnapshot vehicle) {
         return new TransportContactsResponse(
                 new TransportContactsResponse.Contact(client.getId(), client.getName(), client.getPhone()),
                 new TransportContactsResponse.Contact(driver.getId(), driver.getName(), driver.getPhone()),
                 vehicle.getLicensePlate());
     }
 
-    static OffsetDateTime toBishkek(OffsetDateTime time) {
+    public static OffsetDateTime toBishkek(OffsetDateTime time) {
         return time == null ? null : time.atZoneSameInstant(BISHKEK).toOffsetDateTime();
     }
 
-    static BigDecimal money(BigDecimal value) {
+    public static BigDecimal money(BigDecimal value) {
         return value.setScale(2, RoundingMode.UNNECESSARY);
     }
 
@@ -114,7 +131,7 @@ final class OfferMapper {
         return user.getPhone() != null && !user.getPhone().isBlank();
     }
 
-    static ApiException notFound() {
+    public static ApiException notFound() {
         return new ApiException(HttpStatus.NOT_FOUND, "not_found");
     }
 

@@ -1,0 +1,127 @@
+databaseChangeLog:
+  - changeSet:
+      id: 023-vehicle-snapshots
+      author: Yan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE trips
+              ADD COLUMN agreed_vehicle_id uuid,
+              ADD COLUMN agreed_vehicle_type varchar(32),
+              ADD COLUMN agreed_vehicle_brand varchar(100),
+              ADD COLUMN agreed_vehicle_model varchar(100),
+              ADD COLUMN agreed_vehicle_color varchar(100),
+              ADD COLUMN agreed_vehicle_license_plate varchar(30),
+              ADD COLUMN agreed_vehicle_passenger_capacity integer,
+              ADD COLUMN agreed_vehicle_load_capacity_kg numeric(12,3),
+              ADD COLUMN agreed_vehicle_body_type varchar(32),
+              ADD COLUMN agreed_vehicle_supports_animals boolean;
+              UPDATE trips t SET
+              agreed_vehicle_id = v.id,
+              agreed_vehicle_type = v.vehicle_type,
+              agreed_vehicle_brand = v.brand,
+              agreed_vehicle_model = v.model,
+              agreed_vehicle_color = v.color,
+              agreed_vehicle_license_plate = v.license_plate,
+              agreed_vehicle_passenger_capacity = v.passenger_capacity,
+              agreed_vehicle_load_capacity_kg = v.load_capacity_kg,
+              agreed_vehicle_body_type = v.body_type,
+              agreed_vehicle_supports_animals = v.supports_animal_transport
+              FROM vehicles v WHERE v.id = t.vehicle_id;
+              
+              ALTER TABLE cargo_offers
+              ADD COLUMN agreed_vehicle_id uuid,
+              ADD COLUMN agreed_vehicle_type varchar(32),
+              ADD COLUMN agreed_vehicle_brand varchar(100),
+              ADD COLUMN agreed_vehicle_model varchar(100),
+              ADD COLUMN agreed_vehicle_color varchar(100),
+              ADD COLUMN agreed_vehicle_license_plate varchar(30),
+              ADD COLUMN agreed_vehicle_passenger_capacity integer,
+              ADD COLUMN agreed_vehicle_load_capacity_kg numeric(12,3),
+              ADD COLUMN agreed_vehicle_body_type varchar(32),
+              ADD COLUMN agreed_vehicle_supports_animals boolean;
+              UPDATE cargo_offers t SET
+              agreed_vehicle_id = v.id,
+              agreed_vehicle_type = v.vehicle_type,
+              agreed_vehicle_brand = v.brand,
+              agreed_vehicle_model = v.model,
+              agreed_vehicle_color = v.color,
+              agreed_vehicle_license_plate = v.license_plate,
+              agreed_vehicle_passenger_capacity = v.passenger_capacity,
+              agreed_vehicle_load_capacity_kg = v.load_capacity_kg,
+              agreed_vehicle_body_type = v.body_type,
+              agreed_vehicle_supports_animals = v.supports_animal_transport
+              FROM vehicles v WHERE v.id = t.vehicle_id;
+              
+              ALTER TABLE parcel_offers
+              ADD COLUMN agreed_vehicle_id uuid,
+              ADD COLUMN agreed_vehicle_type varchar(32),
+              ADD COLUMN agreed_vehicle_brand varchar(100),
+              ADD COLUMN agreed_vehicle_model varchar(100),
+              ADD COLUMN agreed_vehicle_color varchar(100),
+              ADD COLUMN agreed_vehicle_license_plate varchar(30),
+              ADD COLUMN agreed_vehicle_passenger_capacity integer,
+              ADD COLUMN agreed_vehicle_load_capacity_kg numeric(12,3),
+              ADD COLUMN agreed_vehicle_body_type varchar(32),
+              ADD COLUMN agreed_vehicle_supports_animals boolean;
+              UPDATE parcel_offers t SET
+              agreed_vehicle_id = v.id,
+              agreed_vehicle_type = v.vehicle_type,
+              agreed_vehicle_brand = v.brand,
+              agreed_vehicle_model = v.model,
+              agreed_vehicle_color = v.color,
+              agreed_vehicle_license_plate = v.license_plate,
+              agreed_vehicle_passenger_capacity = v.passenger_capacity,
+              agreed_vehicle_load_capacity_kg = v.load_capacity_kg,
+              agreed_vehicle_body_type = v.body_type,
+              agreed_vehicle_supports_animals = v.supports_animal_transport
+              FROM vehicles v WHERE v.id = t.vehicle_id;
+              
+              ALTER TABLE ride_offers
+              ADD COLUMN agreed_vehicle_id uuid,
+              ADD COLUMN agreed_vehicle_type varchar(32),
+              ADD COLUMN agreed_vehicle_brand varchar(100),
+              ADD COLUMN agreed_vehicle_model varchar(100),
+              ADD COLUMN agreed_vehicle_color varchar(100),
+              ADD COLUMN agreed_vehicle_license_plate varchar(30),
+              ADD COLUMN agreed_vehicle_passenger_capacity integer,
+              ADD COLUMN agreed_vehicle_load_capacity_kg numeric(12,3),
+              ADD COLUMN agreed_vehicle_body_type varchar(32),
+              ADD COLUMN agreed_vehicle_supports_animals boolean;
+              UPDATE ride_offers t SET
+              agreed_vehicle_id = v.id,
+              agreed_vehicle_type = v.vehicle_type,
+              agreed_vehicle_brand = v.brand,
+              agreed_vehicle_model = v.model,
+              agreed_vehicle_color = v.color,
+              agreed_vehicle_license_plate = v.license_plate,
+              agreed_vehicle_passenger_capacity = v.passenger_capacity,
+              agreed_vehicle_load_capacity_kg = v.load_capacity_kg,
+              agreed_vehicle_body_type = v.body_type,
+              agreed_vehicle_supports_animals = v.supports_animal_transport
+              FROM vehicles v WHERE v.owner_id = t.driver_id;
+              
+              ALTER TABLE free_transports
+              ADD COLUMN agreed_vehicle_id uuid,
+              ADD COLUMN agreed_vehicle_type varchar(32),
+              ADD COLUMN agreed_vehicle_brand varchar(100),
+              ADD COLUMN agreed_vehicle_model varchar(100),
+              ADD COLUMN agreed_vehicle_color varchar(100),
+              ADD COLUMN agreed_vehicle_license_plate varchar(30),
+              ADD COLUMN agreed_vehicle_passenger_capacity integer,
+              ADD COLUMN agreed_vehicle_load_capacity_kg numeric(12,3),
+              ADD COLUMN agreed_vehicle_body_type varchar(32),
+              ADD COLUMN agreed_vehicle_supports_animals boolean;
+              UPDATE free_transports t SET
+              agreed_vehicle_id = v.id,
+              agreed_vehicle_type = v.vehicle_type,
+              agreed_vehicle_brand = v.brand,
+              agreed_vehicle_model = v.model,
+              agreed_vehicle_color = v.color,
+              agreed_vehicle_license_plate = v.license_plate,
+              agreed_vehicle_passenger_capacity = v.passenger_capacity,
+              agreed_vehicle_load_capacity_kg = v.load_capacity_kg,
+              agreed_vehicle_body_type = v.body_type,
+              agreed_vehicle_supports_animals = v.supports_animal_transport
+              FROM vehicles v WHERE v.id = t.vehicle_id;

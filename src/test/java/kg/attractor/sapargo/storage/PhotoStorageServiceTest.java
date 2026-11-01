@@ -139,6 +139,25 @@ class PhotoStorageServiceTest {
         return output.toByteArray();
     }
 
+    @Test
+    void rejectsWebpWithHeadersButNoImageData() {
+        byte[] bytes = java.util.HexFormat.of().parseHex("5249464612000000574542505650384c050000002f0000000000");
+        var file = new MockMultipartFile("files", "broken.webp", "image/webp", bytes);
+        assertEquals("photo_invalid_content", assertThrows(ApiException.class, () -> storage.store(file)).getCode());
+        assertDirectoryEmpty();
+    }
+
+    @Test
+    void acceptsDecodedLosslessAndLossyWebp() {
+        for (String encoded : List.of(
+                "UklGRh4AAABXRUJQVlA4TBEAAAAvAUAAAAdQvEJVpv+BiOh/AAA=",
+                "UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoCAAIAAUAmJZgCdAF1AAD+7gpn+xfsD+JZ1eHbmyLSAAAA")) {
+            var file = new MockMultipartFile("files", "photo.webp", "image/webp",
+                    java.util.Base64.getDecoder().decode(encoded));
+            assertEquals("image/webp", storage.store(file).contentType());
+        }
+    }
+
     private void assertDirectoryEmpty() {
         try (var files = Files.list(temporaryDirectory)) {
             assertEquals(0, files.count());

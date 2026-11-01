@@ -10,12 +10,13 @@ import kg.attractor.sapargo.models.CargoOffer;
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.VehicleSnapshot;
 import kg.attractor.sapargo.models.enums.CargoOfferStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.repository.CargoOfferRepository;
-import kg.attractor.sapargo.repository.CargoRequestRepository;
-import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.CargoRequestService;
+import kg.attractor.sapargo.service.VehicleService;
 import kg.attractor.sapargo.service.CargoOfferService;
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.service.RestrictionService;
@@ -48,8 +49,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.trimToNull;
 @Service
 public class CargoOfferServiceImpl implements CargoOfferService {
     private final CargoOfferRepository cargoOfferRepository;
-    private final CargoRequestRepository cargoRequestRepository;
-    private final VehicleRepository vehicleRepository;
+    private final CargoRequestService cargoRequests;
+    private final VehicleService vehicles;
     private final UserService userService;
     private final ReviewService reviewService;
     private final NotificationService notificationService;
@@ -58,24 +59,24 @@ public class CargoOfferServiceImpl implements CargoOfferService {
 
     @Autowired
     public CargoOfferServiceImpl(CargoOfferRepository cargoOfferRepository,
-                                 CargoRequestRepository cargoRequestRepository,
-                                 VehicleRepository vehicleRepository,
+                                 CargoRequestService cargoRequests,
+                                 VehicleService vehicles,
                                  UserService userService, ReviewService reviewService,
                                  NotificationService notificationService,
                                  RestrictionService restrictionService) {
-        this(cargoOfferRepository, cargoRequestRepository, vehicleRepository, userService, reviewService,
+        this(cargoOfferRepository, cargoRequests, vehicles, userService, reviewService,
                 notificationService, restrictionService, Clock.systemUTC());
     }
 
     CargoOfferServiceImpl(CargoOfferRepository cargoOfferRepository,
-                          CargoRequestRepository cargoRequestRepository,
-                          VehicleRepository vehicleRepository,
+                          CargoRequestService cargoRequests,
+                          VehicleService vehicles,
                           UserService userService, ReviewService reviewService,
                           NotificationService notificationService, RestrictionService restrictionService,
                           Clock clock) {
         this.cargoOfferRepository = cargoOfferRepository;
-        this.cargoRequestRepository = cargoRequestRepository;
-        this.vehicleRepository = vehicleRepository;
+        this.cargoRequests = cargoRequests;
+        this.vehicles = vehicles;
         this.userService = userService;
         this.reviewService = reviewService;
         this.notificationService = notificationService;
@@ -88,8 +89,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
     public CargoOfferResponse create(UUID cargoRequestId, CargoOfferCreateRequest request) {
         User driver = userService.getCurrentUser();
         restrictionService.requireCanAct(driver);
-        CargoRequest cargo = cargoRequestRepository.findByIdForUpdate(cargoRequestId)
-                .orElseThrow(OfferMapper::notFound);
+        CargoRequest cargo = cargoRequests.lockEntity(cargoRequestId);
 
         if (isAuthor(cargo, driver)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
@@ -97,8 +97,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         if (!hasPhone(driver)) {
             throw conflict("phone_required");
         }
-        Vehicle vehicle = vehicleRepository.findByOwnerIdForUpdate(driver.getId())
-                .orElseThrow(() -> conflict("vehicle_required"));
+        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId());
         if (!acceptsOffers(cargo) || restrictionService.isRestricted(cargo.getClient().getId())) {
             throw conflict("publication_closed");
         }
@@ -117,6 +116,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         CargoOffer offer = new CargoOffer();
         offer.setCargoRequest(cargo);
         offer.setVehicle(vehicle);
+        offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
         offer.setPrice(money(request.price()));
         offer.setComment(trimToNull(request.comment()));
         offer.setStatus(CargoOfferStatus.PENDING);
@@ -129,7 +129,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
     @Transactional
     public PageResponse<CargoOfferResponse> findByCargoRequest(UUID cargoRequestId, int page, int size) {
         User user = userService.getCurrentUser();
-        CargoRequest cargo = cargoRequestRepository.findById(cargoRequestId).orElseThrow(OfferMapper::notFound);
+        CargoRequest cargo = cargoRequests.findEntity(cargoRequestId);
         if (!isAuthor(cargo, user)) {
             throw forbidden();
         }
@@ -199,8 +199,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             throw conflict("invalid_state");
         }
         restrictionService.requireAvailable(offer.getVehicle().getOwner());
-        Vehicle currentVehicle = vehicleRepository.findByOwnerIdForUpdate(offer.getVehicle().getOwner().getId())
-                .orElseThrow(() -> conflict("vehicle_required"));
+        Vehicle currentVehicle = vehicles.findByOwnerIdForUpdate(offer.getVehicle().getOwner().getId());
         if (currentVehicle.getType() != cargo.getVehicleType()) {
             throw conflict("vehicle_type_mismatch");
         }
@@ -208,6 +207,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             throw conflict("vehicle_not_suitable_for_animals");
         }
 
+        offer.setVehicleSnapshot(VehicleSnapshot.from(currentVehicle));
         offer.setStatus(CargoOfferStatus.ACCEPTED);
         cargo.setStatus(CargoRequestStatus.DRIVER_SELECTED);
         List<CargoOffer> notSelected = new ArrayList<>();
@@ -258,7 +258,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         if (!selected) {
             throw conflict("contacts_unavailable");
         }
-        return toContacts(cargo.getClient(), offer.getVehicle().getOwner(), offer.getVehicle());
+        return toContacts(cargo.getClient(), offer.getVehicle().getOwner(), offer.getVehicle(), offer.getVehicleSnapshot());
     }
 
     private CargoOfferResponse response(CargoOffer offer) {
@@ -268,7 +268,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
 
     private CargoOffer loadForChange(UUID id, User user) {
         UUID cargoRequestId = cargoOfferRepository.findCargoRequestIdById(id).orElseThrow(OfferMapper::notFound);
-        cargoRequestRepository.findByIdForUpdate(cargoRequestId).orElseThrow(OfferMapper::notFound);
+        cargoRequests.lockEntity(cargoRequestId);
         CargoOffer offer = cargoOfferRepository.findById(id).orElseThrow(OfferMapper::notFound);
         if (!isParticipant(offer, user)) {
             throw notFound();

@@ -5,6 +5,9 @@ import kg.attractor.sapargo.dto.AnimalRequestCreateRequest;
 import kg.attractor.sapargo.models.CargoRequest;
 
 public interface CargoRequestService {
+    CargoRequest findEntity(java.util.UUID id);
+    CargoRequest lockEntity(java.util.UUID id);
+
     CargoRequest create(CargoRequestCreateRequest request);
     CargoRequest createAnimals(AnimalRequestCreateRequest request);
 }

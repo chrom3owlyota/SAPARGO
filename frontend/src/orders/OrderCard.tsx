@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
-import type { FreeTransport, Person, Place, Vehicle, Review } from '../types';
+import type { Person, Place, Vehicle } from '../types';
 import { useLanguage } from '../i18n';
 import { Avatar, DateTime, Icon, Money, RouteTitle } from '../components/ui';
-import { OrderReview, ReviewEditor } from '../components/Reviews';
+import { OrderReview } from '../components/Reviews';
+import { TripReviews } from './TripReviews';
 import { VehicleArt } from '../components/VehicleArt';
 
 export interface OrderRecord {
@@ -19,15 +20,11 @@ export interface OrderRecord {
     weightKg?: string | number;
     date?: string;
     departureAt?: string;
-    period?: FreeTransport;
+    period?: { availableFrom: string; availableUntil: string } | null;
     person?: Person | null;
     vehicle?: Vehicle | null;
-    reviews?: {
-        type: string;
-        id: string;
-        state: { canReview?: boolean; myReview?: Review | null };
-        recipient: Person;
-    }[];
+    review?: { type: string; id: string; recipient: Person } | null;
+    reviewTripId?: string | null;
     offerCount?: number;
     requestCount?: number;
     confirmedCount?: number;
@@ -118,18 +115,8 @@ export function OrderCard({ record }: { record: OrderRecord }) {
                 {t(record.actionKey)}
                 <Icon name="chevron-right" size={20} />
             </Link>
-            {record.reviews?.map((entry) =>
-                ['parcelOrder', 'ride', 'freeTransportRequest'].includes(entry.type) ? (
-                    <OrderReview
-                        key={`${entry.type}:${entry.id}`}
-                        type={entry.type}
-                        id={entry.id}
-                        recipient={entry.recipient}
-                    />
-                ) : (
-                    <ReviewEditor key={`${entry.type}:${entry.id}`} {...entry} />
-                ),
-            )}
+            {record.review && <OrderReview {...record.review} />}
+            {record.reviewTripId && <TripReviews tripId={record.reviewTripId} />}
         </article>
     );
 }

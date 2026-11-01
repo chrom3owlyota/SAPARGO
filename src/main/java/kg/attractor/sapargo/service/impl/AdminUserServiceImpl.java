@@ -10,7 +10,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.UserRepository;
-import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.VehicleService;
 import kg.attractor.sapargo.service.AdminUserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -35,9 +35,9 @@ public class AdminUserServiceImpl implements AdminUserService {
     static final int MAX_QUERY_LENGTH = 100;
 
     private final UserRepository users;
-    private final VehicleRepository vehicles;
+    private final VehicleService vehicles;
 
-    public AdminUserServiceImpl(UserRepository users, VehicleRepository vehicles) {
+    public AdminUserServiceImpl(UserRepository users, VehicleService vehicles) {
         this.users = users;
         this.vehicles = vehicles;
     }
@@ -64,7 +64,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Override
     public AdminUserResponse findById(UUID id) {
         User user = users.findById(id).orElseThrow(OfferMapper::notFound);
-        VehicleResponse vehicle = vehicles.findByOwner_Id(user.getId()).map(AdminUserServiceImpl::vehicle).orElse(null);
+        VehicleResponse vehicle = vehicles.findOptionalByOwnerId(user.getId()).map(AdminUserServiceImpl::vehicle).orElse(null);
         return new AdminUserResponse(user.getId(), user.getName(), user.getEmail(), user.getPhone(), roles(user),
                 user.getLanguage().name().toLowerCase(Locale.ROOT),
                 toBishkek(user.getCreatedAt()), toBishkek(user.getUpdatedAt()), vehicle);
@@ -72,7 +72,7 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     private AdminUserSummaryResponse summary(User user) {
         return new AdminUserSummaryResponse(user.getId(), user.getName(), user.getEmail(), user.getPhone(),
-                roles(user), vehicles.existsByOwner_Id(user.getId()), toBishkek(user.getCreatedAt()));
+                roles(user), vehicles.existsByOwnerId(user.getId()), toBishkek(user.getCreatedAt()));
     }
 
     private static List<RoleName> roles(User user) {

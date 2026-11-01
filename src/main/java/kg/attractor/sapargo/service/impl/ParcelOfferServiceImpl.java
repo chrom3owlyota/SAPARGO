@@ -6,11 +6,12 @@ import kg.attractor.sapargo.models.ParcelOffer;
 import kg.attractor.sapargo.models.ParcelOrder;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.VehicleSnapshot;
 import kg.attractor.sapargo.models.enums.ParcelOfferStatus;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.repository.ParcelOfferRepository;
 import kg.attractor.sapargo.repository.ParcelOrderRepository;
-import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.VehicleService;
 import kg.attractor.sapargo.service.ParcelOfferService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
@@ -37,19 +38,19 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
 
     private final ParcelOfferRepository offers;
     private final ParcelOrderRepository orders;
-    private final VehicleRepository vehicles;
+    private final VehicleService vehicles;
     private final UserService users;
     private final RestrictionService restrictions;
     private final Clock clock;
 
     @Autowired
     public ParcelOfferServiceImpl(ParcelOfferRepository offers, ParcelOrderRepository orders,
-                                  VehicleRepository vehicles, UserService users, RestrictionService restrictions) {
+                                  VehicleService vehicles, UserService users, RestrictionService restrictions) {
         this(offers, orders, vehicles, users, restrictions, Clock.systemUTC());
     }
 
     ParcelOfferServiceImpl(ParcelOfferRepository offers, ParcelOrderRepository orders,
-                           VehicleRepository vehicles, UserService users, RestrictionService restrictions,
+                           VehicleService vehicles, UserService users, RestrictionService restrictions,
                            Clock clock) {
         this.offers = offers;
         this.orders = orders;
@@ -67,8 +68,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         ParcelOrder order = orders.findByIdForUpdate(parcelOrderId).orElseThrow(OfferMapper::notFound);
         if (isAuthor(order, driver)) throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
         if (!hasPhone(driver)) throw conflict("phone_required");
-        Vehicle vehicle = vehicles.findByOwner_Id(driver.getId())
-                .orElseThrow(() -> conflict("vehicle_required"));
+        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId());
         if (!acceptsOffers(order) || restrictions.isRestricted(order.getSender().getId())) {
             throw conflict("publication_closed");
         }
@@ -87,6 +87,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         ParcelOffer offer = new ParcelOffer();
         offer.setParcelOrder(order);
         offer.setVehicle(vehicle);
+        offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
         offer.setPrice(money(request.price()));
         offer.setPickupAt(pickupAt);
         offer.setComment(trimToNull(request.comment()));
@@ -153,6 +154,8 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         if (offer.getStatus() != ParcelOfferStatus.PENDING) throw conflict("invalid_state");
         restrictions.requireAvailable(offer.getVehicle().getOwner());
 
+        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(offer.getVehicle().getOwner().getId());
+        offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
         offer.setStatus(ParcelOfferStatus.ACCEPTED);
         order.setStatus(ParcelOrderStatus.DRIVER_SELECTED);
         for (ParcelOffer other : offers.findByParcelOrder_IdAndStatus(order.getId(), ParcelOfferStatus.PENDING)) {
@@ -204,12 +207,12 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
                 || (orderStatus != ParcelOrderStatus.DRIVER_SELECTED && orderStatus != ParcelOrderStatus.COMPLETED)) {
             throw conflict("contacts_unavailable");
         }
-        return toContacts(offer.getParcelOrder().getSender(), offer.getVehicle().getOwner(), offer.getVehicle());
+        return toContacts(offer.getParcelOrder().getSender(), offer.getVehicle().getOwner(), offer.getVehicle(), offer.getVehicleSnapshot());
     }
 
     private ParcelOfferResponse response(ParcelOffer offer) {
         return new ParcelOfferResponse(offer.getId(), offer.getParcelOrder().getId(),
-                OfferMapper.toSummary(offer.getVehicle().getOwner()), OfferMapper.toPublicVehicle(offer.getVehicle()),
+                OfferMapper.toSummary(offer.getVehicle().getOwner()), OfferMapper.toPublicVehicle(offer.getVehicle(), offer.getVehicleSnapshot()),
                 money(offer.getPrice()), OfferMapper.toBishkek(offer.getPickupAt()), offer.getComment(), offer.getStatus(),
                 OfferMapper.toBishkek(offer.getCreatedAt()), OfferMapper.toBishkek(offer.getUpdatedAt()));
     }

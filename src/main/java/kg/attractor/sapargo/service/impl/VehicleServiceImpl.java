@@ -4,49 +4,45 @@ import kg.attractor.sapargo.dto.VehicleRequest;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
-import kg.attractor.sapargo.models.enums.CargoOfferStatus;
-import kg.attractor.sapargo.models.enums.CargoRequestStatus;
-import kg.attractor.sapargo.models.enums.FreeTransportRequestStatus;
-import kg.attractor.sapargo.models.enums.FreeTransportStatus;
-import kg.attractor.sapargo.models.enums.TripStatus;
 import kg.attractor.sapargo.models.enums.VehicleType;
-import kg.attractor.sapargo.repository.CargoOfferRepository;
-import kg.attractor.sapargo.repository.FreeTransportRepository;
-import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
-import kg.attractor.sapargo.repository.TripRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.VehicleService;
+import jakarta.persistence.EntityManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Optional;
 
 @Service
 public class VehicleServiceImpl implements VehicleService {
     private final VehicleRepository vehicleRepository;
-    private final TripRepository tripRepository;
-    private final CargoOfferRepository cargoOfferRepository;
-    private final FreeTransportRepository freeTransportRepository;
-    private final FreeTransportRequestRepository freeTransportRequestRepository;
+    private final EntityManager entityManager;
 
-    public VehicleServiceImpl(VehicleRepository vehicleRepository, TripRepository tripRepository,
-                              CargoOfferRepository cargoOfferRepository,
-                              FreeTransportRepository freeTransportRepository,
-                              FreeTransportRequestRepository freeTransportRequestRepository) {
+    public VehicleServiceImpl(VehicleRepository vehicleRepository, EntityManager entityManager) {
         this.vehicleRepository = vehicleRepository;
-        this.tripRepository = tripRepository;
-        this.cargoOfferRepository = cargoOfferRepository;
-        this.freeTransportRepository = freeTransportRepository;
-        this.freeTransportRequestRepository = freeTransportRequestRepository;
+        this.entityManager = entityManager;
     }
 
     @Override
     public Vehicle findByOwnerId(UUID ownerId) {
-        return vehicleRepository.findByOwner_Id(ownerId)
+        return findOptionalByOwnerId(ownerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "not_found"));
+    }
+
+    @Override
+    public Optional<Vehicle> findOptionalByOwnerId(UUID ownerId) {
+        return vehicleRepository.findByOwner_Id(ownerId);
+    }
+
+    @Override
+    public Vehicle findByOwnerIdForUpdate(UUID ownerId) {
+        Vehicle vehicle = vehicleRepository.findByOwnerIdForUpdate(ownerId)
+                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "vehicle_required"));
+        entityManager.refresh(vehicle);
+        return vehicle;
     }
 
     @Override
@@ -70,8 +66,7 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional
     public Vehicle update(User owner, VehicleRequest request) {
-        Vehicle vehicle = vehicleRepository.findByOwnerIdForUpdate(owner.getId())
-                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "vehicle_required"));
+        Vehicle vehicle = findByOwnerIdForUpdate(owner.getId());
         if (isInUse(vehicle) && !sameExceptAnimalSupport(vehicle, request)) {
             throw new ApiException(HttpStatus.CONFLICT, "vehicle_in_use");
         }
@@ -81,14 +76,7 @@ public class VehicleServiceImpl implements VehicleService {
     }
 
     private boolean isInUse(Vehicle vehicle) {
-        OffsetDateTime now = OffsetDateTime.now();
-        return tripRepository.existsByVehicle_IdAndStatusAndDepartureAtAfter(vehicle.getId(), TripStatus.PUBLISHED, now)
-                || cargoOfferRepository.isVehicleInUse(vehicle.getId(), now, CargoOfferStatus.PENDING,
-                CargoOfferStatus.ACCEPTED, CargoRequestStatus.OPEN, CargoRequestStatus.DRIVER_SELECTED)
-                || freeTransportRepository.existsByVehicle_IdAndStatusAndAvailableUntilAfter(
-                vehicle.getId(), FreeTransportStatus.OPEN, now)
-                || freeTransportRequestRepository.existsByFreeTransport_Vehicle_IdAndStatus(
-                vehicle.getId(), FreeTransportRequestStatus.ACCEPTED);
+        return vehicleRepository.isInUse(vehicle.getId());
     }
 
     private void apply(Vehicle vehicle, VehicleRequest request) {

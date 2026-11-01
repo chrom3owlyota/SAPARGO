@@ -63,7 +63,7 @@ export default function HomePage() {
     const { account, role } = useSession();
     const { t } = useLanguage();
     const driver = role === 'driver';
-    const orders = useOrders();
+    const orders = useOrders('active', false, 0, 3);
     const modes: Mode[] = driver
         ? ['rides', 'parcelOrders', 'cargo']
         : ['passenger', 'parcel', 'freeTransport'];
@@ -121,8 +121,8 @@ export default function HomePage() {
                         <div className="feed-home-section__head">
                             <h2>{t('dashboard.ordersTitle')}</h2>
                             <Link className="dashboard-all" to="/?view=my">
-                                {orders.data?.orders.length
-                                    ? t('dashboard.allCount', { count: orders.data.orders.length })
+                                {orders.data?.totalElements
+                                    ? t('dashboard.allCount', { count: orders.data.totalElements })
                                     : t('dashboard.allOrders')}
                                 <Icon name="chevron-right" size={16} />
                             </Link>

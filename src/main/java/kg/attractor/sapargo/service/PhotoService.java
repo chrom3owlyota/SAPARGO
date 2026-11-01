@@ -3,7 +3,6 @@ package kg.attractor.sapargo.service;
 import kg.attractor.sapargo.dto.PhotoResponse;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.enums.PhotoOwnerType;
-import kg.attractor.sapargo.repository.UserRepository;
 import kg.attractor.sapargo.storage.PhotoStorageService;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -23,14 +22,12 @@ public class PhotoService {
     private final PhotoMetadataService metadata;
     private final PhotoStorageService storage;
     private final UserService users;
-    private final UserRepository userRepository;
 
     public PhotoService(PhotoMetadataService metadata, PhotoStorageService storage,
-                        UserService users, UserRepository userRepository) {
+                        UserService users) {
         this.metadata = metadata;
         this.storage = storage;
         this.users = users;
-        this.userRepository = userRepository;
     }
 
     public List<PhotoResponse> list(PhotoOwnerType type, UUID ownerId) {
@@ -92,7 +89,7 @@ public class PhotoService {
         if (authentication == null || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken
                 || "anonymousUser".equals(authentication.getPrincipal())) return null;
-        return userRepository.findByEmailIgnoreCase(authentication.getName()).map(user -> user.getId()).orElse(null);
+        return users.findOptionalByEmail(authentication.getName()).map(user -> user.getId()).orElse(null);
     }
 
     public record PhotoContent(Resource resource, String contentType, long sizeBytes) { }

@@ -29,37 +29,9 @@ import static org.mockito.Mockito.*;
 
 class ReviewServiceImplTest {
     private final ReviewRepository reviews = mock(ReviewRepository.class);
-    private final PassengerRequestRepository passengers = mock(PassengerRequestRepository.class);
-    private final ParcelRequestRepository parcels = mock(ParcelRequestRepository.class);
-    private final CargoRequestRepository cargo = mock(CargoRequestRepository.class);
-    private final CargoOfferRepository offers = mock(CargoOfferRepository.class);
-    private final UserRepository users = mock(UserRepository.class);
+    private final ReviewTargetRepository targets = mock(ReviewTargetRepository.class);
     private final UserService current = mock(UserService.class);
-    private final FreeTransportRequestRepository freeTransportRequests =
-            mock(FreeTransportRequestRepository.class);
-    private final ParcelOrderRepository parcelOrders =
-            mock(ParcelOrderRepository.class);
-    private final ParcelOfferRepository parcelOffers =
-            mock(ParcelOfferRepository.class);
-    private final RideRequestRepository rideRequests =
-            mock(RideRequestRepository.class);
-    private final RideOfferRepository rideOffers =
-            mock(RideOfferRepository.class);
-
-    private final ReviewServiceImpl service = new ReviewServiceImpl(
-            reviews,
-            passengers,
-            parcels,
-            cargo,
-            offers,
-            freeTransportRequests,
-            parcelOrders,
-            parcelOffers,
-            rideRequests,
-            rideOffers,
-            users,
-            current
-    );
+    private final ReviewServiceImpl service = new ReviewServiceImpl(reviews, targets, current);
 
     private final User client = user();
     private final User driver = user();
@@ -120,24 +92,10 @@ class ReviewServiceImplTest {
         rideOffer.setRideRequest(rideRequest);
         rideOffer.setDriver(driver);
         rideOffer.setStatus(RideOfferStatus.ACCEPTED);
-        when(passengers.findById(id)).thenReturn(Optional.of(passenger));
-        when(parcels.findById(id)).thenReturn(Optional.of(parcel));
-        when(cargo.findById(id)).thenReturn(Optional.of(shipment));
-        when(freeTransportRequests.findById(id))
-                .thenReturn(Optional.of(freeTransportRequest));
-
-        when(parcelOrders.findById(id))
-                .thenReturn(Optional.of(parcelOrder));
-
-        when(parcelOffers.findByParcelOrder_IdAndStatus(id, ParcelOfferStatus.ACCEPTED))
-                .thenReturn(List.of(parcelOffer));
-
-        when(rideRequests.findById(id))
-                .thenReturn(Optional.of(rideRequest));
-
-        when(rideOffers.findByRideRequestIdAndStatus(id, RideOfferStatus.ACCEPTED))
-                .thenReturn(List.of(rideOffer));
-        when(offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED)).thenReturn(List.of(offer));
+        when(targets.find(any(), eq(id))).thenAnswer(call -> {
+            ReviewType type = call.getArgument(0);
+            return Optional.of(subject(type, driver));
+        });
         when(current.getCurrentUser()).thenReturn(client);
         when(reviews.saveAndFlush(any())).thenAnswer(call -> {
             Review review = call.getArgument(0);
@@ -251,9 +209,7 @@ class ReviewServiceImplTest {
 
     @Test
     void parcelOrderWithoutAcceptedDriverCannotBeReviewed() {
-        when(parcelOffers.findByParcelOrder_IdAndStatus(
-                id, ParcelOfferStatus.ACCEPTED
-        )).thenReturn(List.of());
+        when(targets.find(ReviewType.PARCEL_ORDER, id)).thenReturn(Optional.of(subject(ReviewType.PARCEL_ORDER, null)));
 
         assertFalse(service.state(ReviewType.PARCEL_ORDER, id).canReview());
         assertCode("invalid_state",
@@ -263,9 +219,7 @@ class ReviewServiceImplTest {
 
     @Test
     void rideWithoutAcceptedDriverCannotBeReviewed() {
-        when(rideOffers.findByRideRequestIdAndStatus(
-                id, RideOfferStatus.ACCEPTED
-        )).thenReturn(List.of());
+        when(targets.find(ReviewType.RIDE, id)).thenReturn(Optional.of(subject(ReviewType.RIDE, null)));
 
         assertFalse(service.state(ReviewType.RIDE, id).canReview());
         assertCode("invalid_state",
@@ -276,7 +230,7 @@ class ReviewServiceImplTest {
 
     @Test
     void cargoWithoutSelectedDriverCannotBeReviewed() {
-        when(offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED)).thenReturn(List.of());
+        when(targets.find(ReviewType.CARGO, id)).thenReturn(Optional.of(subject(ReviewType.CARGO, null)));
         assertFalse(service.state(ReviewType.CARGO, id).canReview());
         assertCode("invalid_state", () -> service.create(ReviewType.CARGO, id, input));
         when(current.getCurrentUser()).thenReturn(driver);
@@ -398,7 +352,6 @@ class ReviewServiceImplTest {
     @ParameterizedTest
     @CsvSource({"9,2,4.5", "14,3,4.7", "8,3,2.7", "1,1,1.0", "5,1,5.0"})
     void averagesUseAllRatingsAndOneDecimal(long points, long count, String expected) {
-        when(users.countByIdIn(any())).thenReturn(1L);
         var totals = mock(ReviewRepository.RatingTotals.class);
         when(totals.getUserId()).thenReturn(driver.getId());
         when(totals.getPoints()).thenReturn(points);
@@ -411,7 +364,6 @@ class ReviewServiceImplTest {
 
     @Test
     void batchHasNoZeroRatingAndQueriesDistinctUsersTogether() {
-        when(users.countByIdIn(any())).thenReturn(2L);
         var totals = mock(ReviewRepository.RatingTotals.class);
         when(totals.getUserId()).thenReturn(driver.getId());
         when(totals.getPoints()).thenReturn(9L);
@@ -427,7 +379,7 @@ class ReviewServiceImplTest {
 
     @Test
     void pageHasStableNewestFirstOrderAndTotalRating() {
-        when(users.existsById(driver.getId())).thenReturn(true);
+        when(current.findById(driver.getId())).thenReturn(driver);
         when(reviews.findReceived(eq(driver.getId()), any())).thenAnswer(call -> {
             Pageable page = call.getArgument(1);
             assertEquals(1, page.getPageNumber());
@@ -443,6 +395,8 @@ class ReviewServiceImplTest {
 
     @Test
     void unknownUsersAndInvalidBatchAreRejected() {
+        when(current.findById(driver.getId())).thenThrow(OfferMapper.notFound());
+        doThrow(OfferMapper.notFound()).when(current).requireAllExist(List.of(id));
         assertCode("not_found", () -> service.received(driver.getId(), 0, 20));
         assertCode("invalid_request", () -> service.ratings(List.of()));
         assertCode("invalid_request", () -> service.ratings(Collections.nCopies(51, id)));
@@ -542,6 +496,24 @@ class ReviewServiceImplTest {
         assertTrue(service.parcelStates(List.of(), client).isEmpty());
         assertTrue(service.offerStates(List.of(), client).isEmpty());
         verifyNoInteractions(reviews);
+    }
+
+    private ReviewTargetRepository.Subject subject(ReviewType type, User selectedDriver) {
+        return switch (type) {
+            case PASSENGER -> new ReviewTargetRepository.Subject(client, passenger.getTrip().getDriver(),
+                    passenger.getStatus() == PassengerRequestStatus.COMPLETED, passenger, null, null, null, null, null);
+            case PARCEL -> new ReviewTargetRepository.Subject(client, parcel.getTrip().getDriver(),
+                    parcel.getStatus() == ParcelRequestStatus.COMPLETED, null, parcel, null, null, null, null);
+            case CARGO -> new ReviewTargetRepository.Subject(client, selectedDriver,
+                    shipment.getStatus() == CargoRequestStatus.COMPLETED, null, null, shipment, null, null, null);
+            case FREE_TRANSPORT -> new ReviewTargetRepository.Subject(client, selectedDriver,
+                    freeTransportRequest.getStatus() == FreeTransportRequestStatus.COMPLETED,
+                    null, null, null, freeTransportRequest, null, null);
+            case PARCEL_ORDER -> new ReviewTargetRepository.Subject(client, selectedDriver,
+                    parcelOrder.getStatus() == ParcelOrderStatus.COMPLETED, null, null, null, null, parcelOrder, null);
+            case RIDE -> new ReviewTargetRepository.Subject(client, selectedDriver,
+                    rideRequest.getStatus() == RideRequestStatus.COMPLETED, null, null, null, null, null, rideRequest);
+        };
     }
 
     private ReviewStateResponse batchState(ReviewType type, User viewer) {

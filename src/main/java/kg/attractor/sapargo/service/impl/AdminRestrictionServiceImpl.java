@@ -13,7 +13,6 @@ import kg.attractor.sapargo.models.enums.AdminTargetType;
 import kg.attractor.sapargo.models.enums.RestrictionStatus;
 import kg.attractor.sapargo.models.enums.RestrictionType;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.repository.UserRepository;
 import kg.attractor.sapargo.repository.UserRestrictionRepository;
 import kg.attractor.sapargo.service.AdminActionService;
 import kg.attractor.sapargo.service.AdminRestrictionService;
@@ -40,24 +39,22 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.toSummary;
 @Transactional(readOnly = true)
 public class AdminRestrictionServiceImpl implements AdminRestrictionService {
     private final UserRestrictionRepository restrictions;
-    private final UserRepository userRepository;
     private final UserService users;
     private final AdminActionService actions;
     private final NotificationService notifications;
     private final Clock clock;
 
     @Autowired
-    public AdminRestrictionServiceImpl(UserRestrictionRepository restrictions, UserRepository userRepository,
+    public AdminRestrictionServiceImpl(UserRestrictionRepository restrictions,
                                        UserService users, AdminActionService actions,
                                        NotificationService notifications) {
-        this(restrictions, userRepository, users, actions, notifications, Clock.systemUTC());
+        this(restrictions, users, actions, notifications, Clock.systemUTC());
     }
 
-    AdminRestrictionServiceImpl(UserRestrictionRepository restrictions, UserRepository userRepository,
+    AdminRestrictionServiceImpl(UserRestrictionRepository restrictions,
                                 UserService users, AdminActionService actions,
                                 NotificationService notifications, Clock clock) {
         this.restrictions = restrictions;
-        this.userRepository = userRepository;
         this.users = users;
         this.actions = actions;
         this.notifications = notifications;
@@ -66,7 +63,7 @@ public class AdminRestrictionServiceImpl implements AdminRestrictionService {
 
     @Override
     public AdminUserRestrictionsResponse forUser(UUID userId) {
-        userRepository.findById(userId).orElseThrow(OfferMapper::notFound);
+        users.findById(userId);
         OffsetDateTime now = OffsetDateTime.now(clock);
         List<AdminRestrictionResponse> history = restrictions.findByUser_IdOrderByCreatedAtDescIdDesc(userId).stream()
                 .map(restriction -> toResponse(restriction, now)).toList();
@@ -79,7 +76,7 @@ public class AdminRestrictionServiceImpl implements AdminRestrictionService {
     @Transactional
     public AdminRestrictionResponse restrict(UUID userId, RestrictionCreateRequest request) {
         User admin = users.getCurrentUser();
-        User target = userRepository.findByIdForUpdate(userId).orElseThrow(OfferMapper::notFound);
+        User target = users.findByIdForUpdate(userId);
         if (target.getRoles().stream().anyMatch(role -> role.getRoleName() == RoleName.ADMIN)) {
             throw conflict("cannot_restrict_admin");
         }
@@ -100,7 +97,7 @@ public class AdminRestrictionServiceImpl implements AdminRestrictionService {
         restrictions.saveAndFlush(restriction);
         if (request.type() == RestrictionType.LOGIN) {
             target.setSessionVersion(target.getSessionVersion() + 1);
-            userRepository.flush();
+            users.save(target);
         }
 
         Map<String, Object> changes = new LinkedHashMap<>();

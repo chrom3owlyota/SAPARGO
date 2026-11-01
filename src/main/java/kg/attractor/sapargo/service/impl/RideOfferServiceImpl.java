@@ -11,19 +11,19 @@ import kg.attractor.sapargo.models.RideOffer;
 import kg.attractor.sapargo.models.RideRequest;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.VehicleSnapshot;
 import kg.attractor.sapargo.models.enums.RideOfferStatus;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
 import kg.attractor.sapargo.repository.RideOfferRepository;
 import kg.attractor.sapargo.repository.RideRequestRepository;
-import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.RideOfferService;
 import kg.attractor.sapargo.service.UserService;
+import kg.attractor.sapargo.service.VehicleService;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -49,7 +49,7 @@ public class RideOfferServiceImpl implements RideOfferService {
 
     private final RideOfferRepository offers;
     private final RideRequestRepository requests;
-    private final VehicleRepository vehicles;
+    private final VehicleService vehicles;
     private final UserService users;
     private final RestrictionService restrictions;
     private final Clock clock;
@@ -60,7 +60,7 @@ public class RideOfferServiceImpl implements RideOfferService {
     public RideOfferServiceImpl(
             RideOfferRepository offers,
             RideRequestRepository requests,
-            VehicleRepository vehicles,
+            VehicleService vehicles,
             UserService users,
             RestrictionService restrictions
     ) {
@@ -90,8 +90,8 @@ public class RideOfferServiceImpl implements RideOfferService {
             throw conflict("phone_required");
         }
 
-        Vehicle vehicle = vehicles.findByOwner_Id(driver.getId())
-                .orElseThrow(() -> conflict("vehicle_required"));
+        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId());
+        requireCapacity(vehicle, ride);
 
         if (ride.getStatus() != RideRequestStatus.OPEN
                 || !ride.getDepartureAt().isAfter(OffsetDateTime.now(clock))
@@ -117,6 +117,7 @@ public class RideOfferServiceImpl implements RideOfferService {
         RideOffer offer = new RideOffer();
         offer.setRideRequest(ride);
         offer.setDriver(driver);
+        offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
         offer.setPrice(OfferMapper.money(request.price()));
         offer.setComment(OfferMapper.trimToNull(request.comment()));
         offer.setStatus(RideOfferStatus.PENDING);
@@ -238,6 +239,10 @@ public class RideOfferServiceImpl implements RideOfferService {
 
         restrictions.requireAvailable(offer.getDriver());
 
+        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(offer.getDriver().getId());
+        requireCapacity(vehicle, ride);
+        offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
+
         offer.setStatus(RideOfferStatus.ACCEPTED);
         ride.setStatus(RideRequestStatus.DRIVER_SELECTED);
 
@@ -309,10 +314,7 @@ public class RideOfferServiceImpl implements RideOfferService {
             throw conflict("contacts_unavailable");
         }
 
-        Vehicle vehicle = vehicles.findByOwner_Id(accepted.getDriver().getId())
-                .orElseThrow(() -> conflict("vehicle_required"));
-
-        return toContacts(ride.getPassenger(), accepted.getDriver(), vehicle);
+        return toContacts(ride.getPassenger(), accepted.getDriver(), vehicleSnapshot(accepted));
     }
 
     private RideOffer loadForChange(UUID id) {
@@ -336,11 +338,7 @@ public class RideOfferServiceImpl implements RideOfferService {
     }
 
     private RideOfferResponse response(RideOffer offer) {
-        Vehicle vehicle = vehicles.findByOwner_Id(offer.getDriver().getId())
-                .orElse(null);
-
-        PublicVehicleResponse publicVehicle =
-                vehicle == null ? null : toPublicVehicle(vehicle);
+        PublicVehicleResponse publicVehicle = toPublicVehicle(vehicleSnapshot(offer));
 
         return new RideOfferResponse(
                 offer.getId(),
@@ -353,5 +351,16 @@ public class RideOfferServiceImpl implements RideOfferService {
                 toBishkek(offer.getCreatedAt()),
                 toBishkek(offer.getUpdatedAt())
         );
+    }
+
+    private VehicleSnapshot vehicleSnapshot(RideOffer offer) {
+        return offer.getVehicleSnapshot() != null ? offer.getVehicleSnapshot()
+                : VehicleSnapshot.from(vehicles.findByOwnerId(offer.getDriver().getId()));
+    }
+
+    private static void requireCapacity(Vehicle vehicle, RideRequest ride) {
+        if (vehicle.getPassengerCapacity() < ride.getPassengers()) {
+            throw conflict("vehicle_capacity_insufficient");
+        }
     }
 }

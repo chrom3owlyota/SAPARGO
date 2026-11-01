@@ -10,7 +10,7 @@ import kg.attractor.sapargo.models.enums.FreeTransportStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.FreeTransportRepository;
 import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
-import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.VehicleService;
 import kg.attractor.sapargo.service.FreeTransportRequestService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
@@ -37,20 +37,20 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 public class FreeTransportRequestServiceImpl implements FreeTransportRequestService {
     private final FreeTransportRequestRepository requests;
     private final FreeTransportRepository transports;
-    private final VehicleRepository vehicles;
+    private final VehicleService vehicles;
     private final UserService users;
     private final RestrictionService restrictions;
     private final Clock clock;
 
     @Autowired
     public FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
-            FreeTransportRepository transports, VehicleRepository vehicles, UserService users,
+            FreeTransportRepository transports, VehicleService vehicles, UserService users,
             RestrictionService restrictions) {
         this(requests, transports, vehicles, users, restrictions, Clock.systemUTC());
     }
 
     FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
-            FreeTransportRepository transports, VehicleRepository vehicles, UserService users,
+            FreeTransportRepository transports, VehicleService vehicles, UserService users,
             RestrictionService restrictions, Clock clock) {
         this.requests = requests;
         this.transports = transports;
@@ -119,7 +119,7 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         FreeTransportRequest request = loadForChange(id, driver);
         FreeTransport transport = request.getFreeTransport();
         if (!isDriver(transport, driver)) throw forbidden();
-        vehicles.findByOwnerIdForUpdate(driver.getId()).orElseThrow(() -> conflict("vehicle_required"));
+        vehicles.findByOwnerIdForUpdate(driver.getId());
         OffsetDateTime now = now();
         if (request.getStatus() == ACCEPTED) return response(request, now);
         restrictions.requireCanAct(driver);
@@ -182,7 +182,7 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
             throw conflict("contacts_unavailable");
         }
         FreeTransport transport = request.getFreeTransport();
-        return toContacts(request.getClient(), transport.getDriver(), transport.getVehicle());
+        return toContacts(request.getClient(), transport.getDriver(), transport.getVehicle(), transport.getVehicleSnapshot());
     }
 
     private FreeTransportRequest loadForChange(UUID id, User user) {

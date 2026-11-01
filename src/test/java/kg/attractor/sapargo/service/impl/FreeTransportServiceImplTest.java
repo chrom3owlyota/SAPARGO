@@ -10,7 +10,7 @@ import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.FreeTransportRepository;
 import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
-import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.VehicleService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +40,7 @@ import static org.mockito.Mockito.*;
 class FreeTransportServiceImplTest {
     private static final OffsetDateTime NOW = OffsetDateTime.parse("2030-01-03T12:00:00+06:00");
     @Mock FreeTransportRepository transports;
-    @Mock VehicleRepository vehicles;
+    @Mock VehicleService vehicles;
     @Mock UserService users;
     @Mock FreeTransportRequestRepository requests;
     @Mock RestrictionService restrictions;
@@ -148,9 +148,9 @@ class FreeTransportServiceImplTest {
     @Test
     void missingVehicleAndPhoneAreSeparateConflicts() {
         when(users.getCurrentUser()).thenReturn(driver);
-        when(vehicles.findByOwnerIdForUpdate(driver.getId())).thenReturn(Optional.empty());
+        when(vehicles.findByOwnerIdForUpdate(driver.getId())).thenThrow(new ApiException(org.springframework.http.HttpStatus.CONFLICT, "vehicle_required"));
         assertEquals("vehicle_required", assertThrows(ApiException.class, () -> service.create(valid())).getCode());
-        when(vehicles.findByOwnerIdForUpdate(driver.getId())).thenReturn(Optional.of(vehicle));
+        doReturn(vehicle).when(vehicles).findByOwnerIdForUpdate(driver.getId());
         driver.setPhone(" ");
         assertEquals("phone_required", assertThrows(ApiException.class, () -> service.create(valid())).getCode());
         verifyNoInteractions(transports);
@@ -211,7 +211,7 @@ class FreeTransportServiceImplTest {
 
     private void authenticatedDriver() {
         when(users.getCurrentUser()).thenReturn(driver);
-        when(vehicles.findByOwnerIdForUpdate(driver.getId())).thenReturn(Optional.of(vehicle));
+        doReturn(vehicle).when(vehicles).findByOwnerIdForUpdate(driver.getId());
     }
 
     private FreeTransport transport() {

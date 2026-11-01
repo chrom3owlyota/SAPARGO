@@ -7,6 +7,7 @@ import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.VehicleSnapshot;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.TripRepository;
 import kg.attractor.sapargo.service.RestrictionService;
@@ -38,6 +39,18 @@ public class TripServiceImpl implements TripService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Trip findEntity(java.util.UUID id) {
+        return tripRepository.findById(id).orElseThrow(OfferMapper::notFound);
+    }
+
+    @Override
+    @Transactional
+    public Trip lockEntity(java.util.UUID id) {
+        return tripRepository.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+    }
+
+    @Override
     @Transactional
     public Trip create(TripCreateRequest request) {
         User driver = userService.getCurrentUser();
@@ -54,7 +67,7 @@ public class TripServiceImpl implements TripService {
         PublicationService.validateDeparture(request.departureAt());
         Vehicle vehicle;
         try {
-            vehicle = vehicleService.findByOwnerId(driver.getId());
+            vehicle = vehicleService.findByOwnerIdForUpdate(driver.getId());
         } catch (ApiException exception) {
             if (exception.getStatus() == HttpStatus.NOT_FOUND) throw OfferMapper.conflict("vehicle_required");
             throw exception;
@@ -85,6 +98,7 @@ public class TripServiceImpl implements TripService {
         Trip trip = new Trip();
         trip.setDriver(driver);
         trip.setVehicle(vehicle);
+        trip.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
         trip.setFrom(toLocation(request.from()));
         trip.setTo(toLocation(request.to()));
         trip.setDepartureAt(request.departureAt());

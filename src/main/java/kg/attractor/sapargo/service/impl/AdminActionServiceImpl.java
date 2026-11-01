@@ -34,6 +34,12 @@ public class AdminActionServiceImpl implements AdminActionService {
     }
 
     @Override
+    public java.util.Optional<AdminAction> findOrderCancellation(kg.attractor.sapargo.models.enums.OrderType type, UUID id) {
+        return actions.findFirstByActionAndTargetTypeAndTargetKindAndTargetId(AdminActionType.ORDER_CANCELLED,
+                AdminTargetType.ORDER, type.name(), id);
+    }
+
+    @Override
     @Transactional
     public AdminAction record(User admin, AdminActionType action, AdminTargetType targetType, String targetKind,
                               UUID targetId, UUID userId, String reason, Map<String, ?> changes) {

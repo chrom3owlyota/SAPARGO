@@ -23,6 +23,9 @@ public class RideOffer {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @Embedded
+    private VehicleSnapshot vehicleSnapshot;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "ride_request_id", nullable = false)
     private RideRequest rideRequest;

@@ -18,12 +18,8 @@ public class DatabaseUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String email) {
-        User user;
-        try {
-            user = userService.findByEmail(email);
-        } catch (RuntimeException exception) {
-            throw new UsernameNotFoundException("Invalid credentials", exception);
-        }
+        User user = userService.findOptionalByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
         return org.springframework.security.core.userdetails.User.withUsername(user.getEmail())
                 .password(user.getPassword())
                 .authorities(user.getRoles().stream()

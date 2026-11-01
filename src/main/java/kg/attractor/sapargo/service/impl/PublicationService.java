@@ -226,7 +226,7 @@ public class PublicationService {
     }
 
     private TripResponse tripResponse(Trip trip, long reserved) {
-        return new TripResponse(trip.getId(), toSummary(trip.getDriver()), toPublicVehicle(trip.getVehicle()),
+        return new TripResponse(trip.getId(), toSummary(trip.getDriver()), toPublicVehicle(trip.getVehicle(), trip.getVehicleSnapshot()),
                 location(trip.getFrom()), location(trip.getTo()), toBishkek(trip.getDepartureAt()),
                 trip.getOfferedSeats(), Math.max(0, trip.getOfferedSeats() - (int) reserved),
                 trip.getPricePerPassenger() == null ? null : money(trip.getPricePerPassenger()),

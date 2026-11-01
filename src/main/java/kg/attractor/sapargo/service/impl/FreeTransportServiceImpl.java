@@ -11,6 +11,7 @@ import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.UserRestriction;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.VehicleSnapshot;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
 import kg.attractor.sapargo.models.enums.FreeTransportStatus;
@@ -18,7 +19,7 @@ import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.FreeTransportRepository;
 import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
 import kg.attractor.sapargo.models.enums.FreeTransportRequestStatus;
-import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.VehicleService;
 import kg.attractor.sapargo.service.FreeTransportService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
@@ -50,7 +51,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     private static final ZoneOffset BISHKEK_OFFSET = ZoneOffset.ofHours(6);
 
     private final FreeTransportRepository transports;
-    private final VehicleRepository vehicles;
+    private final VehicleService vehicles;
     private final UserService users;
     private final FreeTransportRequestRepository requests;
     private final RestrictionService restrictions;
@@ -60,13 +61,13 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     private EntityManager entityManager;
 
     @Autowired
-    public FreeTransportServiceImpl(FreeTransportRepository transports, VehicleRepository vehicles,
+    public FreeTransportServiceImpl(FreeTransportRepository transports, VehicleService vehicles,
                                     UserService users, FreeTransportRequestRepository requests,
                                     RestrictionService restrictions) {
         this(transports, vehicles, users, requests, restrictions, Clock.systemUTC());
     }
 
-    FreeTransportServiceImpl(FreeTransportRepository transports, VehicleRepository vehicles,
+    FreeTransportServiceImpl(FreeTransportRepository transports, VehicleService vehicles,
                              UserService users, FreeTransportRequestRepository requests,
                              RestrictionService restrictions, Clock clock) {
         this.transports = transports;
@@ -82,8 +83,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     public FreeTransportResponse create(FreeTransportCreateRequest request) {
         User driver = users.getCurrentUser();
         restrictions.requireCanAct(driver);
-        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId())
-                .orElseThrow(() -> conflict("vehicle_required"));
+        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId());
         entityManager.refresh(vehicle);
         if (!hasPhone(driver)) throw conflict("phone_required");
         OffsetDateTime now = now();
@@ -92,6 +92,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         FreeTransport transport = new FreeTransport();
         transport.setDriver(driver);
         transport.setVehicle(vehicle);
+        transport.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
         transport.setMode(request.mode());
         transport.setFrom(location(request.from()));
         transport.setTo(location(request.to()));
@@ -281,7 +282,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
 
     private static FreeTransportResponse response(FreeTransport transport, OffsetDateTime now) {
         return new FreeTransportResponse(transport.getId(), toSummary(transport.getDriver()),
-                toPublicVehicle(transport.getVehicle()), transport.getMode(), location(transport.getFrom()),
+                toPublicVehicle(transport.getVehicle(), transport.getVehicleSnapshot()), transport.getMode(), location(transport.getFrom()),
                 location(transport.getTo()), location(transport.getArea()), toBishkek(transport.getAvailableFrom()),
                 toBishkek(transport.getAvailableUntil()), transport.getConditions(), transport.getPriceUnit(),
                 transport.getPrice() == null ? null : money(transport.getPrice()), transport.getStatus(),

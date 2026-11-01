@@ -1,17 +1,32 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { Guest, State } from '../components/ui';
-import { loadOrders } from './load-orders';
+import { query, request } from '../api';
+import type { Page } from '../types';
+import { mapActivity, type MyActivity } from './activity';
 import { OrderCard, type OrderRecord } from './OrderCard';
 
-export function useOrders(scope = 'active') {
+export function useOrders(scope = 'active', publications = false, page = 0, size = 20) {
     const { account, role } = useSession();
-    return useQuery<{ orders: OrderRecord[]; publications: OrderRecord[] }>({
-        queryKey: ['orders', account?.id, role, scope],
+    return useQuery<Page<OrderRecord>>({
+        queryKey: ['orders', account?.id, role, scope, publications, page, size],
         enabled: !!account,
-        queryFn: ({ signal }) => loadOrders(account, role, scope, signal),
+        queryFn: async ({ signal }) => {
+            const result = await request<Page<MyActivity>>(
+                query('/api/my/activity', {
+                    role,
+                    scope,
+                    section: publications ? 'publications' : 'orders',
+                    page,
+                    size,
+                }),
+                { signal },
+            );
+            return { ...result, items: result.items.map(mapActivity) };
+        },
     });
 }
 export function Orders({
@@ -25,12 +40,13 @@ export function Orders({
 }) {
     const { account } = useSession();
     const { t } = useLanguage();
-    const orders = useOrders(scope);
+    const [page, setPage] = useState(0);
+    const orders = useOrders(scope, publications, page, limit ?? 20);
     if (!account) return <Guest next="/?view=my" />;
     if (orders.isPending) return <State />;
     if (orders.isError)
         return <State state="error" text="orders.loadError" retry={() => void orders.refetch()} />;
-    const records = publications ? orders.data.publications : orders.data.orders;
+    const records = orders.data.items;
     if (!records.length)
         return (
             <State
@@ -62,9 +78,28 @@ export function Orders({
         );
     return (
         <div className="orders-list">
-            {records.slice(0, limit).map((record) => (
+            {records.map((record) => (
                 <OrderCard key={record.id} record={record} />
             ))}
+            {!limit && orders.data.totalElements > orders.data.size && (
+                <nav className="review-pages" aria-label={t('future.pagination')}>
+                    <button
+                        className="sg-btn sg-btn--outline"
+                        disabled={!page}
+                        onClick={() => setPage(page - 1)}
+                    >
+                        {t('future.previous')}
+                    </button>
+                    <span>{t('future.pageNumber', { page: page + 1 })}</span>
+                    <button
+                        className="sg-btn sg-btn--outline"
+                        disabled={(page + 1) * orders.data.size >= orders.data.totalElements}
+                        onClick={() => setPage(page + 1)}
+                    >
+                        {t('future.next')}
+                    </button>
+                </nav>
+            )}
         </div>
     );
 }

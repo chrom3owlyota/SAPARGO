@@ -5,6 +5,13 @@ import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { Field, FormError, Icon, State } from '../components/ui';
 
+function isInvalidResetLink(error: unknown) {
+    return (
+        error instanceof ApiError &&
+        ['reset_link_invalid', 'reset_link_expired', 'reset_link_used'].includes(error.code)
+    );
+}
+
 export default function PasswordPage({ reset = false }: { reset?: boolean }) {
     const { account, refresh } = useSession();
     const { t } = useLanguage();
@@ -48,7 +55,7 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
             });
         return () => controller.abort();
     }, [reset, token, done, attempt]);
-    const checkFailed = !!error && !(error instanceof ApiError && error.code === 'reset_link_invalid');
+    const checkFailed = !!error && !isInvalidResetLink(error);
     async function submit(event: FormEvent) {
         event.preventDefault();
         if (lock.current) return;
@@ -80,6 +87,7 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
             }
         } catch (caught) {
             setError(caught);
+            if (reset && isInvalidResetLink(caught)) setValid(false);
             if (caught instanceof ApiError) setErrors(caught.fieldErrors);
         } finally {
             lock.current = false;
