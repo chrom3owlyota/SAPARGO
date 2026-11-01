@@ -14,5 +14,26 @@ public record VehicleRequest(
         @NotBlank @Size(max = 100) String color,
         @Min(0) @Max(60) int passengerCapacity,
         @DecimalMin(value = "0.001") @Digits(integer = 9, fraction = 3) BigDecimal loadCapacityKg,
-        BodyType bodyType
-) {}
+        BodyType bodyType,
+        Boolean supportsAnimalTransport
+) {
+    public VehicleRequest {
+        supportsAnimalTransport = Boolean.TRUE.equals(supportsAnimalTransport);
+    }
+
+    public VehicleRequest(
+            VehicleType type,
+            String brand,
+            String model,
+            String licensePlate,
+            String color,
+            int passengerCapacity,
+            BigDecimal loadCapacityKg,
+            BodyType bodyType
+    ) {
+        this(
+                type, brand, model, licensePlate, color,
+                passengerCapacity, loadCapacityKg, bodyType, false
+        );
+    }
+}

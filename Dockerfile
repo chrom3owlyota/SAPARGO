@@ -30,6 +30,8 @@ RUN apt-get update \
 
 WORKDIR /app
 
+RUN mkdir -p /var/lib/sapargo/photos && chown -R sapargo:sapargo /var/lib/sapargo
+
 COPY --from=build --chown=sapargo:sapargo /build/target/*.jar /app/app.jar
 
 USER sapargo

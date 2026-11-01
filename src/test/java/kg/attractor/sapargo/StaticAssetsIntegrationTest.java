@@ -72,7 +72,8 @@ class StaticAssetsIntegrationTest {
                 .andExpect(header().string("Cache-Control", containsString("no-store")));
         mvc.perform(get("/api/csrf")).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", containsString("no-store")));
-        mvc.perform(get("/admin.html")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin.html")).andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/auth.html?mode=login&next=%2Fadmin.html"));
         mvc.perform(get("/assets/anything/admin.html")).andExpect(status().isUnauthorized());
         mvc.perform(get("/js/feed.js")).andExpect(status().isUnauthorized());
     }

@@ -65,6 +65,9 @@ public class Vehicle {
     @Column(name = "body_type", length = 20)
     private BodyType bodyType;
 
+    @Column(name = "supports_animal_transport", nullable = false)
+    private boolean supportsAnimalTransport;
+
     @OneToMany(mappedBy = "vehicle")
     private List<Trip> trips = new ArrayList<>();
 

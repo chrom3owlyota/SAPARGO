@@ -1,0 +1,295 @@
+databaseChangeLog:
+  - changeSet:
+      id: 021-user-restrictions
+      author: Dastan
+      changes:
+        - createTable:
+            tableName: user_restrictions
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reason
+                  type: varchar(1000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ends_at
+                  type: timestamp with time zone
+              - column:
+                  name: created_by_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: lifted_at
+                  type: timestamp with time zone
+              - column:
+                  name: lifted_by_id
+                  type: UUID
+              - column:
+                  name: lift_reason
+                  type: varchar(1000)
+        - addForeignKeyConstraint:
+            baseTableName: user_restrictions
+            baseColumnNames: user_id
+            constraintName: fk_user_restrictions_user
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: user_restrictions
+            baseColumnNames: created_by_id
+            constraintName: fk_user_restrictions_created_by
+            referencedTableName: users
+            referencedColumnNames: id
+        - addForeignKeyConstraint:
+            baseTableName: user_restrictions
+            baseColumnNames: lifted_by_id
+            constraintName: fk_user_restrictions_lifted_by
+            referencedTableName: users
+            referencedColumnNames: id
+        - createIndex:
+            tableName: user_restrictions
+            indexName: idx_user_restrictions_user_created
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: created_at
+                  descending: true
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE user_restrictions
+                ADD CONSTRAINT ck_user_restrictions_type CHECK (type IN ('ACTIONS', 'LOGIN')),
+                ADD CONSTRAINT ck_user_restrictions_reason CHECK (length(btrim(reason)) > 0),
+                ADD CONSTRAINT ck_user_restrictions_period CHECK (ends_at IS NULL OR ends_at > created_at),
+                ADD CONSTRAINT ck_user_restrictions_lift CHECK (
+                  (lifted_by_id IS NULL AND lift_reason IS NULL)
+                  OR (lifted_by_id IS NOT NULL AND lifted_at IS NOT NULL AND length(btrim(lift_reason)) > 0)
+                );
+              CREATE UNIQUE INDEX uq_user_restrictions_unlifted ON user_restrictions (user_id, type) WHERE lifted_at IS NULL;
+
+  - changeSet:
+      id: 021-admin-actions
+      author: Dastan
+      changes:
+        - createTable:
+            tableName: admin_actions
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: admin_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: action
+                  type: varchar(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: target_type
+                  type: varchar(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: target_kind
+                  type: varchar(30)
+              - column:
+                  name: target_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: UUID
+              - column:
+                  name: reason
+                  type: varchar(1000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: changes
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: admin_actions
+            baseColumnNames: admin_id
+            constraintName: fk_admin_actions_admin
+            referencedTableName: users
+            referencedColumnNames: id
+        - createIndex:
+            tableName: admin_actions
+            indexName: idx_admin_actions_created
+            columns:
+              - column:
+                  name: created_at
+                  descending: true
+        - createIndex:
+            tableName: admin_actions
+            indexName: idx_admin_actions_target
+            columns:
+              - column:
+                  name: target_type
+              - column:
+                  name: target_id
+        - createIndex:
+            tableName: admin_actions
+            indexName: idx_admin_actions_user
+            columns:
+              - column:
+                  name: user_id
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE admin_actions
+                ADD CONSTRAINT ck_admin_actions_action CHECK (action IN ('RESTRICTION_APPLIED', 'RESTRICTION_LIFTED', 'LISTING_REMOVED', 'ORDER_CANCELLED')),
+                ADD CONSTRAINT ck_admin_actions_target CHECK (
+                  (target_type = 'RESTRICTION' AND target_kind IS NULL)
+                  OR (target_type = 'LISTING' AND target_kind IN ('TRIP', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE_REQUEST', 'FREE_TRANSPORT'))
+                  OR (target_type = 'ORDER' AND target_kind IN ('PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'))
+                ),
+                ADD CONSTRAINT ck_admin_actions_reason CHECK (length(btrim(reason)) > 0);
+
+  - changeSet:
+      id: 021-listing-removal
+      author: Dastan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE trips ADD COLUMN removed_at timestamptz, ADD COLUMN removal_reason varchar(1000);
+              ALTER TABLE cargo_requests ADD COLUMN removed_at timestamptz, ADD COLUMN removal_reason varchar(1000);
+              ALTER TABLE parcel_orders ADD COLUMN removed_at timestamptz, ADD COLUMN removal_reason varchar(1000);
+              ALTER TABLE ride_requests ADD COLUMN removed_at timestamptz, ADD COLUMN removal_reason varchar(1000);
+              ALTER TABLE free_transports ADD COLUMN removed_at timestamptz, ADD COLUMN removal_reason varchar(1000);
+              ALTER TABLE trips ADD CONSTRAINT ck_trips_removal CHECK ((removed_at IS NULL) = (removal_reason IS NULL));
+              ALTER TABLE cargo_requests ADD CONSTRAINT ck_cargo_requests_removal CHECK ((removed_at IS NULL) = (removal_reason IS NULL));
+              ALTER TABLE parcel_orders ADD CONSTRAINT ck_parcel_orders_removal CHECK ((removed_at IS NULL) = (removal_reason IS NULL));
+              ALTER TABLE ride_requests ADD CONSTRAINT ck_ride_requests_removal CHECK ((removed_at IS NULL) = (removal_reason IS NULL));
+              ALTER TABLE free_transports ADD CONSTRAINT ck_free_transports_removal CHECK ((removed_at IS NULL) = (removal_reason IS NULL));
+
+  - changeSet:
+      id: 021-status-history
+      author: Dastan
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              CREATE TABLE status_history (
+                id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                entity_type varchar(40) NOT NULL,
+                entity_id uuid NOT NULL,
+                status varchar(30) NOT NULL,
+                changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+                admin_action_id uuid REFERENCES admin_actions(id) ON DELETE SET NULL
+              );
+              CREATE INDEX idx_status_history_entity ON status_history (entity_type, entity_id, id);
+
+              CREATE FUNCTION record_status_change() RETURNS trigger AS $$
+              DECLARE
+                action_setting text := nullif(current_setting('sapargo.admin_action', true), '');
+              BEGIN
+                IF TG_OP = 'UPDATE' AND OLD.status IS NOT DISTINCT FROM NEW.status THEN
+                  RETURN NULL;
+                END IF;
+                INSERT INTO status_history (entity_type, entity_id, status, admin_action_id)
+                VALUES (TG_ARGV[0], NEW.id, NEW.status, action_setting::uuid);
+                RETURN NULL;
+              END;
+              $$ LANGUAGE plpgsql;
+
+              CREATE TRIGGER trg_trips_status AFTER INSERT OR UPDATE OF status ON trips
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('TRIP');
+              CREATE TRIGGER trg_passenger_requests_status AFTER INSERT OR UPDATE OF status ON passenger_requests
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('PASSENGER_REQUEST');
+              CREATE TRIGGER trg_parcel_requests_status AFTER INSERT OR UPDATE OF status ON parcel_requests
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('PARCEL_REQUEST');
+              CREATE TRIGGER trg_cargo_requests_status AFTER INSERT OR UPDATE OF status ON cargo_requests
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('CARGO_REQUEST');
+              CREATE TRIGGER trg_cargo_offers_status AFTER INSERT OR UPDATE OF status ON cargo_offers
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('CARGO_OFFER');
+              CREATE TRIGGER trg_parcel_orders_status AFTER INSERT OR UPDATE OF status ON parcel_orders
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('PARCEL_ORDER');
+              CREATE TRIGGER trg_parcel_offers_status AFTER INSERT OR UPDATE OF status ON parcel_offers
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('PARCEL_OFFER');
+              CREATE TRIGGER trg_ride_requests_status AFTER INSERT OR UPDATE OF status ON ride_requests
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('RIDE_REQUEST');
+              CREATE TRIGGER trg_ride_offers_status AFTER INSERT OR UPDATE OF status ON ride_offers
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('RIDE_OFFER');
+              CREATE TRIGGER trg_free_transports_status AFTER INSERT OR UPDATE OF status ON free_transports
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('FREE_TRANSPORT');
+              CREATE TRIGGER trg_free_transport_requests_status AFTER INSERT OR UPDATE OF status ON free_transport_requests
+                FOR EACH ROW EXECUTE FUNCTION record_status_change('FREE_TRANSPORT_REQUEST');
+
+              INSERT INTO status_history (entity_type, entity_id, status, changed_at)
+              SELECT 'TRIP', id, status, updated_at FROM trips
+              UNION ALL SELECT 'PASSENGER_REQUEST', id, status, updated_at FROM passenger_requests
+              UNION ALL SELECT 'PARCEL_REQUEST', id, status, updated_at FROM parcel_requests
+              UNION ALL SELECT 'CARGO_REQUEST', id, status, updated_at FROM cargo_requests
+              UNION ALL SELECT 'CARGO_OFFER', id, status, updated_at FROM cargo_offers
+              UNION ALL SELECT 'PARCEL_ORDER', id, status, updated_at FROM parcel_orders
+              UNION ALL SELECT 'PARCEL_OFFER', id, status, updated_at FROM parcel_offers
+              UNION ALL SELECT 'RIDE_REQUEST', id, status, updated_at FROM ride_requests
+              UNION ALL SELECT 'RIDE_OFFER', id, status, updated_at FROM ride_offers
+              UNION ALL SELECT 'FREE_TRANSPORT', id, status, updated_at FROM free_transports
+              UNION ALL SELECT 'FREE_TRANSPORT_REQUEST', id, status, updated_at FROM free_transport_requests;
+
+  - changeSet:
+      id: 021-moderation-notifications
+      author: Dastan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE notifications ALTER COLUMN cargo_request_id DROP NOT NULL;
+              ALTER TABLE notifications ALTER COLUMN cargo_offer_id DROP NOT NULL;
+              ALTER TABLE notifications ADD COLUMN admin_action_id uuid REFERENCES admin_actions(id) ON DELETE CASCADE;
+              ALTER TABLE notifications ADD COLUMN restriction_id uuid REFERENCES user_restrictions(id) ON DELETE CASCADE;
+              ALTER TABLE notifications ADD COLUMN link varchar(300);
+              ALTER TABLE notifications ADD CONSTRAINT uq_notifications_recipient_action UNIQUE (recipient_id, admin_action_id);
+              ALTER TABLE notifications DROP CONSTRAINT ck_notifications_type;
+              ALTER TABLE notifications ADD CONSTRAINT ck_notifications_type CHECK (
+                (type IN ('CARGO_OFFER_RECEIVED', 'CARGO_OFFER_ACCEPTED', 'CARGO_OFFER_NOT_SELECTED')
+                  AND cargo_request_id IS NOT NULL AND cargo_offer_id IS NOT NULL AND admin_action_id IS NULL)
+                OR (type IN ('ACCOUNT_RESTRICTED', 'ACCOUNT_RESTRICTION_LIFTED')
+                  AND admin_action_id IS NOT NULL AND restriction_id IS NOT NULL)
+                OR (type IN ('LISTING_REMOVED', 'ORDER_CANCELLED_BY_ADMIN') AND admin_action_id IS NOT NULL AND link IS NOT NULL)
+              );

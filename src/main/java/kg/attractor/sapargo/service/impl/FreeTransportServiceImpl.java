@@ -2,11 +2,14 @@ package kg.attractor.sapargo.service.impl;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.FreeTransport;
 import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.UserRestriction;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
@@ -17,6 +20,7 @@ import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
 import kg.attractor.sapargo.models.enums.FreeTransportRequestStatus;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.FreeTransportService;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
@@ -49,6 +53,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     private final VehicleRepository vehicles;
     private final UserService users;
     private final FreeTransportRequestRepository requests;
+    private final RestrictionService restrictions;
     private final Clock clock;
 
     @PersistenceContext
@@ -56,16 +61,19 @@ public class FreeTransportServiceImpl implements FreeTransportService {
 
     @Autowired
     public FreeTransportServiceImpl(FreeTransportRepository transports, VehicleRepository vehicles,
-                                    UserService users, FreeTransportRequestRepository requests) {
-        this(transports, vehicles, users, requests, Clock.systemUTC());
+                                    UserService users, FreeTransportRequestRepository requests,
+                                    RestrictionService restrictions) {
+        this(transports, vehicles, users, requests, restrictions, Clock.systemUTC());
     }
 
     FreeTransportServiceImpl(FreeTransportRepository transports, VehicleRepository vehicles,
-                             UserService users, FreeTransportRequestRepository requests, Clock clock) {
+                             UserService users, FreeTransportRequestRepository requests,
+                             RestrictionService restrictions, Clock clock) {
         this.transports = transports;
         this.vehicles = vehicles;
         this.users = users;
         this.requests = requests;
+        this.restrictions = restrictions;
         this.clock = clock;
     }
 
@@ -73,6 +81,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     @Transactional
     public FreeTransportResponse create(FreeTransportCreateRequest request) {
         User driver = users.getCurrentUser();
+        restrictions.requireCanAct(driver);
         Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId())
                 .orElseThrow(() -> conflict("vehicle_required"));
         entityManager.refresh(vehicle);
@@ -120,7 +129,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
             return new PageResponse<>(List.of(), page, size, 0);
         }
 
-        Specification<FreeTransport> filter = activeAt(now);
+        Specification<FreeTransport> filter = activeAt(now).and(visibleAt(now));
         if (filterMode != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("mode"), filterMode));
         if (fromKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("from").get("localityKey"), fromKey));
         if (toKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("to").get("localityKey"), toKey));
@@ -161,7 +170,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         pageRequest(page, size);
         users.findById(driverId);
         OffsetDateTime now = now();
-        Specification<FreeTransport> filter = activeAt(now).and((root, query, cb) ->
+        Specification<FreeTransport> filter = activeAt(now).and(visibleAt(now)).and((root, query, cb) ->
                 cb.equal(root.get("driver").get("id"), driverId));
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("availableFrom"), Sort.Order.asc("id")));
         return toPage(transports.findAll(filter, pageable), transport -> response(transport, now));
@@ -223,6 +232,19 @@ public class FreeTransportServiceImpl implements FreeTransportService {
                 cb.greaterThan(root.<OffsetDateTime>get("availableUntil"), now));
     }
 
+    private static Specification<FreeTransport> visibleAt(OffsetDateTime now) {
+        return (root, query, cb) -> {
+            Subquery<UUID> restricted = query.subquery(UUID.class);
+            Root<UserRestriction> restriction = restricted.from(UserRestriction.class);
+            restricted.select(restriction.get("id")).where(
+                    cb.equal(restriction.get("user"), root.get("driver")),
+                    cb.isNull(restriction.get("liftedAt")),
+                    cb.or(cb.isNull(restriction.get("endsAt")),
+                            cb.greaterThan(restriction.<OffsetDateTime>get("endsAt"), now)));
+            return cb.and(cb.isNull(root.get("removedAt")), cb.not(cb.exists(restricted)));
+        };
+    }
+
     private static boolean isActive(FreeTransport transport, OffsetDateTime now) {
         return transport.getStatus() == FreeTransportStatus.OPEN && transport.getAvailableUntil().isAfter(now);
     }
@@ -263,6 +285,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
                 location(transport.getTo()), location(transport.getArea()), toBishkek(transport.getAvailableFrom()),
                 toBishkek(transport.getAvailableUntil()), transport.getConditions(), transport.getPriceUnit(),
                 transport.getPrice() == null ? null : money(transport.getPrice()), transport.getStatus(),
-                isActive(transport, now), toBishkek(transport.getCreatedAt()), toBishkek(transport.getUpdatedAt()));
+                isActive(transport, now) && transport.getRemovedAt() == null, toBishkek(transport.getCreatedAt()),
+                toBishkek(transport.getUpdatedAt()));
     }
 }

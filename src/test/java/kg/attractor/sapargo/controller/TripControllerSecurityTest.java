@@ -21,17 +21,17 @@ class TripControllerSecurityTest {
     @Autowired MockMvc mvc;
     @MockitoBean PublicationService publications;
     @Test void feedIsPublicAndFiltersAreOptional() throws Exception {
-        when(publications.searchTrips(null, null, null, "passenger", null, null, null, 0, 20))
+        when(publications.searchTrips(null, null, null, "passenger", null, null, null, null, 0, 20))
                 .thenReturn(new PageResponse<>(List.of(), 0, 20, 0));
         mvc.perform(get("/api/trips"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray())
                 .andExpect(jsonPath("$.page").value(0)).andExpect(jsonPath("$.totalElements").value(0));
-        verify(publications).searchTrips(null, null, null, "passenger", null, null, null, 0, 20);
+        verify(publications).searchTrips(null, null, null, "passenger", null, null, null, null, 0, 20);
     }
 
     @Test void validSearchFiltersArePassedToTheService() throws Exception {
         when(publications.searchTrips(null, null, null, "passenger", 4,
-                new java.math.BigDecimal("600.00"), VehicleType.MINIVAN, 0, 20))
+                new java.math.BigDecimal("600.00"), VehicleType.MINIVAN, null, 0, 20))
                 .thenReturn(new PageResponse<>(List.of(), 0, 20, 0));
 
         mvc.perform(get("/api/trips")
@@ -41,7 +41,24 @@ class TripControllerSecurityTest {
                 .andExpect(status().isOk());
 
         verify(publications).searchTrips(null, null, null, "passenger", 4,
-                new java.math.BigDecimal("600.00"), VehicleType.MINIVAN, 0, 20);
+                new java.math.BigDecimal("600.00"), VehicleType.MINIVAN, null, 0, 20);
+    }
+
+    @Test void animalTransportFilterIsPassedToTheService() throws Exception {
+        when(publications.searchTrips(null, null, null, "passenger", null, null, null, true, 0, 20))
+                .thenReturn(new PageResponse<>(List.of(), 0, 20, 0));
+
+        mvc.perform(get("/api/trips").param("allowsAnimals", "true"))
+                .andExpect(status().isOk());
+
+        verify(publications).searchTrips(null, null, null, "passenger", null, null, null, true, 0, 20);
+    }
+
+    @Test void invalidAnimalTransportFilterReturnsInvalidRequest() throws Exception {
+        mvc.perform(get("/api/trips").param("allowsAnimals", "sometimes"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"));
+        verifyNoInteractions(publications);
     }
 
     @Test void invalidMinSeatsReturnsInvalidRequest() throws Exception {
@@ -95,6 +112,7 @@ class TripControllerSecurityTest {
                 .andExpect(status().isCreated());
         verify(publications).createTrip(org.mockito.ArgumentMatchers.argThat(request ->
                 request.vehicleId() == null && request.offeredSeats() == 0 && request.pricePerPassenger() == null
-                        && request.allowsParcels() && !request.allowsBaggage()));
+                        && request.allowsParcels() && !request.allowsBaggage()
+                        && !request.allowsAnimals()));
     }
 }

@@ -9,6 +9,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.ParcelCategory;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.repository.ParcelOrderRepository;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,12 +34,13 @@ import static org.mockito.Mockito.*;
 class ParcelOrderServiceImplTest {
     @Mock ParcelOrderRepository orders;
     @Mock UserService users;
+    @Mock RestrictionService restrictions;
     private ParcelOrderServiceImpl service;
     private User sender;
 
     @BeforeEach
     void setup() {
-        service = new ParcelOrderServiceImpl(orders, users);
+        service = new ParcelOrderServiceImpl(orders, users, restrictions);
         sender = new User();
         sender.setId(UUID.randomUUID());
         sender.setName("Sender");

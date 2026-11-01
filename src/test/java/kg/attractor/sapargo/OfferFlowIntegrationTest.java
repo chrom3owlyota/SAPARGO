@@ -14,6 +14,8 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.CargoOfferStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
+import kg.attractor.sapargo.models.enums.AnimalType;
 import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.TripStatus;
@@ -175,6 +177,44 @@ class OfferFlowIntegrationTest {
 
         expectCode("invalid_state", () -> as(client, () -> cargoOfferService.accept(offerId)));
         assertEquals(CargoRequestStatus.OPEN, cargoRequestRepository.findById(cargo.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void animalOfferRequiresSuitableVehicleAndIsRecheckedBeforeAcceptance() {
+        User client = user("+996700000081");
+        CargoRequest animals = cargo(client, VehicleType.TRUCK, new BigDecimal("8000.00"));
+        animals.setRequestType(CargoRequestKind.ANIMALS);
+        animals.setCargoType(null);
+        animals.setWeightKg(null);
+        animals.setDimensions(null);
+        animals.setAnimalType(AnimalType.SHEEP);
+        animals.setAnimalCount(12);
+        cargoRequestRepository.saveAndFlush(animals);
+
+        User driver = user("+996700000082");
+        Vehicle vehicle = vehicle(driver, VehicleType.TRUCK);
+        expectCode("vehicle_not_suitable_for_animals", () -> as(driver, () -> cargoOfferService.create(animals.getId(),
+                new CargoOfferCreateRequest(new BigDecimal("7500"), null))));
+
+        vehicle.setSupportsAnimalTransport(true);
+        vehicleRepository.saveAndFlush(vehicle);
+        UUID offerId = as(driver, () -> cargoOfferService.create(animals.getId(),
+                new CargoOfferCreateRequest(new BigDecimal("7500"), null))).id();
+
+        vehicle.setSupportsAnimalTransport(false);
+        vehicleRepository.saveAndFlush(vehicle);
+        expectCode("vehicle_not_suitable_for_animals", () -> as(client, () -> cargoOfferService.accept(offerId)));
+        assertEquals(CargoOfferStatus.PENDING, cargoOfferRepository.findById(offerId).orElseThrow().getStatus());
+
+        vehicle.setSupportsAnimalTransport(true);
+        vehicleRepository.saveAndFlush(vehicle);
+        assertEquals(CargoOfferStatus.ACCEPTED, as(client, () -> cargoOfferService.accept(offerId)).status());
+
+        vehicle.setSupportsAnimalTransport(false);
+        vehicleRepository.saveAndFlush(vehicle);
+        assertEquals(CargoOfferStatus.ACCEPTED, as(client, () -> cargoOfferService.accept(offerId)).status());
+        assertEquals(CargoRequestStatus.DRIVER_SELECTED,
+                cargoRequestRepository.findById(animals.getId()).orElseThrow().getStatus());
     }
 
     @Test

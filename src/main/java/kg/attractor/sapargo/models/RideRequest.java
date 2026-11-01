@@ -70,6 +70,12 @@ public class RideRequest {
     @Column(nullable = false, length = 30)
     private RideRequestStatus status = RideRequestStatus.OPEN;
 
+    @Column(name = "removed_at")
+    private OffsetDateTime removedAt;
+
+    @Column(name = "removal_reason", length = 1000)
+    private String removalReason;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

@@ -59,4 +59,22 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
         Long getPoints();
         Long getAmount();
     }
+
+    @EntityGraph(attributePaths = "author")
+    Optional<Review> findByAuthor_IdAndFreeTransportRequest_Id(UUID authorId, UUID requestId);
+
+    @EntityGraph(attributePaths = "author")
+    Optional<Review> findByAuthor_IdAndParcelOrder_Id(UUID authorId, UUID orderId);
+
+    @EntityGraph(attributePaths = "author")
+    Optional<Review> findByAuthor_IdAndRideRequest_Id(UUID authorId, UUID requestId);
+
+    @EntityGraph(attributePaths = "author")
+    List<Review> findByAuthor_IdAndFreeTransportRequest_IdIn(UUID authorId, Collection<UUID> requestIds);
+
+    @EntityGraph(attributePaths = "author")
+    List<Review> findByAuthor_IdAndParcelOrder_IdIn(UUID authorId, Collection<UUID> orderIds);
+
+    @EntityGraph(attributePaths = "author")
+    List<Review> findByAuthor_IdAndRideRequest_IdIn(UUID authorId, Collection<UUID> requestIds);
 }

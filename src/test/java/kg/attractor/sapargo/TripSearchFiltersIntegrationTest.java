@@ -95,6 +95,19 @@ class TripSearchFiltersIntegrationTest {
         assertEquals(Set.of(minivanTrip.getId()), ids(search(null, null, VehicleType.MINIVAN, true)));
     }
 
+    @Test
+    void animalTransportSettingCanBeFilteredAndCombinedWithOtherFilters() {
+        carTrip.setAllowsAnimals(true);
+        minivanTrip.setAllowsAnimals(false);
+        tripRepository.saveAndFlush(carTrip);
+        tripRepository.saveAndFlush(minivanTrip);
+
+        assertEquals(Set.of(carTrip.getId()), ids(search(null, null, null, false, true)));
+        assertEquals(Set.of(minivanTrip.getId()), ids(search(null, null, null, false, false)));
+        assertEquals(Set.of(carTrip.getId()), ids(search(2, new BigDecimal("800.00"), VehicleType.CAR, false, true)));
+        assertEquals(Set.of(), ids(search(2, new BigDecimal("800.00"), VehicleType.MINIVAN, false, true)));
+    }
+
     private PassengerRequest confirmedPassenger(Trip trip) {
         User passenger = new User();
         passenger.setName("Search Test Passenger");
@@ -155,6 +168,11 @@ class TripSearchFiltersIntegrationTest {
     }
 
     private Page<Trip> search(Integer minSeats, BigDecimal maxPrice, VehicleType vehicleType, boolean parcelsOnly) {
+        return search(minSeats, maxPrice, vehicleType, parcelsOnly, null);
+    }
+
+    private Page<Trip> search(Integer minSeats, BigDecimal maxPrice, VehicleType vehicleType, boolean parcelsOnly,
+                              Boolean allowsAnimals) {
         OffsetDateTime start = departureDate.atStartOfDay(BISHKEK).toOffsetDateTime();
         return tripRepository.search(
                 TripStatus.PUBLISHED,
@@ -169,6 +187,7 @@ class TripSearchFiltersIntegrationTest {
                 minSeats,
                 maxPrice,
                 vehicleType,
+                allowsAnimals,
                 PageRequest.of(0, 20)
         );
     }

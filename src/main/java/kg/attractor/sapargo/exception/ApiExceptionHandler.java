@@ -10,6 +10,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
@@ -24,7 +26,36 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiErrorResponse> handleApi(ApiException exception) {
         return ResponseEntity.status(exception.getStatus())
-                .body(new ApiErrorResponse(exception.getStatus().value(), exception.getCode(), exception.getFieldErrors())) ;
+                .body(new ApiErrorResponse(exception.getStatus().value(), exception.getCode(), exception.getFieldErrors(),
+                        exception.getRestriction()));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException exception,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        return handleExceptionInternal(
+                exception,
+                photoTooLargeError(status.value()),
+                headers,
+                status,
+                request
+        );
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ApiErrorResponse> handleMultipart(MultipartException exception) {
+        Throwable cause = exception;
+        while (cause != null) {
+            if (cause instanceof MaxUploadSizeExceededException) {
+                return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+                        .body(photoTooLargeError(HttpStatus.CONTENT_TOO_LARGE.value()));
+            }
+            cause = cause.getCause();
+        }
+        return ResponseEntity.badRequest().body(ApiErrorResponse.of(400, "invalid_multipart_request"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -50,12 +81,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatusCode status, WebRequest request) {
         Object response = body instanceof ApiErrorResponse ? body
                 : ApiErrorResponse.of(status.value(), switch (status.value()) {
-                    case 400 -> "invalid_request";
-                    case 404 -> "not_found";
-                    case 405 -> "method_not_allowed";
-                    case 415 -> "unsupported_media_type";
-                    default -> status.is5xxServerError() ? "internal_error" : "invalid_request";
-                });
+            case 400 -> "invalid_request";
+            case 404 -> "not_found";
+            case 405 -> "method_not_allowed";
+            case 415 -> "unsupported_media_type";
+            default -> status.is5xxServerError() ? "internal_error" : "invalid_request";
+        });
         return super.handleExceptionInternal(exception, response, headers, status, request);
     }
 
@@ -63,6 +94,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception) {
         log.error("Unhandled request failure", exception);
         return ResponseEntity.internalServerError().body(ApiErrorResponse.of(500, "internal_error"));
+    }
+
+    private static ApiErrorResponse photoTooLargeError(int status) {
+        return new ApiErrorResponse(status, "photo_too_large", Map.of("file", "photo_too_large"));
     }
 
     private static String validationCode(String constraint) {

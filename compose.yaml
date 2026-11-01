@@ -38,6 +38,20 @@ services:
       retries: 20
       start_period: 20s
 
+  photo-storage-init:
+    image: alpine:3.22
+    restart: "no"
+    network_mode: none
+    user: "0:0"
+    volumes:
+      - photos:/photos
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mkdir -p /photos
+        chown -R 10001:10001 /photos
+        chmod 0750 /photos
+
   app:
     image: sapargo:local
     build:
@@ -48,14 +62,19 @@ services:
       DB_USERNAME: sapargo
       SPRING_CONFIG_IMPORT: configtree:/run/secrets/
       SPRING_PROFILES_ACTIVE: mentor
+      SAPARGO_PHOTOS_DIR: /var/lib/sapargo/photos
+      SAPARGO_ADMIN_EMAIL: ${SAPARGO_ADMIN_EMAIL:-}
       TZ: Asia/Bishkek
     ports:
       - "127.0.0.1:18080:8080"
     volumes:
       - credentials:/run/secrets:ro
+      - photos:/var/lib/sapargo/photos
     depends_on:
       db:
         condition: service_healthy
+      photo-storage-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "3", "http://localhost:8080/auth.html"]
       interval: 5s
@@ -66,3 +85,4 @@ services:
 volumes:
   database:
   credentials:
+  photos:

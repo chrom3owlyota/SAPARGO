@@ -15,5 +15,11 @@ public record VehicleResponse(
         String color,
         int passengerCapacity,
         BigDecimal loadCapacityKg,
-        BodyType bodyType
-) {}
+        BodyType bodyType,
+        boolean supportsAnimalTransport
+) {
+    public VehicleResponse(UUID id, VehicleType type, String brand, String model, String licensePlate,
+                           String color, int passengerCapacity, BigDecimal loadCapacityKg, BodyType bodyType) {
+        this(id, type, brand, model, licensePlate, color, passengerCapacity, loadCapacityKg, bodyType, false);
+    }
+}

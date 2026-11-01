@@ -12,6 +12,7 @@ import kg.attractor.sapargo.repository.ParcelOfferRepository;
 import kg.attractor.sapargo.repository.ParcelOrderRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.ParcelOfferService;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -38,20 +39,23 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
     private final ParcelOrderRepository orders;
     private final VehicleRepository vehicles;
     private final UserService users;
+    private final RestrictionService restrictions;
     private final Clock clock;
 
     @Autowired
     public ParcelOfferServiceImpl(ParcelOfferRepository offers, ParcelOrderRepository orders,
-                                  VehicleRepository vehicles, UserService users) {
-        this(offers, orders, vehicles, users, Clock.systemUTC());
+                                  VehicleRepository vehicles, UserService users, RestrictionService restrictions) {
+        this(offers, orders, vehicles, users, restrictions, Clock.systemUTC());
     }
 
     ParcelOfferServiceImpl(ParcelOfferRepository offers, ParcelOrderRepository orders,
-                           VehicleRepository vehicles, UserService users, Clock clock) {
+                           VehicleRepository vehicles, UserService users, RestrictionService restrictions,
+                           Clock clock) {
         this.offers = offers;
         this.orders = orders;
         this.vehicles = vehicles;
         this.users = users;
+        this.restrictions = restrictions;
         this.clock = clock;
     }
 
@@ -59,12 +63,15 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
     @Transactional
     public ParcelOfferResponse create(UUID parcelOrderId, ParcelOfferCreateRequest request) {
         User driver = users.getCurrentUser();
+        restrictions.requireCanAct(driver);
         ParcelOrder order = orders.findByIdForUpdate(parcelOrderId).orElseThrow(OfferMapper::notFound);
         if (isAuthor(order, driver)) throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
         if (!hasPhone(driver)) throw conflict("phone_required");
         Vehicle vehicle = vehicles.findByOwner_Id(driver.getId())
                 .orElseThrow(() -> conflict("vehicle_required"));
-        if (!acceptsOffers(order)) throw conflict("publication_closed");
+        if (!acceptsOffers(order) || restrictions.isRestricted(order.getSender().getId())) {
+            throw conflict("publication_closed");
+        }
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         OffsetDateTime pickupAt = request.pickupAt();
@@ -137,12 +144,14 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         if (!isAuthor(order, sender)) throw forbidden();
 
         if (offer.getStatus() == ParcelOfferStatus.ACCEPTED) return response(offer);
+        restrictions.requireCanAct(sender);
         if (order.getStatus() == ParcelOrderStatus.DRIVER_SELECTED) throw conflict("parcel_driver_already_selected");
         if (!acceptsOffers(order)) {
             closePendingForExpiredOrder(order, offer);
             throw conflict("publication_closed");
         }
         if (offer.getStatus() != ParcelOfferStatus.PENDING) throw conflict("invalid_state");
+        restrictions.requireAvailable(offer.getVehicle().getOwner());
 
         offer.setStatus(ParcelOfferStatus.ACCEPTED);
         order.setStatus(ParcelOrderStatus.DRIVER_SELECTED);
@@ -227,7 +236,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
     }
 
     private boolean acceptsOffers(ParcelOrder order) {
-        return order.getStatus() == ParcelOrderStatus.OPEN
+        return order.getStatus() == ParcelOrderStatus.OPEN && order.getRemovedAt() == null
                 && !order.getDeliveryDate().isBefore(LocalDate.now(clock.withZone(BISHKEK)));
     }
 

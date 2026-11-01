@@ -48,12 +48,26 @@ public record TripCreateRequest(
         @Size(max = 200)
         String pickupArea,
 
-        Boolean allowsSmallCargo
+        Boolean allowsSmallCargo,
+
+        Boolean allowsAnimals
 ) {
+        public TripCreateRequest {
+                allowsAnimals = Boolean.TRUE.equals(allowsAnimals);
+        }
+
+        public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
+                                 Integer offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
+                                 BigDecimal pricePerPassenger, Boolean allowsPickupAtAddress, String pickupArea,
+                                 Boolean allowsSmallCargo) {
+                this(vehicleId, from, to, departureAt, offeredSeats, allowsParcels, allowsBaggage, comment,
+                        pricePerPassenger, allowsPickupAtAddress, pickupArea, allowsSmallCargo, false);
+        }
+
         public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
                                  Integer offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
                                  BigDecimal pricePerPassenger) {
                 this(vehicleId, from, to, departureAt, offeredSeats, allowsParcels, allowsBaggage, comment,
-                        pricePerPassenger, false, null, false);
+                        pricePerPassenger, false, null, false, false);
         }
 }

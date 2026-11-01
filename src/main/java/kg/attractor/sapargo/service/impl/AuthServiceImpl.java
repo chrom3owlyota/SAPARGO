@@ -162,7 +162,8 @@ public class AuthServiceImpl implements AuthService {
                 vehicle.getColor(),
                 vehicle.getPassengerCapacity(),
                 vehicle.getLoadCapacityKg(),
-                vehicle.getBodyType()
+                vehicle.getBodyType(),
+                vehicle.isSupportsAnimalTransport()
         );
 
         return new AccountResponse(
@@ -172,7 +173,8 @@ public class AuthServiceImpl implements AuthService {
                 user.getPhone(),
                 user.getRoles().stream().map(role -> role.getRoleName()).toList(),
                 user.getLanguage().name().toLowerCase(Locale.ROOT),
-                vehicleResponse
+                vehicleResponse,
+                null
         );
     }
 

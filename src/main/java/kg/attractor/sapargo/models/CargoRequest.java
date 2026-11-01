@@ -6,6 +6,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import kg.attractor.sapargo.models.enums.VehicleType;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
+import kg.attractor.sapargo.models.enums.AnimalType;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -92,17 +94,28 @@ public class CargoRequest {
     @Column(name = "departure_at", nullable = false, columnDefinition = "timestamp with time zone")
     private OffsetDateTime departureAt;
 
-    @Column(name = "cargo_type", nullable = false, length = 200)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "request_type", nullable = false, length = 20)
+    private CargoRequestKind requestType = CargoRequestKind.CARGO;
+
+    @Column(name = "cargo_type", length = 200)
     private String cargoType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "animal_type", length = 20)
+    private AnimalType animalType;
+
+    @Column(name = "animal_count")
+    private Integer animalCount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "vehicle_type", nullable = false, length = 30)
     private VehicleType vehicleType;
 
-    @Column(name = "weight_kg", nullable = false, precision = 12, scale = 3)
+    @Column(name = "weight_kg", precision = 12, scale = 3)
     private BigDecimal weightKg;
 
-    @Column(nullable = false, length = 1000)
+    @Column(length = 1000)
     private String dimensions;
 
     @Column(nullable = false, precision = 12, scale = 2)
@@ -117,6 +130,12 @@ public class CargoRequest {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private CargoRequestStatus status = CargoRequestStatus.OPEN;
+
+    @Column(name = "removed_at")
+    private OffsetDateTime removedAt;
+
+    @Column(name = "removal_reason", length = 1000)
+    private String removalReason;
 
     @OneToMany(mappedBy = "cargoRequest")
     private List<CargoOffer> offers = new ArrayList<>();

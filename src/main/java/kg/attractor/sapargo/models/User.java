@@ -50,6 +50,10 @@ public class User {
     @Column(nullable = false, length = 2)
     private Language language = Language.RU;
 
+
+    @Column(name = "session_version", nullable = false)
+    private int sessionVersion;
+
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<UserRole> roleAssignments = new ArrayList<>();
 

@@ -53,6 +53,13 @@ public class PublicationService {
         return cargoResponse(requestEntity);
     }
 
+    @Transactional
+    public CargoRequestResponse createAnimalRequest(AnimalRequestCreateRequest request) {
+        CargoRequest requestEntity = cargoCreation.createAnimals(request);
+        cargo.flush();
+        return cargoResponse(requestEntity);
+    }
+
     public PageResponse<TripResponse> searchTrips(String from, String to, LocalDate date,
                                                   String mode, int page, int size) {
         return searchTrips(from, to, date, mode, null, null, null, page, size);
@@ -61,8 +68,14 @@ public class PublicationService {
     public PageResponse<TripResponse> searchTrips(String from, String to, LocalDate date,
                                                   String mode, Integer minSeats, BigDecimal maxPrice,
                                                   VehicleType vehicleType, int page, int size) {
+        return searchTrips(from, to, date, mode, minSeats, maxPrice, vehicleType, null, page, size);
+    }
+
+    public PageResponse<TripResponse> searchTrips(String from, String to, LocalDate date,
+                                                  String mode, Integer minSeats, BigDecimal maxPrice,
+                                                  VehicleType vehicleType, Boolean allowsAnimals, int page, int size) {
         if (!"passenger".equals(mode) && !"parcel".equals(mode)) throw invalid("mode");
-        if ("parcel".equals(mode) && (minSeats != null || maxPrice != null)) {
+        if ("parcel".equals(mode) && (minSeats != null || maxPrice != null || allowsAnimals != null)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
         Pageable pageable = searchPage(page, size);
@@ -71,7 +84,7 @@ public class PublicationService {
         OffsetDateTime dateTo = dateFrom.plusDays(1);
         return tripPage(trips.search(TripStatus.PUBLISHED, now, trimToNull(from), trimToNull(to),
                 date != null, dateFrom, dateTo, "parcel".equals(mode), PassengerRequestStatus.CONFIRMED,
-                minSeats, maxPrice, vehicleType, pageable));
+                minSeats, maxPrice, vehicleType, "passenger".equals(mode) ? allowsAnimals : null, pageable));
     }
 
     public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
@@ -81,11 +94,31 @@ public class PublicationService {
         OffsetDateTime dateFrom = date == null ? now : start(date);
         OffsetDateTime dateTo = dateFrom.plusDays(1);
         return toPage(cargo.search(CargoRequestStatus.OPEN, now, trimToNull(from), trimToNull(to),
-                date != null, dateFrom, dateTo, type, pageable), this::cargoResponse);
+                date != null, dateFrom, dateTo, type, CargoRequestKind.CARGO, pageable), this::cargoResponse);
+    }
+
+    public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date,
+                                                            VehicleType type, int page, int size) {
+        Pageable pageable = searchPage(page, size);
+        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime dateFrom = date == null ? now : start(date);
+        OffsetDateTime dateTo = dateFrom.plusDays(1);
+        return toPage(cargo.search(CargoRequestStatus.OPEN, now, trimToNull(from), trimToNull(to),
+                date != null, dateFrom, dateTo, type, CargoRequestKind.ANIMALS, pageable), this::cargoResponse);
+    }
+
+    public PageResponse<CargoRequestResponse> myAnimals(int page, int size) {
+        UUID clientId = users.getCurrentUser().getId();
+        return toPage(cargo.findByClientAndRequestType(clientId, CargoRequestKind.ANIMALS, pageRequest(page, size)), this::cargoResponse);
     }
 
     public TripResponse getTrip(UUID id) { return tripResponse(trips.findById(id).orElseThrow(OfferMapper::notFound)); }
     public CargoRequestResponse getCargo(UUID id) { return cargoResponse(cargo.findById(id).orElseThrow(OfferMapper::notFound)); }
+    public CargoRequestResponse getAnimalRequest(UUID id) {
+        CargoRequest request = cargo.findById(id).orElseThrow(OfferMapper::notFound);
+        if (request.getRequestType() != CargoRequestKind.ANIMALS) throw OfferMapper.notFound();
+        return cargoResponse(request);
+    }
     public PageResponse<TripResponse> myTrips(MyScope scope, int page, int size) {
         UUID driverId = users.getCurrentUser().getId();
         Pageable pageable = pageRequest(page, size);
@@ -104,14 +137,15 @@ public class PublicationService {
         else if (scope == MyScope.ACTIVE) result = cargo.findActiveByClient(clientId, CargoRequestStatus.OPEN,
                 CargoRequestStatus.DRIVER_SELECTED, now, pageable);
         else result = cargo.findHistoryByClient(clientId, CargoRequestStatus.OPEN,
-                CargoRequestStatus.DRIVER_SELECTED, now, pageable);
+                    CargoRequestStatus.DRIVER_SELECTED, now, pageable);
         return toPage(result, this::cargoResponse);
     }
 
     @Transactional
     public TripResponse changeSeats(UUID id, int seats) {
         Trip trip = lockOwnTrip(id);
-        if (trip.getStatus() != TripStatus.PUBLISHED || !trip.getDepartureAt().isAfter(OffsetDateTime.now()))
+        if (trip.getStatus() != TripStatus.PUBLISHED || !trip.getDepartureAt().isAfter(OffsetDateTime.now())
+                || trip.getRemovedAt() != null)
             throw conflict("publication_closed");
         if (seats < 0 || seats > trip.getVehicle().getPassengerCapacity() || (seats == 0 && !trip.isAllowsParcels()))
             throw invalid("offeredSeats");
@@ -198,18 +232,22 @@ public class PublicationService {
                 trip.getPricePerPassenger() == null ? null : money(trip.getPricePerPassenger()),
                 trip.isAllowsParcels(), trip.isAllowsBaggage(),
                 trip.isAllowsPickupAtAddress(), trip.getPickupArea(), trip.isAllowsSmallCargo(),
-                trip.getComment(), trip.getStatus(),
-                trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now()),
+                trip.isAllowsAnimals(), trip.getComment(), trip.getStatus(),
+                trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now())
+                        && trip.getRemovedAt() == null,
                 toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()));
     }
     private CargoRequestResponse cargoResponse(CargoRequest request) {
         return new CargoRequestResponse(request.getId(), toSummary(request.getClient()),
                 location(request.getFrom()), location(request.getTo()), toBishkek(request.getDepartureAt()),
-                request.getVehicleType(), request.getCargoType(), request.getWeightKg().setScale(3),
+                request.getVehicleType(), request.getCargoType(),
+                request.getWeightKg() == null ? null : request.getWeightKg().setScale(3),
                 request.getDimensions(), money(request.getBudget()), request.getComment(), request.getLoaders(),
                 request.getStatus(),
-                request.getStatus() == CargoRequestStatus.OPEN && request.getDepartureAt().isAfter(OffsetDateTime.now()),
-                toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()));
+                request.getStatus() == CargoRequestStatus.OPEN && request.getDepartureAt().isAfter(OffsetDateTime.now())
+                        && request.getRemovedAt() == null,
+                toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()),
+                request.getRequestType(), request.getAnimalType(), request.getAnimalCount());
     }
     private static LocationResponse location(Location value) {
         return new LocationResponse(value.getLabel(), value.getLatitude(), value.getLongitude(), value.getLocalityKey(), value.getLocalityName());

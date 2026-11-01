@@ -44,6 +44,12 @@ class ReviewJpaIntegrationTest {
     @Autowired private PassengerRequestRepository passengerRequestRepository;
     @Autowired private ParcelRequestRepository parcelRequestRepository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private FreeTransportRepository freeTransportRepository;
+    @Autowired private FreeTransportRequestRepository freeTransportRequestRepository;
+    @Autowired private ParcelOrderRepository parcelOrderRepository;
+    @Autowired private ParcelOfferRepository parcelOfferRepository;
+    @Autowired private RideRequestRepository rideRequestRepository;
+    @Autowired private RideOfferRepository rideOfferRepository;
 
     @ParameterizedTest
     @EnumSource(ReviewType.class)
@@ -148,7 +154,7 @@ class ReviewJpaIntegrationTest {
     }
 
     @ParameterizedTest
-    @EnumSource(ReviewType.class)
+    @EnumSource(value = ReviewType.class, names = {"PASSENGER", "PARCEL", "CARGO"})
     void detailsAndListsReturnReviewStateForEachParticipant(ReviewType type) throws Exception {
         User client = createUser("+996700222151");
         User driver = createUser("+996700222152");
@@ -210,32 +216,113 @@ class ReviewJpaIntegrationTest {
     }
 
     private UUID target(ReviewType type, User client, User driver) {
-        Vehicle vehicle = vehicle(driver, type == ReviewType.CARGO ? VehicleType.PORTER : VehicleType.CAR);
+        Vehicle vehicle = vehicle(driver,
+                type == ReviewType.CARGO ? VehicleType.PORTER : VehicleType.CAR);
+
         if (type == ReviewType.CARGO) {
             CargoRequest request = cargo(client, VehicleType.PORTER, BigDecimal.valueOf(1000));
             request.setStatus(CargoRequestStatus.COMPLETED);
             cargoRequestRepository.saveAndFlush(request);
+
             CargoOffer offer = new CargoOffer();
             offer.setCargoRequest(request);
             offer.setVehicle(vehicle);
             offer.setPrice(BigDecimal.valueOf(1000));
             offer.setStatus(CargoOfferStatus.ACCEPTED);
             cargoOfferRepository.saveAndFlush(offer);
+
             return request.getId();
         }
-        Trip trip = trip(driver, vehicle, OffsetDateTime.now().minusDays(1));
-        trip.setStatus(TripStatus.COMPLETED);
-        tripRepository.saveAndFlush(trip);
-        if (type == ReviewType.PASSENGER) return passenger(client, trip).getId();
-        ParcelRequest parcel = new ParcelRequest();
-        parcel.setSender(client);
-        parcel.setTrip(trip);
-        parcel.setDescription("Посылка");
-        parcel.setPrice(BigDecimal.valueOf(300));
-        parcel.setStatus(ParcelRequestStatus.COMPLETED);
-        return parcelRequestRepository.saveAndFlush(parcel).getId();
-    }
 
+        if (type == ReviewType.PASSENGER || type == ReviewType.PARCEL) {
+            Trip trip = trip(driver, vehicle, OffsetDateTime.now().minusDays(1));
+            trip.setStatus(TripStatus.COMPLETED);
+            tripRepository.saveAndFlush(trip);
+
+            if (type == ReviewType.PASSENGER) {
+                return passenger(client, trip).getId();
+            }
+
+            ParcelRequest parcel = new ParcelRequest();
+            parcel.setSender(client);
+            parcel.setTrip(trip);
+            parcel.setDescription("Посылка");
+            parcel.setPrice(BigDecimal.valueOf(300));
+            parcel.setStatus(ParcelRequestStatus.COMPLETED);
+
+            return parcelRequestRepository.saveAndFlush(parcel).getId();
+        }
+
+        if (type == ReviewType.FREE_TRANSPORT) {
+            FreeTransport transport = new FreeTransport();
+            transport.setDriver(driver);
+            transport.setVehicle(vehicle);
+            transport.setMode(FreeTransportMode.AREA);
+            transport.setArea(location("Бишкек", "kg:bishkek", "42.8746", "74.5698"));
+            transport.setAvailableFrom(OffsetDateTime.now().minusDays(1));
+            transport.setAvailableUntil(OffsetDateTime.now().plusDays(1));
+            transport.setPriceUnit(FreeTransportPriceUnit.NEGOTIABLE);
+            transport.setStatus(FreeTransportStatus.COMPLETED);
+            transport = freeTransportRepository.saveAndFlush(transport);
+
+            FreeTransportRequest request = new FreeTransportRequest();
+            request.setFreeTransport(transport);
+            request.setClient(client);
+            request.setDate(java.time.LocalDate.now());
+            request.setDescription("Перевозка мебели");
+            request.setStatus(FreeTransportRequestStatus.COMPLETED);
+
+            return freeTransportRequestRepository.saveAndFlush(request).getId();
+        }
+
+        if (type == ReviewType.PARCEL_ORDER) {
+            ParcelOrder order = new ParcelOrder();
+            order.setSender(client);
+            order.setFrom(location("Бишкек", "kg:bishkek", "42.8746", "74.5698"));
+            order.setTo(location("Нарын", "kg:naryn", "41.4287", "75.9911"));
+            order.setCategory(ParcelCategory.BOX);
+            order.setDescription("Посылка");
+            order.setWeightKg(new BigDecimal("2.000"));
+            order.setDeliveryDate(java.time.LocalDate.now());
+            order.setBudget(BigDecimal.valueOf(300));
+            order.setStatus(ParcelOrderStatus.COMPLETED);
+            order = parcelOrderRepository.saveAndFlush(order);
+
+            ParcelOffer offer = new ParcelOffer();
+            offer.setParcelOrder(order);
+            offer.setVehicle(vehicle);
+            offer.setPrice(BigDecimal.valueOf(300));
+            offer.setPickupAt(OffsetDateTime.now().minusDays(1));
+            offer.setStatus(ParcelOfferStatus.ACCEPTED);
+            parcelOfferRepository.saveAndFlush(offer);
+
+            return order.getId();
+        }
+
+        if (type == ReviewType.RIDE) {
+            RideRequest request = new RideRequest();
+            request.setPassenger(client);
+            request.setFrom(location("Бишкек", "kg:bishkek", "42.8746", "74.5698"));
+            request.setTo(location("Нарын", "kg:naryn", "41.4287", "75.9911"));
+            request.setDepartureAt(OffsetDateTime.now().minusDays(1));
+            request.setPassengers(1);
+            request.setBaggage(false);
+            request.setContactMethod(ContactMethod.CALL);
+            request.setStatus(RideRequestStatus.COMPLETED);
+            request = rideRequestRepository.saveAndFlush(request);
+
+            RideOffer offer = new RideOffer();
+            offer.setRideRequest(request);
+            offer.setDriver(driver);
+            offer.setPrice(BigDecimal.valueOf(300));
+            offer.setStatus(RideOfferStatus.ACCEPTED);
+            rideOfferRepository.saveAndFlush(offer);
+
+            return request.getId();
+        }
+
+        throw new IllegalArgumentException("Unsupported review type: " + type);
+    }
     private PassengerRequest passenger(User client, Trip trip) {
         PassengerRequest request = new PassengerRequest();
         request.setPassenger(client);

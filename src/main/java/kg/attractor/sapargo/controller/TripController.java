@@ -41,10 +41,11 @@ public class TripController {
             @RequestParam(required = false) String minSeats,
             @RequestParam(required = false) String maxPrice,
             @RequestParam(required = false) String vehicleType,
+            @RequestParam(required = false) String allowsAnimals,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return publications.searchTrips(fromLocalityKey, toLocalityKey, date, mode,
-                parseMinSeats(minSeats), parseMaxPrice(maxPrice), parseVehicleType(vehicleType), page, size);
+                parseMinSeats(minSeats), parseMaxPrice(maxPrice), parseVehicleType(vehicleType), parseAllowsAnimals(allowsAnimals), page, size);
     }
 
     @GetMapping("/api/trips/{id}")
@@ -54,7 +55,7 @@ public class TripController {
 
     @GetMapping("/api/my/trips")
     public PageResponse<TripResponse> mine(@RequestParam(required = false) String scope,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+                                           @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return publications.myTrips(MyScope.parse(scope), page, size);
     }
 
@@ -102,6 +103,13 @@ public class TripController {
         } catch (IllegalArgumentException exception) {
             throw invalidFilter();
         }
+    }
+
+    private static Boolean parseAllowsAnimals(String value) {
+        if (value == null) return null;
+        if ("true".equals(value)) return true;
+        if ("false".equals(value)) return false;
+        throw invalidFilter();
     }
 
     private static ApiException invalidFilter() {

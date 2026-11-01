@@ -11,6 +11,7 @@ import kg.attractor.sapargo.models.RideRequest;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
 import kg.attractor.sapargo.repository.RideRequestRepository;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.RideRequestService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,17 +51,21 @@ public class RideRequestServiceImpl implements RideRequestService {
     private final RideRequestRepository rideRequests;
     private final RideOfferRepository rideOffers;
     private final UserService users;
+    private final RestrictionService restrictions;
     private final Clock clock;
 
     @Autowired
-    public RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users) {
-        this(rideRequests,rideOffers, users, Clock.systemUTC());
+    public RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users,
+                                  RestrictionService restrictions) {
+        this(rideRequests,rideOffers, users, restrictions, Clock.systemUTC());
     }
 
-    RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users, Clock clock) {
+    RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users,
+                           RestrictionService restrictions, Clock clock) {
         this.rideRequests = rideRequests;
         this.rideOffers = rideOffers;
         this.users = users;
+        this.restrictions = restrictions;
         this.clock = clock;
     }
 
@@ -68,6 +73,7 @@ public class RideRequestServiceImpl implements RideRequestService {
     @Transactional
     public RideRequestResponse create(RideRequestCreateRequest request) {
         User passenger = users.getCurrentUser();
+        restrictions.requireCanAct(passenger);
         if (!hasPhone(passenger)) throw conflict("phone_required");
         OffsetDateTime departureAt = request.departureAt();
         if (!departureAt.getOffset().equals(ZoneOffset.ofHours(6))) throw invalid("departureAt", "invalid");
@@ -220,7 +226,8 @@ public class RideRequestServiceImpl implements RideRequestService {
     }
 
     private boolean isActive(RideRequest ride) {
-        return ride.getStatus() == RideRequestStatus.OPEN && ride.getDepartureAt().isAfter(now());
+        return ride.getStatus() == RideRequestStatus.OPEN && ride.getDepartureAt().isAfter(now())
+                && ride.getRemovedAt() == null;
     }
 
     private OffsetDateTime now() {

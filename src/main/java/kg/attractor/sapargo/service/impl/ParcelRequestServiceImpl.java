@@ -15,6 +15,7 @@ import kg.attractor.sapargo.models.enums.TripStatus;
 import kg.attractor.sapargo.repository.ParcelRequestRepository;
 import kg.attractor.sapargo.repository.TripRepository;
 import kg.attractor.sapargo.service.ParcelRequestService;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import kg.attractor.sapargo.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,23 +53,27 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
     private final TripRepository tripRepository;
     private final UserService userService;
     private final ReviewService reviewService;
+    private final RestrictionService restrictionService;
     private final Clock clock;
 
     @Autowired
     public ParcelRequestServiceImpl(ParcelRequestRepository parcelRequestRepository,
                                     TripRepository tripRepository,
-                                    UserService userService, ReviewService reviewService) {
-        this(parcelRequestRepository, tripRepository, userService, reviewService, Clock.systemUTC());
+                                    UserService userService, ReviewService reviewService,
+                                    RestrictionService restrictionService) {
+        this(parcelRequestRepository, tripRepository, userService, reviewService, restrictionService,
+                Clock.systemUTC());
     }
 
     ParcelRequestServiceImpl(ParcelRequestRepository parcelRequestRepository,
                              TripRepository tripRepository,
                              UserService userService, ReviewService reviewService,
-                             Clock clock) {
+                             RestrictionService restrictionService, Clock clock) {
         this.parcelRequestRepository = parcelRequestRepository;
         this.tripRepository = tripRepository;
         this.userService = userService;
         this.reviewService = reviewService;
+        this.restrictionService = restrictionService;
         this.clock = clock;
     }
 
@@ -76,6 +81,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
     @Transactional
     public ParcelRequestResponse create(UUID tripId, ParcelCreateRequest request) {
         User sender = userService.getCurrentUser();
+        restrictionService.requireCanAct(sender);
         Trip trip = tripRepository.findByIdForUpdate(tripId).orElseThrow(OfferMapper::notFound);
 
         if (isDriver(trip, sender)) {
@@ -84,7 +90,8 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         if (!hasPhone(sender)) {
             throw conflict("phone_required");
         }
-        if (!isOpen(trip)) {
+        if (!isOpen(trip) || trip.getRemovedAt() != null
+                || restrictionService.isRestricted(trip.getDriver().getId())) {
             throw conflict("publication_closed");
         }
         if (!trip.isAllowsParcels()) {
@@ -155,7 +162,11 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         if (!isDriver(parcel.getTrip(), user)) {
             throw forbidden();
         }
+        restrictionService.requireCanAct(user);
         ensureStillOpen(parcel);
+        if (parcel.getTrip().getRemovedAt() != null) {
+            throw conflict("publication_closed");
+        }
         if (parcel.getStatus() != ParcelRequestStatus.WAITING_PRICE) {
             throw conflict("invalid_state");
         }
@@ -176,10 +187,15 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         if (parcel.getStatus() == ParcelRequestStatus.CONFIRMED) {
             return response(parcel);
         }
+        restrictionService.requireCanAct(user);
         ensureStillOpen(parcel);
+        if (parcel.getTrip().getRemovedAt() != null) {
+            throw conflict("publication_closed");
+        }
         if (parcel.getStatus() != ParcelRequestStatus.PRICE_OFFERED) {
             throw conflict("invalid_state");
         }
+        restrictionService.requireAvailable(parcel.getTrip().getDriver());
 
         parcel.setStatus(ParcelRequestStatus.CONFIRMED);
         return save(parcel);

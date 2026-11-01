@@ -9,6 +9,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.TripRepository;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import kg.attractor.sapargo.service.VehicleService;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +40,9 @@ class TripServiceImplTest {
     @Mock
     private VehicleService vehicleService;
 
+    @Mock
+    private RestrictionService restrictionService;
+
     private TripServiceImpl tripService;
 
     private User driver;
@@ -50,7 +54,8 @@ class TripServiceImplTest {
         tripService = new TripServiceImpl(
                 tripRepository,
                 userService,
-                vehicleService
+                vehicleService,
+                restrictionService
         );
 
         Role driverRole = new Role();

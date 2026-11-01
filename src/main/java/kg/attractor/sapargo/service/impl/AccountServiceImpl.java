@@ -10,6 +10,7 @@ import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.Language;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.service.AccountService;
+import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import kg.attractor.sapargo.service.VehicleService;
 import org.springframework.http.HttpStatus;
@@ -31,17 +32,20 @@ public class AccountServiceImpl implements AccountService {
     private final VehicleService vehicleService;
     private final SecurityContextRepository securityContextRepository;
     private final TransactionTemplate transactionTemplate;
+    private final RestrictionService restrictionService;
 
     public AccountServiceImpl(
             UserService userService,
             VehicleService vehicleService,
             SecurityContextRepository securityContextRepository,
-            TransactionTemplate transactionTemplate) {
+            TransactionTemplate transactionTemplate,
+            RestrictionService restrictionService) {
 
         this.userService = userService;
         this.vehicleService = vehicleService;
         this.securityContextRepository = securityContextRepository;
         this.transactionTemplate = transactionTemplate;
+        this.restrictionService = restrictionService;
     }
 
     @Override
@@ -166,7 +170,8 @@ public class AccountServiceImpl implements AccountService {
                 user.getPhone(),
                 user.getRoles().stream().map(role -> role.getRoleName()).toList(),
                 user.getLanguage().name().toLowerCase(Locale.ROOT),
-                vehicle
+                vehicle,
+                restrictionService.current(user.getId())
         );
     }
 
@@ -180,7 +185,8 @@ public class AccountServiceImpl implements AccountService {
                 vehicle.getColor(),
                 vehicle.getPassengerCapacity(),
                 vehicle.getLoadCapacityKg(),
-                vehicle.getBodyType()
+                vehicle.getBodyType(),
+                vehicle.isSupportsAnimalTransport()
         );
     }
 }
