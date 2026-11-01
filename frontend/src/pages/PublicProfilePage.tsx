@@ -38,7 +38,7 @@ export default function PublicProfilePage() {
                 </Link>
                 <article className="sg-card sg-card--pad public-profile__card">
                     <div className="profile__head">
-                        <Avatar name={user.name} />
+                        <Avatar name={user.name} userId={user.id} />
                         <div className="profile__title">
                             <h1>{user.name}</h1>
                             <p className="sg-muted">

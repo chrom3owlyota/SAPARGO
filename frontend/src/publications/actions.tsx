@@ -37,7 +37,7 @@ export function Panel({ title, count, children }: { title?: string; count?: numb
 export function PersonLink({ person }: { person: Person }) {
     return (
         <Link className="details-person sg-inline-action" to={`/user.html?id=${person.id}`}>
-            <Avatar name={person.name} />
+            <Avatar name={person.name} userId={person.id} />
             <strong>{person.name}</strong>
             <Icon name="chevron-right" size={18} />
         </Link>

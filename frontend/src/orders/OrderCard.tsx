@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import type { FreeTransport, Person, Place, Vehicle, Review } from '../types';
 import { useLanguage } from '../i18n';
 import { Avatar, DateTime, Icon, Money, RouteTitle } from '../components/ui';
-import { ReviewEditor } from '../components/Reviews';
+import { OrderReview, ReviewEditor } from '../components/Reviews';
 import { VehicleArt } from '../components/VehicleArt';
 
 export interface OrderRecord {
@@ -118,9 +118,18 @@ export function OrderCard({ record }: { record: OrderRecord }) {
                 {t(record.actionKey)}
                 <Icon name="chevron-right" size={20} />
             </Link>
-            {record.reviews?.map((entry) => (
-                <ReviewEditor key={`${entry.type}:${entry.id}`} {...entry} />
-            ))}
+            {record.reviews?.map((entry) =>
+                ['parcelOrder', 'ride', 'freeTransportRequest'].includes(entry.type) ? (
+                    <OrderReview
+                        key={`${entry.type}:${entry.id}`}
+                        type={entry.type}
+                        id={entry.id}
+                        recipient={entry.recipient}
+                    />
+                ) : (
+                    <ReviewEditor key={`${entry.type}:${entry.id}`} {...entry} />
+                ),
+            )}
         </article>
     );
 }

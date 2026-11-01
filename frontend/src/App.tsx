@@ -14,7 +14,25 @@ const MapDemo = lazy(() => import('./pages/MapDemoPage'));
 const Create = lazy(() => import('./pages/CreatePage'));
 const PublicProfile = lazy(() => import('./pages/PublicProfilePage'));
 const Details = lazy(() => import('./pages/DetailsPage'));
-const Feature = lazy(() => import('./pages/FeaturePage'));
+const Notifications = lazy(() => import('./pages/NotificationsPage'));
+const Favorites = lazy(() => import('./pages/FavoritesPage'));
+const Admin = lazy(() => import('./pages/AdminPage'));
+const Password = lazy(() => import('./pages/PasswordPage'));
+
+function Animals() {
+    const [params] = useSearchParams();
+    const { role } = useSession();
+    return (
+        <Navigate
+            replace
+            to={
+                params.get('view') === 'search' || role === 'driver'
+                    ? '/?view=search&mode=animals'
+                    : '/create.html?type=animals'
+            }
+        />
+    );
+}
 
 function SessionGate({ children, required = false }: { children: ReactNode; required?: boolean }) {
     const { account, pending, error, refresh } = useSession();
@@ -159,13 +177,27 @@ export default function App() {
                                 path={`/${feature}.html`}
                                 element={
                                     <SessionGate>
-                                        <Feature feature={feature} />
+                                        {feature === 'notifications' ? (
+                                            <Notifications />
+                                        ) : feature === 'favorites' ? (
+                                            <Favorites />
+                                        ) : feature === 'admin' ? (
+                                            <Admin />
+                                        ) : (
+                                            <Animals />
+                                        )}
                                     </SessionGate>
                                 }
                             />
                         ))}
-                        <Route path="/forgot-password.html" element={<Feature feature="password" />} />
-                        <Route path="/reset-password.html" element={<Feature feature="reset-password" />} />
+                        <Route
+                            path="/admin-user.html"
+                            element={
+                                <Navigate replace to={`/admin.html?tab=users&${location.search.slice(1)}`} />
+                            }
+                        />
+                        <Route path="/forgot-password.html" element={<Password key="forgot" />} />
+                        <Route path="/reset-password.html" element={<Password key="reset" reset />} />
                         <Route path="*" element={<State state="error" title="errors.not_found" />} />
                     </Routes>
                 </Suspense>

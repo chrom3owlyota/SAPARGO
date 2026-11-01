@@ -10,6 +10,8 @@ import { Panel, PersonLink } from '../publications/actions';
 import { TripActions } from '../publications/TripActions';
 import { OfferActions } from '../publications/OfferActions';
 import FreeTransportDetails from '../free-transport/Details';
+import { Photos } from '../components/Photos';
+import { FavoriteButton } from '../components/Favorites';
 
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
@@ -17,26 +19,28 @@ const RouteMap = lazy(() =>
 const endpoints: Record<PublicationType, string> = {
     trip: 'trips',
     cargo: 'cargo-requests',
+    animals: 'animal-requests',
     parcel: 'parcel-orders',
     ride: 'ride-requests',
     'free-transport': 'free-transports',
 };
 export default function DetailsPage() {
     const [params] = useSearchParams();
-    const type = (params.get('type') || 'trip') as PublicationType;
+    const requestedType = (params.get('type') || 'trip') as PublicationType;
     const id = params.get('id') || '';
     const { t } = useLanguage();
     const { account } = useSession();
     const result = useQuery({
-        queryKey: ['publication', type, id],
-        enabled: !!id && Object.hasOwn(endpoints, type),
+        queryKey: ['publication', requestedType, id],
+        enabled: !!id && Object.hasOwn(endpoints, requestedType),
         queryFn: ({ signal }) =>
-            request<Publication>(`/api/${endpoints[type]}/${encodeURIComponent(id)}`, { signal }),
+            request<Publication>(`/api/${endpoints[requestedType]}/${encodeURIComponent(id)}`, { signal }),
     });
-    if (!id || !Object.hasOwn(endpoints, type)) return <State state="error" title="errors.not_found" />;
+    if (!id || !Object.hasOwn(endpoints, requestedType))
+        return <State state="error" title="errors.not_found" />;
     if (result.isPending) return <State />;
     if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
-    if (type === 'free-transport')
+    if (requestedType === 'free-transport')
         return (
             <div className="sg-page">
                 <div className="sg-container details">
@@ -45,6 +49,7 @@ export default function DetailsPage() {
             </div>
         );
     const item = result.data as Trip | Cargo | Parcel | Ride;
+    const type = 'requestType' in item && item.requestType === 'ANIMALS' ? 'animals' : requestedType;
     const author =
         'driver' in item
             ? item.driver
@@ -91,13 +96,24 @@ export default function DetailsPage() {
                                 <div className="details-head__chips">
                                     <span className="sg-chip">{t(`orders.types.${type}`)}</span>
                                     <Status
-                                        kind={type === 'parcel' ? 'parcelOrder' : type}
+                                        kind={
+                                            type === 'parcel'
+                                                ? 'parcelOrder'
+                                                : type === 'animals'
+                                                  ? 'cargo'
+                                                  : type
+                                        }
                                         status={item.status}
                                     />
                                     {owner && <span className="sg-chip">{t('details.yours')}</span>}
+                                    <FavoriteButton type={type} id={item.id} />
                                 </div>
                                 {'cargoType' in item && (
-                                    <h1 className="details-head__title">{item.cargoType}</h1>
+                                    <h1 className="details-head__title">
+                                        {item.requestType === 'ANIMALS'
+                                            ? `${t(`animalType.${item.animalType}`)} · ${item.animalCount}`
+                                            : item.cargoType}
+                                    </h1>
                                 )}
                                 <h2 className="sg-route details-head__route">
                                     <RouteTitle from={item.from} to={item.to} />
@@ -145,7 +161,7 @@ export default function DetailsPage() {
                                             row('fields.pickupArea', item.pickupArea)}
                                     </>
                                 )}
-                                {'weightKg' in item && (
+                                {'weightKg' in item && type !== 'animals' && (
                                     <>
                                         {row('fields.weightKg', item.weightKg)}
                                         {row('fields.dimensions', item.dimensions || '—')}
@@ -154,7 +170,7 @@ export default function DetailsPage() {
                                 {'vehicleType' in item && (
                                     <>
                                         {row('vehicle.fields.type', t(`vehicleType.${item.vehicleType}`))}
-                                        {row('fields.loaders', item.loaders)}
+                                        {type !== 'animals' && row('fields.loaders', item.loaders)}
                                     </>
                                 )}
                                 {'category' in item &&
@@ -171,6 +187,16 @@ export default function DetailsPage() {
                                 )}
                             </dl>
                         </article>
+                        {(type === 'cargo' || type === 'animals' || type === 'parcel') && (
+                            <Panel title="photos.title">
+                                <Photos
+                                    ownerType={type === 'parcel' ? 'PARCEL_ORDER' : 'CARGO_REQUEST'}
+                                    ownerId={item.id}
+                                    editable={owner}
+                                />
+                            </Panel>
+                        )}
+                        {'vehicle' in item && <Photos ownerType="VEHICLE" ownerId={item.vehicle.id} />}
                         {'description' in item && (
                             <Panel title="fields.parcelDescription">
                                 <p className="details-comment">{item.description}</p>
@@ -189,7 +215,10 @@ export default function DetailsPage() {
                         {type === 'trip' ? (
                             <TripActions trip={item as Trip} />
                         ) : (
-                            <OfferActions type={type} item={item as Cargo | Parcel | Ride} />
+                            <OfferActions
+                                type={type === 'animals' ? 'cargo' : type}
+                                item={item as Cargo | Parcel | Ride}
+                            />
                         )}
                     </aside>
                 </div>

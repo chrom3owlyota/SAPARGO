@@ -86,12 +86,12 @@ export async function loadOrders(account, role, scope = 'active', signal) {
     function baseRecord(type, parent, scope) {
         return {
             id: `${type}:${parent.id}`,
-            type,
+            type: parent.requestType === 'ANIMALS' ? 'animals' : type,
             route: parent,
             date: parent.date,
             departureAt: parent.departureAt,
             createdAt: parent.createdAt,
-            href: detailHref(type, parent.id),
+            href: detailHref(parent.requestType === 'ANIMALS' ? 'animals' : type, parent.id),
             group: scope === 'history' ? 'history' : 'waiting',
             statusKey: `status.${type === 'parcel' ? 'parcelOrder' : type}.${parent.status}`,
             price: type === 'ride' ? parent.desiredPrice : parent.budget,
@@ -124,9 +124,9 @@ export async function loadOrders(account, role, scope = 'active', signal) {
         if (record.group === 'attention') record.actionKey = 'orders.chooseCarrier';
         if (definition.type === 'cargo' && chosen && parent.status === 'COMPLETED') {
             record.reviews.push({ type: 'cargo', id: parent.id, state: chosen, recipient: chosen.driver });
-        } else if (definition.type !== 'cargo' && chosen && scope === 'history') {
-            const type = definition.type === 'parcel' ? 'parcelOffer' : 'rideOffer';
-            record.reviews.push({ type, id: chosen.id, state: chosen, recipient: chosen.driver });
+        } else if (definition.type !== 'cargo' && chosen && parent.status === 'COMPLETED') {
+            const type = definition.type === 'parcel' ? 'parcelOrder' : 'ride';
+            record.reviews.push({ type, id: parent.id, state: chosen, recipient: chosen.driver });
         }
         return record;
     }
@@ -212,11 +212,15 @@ export async function loadOrders(account, role, scope = 'active', signal) {
                             state: offer,
                             recipient: parent.client,
                         });
-                    } else if (definition.type !== 'cargo' && scope === 'history') {
-                        const type = definition.type === 'parcel' ? 'parcelOffer' : 'rideOffer';
+                    } else if (
+                        definition.type !== 'cargo' &&
+                        offer.status === 'ACCEPTED' &&
+                        parent.status === 'COMPLETED'
+                    ) {
+                        const type = definition.type === 'parcel' ? 'parcelOrder' : 'ride';
                         record.reviews.push({
                             type,
-                            id: offer.id,
+                            id: parent.id,
                             state: offer,
                             recipient: parent[definition.owner],
                         });
@@ -342,7 +346,7 @@ export async function loadOrders(account, role, scope = 'active', signal) {
                     : `freeTransport.priceSuffix.${transport.priceUnit}`;
             record.person = isDriver ? request.client : transport.driver;
             record.vehicle = isDriver ? null : transport.vehicle;
-            if (scope === 'history') {
+            if (request.status === 'COMPLETED') {
                 record.reviews.push({
                     type: 'freeTransportRequest',
                     id: request.id,

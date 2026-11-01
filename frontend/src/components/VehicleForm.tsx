@@ -3,7 +3,7 @@ import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import type { Vehicle } from '../types';
-import { PhotoPicker } from './PhotoPicker';
+import { Photos } from './Photos';
 import { Field, FormError } from './ui';
 import { PhoneField, usePhone } from './PhoneField';
 
@@ -24,6 +24,9 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
         loadCapacityKg: String(vehicle?.loadCapacityKg ?? ''),
         bodyType: vehicle?.bodyType || '',
     });
+    const [supportsAnimalTransport, setSupportsAnimalTransport] = useState(
+        vehicle?.supportsAnimalTransport || false,
+    );
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<unknown>();
     const [busy, setBusy] = useState(false);
@@ -70,6 +73,7 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                 method: vehicle ? 'PUT' : 'POST',
                 body: {
                     ...values,
+                    supportsAnimalTransport: cargo && supportsAnimalTransport,
                     brand: values.brand.trim(),
                     model: values.model.trim(),
                     color: values.color.trim(),
@@ -145,10 +149,22 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                         </Field>
                     ))}
             </div>
-            <details className="profile-photo-preview">
-                <summary className="sg-inline-action">{t('profileUi.vehiclePhotos')}</summary>
-                <PhotoPicker />
-            </details>
+            {cargo && (
+                <label className="sg-check">
+                    <input
+                        type="checkbox"
+                        checked={supportsAnimalTransport}
+                        onChange={(event) => setSupportsAnimalTransport(event.target.checked)}
+                    />
+                    <span>{t('vehicle.supportsAnimals')}</span>
+                </label>
+            )}
+            {vehicle && (
+                <details className="profile-photo-preview">
+                    <summary className="sg-inline-action">{t('profileUi.vehiclePhotos')}</summary>
+                    <Photos ownerType="VEHICLE" ownerId={vehicle.id} editable />
+                </details>
+            )}
             <div className="profile-form__actions">
                 <button type="button" className="sg-btn sg-btn--ghost" disabled={busy} onClick={onClose}>
                     {t('common.cancel')}

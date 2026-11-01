@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { useLanguage } from '../i18n';
 import { useLayout } from '../layout';
 import { useSession } from '../session';
-import { Action, Avatar, Icon, Modal } from './ui';
+import { Action, Avatar, DateTime, Icon, Modal } from './ui';
+import { NotificationCount } from './NotificationCount';
 
 const links = [
     { key: 'home', to: '/', icon: 'home' },
@@ -177,6 +178,7 @@ export function Shell({ children }: { children: ReactNode }) {
                             aria-label={t('shell.notifications')}
                         >
                             <Icon name="bell" />
+                            <NotificationCount />
                         </Link>
                         <div className="sg-account" id="sg-account">
                             {account ? (
@@ -188,7 +190,7 @@ export function Shell({ children }: { children: ReactNode }) {
                                         aria-expanded={accountMenu}
                                         onClick={() => setAccountMenu(!accountMenu)}
                                     >
-                                        <Avatar name={account.name} />
+                                        <Avatar name={account.name} userId={account.id} />
                                     </button>
                                     {accountMenu && (
                                         <div className="sg-dropdown sg-dropdown--react">{accountLinks}</div>
@@ -240,6 +242,19 @@ export function Shell({ children }: { children: ReactNode }) {
                 )}
             </header>
             <main id="sg-main" tabIndex={-1}>
+                {account?.restriction && (
+                    <aside className="sg-container restriction-banner" role="status">
+                        <strong>{t(`moderation.types.${account.restriction.type}`)}</strong>
+                        <p>{account.restriction.reason}</p>
+                        <p>
+                            {account.restriction.endsAt ? (
+                                <DateTime value={account.restriction.endsAt} />
+                            ) : (
+                                t('moderation.permanent')
+                            )}
+                        </p>
+                    </aside>
+                )}
                 {children}
             </main>
             <footer className="sg-footer">

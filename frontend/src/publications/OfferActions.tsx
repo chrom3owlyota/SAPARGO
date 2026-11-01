@@ -6,7 +6,8 @@ import { useLanguage } from '../i18n';
 import type { Cargo, Offer, Parcel, Ride } from '../types';
 import { Action, bishkekDateTime, DateTime, Guest, Money, State, Status } from '../components/ui';
 import { Contacts } from '../components/Contacts';
-import { ReviewEditor } from '../components/Reviews';
+import { OrderHistory } from '../components/OrderHistory';
+import { OrderReview } from '../components/Reviews';
 import { ReturnOrders } from './RelatedOrders';
 import {
     ActionForm,
@@ -49,7 +50,11 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
     if (offers.isPending) return <State />;
     if (offers.isError) return <State state="error" retry={() => void offers.refetch()} />;
     const active = offers.data.find((offer) => ['PENDING', 'ACCEPTED'].includes(offer.status));
-    const selected = !owner && offers.data.some((offer) => offer.status === 'ACCEPTED');
+    const selected =
+        !owner &&
+        offers.data.some(
+            (offer) => offer.status === 'ACCEPTED' || (type === 'ride' && offer.status === 'CANCELLED'),
+        );
     const prefix =
         type === 'cargo' ? 'details.offers' : type === 'parcel' ? 'details.parcelOffer' : 'rideOffers';
     const fields: ActionField[] = [
@@ -75,6 +80,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
         });
     fields.push({ name: 'comment', label: 'fields.comment', type: 'textarea', optional: true });
     const mismatch = type === 'cargo' && account.vehicle?.type !== (item as Cargo).vehicleType;
+    const animals = type === 'cargo' && (item as Cargo).requestType === 'ANIMALS';
     const cancelLabel =
         type === 'cargo'
             ? 'details.cargo.cancelTransport'
@@ -85,6 +91,23 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
         <>
             {(owner || selected) && (
                 <Panel title="details.manage.title">
+                    {offers.data.some(
+                        (offer) =>
+                            offer.status === 'ACCEPTED' || (type === 'ride' && offer.status === 'CANCELLED'),
+                    ) && (
+                        <OrderHistory
+                            type={
+                                animals
+                                    ? 'ANIMALS'
+                                    : type === 'parcel'
+                                      ? 'PARCEL_ORDER'
+                                      : type === 'ride'
+                                        ? 'RIDE'
+                                        : 'CARGO'
+                            }
+                            id={item.id}
+                        />
+                    )}
                     <Status kind={type === 'parcel' ? 'parcelOrder' : type} status={item.status} />
                     {selected && item.status === 'DRIVER_SELECTED' && (
                         <Action
@@ -210,16 +233,13 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                                         }
                                     />
                                 )}
-                            {type === 'cargo' &&
-                                offer.status === 'ACCEPTED' &&
-                                item.status === 'COMPLETED' && (
-                                    <ReviewEditor
-                                        type="cargo"
-                                        id={item.id}
-                                        state={offer}
-                                        recipient={owner ? offer.driver : author}
-                                    />
-                                )}
+                            {offer.status === 'ACCEPTED' && item.status === 'COMPLETED' && (
+                                <OrderReview
+                                    type={type === 'parcel' ? 'parcelOrder' : type}
+                                    id={item.id}
+                                    recipient={owner ? offer.driver : author}
+                                />
+                            )}
                         </article>
                     ))}
                 {!offers.data.length && <p className="details-hint">{t('details.offers.empty')}</p>}
@@ -228,6 +248,8 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                     open &&
                     (role !== 'driver' || !account.vehicle ? (
                         <RolePrompt driver />
+                    ) : animals && !account.vehicle.supportsAnimalTransport ? (
+                        <p className="details-hint">{t('animals.vehicleRequired')}</p>
                     ) : mismatch ? (
                         <p className="details-hint">{t('details.offers.typeMismatch')}</p>
                     ) : (

@@ -64,6 +64,12 @@ services:
       SPRING_PROFILES_ACTIVE: mentor
       SAPARGO_PHOTOS_DIR: /var/lib/sapargo/photos
       SAPARGO_ADMIN_EMAIL: ${SAPARGO_ADMIN_EMAIL:-}
+      APP_URL: ${APP_URL:-http://localhost:18080}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       TZ: Asia/Bishkek
     ports:
       - "127.0.0.1:18080:8080"

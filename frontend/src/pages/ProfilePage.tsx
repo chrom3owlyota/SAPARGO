@@ -7,7 +7,8 @@ import { useLanguage } from '../i18n';
 import type { Account, PublicProfile } from '../types';
 import { Action, DateTime, Field, FormError, Icon } from '../components/ui';
 import { LanguageSwitch, LayoutSwitch } from '../components/Shell';
-import { PhotoPicker } from '../components/PhotoPicker';
+import { Photos } from '../components/Photos';
+import { Avatar } from '../components/ui';
 import { VehicleArt } from '../components/VehicleArt';
 import { VehicleForm } from '../components/VehicleForm';
 import { normalizePhone, validPhone } from '../components/PhoneField';
@@ -117,9 +118,7 @@ export default function ProfilePage() {
                 </div>
                 <section className="profile-identity sg-card">
                     <div className="profile__head">
-                        <span className="sg-avatar profile__avatar" aria-hidden="true">
-                            {account.name.trim().charAt(0).toUpperCase()}
-                        </span>
+                        <Avatar name={account.name} userId={account.id} />
                         <div className="profile__title">
                             <h2>{account.name}</h2>
                             <p className="profile-email">
@@ -153,7 +152,7 @@ export default function ProfilePage() {
                     <details className="profile-photo-preview">
                         <summary className="sg-inline-action">{t('profileUi.profilePhoto')}</summary>
                         <div className="profile-photo-preview__body">
-                            <PhotoPicker limit={1} />
+                            <Photos ownerType="PROFILE" ownerId={account.id} editable />
                         </div>
                     </details>
                 </section>
@@ -219,10 +218,15 @@ export default function ProfilePage() {
                                     <div className="profile-animal-settings">
                                         <h3>{t('profileUi.vehicleAnimalTitle')}</h3>
                                         <label className="profile-animal-settings__choice">
-                                            <input type="checkbox" disabled />
+                                            <input
+                                                type="checkbox"
+                                                checked={!!vehicle.supportsAnimalTransport}
+                                                readOnly
+                                                disabled
+                                            />
                                             {t('profileUi.vehicleAnimalSuitable')}
                                         </label>
-                                        <p className="sg-hint">{t('profileUi.vehicleAnimalPending')}</p>
+                                        <p className="sg-hint">{t('vehicle.supportsAnimals')}</p>
                                     </div>
                                     <button
                                         className="sg-btn sg-btn--outline"

@@ -24,6 +24,13 @@ export interface Vehicle {
     loadCapacityKg: string | number | null;
     bodyType: BodyType | null;
     licensePlate?: string;
+    supportsAnimalTransport?: boolean;
+}
+export interface Restriction {
+    type: 'ACTIONS' | 'LOGIN';
+    reason: string;
+    endsAt: string | null;
+    permanent: boolean;
 }
 export interface Account extends Person {
     email: string;
@@ -31,6 +38,7 @@ export interface Account extends Person {
     language: Language;
     roles: string[];
     vehicle: Vehicle | null;
+    restriction?: Restriction | null;
 }
 export interface Page<T> {
     items: T[];
@@ -110,6 +118,9 @@ export interface Trip extends TimedRoute {
     acceptingRequests: boolean;
 }
 export interface Cargo extends TimedRoute {
+    requestType?: 'CARGO' | 'ANIMALS';
+    animalType?: string;
+    animalCount?: number;
     client: Person;
     vehicleType: VehicleType;
     cargoType: string;
@@ -145,7 +156,7 @@ export interface Ride extends TimedRoute {
     contactMethod: string;
     active: boolean;
 }
-export type PublicationType = 'trip' | 'cargo' | 'parcel' | 'ride' | 'free-transport';
+export type PublicationType = 'trip' | 'cargo' | 'animals' | 'parcel' | 'ride' | 'free-transport';
 export type Publication = Trip | Cargo | Parcel | Ride | FreeTransport;
 export interface Offer {
     id: string;

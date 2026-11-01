@@ -1,0 +1,149 @@
+.integration-list {
+    display: grid;
+    gap: 18px;
+    margin-block: 20px;
+}
+.integration-card {
+    padding: 24px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.integration-card h2 {
+    font-size: 1.15rem;
+    margin-top: 0;
+}
+.integration-card h3 {
+    font-size: 1rem;
+}
+.integration-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+}
+.admin-page {
+    max-width: 1080px;
+}
+.admin-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    align-items: end;
+    margin-top: 20px;
+}
+.admin-history {
+    padding-block: 16px;
+    border-bottom: 1px solid var(--sg-border, #e9e5df);
+}
+.admin-history:last-child {
+    border: 0;
+}
+.admin-history p {
+    margin-block: 8px;
+}
+.admin-timeline {
+    display: grid;
+    gap: 16px;
+    padding-left: 22px;
+}
+.admin-history details {
+    margin-top: 12px;
+}
+.admin-history dd {
+    overflow-wrap: anywhere;
+    margin-left: 16px;
+}
+.photos {
+    margin-block: 16px;
+    min-width: 0;
+}
+.photo-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+.photo-controls .sg-inline-action {
+    font-size: 0.8rem;
+}
+.publication-photo {
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+    border-radius: 12px;
+    margin-block: 12px;
+}
+.sg-avatar {
+    overflow: hidden;
+}
+.sg-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.favorite-control,
+.favorite-button {
+    position: relative;
+    z-index: 2;
+}
+.favorite-button.is-active {
+    color: var(--sg-primary, #df6d28);
+}
+.favorite-button.is-active svg {
+    fill: currentColor;
+}
+.favorite-control .sg-alert {
+    position: relative;
+    max-width: 220px;
+    font-size: 0.8rem;
+}
+.notification-unread {
+    border-left: 4px solid var(--sg-primary, #df6d28);
+}
+.sg-header__bell {
+    position: relative;
+}
+.notification-count {
+    position: absolute;
+    top: -3px;
+    right: -4px;
+    padding: 1px 5px;
+    min-width: 18px;
+    border-radius: 20px;
+    color: #fff;
+    background: #b64616;
+    font-size: 11px;
+    line-height: 17px;
+}
+.restriction-banner {
+    padding: 16px;
+    margin-block: 16px;
+    border: 1px solid #e1ad80;
+    background: #fff5e9;
+    border-radius: 14px;
+}
+.restriction-banner p {
+    margin-block: 6px;
+}
+.account-form__card > .sg-btn {
+    margin-top: 16px;
+}
+@media (max-width: 600px) {
+    .integration-card {
+        padding: 16px;
+    }
+    .admin-page .feed-modes {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+    }
+    .admin-page .feed-mode {
+        flex: 0 0 auto;
+    }
+    .admin-filters {
+        grid-template-columns: 1fr;
+    }
+    .photo-picker__item {
+        min-width: 0;
+    }
+}
