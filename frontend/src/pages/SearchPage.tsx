@@ -1,3 +1,4 @@
+import { DateInput, validDate } from '../components/DateInput';
 import { RatingBadge } from '../components/RatingBadge';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -11,8 +12,8 @@ import { FreeTransportCard } from '../free-transport/components';
 import type { Cargo, FreeTransport, Page, Parcel, Publication, Ride, Trip } from '../types';
 
 const modes = ['passenger', 'parcel', 'freeTransport', 'rides', 'parcelOrders', 'cargo'] as const;
-type Mode = (typeof modes)[number];
-const endpoints: Record<Mode, string> = {
+export type Mode = (typeof modes)[number];
+export const endpoints: Record<Mode, string> = {
     passenger: 'trips',
     parcel: 'trips',
     freeTransport: 'free-transports',
@@ -68,7 +69,7 @@ export function PublicationCard({ item, mode }: { item: Publication; mode: Mode 
                 ? cargo.budget
                 : parcel.budget;
     return (
-        <article className="sg-card feed-card">
+        <article className="sg-card feed-card feed-card--linked">
             <div className="feed-card__top">
                 <span className="sg-chip">{t(`orders.types.${type}`)}</span>
                 {type === 'trip' && (
@@ -98,7 +99,7 @@ export function PublicationCard({ item, mode }: { item: Publication; mode: Mode 
                     <Money value={price} />
                 </strong>
                 <Link
-                    className="sg-btn sg-btn--outline sg-btn--sm"
+                    className="sg-btn sg-btn--outline sg-btn--sm feed-card__details"
                     to={`/details.html?type=${type}&id=${item.id}`}
                 >
                     {t('card.details')}
@@ -117,6 +118,7 @@ export default function SearchPage() {
     const requestedMode = params.get('mode') as Mode;
     const mode = available.includes(requestedMode) ? requestedMode : available[0];
     const [draft, setDraft] = useState(() => filters(params));
+    const [moreFilters, setMoreFilters] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     useEffect(() => {
         setDraft(filters(params));
@@ -155,7 +157,8 @@ export default function SearchPage() {
         const invalid: Record<string, string> = {};
         for (const name of area ? (['area'] as const) : (['from', 'to'] as const))
             if (draft[name].text.trim() && !draft[name].place) invalid[name] = 'choose_place';
-        if (draft.date && draft.date < today()) invalid.date = 'must_be_future';
+        if (draft.date && !validDate(draft.date)) invalid.date = 'invalid';
+        else if (draft.date && draft.date < today()) invalid.date = 'must_be_future';
         if (
             mode === 'passenger' &&
             draft.minSeats &&
@@ -165,6 +168,7 @@ export default function SearchPage() {
         if (mode === 'passenger' && draft.maxPrice && !/^\d{1,10}(\.\d{1,2})?$/.test(draft.maxPrice))
             invalid.maxPrice = 'invalid_money';
         setErrors(invalid);
+        if (invalid.minSeats || invalid.maxPrice) setMoreFilters(true);
         if (Object.keys(invalid).length) return;
         const next = new URLSearchParams({ view: 'search', mode });
         for (const name of area ? (['area'] as const) : (['from', 'to'] as const)) {
@@ -216,6 +220,9 @@ export default function SearchPage() {
                             {t(`dashboard.searchModes.${value}`)}
                         </button>
                     ))}
+                    <Link className="feed-mode" to="/animals.html?view=search">
+                        {t('dashboard.searchModes.animals')}
+                    </Link>
                 </div>
                 <form
                     className={`feed-search feed-search--react${free ? ' feed-search--free' : ''}`}
@@ -265,80 +272,83 @@ export default function SearchPage() {
                         error={errors.date}
                         className="feed-search__date"
                     >
-                        <input
-                            className="sg-input"
+                        <DateInput
                             id="search-date"
-                            type="date"
                             value={draft.date}
-                            onChange={(event) => setDraft({ ...draft, date: event.target.value })}
+                            min={today()}
+                            error={errors.date}
+                            onChange={(date) => setDraft({ ...draft, date })}
                         />
-                        <div className="feed-search__date-shortcuts">
-                            {[0, 1].map((offset) => (
-                                <button
-                                    key={offset}
-                                    className="feed-search__date-button"
-                                    type="button"
-                                    onClick={() =>
-                                        setDraft({
-                                            ...draft,
-                                            date: new Date(Date.now() + (6 + offset * 24) * 3600000)
-                                                .toISOString()
-                                                .slice(0, 10),
-                                        })
-                                    }
-                                >
-                                    {t(offset ? 'search.tomorrow' : 'search.today')}
-                                </button>
-                            ))}
-                        </div>
                     </Field>
-                    {mode === 'passenger' && (
-                        <>
-                            {(['minSeats', 'maxPrice'] as const).map((name) => (
-                                <Field
-                                    key={name}
-                                    id={`search-${name}`}
-                                    name={name}
-                                    label={`search.${name}`}
-                                    error={errors[name]}
-                                >
-                                    <input
-                                        className="sg-input"
-                                        id={`search-${name}`}
-                                        type="number"
-                                        min={name === 'minSeats' ? '1' : '0'}
-                                        step={name === 'minSeats' ? '1' : '0.01'}
-                                        value={draft[name]}
-                                        onChange={(event) =>
-                                            setDraft({ ...draft, [name]: event.target.value })
-                                        }
-                                        placeholder={t(`search.${name}Placeholder`)}
-                                    />
-                                </Field>
-                            ))}
-                        </>
-                    )}
-                    {['cargo', 'passenger', 'parcel', 'freeTransport'].includes(mode) && (
-                        <Field id="search-vehicle" label="search.vehicleType">
-                            <select
-                                className="sg-select"
-                                id="search-vehicle"
-                                value={draft.vehicleType}
-                                onChange={(event) => setDraft({ ...draft, vehicleType: event.target.value })}
+                    {['passenger', 'parcel', 'cargo', 'freeTransport'].includes(mode) && (
+                        <div className="feed-search__filters">
+                            <button
+                                type="button"
+                                className="sg-inline-action"
+                                aria-expanded={moreFilters}
+                                aria-controls="extra-filters"
+                                onClick={() => setMoreFilters(!moreFilters)}
                             >
-                                <option value="">
-                                    {t(mode === 'cargo' ? 'search.anyVehicle' : 'search.anyTripVehicle')}
-                                </option>
-                                {(mode === 'cargo'
-                                    ? ['PORTER', 'GAZELLE', 'TRUCK']
-                                    : ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK']
-                                ).map((value) => (
-                                    <option key={value} value={value}>
-                                        {t(`vehicleType.${value}`)}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
+                                <Icon name="settings" size={18} />
+                                {t(moreFilters ? 'search.lessFilters' : 'search.moreFilters')}
+                            </button>
+                            <div id="extra-filters" className="feed-search__extra" hidden={!moreFilters}>
+                                {mode === 'passenger' && (
+                                    <>
+                                        {(['minSeats', 'maxPrice'] as const).map((name) => (
+                                            <Field
+                                                key={name}
+                                                id={`search-${name}`}
+                                                name={name}
+                                                label={`search.${name}`}
+                                                error={errors[name]}
+                                            >
+                                                <input
+                                                    className="sg-input"
+                                                    id={`search-${name}`}
+                                                    type="number"
+                                                    min={name === 'minSeats' ? '1' : '0'}
+                                                    step={name === 'minSeats' ? '1' : '0.01'}
+                                                    value={draft[name]}
+                                                    onChange={(event) =>
+                                                        setDraft({ ...draft, [name]: event.target.value })
+                                                    }
+                                                    placeholder={t(`search.${name}Placeholder`)}
+                                                />
+                                            </Field>
+                                        ))}
+                                    </>
+                                )}
+                                {['cargo', 'passenger', 'parcel', 'freeTransport'].includes(mode) && (
+                                    <Field id="search-vehicle" label="search.vehicleType">
+                                        <select
+                                            className="sg-select"
+                                            id="search-vehicle"
+                                            value={draft.vehicleType}
+                                            onChange={(event) =>
+                                                setDraft({ ...draft, vehicleType: event.target.value })
+                                            }
+                                        >
+                                            <option value="">
+                                                {t(
+                                                    mode === 'cargo'
+                                                        ? 'search.anyVehicle'
+                                                        : 'search.anyTripVehicle',
+                                                )}
+                                            </option>
+                                            {(mode === 'cargo'
+                                                ? ['PORTER', 'GAZELLE', 'TRUCK']
+                                                : ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK']
+                                            ).map((value) => (
+                                                <option key={value} value={value}>
+                                                    {t(`vehicleType.${value}`)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                )}
+                            </div>
+                        </div>
                     )}
                     <button
                         type="submit"
@@ -349,9 +359,36 @@ export default function SearchPage() {
                         {t('search.submit')}
                     </button>
                 </form>
+                <div className="search-applied" aria-label={t('search.appliedFilters')}>
+                    {applied.date && (
+                        <span className="sg-chip">
+                            <DateTime value={applied.date} numeric />
+                        </span>
+                    )}
+                    {applied.vehicleType &&
+                        ['passenger', 'parcel', 'cargo', 'freeTransport'].includes(mode) && (
+                            <span className="sg-chip">{t(`vehicleType.${applied.vehicleType}`)}</span>
+                        )}
+                    {mode === 'passenger' && applied.minSeats && (
+                        <span className="sg-chip">
+                            {t('search.minSeats')}: {applied.minSeats}
+                        </span>
+                    )}
+                    {mode === 'passenger' && applied.maxPrice && (
+                        <span className="sg-chip">
+                            {t('search.maxPrice')}: <Money value={applied.maxPrice} />
+                        </span>
+                    )}
+                    {free && applied.freeMode && (
+                        <span className="sg-chip">{t(`freeTransport.modes.${applied.freeMode}`)}</span>
+                    )}
+                </div>
                 <div className="feed-results">
                     <div className="feed-results__head">
-                        <h2>{t(`feed.titles.${mode}`)}</h2>
+                        <div>
+                            <h2>{t(`feed.titles.${mode}`)}</h2>
+                            <p className="sg-muted">{t(`feed.subtitles.${mode}`)}</p>
+                        </div>
                         <button
                             className="sg-btn sg-btn--ghost sg-btn--sm"
                             onClick={() => {

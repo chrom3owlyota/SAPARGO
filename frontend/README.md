@@ -3,7 +3,6 @@
 Исходники находятся в `src`, сборка в `dist`. Maven и Docker используют одну React-сборку. Отдельного рабочего интерфейса на старых HTML/JS больше нет.
 
 - [Установка, запуск из IDEA и PowerShell, сборка](../README.md#требования-для-запуска-без-docker).
-- [Проверки интерфейса и сценариев с PostgreSQL](../docs/browser-tests.md).
 - [Подключение новых функций](../docs/frontend-connections.md).
 - [Структура проекта](../docs/structure.md).
 

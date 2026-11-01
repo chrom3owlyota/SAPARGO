@@ -5,7 +5,7 @@ import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { Cargo, FreeTransport, Parcel, Publication, PublicationType, Ride, Trip } from '../types';
-import { DateTime, Money, RouteTitle, State, Status } from '../components/ui';
+import { DateTime, Icon, Money, RouteTitle, State, Status } from '../components/ui';
 import { Panel, PersonLink } from '../publications/actions';
 import { TripActions } from '../publications/TripActions';
 import { OfferActions } from '../publications/OfferActions';
@@ -60,7 +60,15 @@ export default function DetailsPage() {
             <dd>{content}</dd>
         </div>
     );
-    const yesNo = (value: boolean) => t(value ? 'common.yes' : 'common.no');
+    const yesNo = (value: boolean) => (
+        <span
+            className={`details-condition ${value ? 'is-allowed' : 'is-denied'}`}
+            role="img"
+            aria-label={t(value ? 'common.yes' : 'common.no')}
+        >
+            <Icon name={value ? 'check' : 'close'} />
+        </span>
+    );
     const price =
         'pricePerPassenger' in item
             ? item.pricePerPassenger

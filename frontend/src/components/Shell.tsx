@@ -111,7 +111,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 <>
                     <li className="sg-menu__identity">
                         <strong>{account.name}</strong>
-                        <span className="sg-muted">{account.email}</span>
+                        <span className="sg-muted">
+                            {t('fields.email')}: {account.email}
+                        </span>
                     </li>
                     <li>
                         <Link to="/profile.html">
@@ -243,9 +245,6 @@ export function Shell({ children }: { children: ReactNode }) {
             <footer className="sg-footer">
                 <div className="sg-container sg-footer__inner">
                     <p className="sg-footer__copy">© 2026 SaparGo</p>
-                    <Link className="sg-footer__settings" to="/profile.html#settings">
-                        {t('shell.settings')}
-                    </Link>
                 </div>
             </footer>
             <div className="sg-bottom">

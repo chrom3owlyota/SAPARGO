@@ -146,12 +146,17 @@ export function TripActions({ trip }: { trip: Trip }) {
                         role === 'driver' ? (
                             <RolePrompt />
                         ) : (
-                            <ActionForm
-                                fields={[]}
-                                label="details.passenger.send"
-                                needsPhone
-                                submit={() => act(`/api/trips/${trip.id}/passenger-requests`)}
-                            />
+                            <div className="booking-action">
+                                <p className="booking-action__hint">
+                                    {t('details.passenger.confirmationHint')}
+                                </p>
+                                <ActionForm
+                                    fields={[]}
+                                    label="details.passenger.send"
+                                    needsPhone
+                                    submit={() => act(`/api/trips/${trip.id}/passenger-requests`)}
+                                />
+                            </div>
                         )
                     ) : (
                         <p className="details-hint">

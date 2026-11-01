@@ -42,7 +42,10 @@ export function OrderCard({ record }: { record: OrderRecord }) {
             : `orders.groups.${record.group}`;
     const price = record.price != null && record.price !== '';
     return (
-        <article className={`sg-card order-card order-card--${record.group}`} data-order-id={record.id}>
+        <article
+            className={`sg-card order-card feed-card--linked order-card--${record.group}`}
+            data-order-id={record.id}
+        >
             <div className="order-card__top">
                 <span className={`order-card__status order-card__status--${record.group}`}>
                     <span className="order-card__dot" />
@@ -109,7 +112,7 @@ export function OrderCard({ record }: { record: OrderRecord }) {
                 </div>
             )}
             <Link
-                className={`sg-btn ${record.group === 'attention' ? 'sg-btn--primary order-card__primary' : 'sg-btn--ghost order-card__open'}`}
+                className={`sg-btn feed-card__details ${record.group === 'attention' ? 'sg-btn--primary order-card__primary' : 'sg-btn--ghost order-card__open'}`}
                 to={record.href}
             >
                 {t(record.actionKey)}
