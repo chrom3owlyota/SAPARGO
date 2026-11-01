@@ -1,0 +1,163 @@
+import { Link } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { query, request } from '../api';
+import { useSession } from '../session';
+import { useLanguage } from '../i18n';
+import { PopularDirections } from '../components/PopularDirections';
+import { Icon, State, today } from '../components/ui';
+import { Orders, useOrders } from '../orders/Orders';
+import { PublicationCard, endpoints, type Mode } from './SearchPage';
+import type { Page, Publication } from '../types';
+
+function NearestOffer({ mode }: { mode: Mode }) {
+    const { t } = useLanguage();
+    const result = useQuery({
+        queryKey: ['home-discover', mode],
+        queryFn: async ({ signal }) => {
+            let page = 0;
+            while (true) {
+                const result = await request<Page<Publication>>(
+                    query(`/api/${endpoints[mode]}`, {
+                        page,
+                        size: 20,
+                        mode: mode === 'passenger' || mode === 'parcel' ? mode : undefined,
+                    }),
+                    { signal },
+                );
+                const nearest = result.items.find((item) =>
+                    'availableFrom' in item
+                        ? Date.parse(item.availableFrom) > Date.now()
+                        : 'date' in item
+                          ? item.date >= today()
+                          : Date.parse(item.departureAt) > Date.now(),
+                );
+                if (nearest) return nearest;
+                if (!result.items.length || (page + 1) * result.size >= result.totalElements) return null;
+                page++;
+            }
+        },
+    });
+    return (
+        <section className="dashboard-discover">
+            <div className="feed-home-section__head">
+                <h3>{t(`dashboard.searchModes.${mode}`)}</h3>
+                <Link className="sg-inline-action" to={`/?view=search&mode=${mode}`}>
+                    {t('dashboard.viewAll')}
+                    <Icon name="chevron-right" size={16} />
+                </Link>
+            </div>
+            {result.isPending ? (
+                <State />
+            ) : result.isError ? (
+                <State state="error" retry={() => void result.refetch()} />
+            ) : result.data ? (
+                <PublicationCard item={result.data} mode={mode} />
+            ) : (
+                <State state="empty" title="home.noOffers" />
+            )}
+        </section>
+    );
+}
+
+export default function HomePage() {
+    const { account, role } = useSession();
+    const { t } = useLanguage();
+    const driver = role === 'driver';
+    const orders = useOrders();
+    const modes: Mode[] = driver
+        ? ['rides', 'parcelOrders', 'cargo']
+        : ['passenger', 'parcel', 'freeTransport'];
+    const choices = [
+        ['car', 'trip', `/?view=search&mode=${driver ? 'rides' : 'passenger'}`],
+        ['package', 'parcel', `/?view=search&mode=${driver ? 'parcelOrders' : 'parcel'}`],
+        ['truck', 'cargo', driver ? '/?view=search&mode=cargo' : '/create.html?type=cargo'],
+        ['paw', 'animals', '/animals.html?view=search'],
+    ];
+    return (
+        <div className="feed-app">
+            <section className="sg-container dashboard" id="home-sections">
+                <div className="dashboard-intro">
+                    <div className="dashboard-hero">
+                        <p className="dashboard-hero__eyebrow">
+                            {driver && account?.vehicle
+                                ? `${account.vehicle.brand} ${account.vehicle.model}`
+                                : t('dashboard.country')}
+                        </p>
+                        <h1>
+                            {account
+                                ? t('dashboard.greeting', { name: account.name.trim().split(/\s+/)[0] })
+                                : t('dashboard.welcome')}
+                        </h1>
+                        <p className="dashboard-hero__lead">{t(`dashboard.lead.${role}`)}</p>
+                    </div>
+                    <section className="dashboard-services">
+                        <h2>{t(driver ? 'dashboard.driverServicesTitle' : 'dashboard.servicesTitle')}</h2>
+                        <div className="dashboard-services__grid">
+                            {choices.map(([icon, key, to]) => (
+                                <Link key={key} className="dashboard-service" to={to}>
+                                    <span className="dashboard-service__icon">
+                                        <Icon name={icon} size={26} />
+                                    </span>
+                                    <span>{t(`dashboard.services.${key}`)}</span>
+                                </Link>
+                            ))}
+                        </div>
+                        <Link
+                            className="dashboard-free-link"
+                            to={
+                                driver
+                                    ? '/create.html?type=free-transport'
+                                    : '/?view=search&mode=freeTransport'
+                            }
+                        >
+                            <Icon name="truck" size={20} />
+                            {t('freeTransport.title')}
+                            <Icon name="chevron-right" size={16} />
+                        </Link>
+                    </section>
+                </div>
+                {account ? (
+                    <section className="dashboard-orders">
+                        <div className="feed-home-section__head">
+                            <h2>{t('dashboard.ordersTitle')}</h2>
+                            <Link className="dashboard-all" to="/?view=my">
+                                {orders.data?.orders.length
+                                    ? t('dashboard.allCount', { count: orders.data.orders.length })
+                                    : t('dashboard.allOrders')}
+                                <Icon name="chevron-right" size={16} />
+                            </Link>
+                        </div>
+                        <Orders limit={3} />
+                    </section>
+                ) : (
+                    <>
+                        <PopularDirections />
+                        <section className="dashboard-how sg-card">
+                            <h2>{t('dashboard.howTitle')}</h2>
+                            <ol>
+                                {['find', 'book', 'confirm'].map((key) => (
+                                    <li key={key}>{t(`dashboard.howSteps.${key}`)}</li>
+                                ))}
+                            </ol>
+                        </section>
+                    </>
+                )}
+                {driver && (
+                    <Link className="sg-btn sg-btn--primary dashboard-create" to="/create.html?type=trip">
+                        {t('dashboard.createTrip')}
+                        <Icon name="plus" size={20} />
+                    </Link>
+                )}
+                <section className="dashboard-nearest">
+                    <h2>{t(driver ? 'dashboard.driverDiscoverTitle' : 'dashboard.discoverTitle')}</h2>
+                    <div className="dashboard-nearest__grid">
+                        {modes.map((mode) => (
+                            <NearestOffer key={mode} mode={mode} />
+                        ))}
+                    </div>
+                </section>
+                {account && <PopularDirections />}
+            </section>
+        </div>
+    );
+}

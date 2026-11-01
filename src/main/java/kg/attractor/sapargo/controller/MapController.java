@@ -20,8 +20,9 @@ public class MapController {
 
     @GetMapping("/places")
     public PlacesResponse places(@RequestParam String q,
-                                 @RequestParam(defaultValue = "ru") String language) {
-        return mapService.findPlaces(q, language);
+                                 @RequestParam(defaultValue = "ru") String language,
+                                 @RequestParam(defaultValue = "false") boolean suggest) {
+        return suggest ? mapService.suggestPlaces(q, language) : mapService.findPlaces(q, language);
     }
 
     @GetMapping("/route")

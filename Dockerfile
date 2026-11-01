@@ -1,3 +1,10 @@
+FROM node:24-alpine AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
 FROM eclipse-temurin:17-jdk-jammy AS build
 
 WORKDIR /build
@@ -10,6 +17,7 @@ RUN sed -i 's/\r$//' mvnw \
     && ./mvnw -B -ntp -DskipTests dependency:go-offline
 
 COPY src/ src/
+COPY --from=frontend /frontend/dist/ frontend/dist/
 
 RUN ./mvnw -B -ntp -DskipTests package
 

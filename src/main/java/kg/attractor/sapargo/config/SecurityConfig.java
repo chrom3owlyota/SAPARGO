@@ -65,8 +65,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/auth.html", "/reset-password.html", "/create.html",
                         "/details.html", "/profile.html", "/user.html", "/map-demo.html",
-                        "/css/**", "/js/**", "/images/**", "/vendor/**",
-                        "/i18n/**", "/favicon.ico").permitAll()
+                        "/login.html", "/register.html", "/forgot-password.html", "/reset-password.html",
+                        "/notifications.html", "/favorites.html", "/animals.html",
+                        "/assets/react/js/**", "/favicon.ico").permitAll()
+                .requestMatchers(HttpMethod.GET, "/admin.html").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/csrf", "/api/trips", "/api/trips/{id}",
                         "/api/cargo-requests", "/api/cargo-requests/{id}",
                         "/api/animal-requests", "/api/animal-requests/{id}",
@@ -110,7 +112,7 @@ public class SecurityConfig {
         http.requestCache(cache -> cache.disable());
 
         http.formLogin(form -> form
-                .loginPage("/auth.html")
+                .loginPage("/login.html")
                 .loginProcessingUrl("/api/auth/login")
                 .usernameParameter("email")
                 .passwordParameter("password")

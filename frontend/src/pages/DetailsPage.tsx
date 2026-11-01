@@ -1,0 +1,199 @@
+import { lazy, Suspense, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { request } from '../api';
+import { useSession } from '../session';
+import { useLanguage } from '../i18n';
+import type { Cargo, FreeTransport, Parcel, Publication, PublicationType, Ride, Trip } from '../types';
+import { DateTime, Icon, Money, RouteTitle, State, Status } from '../components/ui';
+import { Panel, PersonLink } from '../publications/actions';
+import { TripActions } from '../publications/TripActions';
+import { OfferActions } from '../publications/OfferActions';
+import FreeTransportDetails from '../free-transport/Details';
+
+const RouteMap = lazy(() =>
+    import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
+);
+const endpoints: Record<PublicationType, string> = {
+    trip: 'trips',
+    cargo: 'cargo-requests',
+    parcel: 'parcel-orders',
+    ride: 'ride-requests',
+    'free-transport': 'free-transports',
+};
+export default function DetailsPage() {
+    const [params] = useSearchParams();
+    const type = (params.get('type') || 'trip') as PublicationType;
+    const id = params.get('id') || '';
+    const { t } = useLanguage();
+    const { account } = useSession();
+    const result = useQuery({
+        queryKey: ['publication', type, id],
+        enabled: !!id && Object.hasOwn(endpoints, type),
+        queryFn: ({ signal }) =>
+            request<Publication>(`/api/${endpoints[type]}/${encodeURIComponent(id)}`, { signal }),
+    });
+    if (!id || !Object.hasOwn(endpoints, type)) return <State state="error" title="errors.not_found" />;
+    if (result.isPending) return <State />;
+    if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
+    if (type === 'free-transport')
+        return (
+            <div className="sg-page">
+                <div className="sg-container details">
+                    <FreeTransportDetails item={result.data as FreeTransport} />
+                </div>
+            </div>
+        );
+    const item = result.data as Trip | Cargo | Parcel | Ride;
+    const author =
+        'driver' in item
+            ? item.driver
+            : 'client' in item
+              ? item.client
+              : 'sender' in item
+                ? item.sender
+                : item.passenger;
+    const owner = account?.id === author.id;
+    const row = (key: string, content: ReactNode) => (
+        <div className="details-info__row" key={key}>
+            <dt>{t(key)}</dt>
+            <dd>{content}</dd>
+        </div>
+    );
+    const yesNo = (value: boolean) => (
+        <span
+            className={`details-condition ${value ? 'is-allowed' : 'is-denied'}`}
+            role="img"
+            aria-label={t(value ? 'common.yes' : 'common.no')}
+        >
+            <Icon name={value ? 'check' : 'close'} />
+        </span>
+    );
+    const price =
+        'pricePerPassenger' in item
+            ? item.pricePerPassenger
+            : 'desiredPrice' in item
+              ? item.desiredPrice
+              : item.budget;
+    return (
+        <div className="sg-page">
+            <div className="sg-container details">
+                <Link
+                    className="sg-inline-action"
+                    to={params.get('from') === 'my' ? '/?view=my' : '/?view=search'}
+                >
+                    {t('common.back')}
+                </Link>
+                <div className="details-layout">
+                    <div className="details-main">
+                        <article className="sg-card details-card">
+                            <div className="details-head">
+                                <div className="details-head__chips">
+                                    <span className="sg-chip">{t(`orders.types.${type}`)}</span>
+                                    <Status
+                                        kind={type === 'parcel' ? 'parcelOrder' : type}
+                                        status={item.status}
+                                    />
+                                    {owner && <span className="sg-chip">{t('details.yours')}</span>}
+                                </div>
+                                {'cargoType' in item && (
+                                    <h1 className="details-head__title">{item.cargoType}</h1>
+                                )}
+                                <h2 className="sg-route details-head__route">
+                                    <RouteTitle from={item.from} to={item.to} />
+                                </h2>
+                                <p className="details-head__meta sg-muted">
+                                    <DateTime
+                                        value={'date' in item ? item.date : item.departureAt}
+                                        dateOnly={'date' in item}
+                                    />
+                                </p>
+                            </div>
+                            <div className="details-map">
+                                <Suspense fallback={<State />}>
+                                    <RouteMap from={item.from} to={item.to} />
+                                </Suspense>
+                            </div>
+                            <dl className="details-info">
+                                {row('search.from', item.from.label)}
+                                {row('search.to', item.to.label)}
+                                {row(
+                                    type === 'trip'
+                                        ? 'fields.pricePerPassenger'
+                                        : type === 'ride'
+                                          ? 'fields.desiredPrice'
+                                          : 'fields.budget',
+                                    price != null ? <Money value={price} /> : t('card.priceNotSet'),
+                                )}
+                                {'vehicle' in item && (
+                                    <>
+                                        {row(
+                                            'freeTransport.vehicle',
+                                            `${item.vehicle.brand} ${item.vehicle.model}, ${item.vehicle.color}`,
+                                        )}
+                                        {row('fields.offeredSeats', item.availableSeats)}
+                                        {(
+                                            [
+                                                'allowsParcels',
+                                                'allowsBaggage',
+                                                'allowsSmallCargo',
+                                                'allowsPickupAtAddress',
+                                            ] as const
+                                        ).map((key) => row(`fields.${key}`, yesNo(item[key])))}
+                                        {item.allowsPickupAtAddress &&
+                                            item.pickupArea &&
+                                            row('fields.pickupArea', item.pickupArea)}
+                                    </>
+                                )}
+                                {'weightKg' in item && (
+                                    <>
+                                        {row('fields.weightKg', item.weightKg)}
+                                        {row('fields.dimensions', item.dimensions || '—')}
+                                    </>
+                                )}
+                                {'vehicleType' in item && (
+                                    <>
+                                        {row('vehicle.fields.type', t(`vehicleType.${item.vehicleType}`))}
+                                        {row('fields.loaders', item.loaders)}
+                                    </>
+                                )}
+                                {'category' in item &&
+                                    row('fields.parcelCategory', t(`parcelCategory.${item.category}`))}
+                                {'passengers' in item && (
+                                    <>
+                                        {row('fields.passengers', item.passengers)}
+                                        {row('fields.baggage', yesNo(item.baggage))}
+                                        {row(
+                                            'fields.contactMethod',
+                                            t(`contactMethod.${item.contactMethod}`),
+                                        )}
+                                    </>
+                                )}
+                            </dl>
+                        </article>
+                        {'description' in item && (
+                            <Panel title="fields.parcelDescription">
+                                <p className="details-comment">{item.description}</p>
+                            </Panel>
+                        )}
+                        {'comment' in item && item.comment && (
+                            <Panel title="fields.comment">
+                                <p className="details-comment">{item.comment}</p>
+                            </Panel>
+                        )}
+                    </div>
+                    <aside className="details-aside">
+                        <Panel title={type === 'trip' ? 'details.driver' : 'details.client'}>
+                            <PersonLink person={author} />
+                        </Panel>
+                        {type === 'trip' ? (
+                            <TripActions trip={item as Trip} />
+                        ) : (
+                            <OfferActions type={type} item={item as Cargo | Parcel | Ride} />
+                        )}
+                    </aside>
+                </div>
+            </div>
+        </div>
+    );
+}

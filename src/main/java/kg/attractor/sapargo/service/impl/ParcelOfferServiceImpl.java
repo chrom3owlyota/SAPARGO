@@ -199,8 +199,9 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         User user = users.getCurrentUser();
         ParcelOffer offer = offers.findById(id).orElseThrow(OfferMapper::notFound);
         if (!isParticipant(offer, user)) throw notFound();
+        ParcelOrderStatus orderStatus = offer.getParcelOrder().getStatus();
         if (offer.getStatus() != ParcelOfferStatus.ACCEPTED
-                || offer.getParcelOrder().getStatus() == ParcelOrderStatus.OPEN) {
+                || (orderStatus != ParcelOrderStatus.DRIVER_SELECTED && orderStatus != ParcelOrderStatus.COMPLETED)) {
             throw conflict("contacts_unavailable");
         }
         return toContacts(offer.getParcelOrder().getSender(), offer.getVehicle().getOwner(), offer.getVehicle());

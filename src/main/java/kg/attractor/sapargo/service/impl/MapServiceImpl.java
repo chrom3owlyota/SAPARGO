@@ -36,6 +36,7 @@ public class MapServiceImpl implements MapService {
     private static final int CACHE_SIZE = 500;
 
     private static final long NOMINATIM_PAUSE_MILLIS = 1000;
+    private static final long PHOTON_PAUSE_NANOS = Duration.ofMillis(250).toNanos();
 
     private static final Set<String> SETTLEMENT_TYPES = Set.of("city", "town", "village", "hamlet");
 
@@ -80,6 +81,19 @@ public class MapServiceImpl implements MapService {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    record PhotonResponse(List<PhotonFeature> features) { }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record PhotonFeature(PhotonGeometry geometry, PhotonProperties properties) { }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record PhotonGeometry(String type, List<Double> coordinates) { }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record PhotonProperties(String name, String street, String housenumber, String city,
+                            String countrycode, String osm_value, String osm_type, Long osm_id) { }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     record OsrmResponse(String code, List<OsrmRoute> routes) {
     }
 
@@ -92,27 +106,26 @@ public class MapServiceImpl implements MapService {
     }
 
     private final RestClient nominatim;
+    private final RestClient photon;
     private final RestClient osrm;
     private final Map<String, PlacesResponse> placesCache = createCache();
+    private final Map<String, PlacesResponse> suggestionsCache = createCache();
     private final Map<String, RouteResponse> routeCache = createCache();
     private long lastNominatimCallMillis = 0;
+    private long nextPhotonCallNanos = System.nanoTime();
 
     public MapServiceImpl(@Value("${sapargo.maps.nominatim-url}") String nominatimUrl,
+                          @Value("${sapargo.maps.photon-url}") String photonUrl,
                           @Value("${sapargo.maps.osrm-url}") String osrmUrl,
                           @Value("${sapargo.maps.user-agent}") String userAgent) {
         this.nominatim = createClient(nominatimUrl, userAgent);
+        this.photon = createClient(photonUrl, userAgent);
         this.osrm = createClient(osrmUrl, userAgent);
     }
 
     @Override
     public PlacesResponse findPlaces(String query, String language) {
-        String text = query == null ? "" : query.trim();
-        if (text.length() < 2 || text.length() > 200) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
-        }
-        if (!"ru".equals(language) && !"ky".equals(language)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
-        }
+        String text = validateQuery(query, language);
 
         String cacheKey = language + "|" + text.toLowerCase(Locale.ROOT);
         PlacesResponse cached = placesCache.get(cacheKey);
@@ -133,6 +146,90 @@ public class MapServiceImpl implements MapService {
         PlacesResponse response = new PlacesResponse(items);
         placesCache.put(cacheKey, response);
         return response;
+    }
+
+    private static String validateQuery(String query, String language) {
+        String text = query == null ? "" : query.trim();
+        if (text.length() < 2 || text.length() > 200) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+        }
+        if (!"ru".equals(language) && !"ky".equals(language)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+        }
+
+        return text;
+    }
+
+    @Override
+    public PlacesResponse suggestPlaces(String query, String language) {
+        String text = validateQuery(query, language);
+        String cacheKey = language + "|" + text.toLowerCase(Locale.ROOT);
+        PlacesResponse cached = suggestionsCache.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        reservePhotonRequest();
+        PhotonResponse found;
+        try {
+            found = photon.get()
+                    .uri(builder -> builder.path("/api/").queryParam("q", "{q}")
+                            .queryParam("countrycode", "KG").queryParam("limit", MAX_RESULTS).build(text))
+                    .header(HttpHeaders.ACCEPT_LANGUAGE, language)
+                    .retrieve().body(PhotonResponse.class);
+        } catch (HttpClientErrorException.TooManyRequests e) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "map_rate_limited");
+        } catch (RestClientException e) {
+            log.warn("Photon недоступен: {}", e.getMessage());
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "map_unavailable");
+        }
+        if (found == null || found.features() == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "map_unavailable");
+        }
+        List<LocationResponse> items = new ArrayList<>();
+        for (PhotonFeature feature : found.features()) {
+            LocationResponse location = toLocation(feature, language);
+            if (location != null && !items.contains(location) && items.size() < MAX_RESULTS) {
+                items.add(location);
+            }
+        }
+
+        PlacesResponse response = new PlacesResponse(items);
+        suggestionsCache.put(cacheKey, response);
+        return response;
+    }
+
+    private synchronized void reservePhotonRequest() {
+        long now = System.nanoTime();
+        if (now < nextPhotonCallNanos) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "map_rate_limited");
+        }
+        nextPhotonCallNanos = now + PHOTON_PAUSE_NANOS;
+    }
+
+    private LocationResponse toLocation(PhotonFeature feature, String language) {
+        if (feature == null || feature.geometry() == null || feature.properties() == null) return null;
+        PhotonGeometry geometry = feature.geometry();
+        PhotonProperties place = feature.properties();
+        if (!"Point".equals(geometry.type()) || geometry.coordinates() == null
+                || geometry.coordinates().size() < 2 || !"KG".equalsIgnoreCase(place.countrycode())) return null;
+        Double longitude = geometry.coordinates().get(0);
+        Double latitude = geometry.coordinates().get(1);
+        if (longitude == null || latitude == null || !isLongitude(longitude) || !isLatitude(latitude)) return null;
+        String osmType = switch (place.osm_type() == null ? "" : place.osm_type()) {
+            case "N" -> "node";
+            case "W" -> "way";
+            case "R" -> "relation";
+            default -> null;
+        };
+        List<String> parts = new ArrayList<>();
+        String street = place.street() == null ? "" : place.street();
+        if (place.housenumber() != null && !street.isBlank()) street += " " + place.housenumber();
+        for (String part : new String[]{place.name(), street, place.city()}) {
+            if (part != null && !part.isBlank() && !parts.contains(part)) parts.add(part);
+        }
+        return toLocation(new NominatimPlace(place.name(), String.join(", ", parts),
+                latitude.toString(), longitude.toString(), place.osm_value(), osmType, place.osm_id()), language);
     }
 
     private NominatimPlace[] searchInNominatim(String text, String language) {
@@ -166,6 +263,7 @@ public class MapServiceImpl implements MapService {
         } catch (NumberFormatException | NullPointerException e) {
             return null;
         }
+        if (!isLatitude(latitude) || !isLongitude(longitude)) return null;
 
         String localityKey;
         String localityName;
@@ -173,7 +271,7 @@ public class MapServiceImpl implements MapService {
         if (locality != null) {
             localityKey = locality.key();
             localityName = locality.name(language);
-        } else if (SETTLEMENT_TYPES.contains(place.addresstype())
+        } else if (place.addresstype() != null && SETTLEMENT_TYPES.contains(place.addresstype())
                 && place.osm_type() != null && place.osm_id() != null
                 && place.name() != null && !place.name().isBlank()) {
             localityKey = "osm:" + place.osm_type() + ":" + place.osm_id();

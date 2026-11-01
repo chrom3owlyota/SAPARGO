@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class MapServiceImplTests {
 
     private final MapServiceImpl service =
-            new MapServiceImpl("http://localhost:1", "http://localhost:1", "SAPARGO-test");
+            new MapServiceImpl("http://localhost:1", "http://localhost:1", "http://localhost:1", "SAPARGO-test");
 
     @Test
     void asanbayAnd7thMicrodistrictHaveSameBishkekKey() {

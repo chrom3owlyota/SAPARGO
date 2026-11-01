@@ -1,0 +1,187 @@
+import { validDate } from '../components/DateInput';
+import type { Account, Place, PublicationType } from '../types';
+import { bishkekDateTime, today } from '../components/ui';
+import type { PlaceValue } from '../components/PlaceInput';
+
+export interface PublicationDraft {
+    from: PlaceValue;
+    to: PlaceValue;
+    area: PlaceValue;
+    date: string;
+    time: string;
+    mode: string;
+    availableFrom: string;
+    availableUntil: string;
+    priceUnit: string;
+    price: string;
+    conditions: string;
+    offeredSeats: string;
+    pricePerPassenger: string;
+    allowsParcels: boolean;
+    allowsBaggage: boolean;
+    allowsSmallCargo: boolean;
+    allowsPickupAtAddress: boolean;
+    pickupArea: string;
+    comment: string;
+    vehicleType: string;
+    cargoType: string;
+    weightKg: string;
+    dimensions: string;
+    budget: string;
+    loaders: string;
+    category: string;
+    description: string;
+    passengers: string;
+    baggage: boolean;
+    desiredPrice: string;
+    contactMethod: string;
+}
+export const newDraft = (): PublicationDraft => ({
+    from: { text: '', place: null },
+    to: { text: '', place: null },
+    area: { text: '', place: null },
+    date: '',
+    time: '',
+    mode: 'ROUTE',
+    availableFrom: '',
+    availableUntil: '',
+    priceUnit: 'PER_TRIP',
+    price: '',
+    conditions: '',
+    offeredSeats: '1',
+    pricePerPassenger: '',
+    allowsParcels: false,
+    allowsBaggage: true,
+    allowsSmallCargo: false,
+    allowsPickupAtAddress: false,
+    pickupArea: '',
+    comment: '',
+    vehicleType: '',
+    cargoType: '',
+    weightKg: '',
+    dimensions: '',
+    budget: '',
+    loaders: '0',
+    category: '',
+    description: '',
+    passengers: '1',
+    baggage: false,
+    desiredPrice: '',
+    contactMethod: '',
+});
+const money = (value: string) => /^\d{1,10}(\.\d{1,2})?$/.test(value);
+export function collectPublication(type: PublicationType, draft: PublicationDraft, account: Account) {
+    const errors: Record<string, string> = {};
+    const body: Record<string, unknown> = {};
+    const point = (name: 'from' | 'to' | 'area'): Place | null => {
+        const value = draft[name];
+        if (!value.text.trim()) errors[name] = 'required';
+        else if (!value.place) errors[name] = 'choose_place';
+        return value.place;
+    };
+    const amount = (name: 'price' | 'pricePerPassenger' | 'budget' | 'desiredPrice', optional = false) => {
+        const value = draft[name].trim();
+        if (!value && !optional) errors[name] = 'required';
+        else if (value && !money(value)) errors[name] = 'invalid_money';
+        return value || null;
+    };
+    const text = (
+        name: 'conditions' | 'description' | 'comment' | 'dimensions' | 'cargoType' | 'pickupArea',
+        max = 1000,
+        required = false,
+    ) => {
+        const value = draft[name].trim();
+        if (required && !value) errors[name] = 'required';
+        if (value.length > max) errors[name] = name === 'conditions' ? 'invalid_length' : 'too_long';
+        return value || null;
+    };
+    if (type === 'free-transport') {
+        body.mode = draft.mode;
+        body.from = draft.mode === 'AREA' ? null : point('from');
+        body.to = draft.mode === 'AREA' ? null : point('to');
+        body.area = draft.mode === 'AREA' ? point('area') : null;
+        body.availableFrom = bishkekDateTime(draft.availableFrom);
+        body.availableUntil = bishkekDateTime(draft.availableUntil);
+        const start = Date.parse(String(body.availableFrom)),
+            end = Date.parse(String(body.availableUntil));
+        if (!validDate(draft.availableFrom.split('T')[0]) || !Number.isFinite(start))
+            errors.availableFrom = 'invalid';
+        if (!validDate(draft.availableUntil.split('T')[0]) || !Number.isFinite(end))
+            errors.availableUntil = 'invalid';
+        else if (end <= Date.now()) errors.availableUntil = 'must_be_future';
+        else if (end <= start) errors.availableUntil = 'period_order';
+        body.priceUnit = draft.priceUnit;
+        body.price = draft.priceUnit === 'NEGOTIABLE' ? null : amount('price');
+        body.conditions = text('conditions');
+    } else {
+        body.from = point('from');
+        body.to = point('to');
+        if (!draft.date) errors.date = 'required';
+        else if (!validDate(draft.date)) errors.date = 'invalid';
+        else if (draft.date < today()) errors.date = type === 'parcel' ? 'date_not_past' : 'must_be_future';
+        if (type === 'parcel') body.date = draft.date;
+        else {
+            body.departureAt = draft.date && draft.time ? `${draft.date}T${draft.time}:00+06:00` : '';
+            if (!draft.time) errors.time = 'required';
+            else if (Date.parse(String(body.departureAt)) <= Date.now()) errors.time = 'must_be_future';
+            body.comment = text('comment');
+        }
+        if (type === 'trip') {
+            const seats = Number(draft.offeredSeats);
+            if (
+                !draft.offeredSeats ||
+                !Number.isInteger(seats) ||
+                seats < 0 ||
+                seats > (account.vehicle?.passengerCapacity ?? 0)
+            )
+                errors.offeredSeats = 'out_of_range';
+            if (seats === 0 && !draft.allowsParcels) errors.offeredSeats = 'trip_needs_capability';
+            Object.assign(body, {
+                offeredSeats: seats,
+                pricePerPassenger: seats ? amount('pricePerPassenger') : null,
+                allowsParcels: draft.allowsParcels,
+                allowsBaggage: draft.allowsBaggage,
+                allowsSmallCargo: draft.allowsParcels && draft.allowsSmallCargo,
+                allowsPickupAtAddress: draft.allowsPickupAtAddress,
+                pickupArea: draft.allowsPickupAtAddress ? text('pickupArea', 200) : null,
+            });
+        } else if (type === 'cargo' || type === 'parcel') {
+            if (!/^\d{1,9}(\.\d{1,3})?$/.test(draft.weightKg) || Number(draft.weightKg) <= 0)
+                errors.weightKg = 'parcel_weight';
+            Object.assign(body, {
+                weightKg: draft.weightKg,
+                budget: amount('budget'),
+                dimensions: text('dimensions', type === 'cargo' ? 1000 : 200, type === 'cargo'),
+            });
+            if (type === 'cargo') {
+                if (!['0', '1', '2', '3'].includes(draft.loaders)) errors.loaders = 'out_of_range';
+                if (!['PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType))
+                    errors.vehicleType = 'required';
+                Object.assign(body, {
+                    vehicleType: draft.vehicleType,
+                    cargoType: text('cargoType', 200, true),
+                    loaders: Number(draft.loaders),
+                });
+            } else {
+                if (!draft.category) errors.category = 'required';
+                Object.assign(body, {
+                    category: draft.category,
+                    description: text('description', 1000, true),
+                });
+            }
+        } else {
+            const passengers = Number(draft.passengers);
+            if (!Number.isInteger(passengers) || passengers < 1 || passengers > 8)
+                errors.passengers = 'out_of_range';
+            if (!['CALL', 'WHATSAPP', 'TELEGRAM'].includes(draft.contactMethod))
+                errors.contactMethod = 'required';
+            Object.assign(body, {
+                passengers,
+                baggage: draft.baggage,
+                desiredPrice: amount('desiredPrice', true),
+                contactMethod: draft.contactMethod,
+            });
+        }
+    }
+    return { body, errors };
+}
