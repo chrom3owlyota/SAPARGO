@@ -1,3 +1,5 @@
+import { FavoriteButton } from '../components/Favorites';
+import { PhotoPreview } from '../components/Photos';
 import { RatingBadge } from '../components/RatingBadge';
 import { Link } from 'react-router';
 import { useLanguage } from '../i18n';
@@ -52,8 +54,10 @@ export function FreeTransportCard({ item }: { item: FreeTransport }) {
         <article className="sg-card feed-card feed-card--linked">
             <div className="feed-card__top">
                 <span className="sg-chip">{t('freeTransport.title')}</span>
+                <FavoriteButton type="free-transport" id={item.id} />
                 <span className="sg-muted">{t(`freeTransport.modes.${item.mode}`)}</span>
             </div>
+            <PhotoPreview ownerType="VEHICLE" ownerId={item.vehicle.id} />
             <h3 className="sg-route">
                 <LocationTitle item={item} />
             </h3>
@@ -62,7 +66,7 @@ export function FreeTransportCard({ item }: { item: FreeTransport }) {
                 <VehicleLabel vehicle={item.vehicle} />
             </p>
             <div className="feed-card__person">
-                <Avatar name={item.driver.name} />
+                <Avatar name={item.driver.name} userId={item.driver.id} />
                 <span>{item.driver.name}</span>
                 <RatingBadge userId={item.driver.id} />
             </div>

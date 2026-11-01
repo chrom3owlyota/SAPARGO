@@ -10,8 +10,10 @@ import { Avatar, DateTime, Field, Icon, Money, RouteTitle, State, today } from '
 import { emptyPlace, PlaceInput, type PlaceValue } from '../components/PlaceInput';
 import { FreeTransportCard } from '../free-transport/components';
 import type { Cargo, FreeTransport, Page, Parcel, Publication, Ride, Trip } from '../types';
+import { FavoriteButton } from '../components/Favorites';
+import { PhotoPreview } from '../components/Photos';
 
-const modes = ['passenger', 'parcel', 'freeTransport', 'rides', 'parcelOrders', 'cargo'] as const;
+const modes = ['passenger', 'parcel', 'freeTransport', 'rides', 'parcelOrders', 'cargo', 'animals'] as const;
 export type Mode = (typeof modes)[number];
 export const endpoints: Record<Mode, string> = {
     passenger: 'trips',
@@ -20,6 +22,7 @@ export const endpoints: Record<Mode, string> = {
     rides: 'ride-requests',
     parcelOrders: 'parcel-orders',
     cargo: 'cargo-requests',
+    animals: 'animal-requests',
 };
 
 function readPlace(params: URLSearchParams, name: string): PlaceValue {
@@ -51,11 +54,19 @@ export function PublicationCard({ item, mode }: { item: Publication; mode: Mode 
         parcel = item as Parcel,
         ride = item as Ride;
     const type =
-        mode === 'cargo' ? 'cargo' : mode === 'parcelOrders' ? 'parcel' : mode === 'rides' ? 'ride' : 'trip';
+        mode === 'animals' || cargo.requestType === 'ANIMALS'
+            ? 'animals'
+            : mode === 'cargo'
+              ? 'cargo'
+              : mode === 'parcelOrders'
+                ? 'parcel'
+                : mode === 'rides'
+                  ? 'ride'
+                  : 'trip';
     const person =
         type === 'trip'
             ? trip.driver
-            : type === 'cargo'
+            : type === 'cargo' || type === 'animals'
               ? cargo.client
               : type === 'parcel'
                 ? parcel.sender
@@ -65,19 +76,27 @@ export function PublicationCard({ item, mode }: { item: Publication; mode: Mode 
             ? trip.pricePerPassenger
             : type === 'ride'
               ? ride.desiredPrice
-              : type === 'cargo'
+              : type === 'cargo' || type === 'animals'
                 ? cargo.budget
                 : parcel.budget;
     return (
         <article className="sg-card feed-card feed-card--linked">
             <div className="feed-card__top">
                 <span className="sg-chip">{t(`orders.types.${type}`)}</span>
+                <FavoriteButton type={type} id={item.id} />
                 {type === 'trip' && (
                     <span className="feed-card__flag">
                         {t('card.seatsFree', { count: trip.availableSeats })}
                     </span>
                 )}
             </div>
+            {type === 'trip' ? (
+                <PhotoPreview ownerType="VEHICLE" ownerId={trip.vehicle?.id} />
+            ) : type === 'cargo' || type === 'animals' ? (
+                <PhotoPreview ownerType="CARGO_REQUEST" ownerId={item.id} />
+            ) : type === 'parcel' ? (
+                <PhotoPreview ownerType="PARCEL_ORDER" ownerId={item.id} />
+            ) : null}
             <h3 className="sg-route">
                 <RouteTitle from={item.from} to={item.to} />
             </h3>
@@ -88,9 +107,14 @@ export function PublicationCard({ item, mode }: { item: Publication; mode: Mode 
                 />
             </p>
             {type === 'cargo' && <h4 className="feed-card__cargo-type">{cargo.cargoType}</h4>}
+            {type === 'animals' && (
+                <h4 className="feed-card__cargo-type">
+                    {t(`animalType.${cargo.animalType}`)} · {cargo.animalCount}
+                </h4>
+            )}
             {type === 'parcel' && <p className="my-row__description">{parcel.description}</p>}
             <div className="feed-card__person">
-                <Avatar name={person.name} />
+                <Avatar name={person.name} userId={person.id} />
                 <span>{person.name}</span>
                 <RatingBadge userId={person.id} />
             </div>
@@ -114,7 +138,9 @@ export default function SearchPage() {
     const { t } = useLanguage();
     const { role } = useSession();
     const available: Mode[] =
-        role === 'driver' ? ['rides', 'parcelOrders', 'cargo'] : ['passenger', 'parcel', 'freeTransport'];
+        role === 'driver'
+            ? ['rides', 'parcelOrders', 'cargo', 'animals']
+            : ['passenger', 'parcel', 'freeTransport', 'animals'];
     const requestedMode = params.get('mode') as Mode;
     const mode = available.includes(requestedMode) ? requestedMode : available[0];
     const [draft, setDraft] = useState(() => filters(params));
@@ -131,7 +157,7 @@ export default function SearchPage() {
         fromLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.from.place?.localityKey,
         toLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.to.place?.localityKey,
         date: applied.date,
-        vehicleType: ['cargo', 'passenger', 'parcel', 'freeTransport'].includes(mode)
+        vehicleType: ['cargo', 'animals', 'passenger', 'parcel', 'freeTransport'].includes(mode)
             ? applied.vehicleType
             : undefined,
         minSeats: mode === 'passenger' ? applied.minSeats : undefined,
@@ -220,9 +246,6 @@ export default function SearchPage() {
                             {t(`dashboard.searchModes.${value}`)}
                         </button>
                     ))}
-                    <Link className="feed-mode" to="/animals.html?view=search">
-                        {t('dashboard.searchModes.animals')}
-                    </Link>
                 </div>
                 <form
                     className={`feed-search feed-search--react${free ? ' feed-search--free' : ''}`}
@@ -280,7 +303,7 @@ export default function SearchPage() {
                             onChange={(date) => setDraft({ ...draft, date })}
                         />
                     </Field>
-                    {['passenger', 'parcel', 'cargo', 'freeTransport'].includes(mode) && (
+                    {['passenger', 'parcel', 'cargo', 'animals', 'freeTransport'].includes(mode) && (
                         <div className="feed-search__filters">
                             <button
                                 type="button"
@@ -319,7 +342,9 @@ export default function SearchPage() {
                                         ))}
                                     </>
                                 )}
-                                {['cargo', 'passenger', 'parcel', 'freeTransport'].includes(mode) && (
+                                {['cargo', 'animals', 'passenger', 'parcel', 'freeTransport'].includes(
+                                    mode,
+                                ) && (
                                     <Field id="search-vehicle" label="search.vehicleType">
                                         <select
                                             className="sg-select"
@@ -331,12 +356,12 @@ export default function SearchPage() {
                                         >
                                             <option value="">
                                                 {t(
-                                                    mode === 'cargo'
+                                                    mode === 'cargo' || mode === 'animals'
                                                         ? 'search.anyVehicle'
                                                         : 'search.anyTripVehicle',
                                                 )}
                                             </option>
-                                            {(mode === 'cargo'
+                                            {(mode === 'cargo' || mode === 'animals'
                                                 ? ['PORTER', 'GAZELLE', 'TRUCK']
                                                 : ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK']
                                             ).map((value) => (
@@ -366,7 +391,7 @@ export default function SearchPage() {
                         </span>
                     )}
                     {applied.vehicleType &&
-                        ['passenger', 'parcel', 'cargo', 'freeTransport'].includes(mode) && (
+                        ['passenger', 'parcel', 'cargo', 'animals', 'freeTransport'].includes(mode) && (
                             <span className="sg-chip">{t(`vehicleType.${applied.vehicleType}`)}</span>
                         )}
                     {mode === 'passenger' && applied.minSeats && (

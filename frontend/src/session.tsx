@@ -39,6 +39,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         staleTime: 60_000,
     });
     const account = accountQuery.data;
+    useEffect(() => {
+        const expired = () => {
+            resetCsrf();
+            if (client.getQueryData(['account'])) {
+                client.setQueryData(['account'], null);
+                void client
+                    .cancelQueries({ predicate: (entry) => entry.queryKey[0] !== 'account' })
+                    .then(() =>
+                        client.removeQueries({ predicate: (entry) => entry.queryKey[0] !== 'account' }),
+                    );
+            }
+        };
+        window.addEventListener('sapargo:unauthorized', expired);
+        return () => window.removeEventListener('sapargo:unauthorized', expired);
+    }, [client]);
     const role: Role = account?.vehicle
         ? selection?.accountId === account.id
             ? selection.role

@@ -3,6 +3,7 @@ export class ApiError extends Error {
         readonly status: number,
         readonly code: string,
         readonly fieldErrors: Record<string, string> = {},
+        readonly restriction?: import('./types').Restriction,
     ) {
         super(code);
         this.name = 'ApiError';
@@ -32,7 +33,13 @@ async function send<T>(url: string, options: RequestInit): Promise<T> {
     }
     if (!response.ok) {
         if (data?.code === 'csrf_invalid') resetCsrf();
-        throw new ApiError(response.status, data?.code || 'request_failed', data?.fieldErrors || {});
+        if (response.status === 401) window.dispatchEvent(new Event('sapargo:unauthorized'));
+        throw new ApiError(
+            response.status,
+            data?.code || 'request_failed',
+            data?.fieldErrors || {},
+            data?.restriction,
+        );
     }
     return data as T;
 }
@@ -64,10 +71,12 @@ export async function request<T>(
         const token = await csrf();
         headers.set(token.headerName, token.token);
     }
-    let body: string | undefined;
+    let body: string | FormData | undefined;
     if (options.body !== undefined) {
         if (['GET', 'HEAD'].includes(method)) throw new TypeError('GET/HEAD cannot have a body');
-        if (options.body instanceof URLSearchParams) {
+        if (options.body instanceof FormData) {
+            body = options.body;
+        } else if (options.body instanceof URLSearchParams) {
             headers.set('Content-Type', 'application/x-www-form-urlencoded;charset=UTF-8');
             body = options.body.toString();
         } else {

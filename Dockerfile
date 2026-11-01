@@ -1,7 +1,8 @@
+# syntax=docker/dockerfile:1
 FROM node:24-alpine AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
@@ -12,14 +13,13 @@ WORKDIR /build
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
 
-RUN sed -i 's/\r$//' mvnw \
-    && chmod +x mvnw \
-    && ./mvnw -B -ntp -DskipTests dependency:go-offline
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
 
-COPY src/ src/
+COPY src/main/ src/main/
 COPY --from=frontend /frontend/dist/ frontend/dist/
 
-RUN ./mvnw -B -ntp -DskipTests package
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    ./mvnw -B -ntp -Dmaven.test.skip=true package
 
 FROM eclipse-temurin:17-jre-jammy
 

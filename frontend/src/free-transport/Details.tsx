@@ -11,6 +11,10 @@ import { RouteMap } from '../components/RouteMap';
 import { PhoneField, usePhone } from '../components/PhoneField';
 import type { FreeTransport, FreeTransportRequest } from '../types';
 import { LocationTitle, Period, Price, TransportStatus, VehicleLabel } from './components';
+import { OrderHistory } from '../components/OrderHistory';
+import { OrderReview } from '../components/Reviews';
+import { FavoriteButton } from '../components/Favorites';
+import { Photos } from '../components/Photos';
 
 export default function FreeTransportDetails({ item }: { item: FreeTransport }) {
     const { account, role, setRole } = useSession();
@@ -44,6 +48,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                         <div className="details-head__chips">
                             <span className="sg-chip">{t('freeTransport.title')}</span>
                             <TransportStatus item={item} />
+                            <FavoriteButton type="free-transport" id={item.id} />
                             {author && <span className="sg-chip">{t('details.yours')}</span>}
                         </div>
                         <h1 className="sg-route details-head__route">
@@ -55,6 +60,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                     <div className="details-map">
                         <RouteMap from={item.from} to={item.to} area={item.area} />
                     </div>
+                    <Photos ownerType="VEHICLE" ownerId={item.vehicle.id} />
                     <dl className="details-info">
                         <div className="details-info__row">
                             <dt>{t('freeTransport.vehicle')}</dt>
@@ -126,6 +132,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                         <DateTime value={entry.date} dateOnly />
                                     </p>
                                     <p className="details-comment">{entry.description}</p>
+                                    <OrderHistory type="FREE_TRANSPORT" id={entry.id} />
                                     {entry.comment && (
                                         <p className="details-comment sg-muted">{entry.comment}</p>
                                     )}
@@ -177,6 +184,13 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                             />
                                         )}
                                     </div>
+                                    {entry.status === 'COMPLETED' && (
+                                        <OrderReview
+                                            type="freeTransportRequest"
+                                            id={entry.id}
+                                            recipient={author ? entry.client : item.driver}
+                                        />
+                                    )}
                                 </article>
                             ))}
                             {!author &&

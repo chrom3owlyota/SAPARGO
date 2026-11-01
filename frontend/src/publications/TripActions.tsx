@@ -5,6 +5,8 @@ import { useLanguage } from '../i18n';
 import type { Trip, TripRequest } from '../types';
 import { Action, Guest, Money, State, Status } from '../components/ui';
 import { Contacts } from '../components/Contacts';
+import { Photos } from '../components/Photos';
+import { OrderHistory } from '../components/OrderHistory';
 import { ReviewEditor } from '../components/Reviews';
 import { RouteMatches, ReturnOrders } from './RelatedOrders';
 import { ActionForm, Panel, PersonLink, RolePrompt, useOrderAction, validPrice } from './actions';
@@ -104,6 +106,7 @@ export function TripActions({ trip }: { trip: Trip }) {
                         <div className="details-item__head">
                             {owner && entry.passenger && <PersonLink person={entry.passenger} />}
                             <Status kind="passenger" status={entry.status} />
+                            <OrderHistory type="PASSENGER" id={entry.id} />
                         </div>
                         {owner && entry.status === 'PENDING' && trip.acceptingRequests && (
                             <>
@@ -182,6 +185,8 @@ export function TripActions({ trip }: { trip: Trip }) {
                                 <Status kind="parcel" status={entry.status} />
                             </div>
                             <p className="details-item__text">{entry.description}</p>
+                            <Photos ownerType="PARCEL_REQUEST" ownerId={entry.id} editable={!owner} />
+                            <OrderHistory type="PARCEL" id={entry.id} />
                             {entry.price != null && <Money value={entry.price} />}
                             {owner && entry.status === 'WAITING_PRICE' && (
                                 <>

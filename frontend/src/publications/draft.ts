@@ -4,6 +4,7 @@ import { bishkekDateTime, today } from '../components/ui';
 import type { PlaceValue } from '../components/PlaceInput';
 
 export interface PublicationDraft {
+    createdId: string;
     from: PlaceValue;
     to: PlaceValue;
     area: PlaceValue;
@@ -25,6 +26,8 @@ export interface PublicationDraft {
     comment: string;
     vehicleType: string;
     cargoType: string;
+    animalType: string;
+    animalCount: string;
     weightKg: string;
     dimensions: string;
     budget: string;
@@ -37,6 +40,7 @@ export interface PublicationDraft {
     contactMethod: string;
 }
 export const newDraft = (): PublicationDraft => ({
+    createdId: '',
     from: { text: '', place: null },
     to: { text: '', place: null },
     area: { text: '', place: null },
@@ -58,6 +62,8 @@ export const newDraft = (): PublicationDraft => ({
     comment: '',
     vehicleType: '',
     cargoType: '',
+    animalType: '',
+    animalCount: '1',
     weightKg: '',
     dimensions: '',
     budget: '',
@@ -144,6 +150,22 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
                 allowsSmallCargo: draft.allowsParcels && draft.allowsSmallCargo,
                 allowsPickupAtAddress: draft.allowsPickupAtAddress,
                 pickupArea: draft.allowsPickupAtAddress ? text('pickupArea', 200) : null,
+            });
+        } else if (type === 'animals') {
+            if (!['HORSES', 'COWS', 'SHEEP', 'GOATS', 'OTHER'].includes(draft.animalType))
+                errors.animalType = 'required';
+            if (
+                !/^\d+$/.test(draft.animalCount) ||
+                Number(draft.animalCount) < 1 ||
+                Number(draft.animalCount) > 2147483647
+            )
+                errors.animalCount = 'out_of_range';
+            if (!['PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType)) errors.vehicleType = 'required';
+            Object.assign(body, {
+                animalType: draft.animalType,
+                animalCount: Number(draft.animalCount),
+                vehicleType: draft.vehicleType,
+                budget: amount('budget'),
             });
         } else if (type === 'cargo' || type === 'parcel') {
             if (!/^\d{1,9}(\.\d{1,3})?$/.test(draft.weightKg) || Number(draft.weightKg) <= 0)

@@ -9,7 +9,23 @@ const paths: Record<string, string> = {
     passenger: 'passenger-requests',
     parcel: 'parcel-requests',
     cargo: 'cargo-requests',
+    parcelOrder: 'parcel-orders',
+    ride: 'ride-requests',
+    freeTransportRequest: 'free-transport-requests',
 };
+export function OrderReview({ type, id, recipient }: { type: string; id: string; recipient: Person }) {
+    const result = useQuery({
+        queryKey: ['review-state', type, id],
+        enabled: !!paths[type],
+        queryFn: ({ signal }) =>
+            request<{ canReview: boolean; myReview: Review | null }>(`/api/${paths[type]}/${id}/review`, {
+                signal,
+            }),
+    });
+    if (result.isPending) return <State />;
+    if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
+    return <ReviewEditor type={type} id={id} state={result.data} recipient={recipient} />;
+}
 export function ReviewEditor({
     type,
     id,
@@ -52,7 +68,7 @@ export function ReviewEditor({
                 }),
             );
             await Promise.all(
-                ['public-profile', 'rating', 'reviews', 'orders'].map((key) =>
+                ['public-profile', 'rating', 'reviews', 'orders', 'review-state'].map((key) =>
                     client.invalidateQueries({ queryKey: [key] }),
                 ),
             );

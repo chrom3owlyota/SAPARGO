@@ -4,6 +4,7 @@ import { iconPaths } from '../icon-paths';
 import { ApiError } from '../api';
 import { hasTranslation, locales, useLanguage } from '../i18n';
 import type { Place } from '../types';
+import { usePhotos } from './Photos';
 
 export function Icon({ name, size = 24 }: { name: string; size?: number }) {
     return (
@@ -26,10 +27,18 @@ export function Icon({ name, size = 24 }: { name: string; size?: number }) {
         </svg>
     );
 }
-export function Avatar({ name }: { name: string }) {
+export function Avatar({ name, userId }: { name: string; userId?: string }) {
+    const photos = usePhotos('PROFILE', userId);
+    const [failed, setFailed] = useState('');
+    const photo = photos.data?.[0];
+    const source = photo ? `${photo.url}?v=${photos.dataUpdatedAt}` : '';
     return (
         <span className="sg-avatar" aria-hidden="true">
-            {name.trim().charAt(0).toUpperCase() || '?'}
+            {source && source !== failed ? (
+                <img src={source} alt="" onError={() => setFailed(source)} />
+            ) : (
+                name.trim().charAt(0).toUpperCase() || '?'
+            )}
         </span>
     );
 }
@@ -87,6 +96,16 @@ export function FormError({ error }: { error: unknown }) {
     return (
         <div className="sg-alert sg-alert--danger sg-form-alert" role="alert">
             {t(hasTranslation(`errors.${code}`) ? `errors.${code}` : 'errors.request_failed')}
+            {error instanceof ApiError && error.restriction && (
+                <p>
+                    {error.restriction.reason} ·{' '}
+                    {error.restriction.endsAt ? (
+                        <DateTime value={error.restriction.endsAt} />
+                    ) : (
+                        t('moderation.permanent')
+                    )}
+                </p>
+            )}
         </div>
     );
 }

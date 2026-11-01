@@ -45,6 +45,8 @@ server:
     mime-types: text/html,text/css,text/javascript,application/javascript,image/svg+xml
 
 sapargo:
+  photos:
+    storage-dir: ${SAPARGO_PHOTOS_DIR:./var/photos}
   app-url: ${APP_URL:http://localhost:8080}
   mail:
     from: ${MAIL_FROM:}

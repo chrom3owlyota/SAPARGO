@@ -18,6 +18,7 @@ import './styles/reviews.css';
 import './styles/map.css';
 import './styles/mobile.css';
 import './styles/react.css';
+import './styles/integration.css';
 
 const client = new QueryClient({
     defaultOptions: { queries: { staleTime: 15_000, retry: false, refetchOnWindowFocus: true } },

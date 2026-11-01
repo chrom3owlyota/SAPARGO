@@ -1,0 +1,85 @@
+import { Link, useNavigate } from 'react-router';
+import { useState } from 'react';
+import { useFavorites, FavoriteButton, type Favorite } from '../components/Favorites';
+import { useSession } from '../session';
+import { useLanguage } from '../i18n';
+import { request } from '../api';
+import { FormError, Guest, Money, State } from '../components/ui';
+const types: Record<string, string> = {
+    TRIP: 'trip',
+    CARGO_REQUEST: 'cargo',
+    PARCEL_ORDER: 'parcel',
+    RIDE_REQUEST: 'ride',
+    FREE_TRANSPORT: 'free-transport',
+};
+export default function FavoritesPage() {
+    const { account } = useSession();
+    const { t } = useLanguage();
+    const favorites = useFavorites();
+    const navigate = useNavigate();
+    const [error, setError] = useState<unknown>();
+    async function openParcel(item: Favorite) {
+        try {
+            const parcel = await request<{ tripId: string }>(`/api/parcel-requests/${item.listingId}`);
+            navigate(`/details.html?type=trip&id=${parcel.tripId}`);
+        } catch (caught) {
+            setError(caught);
+        }
+    }
+    return (
+        <div className="sg-page">
+            <div className="sg-container account-section">
+                <h1>{t('future.favorites.title')}</h1>
+                {!account ? (
+                    <Guest next="/favorites.html" />
+                ) : favorites.isPending ? (
+                    <State />
+                ) : favorites.isError ? (
+                    <State state="error" retry={() => void favorites.refetch()} />
+                ) : !favorites.data.length ? (
+                    <State state="empty" title="favorites.empty" />
+                ) : (
+                    <div className="integration-list">
+                        {favorites.data.map((item) => (
+                            <article className="sg-card integration-card" key={item.id}>
+                                <div className="integration-row">
+                                    <strong>{t(`favorites.types.${item.listingType}`)}</strong>
+                                    <FavoriteButton id={item.listingId} entry={item} />
+                                </div>
+                                {item.available ? (
+                                    <>
+                                        <p>
+                                            {item.from}
+                                            {item.to ? ` → ${item.to}` : ''}
+                                        </p>
+                                        <p>
+                                            <Money value={item.price} />
+                                        </p>
+                                        {item.listingType === 'PARCEL_REQUEST' ? (
+                                            <button
+                                                className="sg-btn sg-btn--outline"
+                                                onClick={() => void openParcel(item)}
+                                            >
+                                                {t('my.open')}
+                                            </button>
+                                        ) : (
+                                            <Link
+                                                className="sg-btn sg-btn--outline"
+                                                to={`/details.html?type=${types[item.listingType]}&id=${item.listingId}`}
+                                            >
+                                                {t('my.open')}
+                                            </Link>
+                                        )}
+                                    </>
+                                ) : (
+                                    <p>{t('favorites.unavailable')}</p>
+                                )}
+                            </article>
+                        ))}
+                    </div>
+                )}
+                <FormError error={error} />
+            </div>
+        </div>
+    );
+}

@@ -12,6 +12,8 @@ import { PhoneField, usePhone } from '../components/PhoneField';
 import { VehicleArt } from '../components/VehicleArt';
 import { collectPublication, newDraft, type PublicationDraft } from '../publications/draft';
 import type { PublicationType } from '../types';
+import { PhotoPicker } from '../components/PhotoPicker';
+import { Photos, uploadPhotos, type PhotoOwner } from '../components/Photos';
 
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
@@ -19,6 +21,7 @@ const RouteMap = lazy(() =>
 const endpoints: Record<PublicationType, string> = {
     trip: 'trips',
     cargo: 'cargo-requests',
+    animals: 'animal-requests',
     parcel: 'parcel-orders',
     ride: 'ride-requests',
     'free-transport': 'free-transports',
@@ -29,7 +32,7 @@ export default function CreatePage() {
     const [params, setParams] = useSearchParams();
     const type = params.get('type') as PublicationType | null;
     const choices: PublicationType[] =
-        role === 'driver' ? ['trip', 'free-transport'] : ['ride', 'parcel', 'cargo'];
+        role === 'driver' ? ['trip', 'free-transport'] : ['ride', 'parcel', 'cargo', 'animals'];
     if (!account) return null;
     const known = type && type in endpoints;
     return (
@@ -73,13 +76,6 @@ export default function CreatePage() {
                                 <Icon name="chevron-right" />
                             </button>
                         ))}
-                        {role === 'client' && (
-                            <Link className="create-choice" to="/animals.html">
-                                <Icon name="paw" />
-                                <span>{t('create.choose.animals')}</span>
-                                <Icon name="chevron-right" />
-                            </Link>
-                        )}
                     </div>
                 ) : !choices.includes(type) ? (
                     <State
@@ -125,6 +121,14 @@ function PublicationForm({ type }: { type: PublicationType }) {
     const [busy, setBusy] = useState(false);
     const [mapOpen, setMapOpen] = useState(false);
     const lock = useRef(false);
+    const [files, setFiles] = useState<File[]>([]);
+    const createdId = draft.createdId;
+    const photoOwner: PhotoOwner | undefined =
+        type === 'cargo' || type === 'animals'
+            ? 'CARGO_REQUEST'
+            : type === 'parcel'
+              ? 'PARCEL_ORDER'
+              : undefined;
     const free = type === 'free-transport';
     const area = free && draft.mode === 'AREA';
     const update = <K extends keyof PublicationDraft>(name: K, value: PublicationDraft[K]) =>
@@ -229,8 +233,8 @@ function PublicationForm({ type }: { type: PublicationType }) {
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (lock.current || !account) return;
-        const result = collectPublication(type, draft, account);
-        const phoneValid = phone.validate();
+        const result = createdId ? { body: {}, errors: {} } : collectPublication(type, draft, account);
+        const phoneValid = createdId ? true : phone.validate();
         setErrors(result.errors);
         setError(undefined);
         if (Object.keys(result.errors).length || !phoneValid) {
@@ -240,11 +244,15 @@ function PublicationForm({ type }: { type: PublicationType }) {
         lock.current = true;
         setBusy(true);
         try {
-            await phone.save();
-            const created = await request<{ id: string }>(`/api/${endpoints[type]}`, {
-                method: 'POST',
-                body: result.body,
-            });
+            if (!createdId) await phone.save();
+            const created = createdId
+                ? { id: createdId }
+                : await request<{ id: string }>(`/api/${endpoints[type]}`, {
+                      method: 'POST',
+                      body: result.body,
+                  });
+            if (!createdId) update('createdId', created.id);
+            if (photoOwner) await uploadPhotos(photoOwner, created.id, files);
             await client.invalidateQueries({ predicate: (entry) => entry.queryKey[0] !== 'account' });
             clearDraft();
             navigate(`/details.html?type=${type}&id=${created.id}`, { replace: true });
@@ -265,6 +273,25 @@ function PublicationForm({ type }: { type: PublicationType }) {
           : type === 'ride'
             ? draft.desiredPrice
             : draft.budget;
+    if (createdId)
+        return (
+            <section className="sg-card integration-card">
+                <p role="status">{t('photos.created')}</p>
+                <FormError error={error} />
+                {busy ? (
+                    <State />
+                ) : (
+                    photoOwner && <Photos ownerType={photoOwner} ownerId={createdId} editable />
+                )}
+                <Link
+                    className="sg-btn sg-btn--primary"
+                    to={`/details.html?type=${type}&id=${createdId}`}
+                    onClick={clearDraft}
+                >
+                    {t('my.open')}
+                </Link>
+            </section>
+        );
     return (
         <div className="create-layout">
             <form className="create-form" id={`${type}-form`} onSubmit={submit} noValidate>
@@ -371,6 +398,29 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         )}
                     </>
                 )}
+                {type === 'animals' &&
+                    section(
+                        'create.animals.title',
+                        <>
+                            {select(
+                                'animalType',
+                                'future.animals.type',
+                                ['HORSES', 'COWS', 'SHEEP', 'GOATS', 'OTHER'],
+                                'animalType',
+                                true,
+                            )}
+                            {field('animalCount', 'future.animals.count', 'number')}
+                            {select(
+                                'vehicleType',
+                                'vehicle.fields.type',
+                                ['PORTER', 'GAZELLE', 'TRUCK'],
+                                'vehicleType',
+                                true,
+                            )}
+                            {field('budget', 'fields.budget', 'number')}
+                        </>,
+                    )}
+                {photoOwner && section('photos.title', <PhotoPicker onChange={setFiles} disabled={busy} />)}
                 {type === 'cargo' &&
                     section(
                         'create.sections.cargo',
