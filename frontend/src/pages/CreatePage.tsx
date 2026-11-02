@@ -6,12 +6,14 @@ import { useDraft } from '../useDraft';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
-import { DateTime, Field, FormError, Icon, Money, RouteTitle, State } from '../components/ui';
+import { bishkekDateTime, DateTime, Field, FormError, Icon, Money, State } from '../components/ui';
 import { PlaceInput } from '../components/PlaceInput';
 import { PhoneField, usePhone } from '../components/PhoneField';
 import { VehicleArt } from '../components/VehicleArt';
 import { collectPublication, newDraft, type PublicationDraft } from '../publications/draft';
 import type { PublicationType } from '../types';
+import { FormProgress } from '../components/FormProgress';
+import { TripCapabilities } from '../components/TripCapabilities';
 import { PhotoPicker } from '../components/PhotoPicker';
 import { Photos, uploadPhotos, type PhotoOwner } from '../components/Photos';
 
@@ -131,6 +133,21 @@ function PublicationForm({ type }: { type: PublicationType }) {
               : undefined;
     const free = type === 'free-transport';
     const area = free && draft.mode === 'AREA';
+    const steps = [
+        'create.sections.route',
+        'create.sections.datetime',
+        'create.steps.details',
+        'create.sections.priceContact',
+        'create.steps.review',
+    ];
+    const formId = `${type}-form`;
+    const focusInvalid = () =>
+        requestAnimationFrame(() => {
+            const field = document
+                .getElementById(formId)
+                ?.querySelector<HTMLElement>('.has-error input, .has-error select, .has-error textarea');
+            field?.focus();
+        });
     const update = <K extends keyof PublicationDraft>(name: K, value: PublicationDraft[K]) =>
         setDraft((previous) => ({ ...previous, [name]: value }));
     function field(
@@ -225,8 +242,10 @@ function PublicationForm({ type }: { type: PublicationType }) {
         </label>
     );
     const section = (title: string, children: ReactNode) => (
-        <section className="sg-card create-section">
-            <h2 className="create-section__title">{t(title)}</h2>
+        <section className="sg-card create-section" data-form-step aria-labelledby={`${type}-${title}-title`}>
+            <h2 className="create-section__title" id={`${type}-${title}-title`}>
+                {t(title)}
+            </h2>
             {children}
         </section>
     );
@@ -238,7 +257,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
         setErrors(result.errors);
         setError(undefined);
         if (Object.keys(result.errors).length || !phoneValid) {
-            document.getElementById(`${type}-${Object.keys(result.errors)[0]}`)?.focus();
+            focusInvalid();
             return;
         }
         lock.current = true;
@@ -258,7 +277,10 @@ function PublicationForm({ type }: { type: PublicationType }) {
             navigate(`/details.html?type=${type}&id=${created.id}`, { replace: true });
         } catch (caught) {
             setError(caught);
-            if (caught instanceof ApiError) setErrors(caught.fieldErrors);
+            if (caught instanceof ApiError) {
+                setErrors(caught.fieldErrors);
+                focusInvalid();
+            }
         } finally {
             lock.current = false;
             setBusy(false);
@@ -292,12 +314,32 @@ function PublicationForm({ type }: { type: PublicationType }) {
                 </Link>
             </section>
         );
+    const summary = (label: string, value: ReactNode) => (
+        <div className="create-summary__row" key={label}>
+            <dt>{t(label)}</dt>
+            <dd>{value || t('create.review.notSet')}</dd>
+        </div>
+    );
     return (
-        <div className="create-layout">
-            <form className="create-form" id={`${type}-form`} onSubmit={submit} noValidate>
-                <FormError error={error} />
+        <div className="create-flow">
+            <FormProgress formId={formId} steps={steps} />
+            <p className="create-scroll-hint">{t('create.steps.scrollHint')}</p>
+            <form
+                className="create-form"
+                id={formId}
+                onSubmit={submit}
+                noValidate
+                onKeyDown={(event) => {
+                    if (
+                        event.key === 'Enter' &&
+                        event.target instanceof HTMLInputElement &&
+                        !event.defaultPrevented
+                    )
+                        event.preventDefault();
+                }}
+            >
                 {section(
-                    'create.sections.route',
+                    steps[0],
                     <>
                         {free &&
                             select('mode', 'freeTransport.mode', ['ROUTE', 'AREA'], 'freeTransport.modes')}
@@ -337,7 +379,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                     </>,
                 )}
                 {section(
-                    'create.sections.datetime',
+                    steps[1],
                     <>
                         <div className="sg-form-grid sg-form-grid--2">
                             {free ? (
@@ -359,29 +401,20 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         {free && <p className="sg-hint">{t('freeTransport.timeHint')}</p>}
                     </>,
                 )}
-                {type === 'trip' && (
+                {section(
+                    steps[2],
                     <>
-                        {section(
-                            'create.sections.vehicleSeats',
-                            <>
-                                {account?.vehicle && (
-                                    <div className="create-vehicle">
-                                        <VehicleArt type={account.vehicle.type} />
-                                        <strong>
-                                            {account.vehicle.brand} {account.vehicle.model}
-                                        </strong>
-                                    </div>
-                                )}
-                                <div className="sg-form-grid sg-form-grid--2">
-                                    {field('offeredSeats', 'fields.offeredSeats', 'number')}
-                                    {Number(draft.offeredSeats) > 0 &&
-                                        field('pricePerPassenger', 'fields.pricePerPassenger', 'number')}
-                                </div>
-                            </>,
+                        {(type === 'trip' || free) && account?.vehicle && (
+                            <div className="create-vehicle">
+                                <VehicleArt type={account.vehicle.type} />
+                                <strong>
+                                    {account.vehicle.brand} {account.vehicle.model}
+                                </strong>
+                            </div>
                         )}
-                        {section(
-                            'create.sections.extras',
+                        {type === 'trip' && (
                             <>
+                                {field('offeredSeats', 'fields.offeredSeats', 'number')}
                                 <div className="create-checks">
                                     {(
                                         [
@@ -394,79 +427,90 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                 </div>
                                 {draft.allowsPickupAtAddress &&
                                     field('pickupArea', 'fields.pickupArea', 'text', 200)}
-                            </>,
+                            </>
                         )}
-                    </>
-                )}
-                {type === 'animals' &&
-                    section(
-                        'create.animals.title',
-                        <>
-                            {select(
-                                'animalType',
-                                'future.animals.type',
-                                ['HORSES', 'COWS', 'SHEEP', 'GOATS', 'OTHER'],
-                                'animalType',
-                                true,
-                            )}
-                            {field('animalCount', 'future.animals.count', 'number')}
-                            {select(
-                                'vehicleType',
-                                'vehicle.fields.type',
-                                ['PORTER', 'GAZELLE', 'TRUCK'],
-                                'vehicleType',
-                                true,
-                            )}
-                            {field('budget', 'fields.budget', 'number')}
-                        </>,
-                    )}
-                {photoOwner && section('photos.title', <PhotoPicker onChange={setFiles} disabled={busy} />)}
-                {type === 'cargo' &&
-                    section(
-                        'create.sections.cargo',
-                        <>
-                            {select(
-                                'vehicleType',
-                                'vehicle.fields.type',
-                                ['PORTER', 'GAZELLE', 'TRUCK'],
-                                'vehicleType',
-                                true,
-                            )}
-                            {field('cargoType', 'fields.cargoType', 'text', 200)}
-                            {field('weightKg', 'fields.weightKg', 'number')}
-                            {field('dimensions', 'fields.dimensions', 'textarea', 1000)}
-                            {select('loaders', 'fields.loaders', ['0', '1', '2', '3'], '')}
-                            {field('budget', 'fields.budget', 'number')}
-                        </>,
-                    )}
-                {type === 'parcel' &&
-                    section(
-                        'create.sections.cargo',
-                        <>
-                            {select(
-                                'category',
-                                'fields.parcelCategory',
-                                ['DOCUMENTS', 'CLOTHES', 'PHONE', 'PARTS', 'BOX', 'FOOD', 'OTHER'],
-                                'parcelCategory',
-                                true,
-                            )}
-                            {field('description', 'fields.parcelDescription', 'textarea', 1000)}
-                            {field('weightKg', 'fields.weightKg', 'number')}
-                            {field('dimensions', 'fields.parcelDimensions', 'text', 200)}
-                            {field('budget', 'fields.budget', 'number')}
-                        </>,
-                    )}
-                {type === 'ride' && (
-                    <>
-                        {section(
-                            'create.sections.ridePassengers',
+                        {type === 'animals' && (
+                            <div className="sg-form-grid sg-form-grid--2">
+                                {select(
+                                    'animalType',
+                                    'future.animals.type',
+                                    ['HORSES', 'COWS', 'SHEEP', 'GOATS', 'OTHER'],
+                                    'animalType',
+                                    true,
+                                )}
+                                {field('animalCount', 'future.animals.count', 'number')}
+                                {select(
+                                    'vehicleType',
+                                    'vehicle.fields.type',
+                                    ['PORTER', 'GAZELLE', 'TRUCK'],
+                                    'vehicleType',
+                                    true,
+                                )}
+                            </div>
+                        )}
+                        {type === 'cargo' && (
+                            <>
+                                <div className="sg-form-grid sg-form-grid--2">
+                                    {select(
+                                        'vehicleType',
+                                        'vehicle.fields.type',
+                                        ['PORTER', 'GAZELLE', 'TRUCK'],
+                                        'vehicleType',
+                                        true,
+                                    )}
+                                    {field('cargoType', 'fields.cargoType', 'text', 200)}
+                                    {field('weightKg', 'fields.weightKg', 'number')}
+                                    {select('loaders', 'fields.loaders', ['0', '1', '2', '3'], '')}
+                                </div>
+                                {field('dimensions', 'fields.dimensions', 'textarea', 1000)}
+                            </>
+                        )}
+                        {type === 'parcel' && (
+                            <>
+                                <div className="sg-form-grid sg-form-grid--2">
+                                    {select(
+                                        'category',
+                                        'fields.parcelCategory',
+                                        ['DOCUMENTS', 'CLOTHES', 'PHONE', 'PARTS', 'BOX', 'FOOD', 'OTHER'],
+                                        'parcelCategory',
+                                        true,
+                                    )}
+                                    {field('weightKg', 'fields.weightKg', 'number')}
+                                </div>
+                                {field('description', 'fields.parcelDescription', 'textarea', 1000)}
+                                {field('dimensions', 'fields.parcelDimensions', 'text', 200)}
+                            </>
+                        )}
+                        {type === 'ride' && (
                             <>
                                 {field('passengers', 'fields.passengers', 'number')}
                                 {check('baggage')}
-                            </>,
+                            </>
                         )}
-                        {section(
-                            'create.sections.priceContact',
+                        {type !== 'parcel' &&
+                            field(
+                                free ? 'conditions' : 'comment',
+                                free ? 'freeTransport.conditions' : 'fields.comment',
+                                'textarea',
+                                1000,
+                            )}
+                        {photoOwner && (
+                            <div className="create-photo-fields">
+                                <h3>{t('photos.title')}</h3>
+                                <PhotoPicker onChange={setFiles} disabled={busy} />
+                            </div>
+                        )}
+                    </>,
+                )}
+                {section(
+                    steps[3],
+                    <>
+                        {type === 'trip' &&
+                            Number(draft.offeredSeats) > 0 &&
+                            field('pricePerPassenger', 'fields.pricePerPassenger', 'number')}
+                        {(type === 'cargo' || type === 'animals' || type === 'parcel') &&
+                            field('budget', 'fields.budget', 'number')}
+                        {type === 'ride' && (
                             <>
                                 {field('desiredPrice', 'fields.desiredPrice', 'number')}
                                 {select(
@@ -476,84 +520,169 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                     'contactMethod',
                                     true,
                                 )}
-                            </>,
+                            </>
                         )}
-                    </>
-                )}
-                {free &&
-                    section(
-                        'freeTransport.price',
-                        <>
-                            {select(
-                                'priceUnit',
-                                'freeTransport.priceUnit',
-                                ['PER_TRIP', 'PER_HOUR', 'NEGOTIABLE'],
-                                'freeTransport.priceUnits',
-                            )}
-                            {draft.priceUnit !== 'NEGOTIABLE' &&
-                                field('price', 'freeTransport.price', 'number')}
-                        </>,
-                    )}
-                {type !== 'parcel' &&
-                    section(
-                        free ? 'freeTransport.conditions' : 'create.sections.comment',
-                        field(
-                            free ? 'conditions' : 'comment',
-                            free ? 'freeTransport.conditions' : 'fields.comment',
-                            'textarea',
-                            1000,
-                        ),
-                    )}
-                {phone.required && section('create.sections.phone', <PhoneField phone={phone} />)}
-                <button
-                    type="submit"
-                    className="sg-btn sg-btn--primary sg-btn--block"
-                    disabled={busy}
-                    aria-busy={busy}
-                >
-                    {t(free ? 'freeTransport.publish' : `create.${type}.submit`)}
-                </button>
-            </form>
-            <aside className="create-preview">
-                <div className="sg-card create-preview__card">
-                    <span className="sg-chip">{t(`orders.types.${type}`)}</span>
-                    <h3 className="sg-route">
-                        {area ? (
-                            draft.area.text || '…'
+                        {free && (
+                            <>
+                                {select(
+                                    'priceUnit',
+                                    'freeTransport.priceUnit',
+                                    ['PER_TRIP', 'PER_HOUR', 'NEGOTIABLE'],
+                                    'freeTransport.priceUnits',
+                                )}
+                                {draft.priceUnit !== 'NEGOTIABLE' &&
+                                    field('price', 'freeTransport.price', 'number')}
+                            </>
+                        )}
+                        {phone.required ? (
+                            <PhoneField phone={phone} />
                         ) : (
-                            <RouteTitle
-                                from={
-                                    draft.from.place || {
-                                        label: draft.from.text || '…',
-                                        localityKey: '',
-                                        localityName: '',
-                                    }
-                                }
-                                to={
-                                    draft.to.place || {
-                                        label: draft.to.text || '…',
-                                        localityKey: '',
-                                        localityName: '',
-                                    }
-                                }
-                            />
+                            <div className="create-saved-phone">
+                                <span className="sg-label">{t('fields.phone')}</span>
+                                <p>{account?.phone}</p>
+                            </div>
                         )}
-                    </h3>
-                    {draft.date && (
-                        <p>
-                            <DateTime value={draft.date} dateOnly />
-                        </p>
-                    )}
-                    {price ? (
-                        <strong>
-                            <Money value={price} />
-                        </strong>
-                    ) : free && draft.priceUnit === 'NEGOTIABLE' ? (
-                        <p>{t('freeTransport.priceUnits.NEGOTIABLE')}</p>
-                    ) : null}
-                    <p className="sg-muted">{t(`create.preview.${type}Note`)}</p>
-                </div>
-            </aside>
+                    </>,
+                )}
+                {section(
+                    steps[4],
+                    <>
+                        <span className="sg-chip">{t(`orders.types.${type}`)}</span>
+                        <dl className="create-summary">
+                            {area ? (
+                                summary('freeTransport.area', draft.area.text)
+                            ) : (
+                                <>
+                                    {summary('search.from', draft.from.text)}
+                                    {summary('search.to', draft.to.text)}
+                                </>
+                            )}
+                            {free ? (
+                                <>
+                                    {summary(
+                                        'freeTransport.availableFrom',
+                                        draft.availableFrom && (
+                                            <DateTime value={bishkekDateTime(draft.availableFrom)} />
+                                        ),
+                                    )}
+                                    {summary(
+                                        'freeTransport.availableUntil',
+                                        draft.availableUntil && (
+                                            <DateTime value={bishkekDateTime(draft.availableUntil)} />
+                                        ),
+                                    )}
+                                </>
+                            ) : (
+                                <>
+                                    {summary(
+                                        'fields.date',
+                                        draft.date && <DateTime value={draft.date} dateOnly />,
+                                    )}
+                                    {type !== 'parcel' && summary('fields.departureTime', draft.time)}
+                                </>
+                            )}
+                            {type === 'trip' && (
+                                <>
+                                    {summary(
+                                        'freeTransport.vehicle',
+                                        account?.vehicle &&
+                                            `${account.vehicle.brand} ${account.vehicle.model}`,
+                                    )}
+                                    {summary('fields.offeredSeats', draft.offeredSeats)}
+                                    {draft.allowsPickupAtAddress &&
+                                        summary('fields.pickupArea', draft.pickupArea)}
+                                </>
+                            )}
+                            {type === 'animals' && (
+                                <>
+                                    {summary(
+                                        'future.animals.type',
+                                        draft.animalType && t(`animalType.${draft.animalType}`),
+                                    )}
+                                    {summary('future.animals.count', draft.animalCount)}
+                                </>
+                            )}
+                            {(type === 'cargo' || type === 'animals') &&
+                                summary(
+                                    'vehicle.fields.type',
+                                    draft.vehicleType && t(`vehicleType.${draft.vehicleType}`),
+                                )}
+                            {type === 'cargo' && (
+                                <>
+                                    {summary('fields.cargoType', draft.cargoType)}
+                                    {summary('fields.loaders', draft.loaders)}
+                                </>
+                            )}
+                            {(type === 'cargo' || type === 'parcel') && (
+                                <>
+                                    {summary('fields.weightKg', draft.weightKg)}
+                                    {draft.dimensions && summary('fields.dimensions', draft.dimensions)}
+                                </>
+                            )}
+                            {type === 'parcel' && (
+                                <>
+                                    {summary(
+                                        'fields.parcelCategory',
+                                        draft.category && t(`parcelCategory.${draft.category}`),
+                                    )}
+                                    {summary('fields.parcelDescription', draft.description)}
+                                </>
+                            )}
+                            {type === 'ride' && (
+                                <>
+                                    {summary('fields.passengers', draft.passengers)}
+                                    {summary('fields.baggage', t(draft.baggage ? 'common.yes' : 'common.no'))}
+                                    {summary(
+                                        'fields.contactMethod',
+                                        draft.contactMethod && t(`contactMethod.${draft.contactMethod}`),
+                                    )}
+                                </>
+                            )}
+                            {!(type === 'trip' && Number(draft.offeredSeats) === 0) &&
+                                summary(
+                                    free
+                                        ? 'freeTransport.price'
+                                        : type === 'trip'
+                                          ? 'fields.pricePerPassenger'
+                                          : type === 'ride'
+                                            ? 'fields.desiredPrice'
+                                            : 'fields.budget',
+                                    free && draft.priceUnit === 'NEGOTIABLE' ? (
+                                        t('freeTransport.priceUnits.NEGOTIABLE')
+                                    ) : price ? (
+                                        <Money value={price} />
+                                    ) : null,
+                                )}
+                            {free &&
+                                summary(
+                                    'freeTransport.priceUnit',
+                                    t(`freeTransport.priceUnits.${draft.priceUnit}`),
+                                )}
+                            {summary('fields.phone', account?.phone || phone.phone)}
+                            {draft.comment && type !== 'parcel' && summary('fields.comment', draft.comment)}
+                            {free &&
+                                draft.conditions &&
+                                summary('freeTransport.conditions', draft.conditions)}
+                            {photoOwner &&
+                                summary(
+                                    'photos.title',
+                                    t('create.review.photoCount', { count: files.length }),
+                                )}
+                        </dl>
+                        {type === 'trip' && <TripCapabilities trip={draft} />}
+                        <p className="sg-hint">{t('create.review.hint')}</p>
+                        <FormError error={error} />
+                        <button
+                            type="submit"
+                            className="sg-btn sg-btn--primary sg-btn--block"
+                            disabled={busy}
+                            aria-busy={busy}
+                        >
+                            {t(free ? 'freeTransport.publish' : `create.${type}.submit`)}
+                        </button>
+                    </>,
+                )}
+            </form>
         </div>
     );
 }

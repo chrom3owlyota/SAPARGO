@@ -69,9 +69,9 @@ export default function HomePage() {
         : ['passenger', 'parcel', 'freeTransport'];
     const choices = [
         ['car', 'trip', `/?view=search&mode=${driver ? 'rides' : 'passenger'}`],
-        ['package', 'parcel', `/?view=search&mode=${driver ? 'parcelOrders' : 'parcel'}`],
+        ['package', 'parcel', driver ? '/?view=search&mode=parcelOrders' : '/create.html?type=parcel'],
         ['truck', 'cargo', driver ? '/?view=search&mode=cargo' : '/create.html?type=cargo'],
-        ['paw', 'animals', '/animals.html?view=search'],
+        ['paw', 'animals', driver ? '/animals.html?view=search' : '/create.html?type=animals'],
     ];
     return (
         <div className="feed-app">
@@ -98,7 +98,9 @@ export default function HomePage() {
                                     <span className="dashboard-service__icon">
                                         <Icon name={icon} size={26} />
                                     </span>
-                                    <span>{t(`dashboard.services.${key}`)}</span>
+                                    <span>
+                                        {t(`dashboard.${driver ? 'services' : 'clientActions'}.${key}`)}
+                                    </span>
                                 </Link>
                             ))}
                         </div>

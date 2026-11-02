@@ -5,6 +5,7 @@ import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { Contacts as ContactsData } from '../types';
 import { Icon, State } from './ui';
+import { normalizePhone, validPhone } from './PhoneField';
 
 export function Contacts({ path }: { path: string }) {
     const { account } = useSession();
@@ -29,6 +30,14 @@ export function Contacts({ path }: { path: string }) {
     if (data.isError) return <State state="error" retry={() => void data.refetch()} />;
     const driver = data.data.client.id === account?.id;
     const other = driver ? data.data.driver : data.data.client;
+    const phone = normalizePhone(other.phone || '');
+    const methods = validPhone(phone)
+        ? [
+              { icon: 'phone', label: 'contacts.call', href: `tel:${phone}` },
+              { icon: 'whatsapp', label: 'contactMethod.WHATSAPP', href: `https://wa.me/${phone.slice(1)}` },
+              { icon: 'telegram', label: 'contactMethod.TELEGRAM', href: `https://t.me/${phone}` },
+          ]
+        : [];
     return (
         <dl className="details-contacts__list">
             <div>
@@ -38,10 +47,25 @@ export function Contacts({ path }: { path: string }) {
             <div>
                 <dt>{t('fields.phone')}</dt>
                 <dd>
-                    <a className="sg-btn sg-btn--outline sg-btn--sm" href={`tel:${other.phone}`}>
-                        <Icon name="phone" size={18} />
-                        {other.phone}
-                    </a>
+                    <span>{other.phone}</span>
+                    {methods.length > 0 && (
+                        <div className="contact-actions" aria-label={t('fields.contactMethod')}>
+                            {methods.map((method) => (
+                                <a
+                                    className="contact-action"
+                                    key={method.icon}
+                                    href={method.href}
+                                    target={method.icon === 'phone' ? undefined : '_blank'}
+                                    rel={method.icon === 'phone' ? undefined : 'noopener noreferrer'}
+                                >
+                                    <span className="contact-action__icon">
+                                        <Icon name={method.icon} size={24} />
+                                    </span>
+                                    <span>{t(method.label)}</span>
+                                </a>
+                            ))}
+                        </div>
+                    )}
                 </dd>
             </div>
             {data.data.licensePlate && (
