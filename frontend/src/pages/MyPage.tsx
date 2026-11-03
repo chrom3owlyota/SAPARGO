@@ -1,7 +1,8 @@
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { Orders } from '../orders/Orders';
+import { Icon } from '../components/ui';
 
 export default function MyPage() {
     const [params, setParams] = useSearchParams();
@@ -9,6 +10,10 @@ export default function MyPage() {
     const publications = (params.get('tab') || params.get('section')) === 'publications';
     const { account, role, setRole } = useSession();
     const { t } = useLanguage();
+    const title = publications ? 'my.tabs.publications' : 'dashboard.ordersTitle';
+    const scopeLink = new URLSearchParams(params);
+    scopeLink.set('view', 'my');
+    scopeLink.set('scope', scope === 'history' ? 'active' : 'history');
     const change = (key: string, value: string) => {
         const next = new URLSearchParams(params);
         next.delete('section');
@@ -20,31 +25,35 @@ export default function MyPage() {
             <section className="sg-container my-page">
                 <div className="page-heading">
                     <p className="page-heading__eyebrow">{t(`dashboard.context.${role}`)}</p>
-                    <h1>{t('dashboard.ordersTitle')}</h1>
+                    <h1>{scope === 'history' ? t('my.archiveTitle', { section: t(title) }) : t(title)}</h1>
                 </div>
-                <div className="sg-segmented my-scope" role="group" aria-label={t('my.scopeLabel')}>
-                    {['active', 'history'].map((value) => (
-                        <button
-                            className={`sg-segmented__option${scope === value ? ' is-active' : ''}`}
-                            key={value}
-                            aria-pressed={scope === value}
-                            onClick={() => change('scope', value)}
-                        >
-                            {t(`my.scope.${value}`)}
-                        </button>
-                    ))}
-                </div>
-                <div className="my-section-tabs" role="group" aria-label={t('my.sections')}>
+                <div className="sg-segmented my-section-tabs" role="group" aria-label={t('my.sections')}>
                     {['requests', 'publications'].map((value) => (
                         <button
-                            className={`sg-link-btn${publications === (value === 'publications') ? ' is-active' : ''}`}
+                            type="button"
+                            className={`sg-segmented__option${publications === (value === 'publications') ? ' is-active' : ''}`}
                             key={value}
                             aria-pressed={publications === (value === 'publications')}
                             onClick={() => change('tab', value)}
                         >
-                            {t(value === 'requests' ? 'dashboard.ordersTitle' : 'my.tabs.publications')}
+                            {t(value === 'requests' ? 'my.ordersLabel' : 'my.publicationsLabel')}
                         </button>
                     ))}
+                </div>
+                <div className="my-list-heading">
+                    <p className="sg-muted">
+                        {t(
+                            scope === 'history'
+                                ? 'my.archiveHint'
+                                : publications
+                                  ? 'my.publicationsHint'
+                                  : 'my.ordersHint',
+                        )}
+                    </p>
+                    <Link className="sg-inline-action" to={`/?${scopeLink}`}>
+                        <Icon name={scope === 'history' ? 'arrow-left' : 'history'} size={18} />
+                        {t(scope === 'history' ? 'my.toCurrent' : 'my.archive')}
+                    </Link>
                 </div>
                 <Orders
                     key={`${account?.id}:${role}:${scope}:${publications}`}
@@ -53,7 +62,8 @@ export default function MyPage() {
                 />
                 {account?.vehicle && (
                     <button
-                        className="sg-btn sg-btn--outline"
+                        type="button"
+                        className="sg-btn sg-btn--outline my-role-action"
                         onClick={() => setRole(role === 'driver' ? 'client' : 'driver')}
                     >
                         {t(role === 'driver' ? 'dashboard.clientOrders' : 'dashboard.driverOrders')}

@@ -266,7 +266,7 @@
     border-radius: var(--sg-radius-sm);
     background: var(--sg-success-bg);
 }
-.details-contacts__list div {
+.details-contacts__list > div {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;

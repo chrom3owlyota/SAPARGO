@@ -274,7 +274,13 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                             }
                         />
                     ))}
-                {!open && !active && <p className="details-hint">{t('details.closedByTime')}</p>}
+                {!open &&
+                    !active &&
+                    (item.status === 'OPEN' ? (
+                        <p className="details-hint">{t('details.closedByTime')}</p>
+                    ) : (
+                        <Status kind={type === 'parcel' ? 'parcelOrder' : type} status={item.status} />
+                    ))}
             </Panel>
             {selected && item.status === 'COMPLETED' && <ReturnOrders from={item.from} to={item.to} />}
         </>

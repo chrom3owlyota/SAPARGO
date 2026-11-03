@@ -59,32 +59,41 @@ export function TripActions({ trip }: { trip: Trip }) {
                     {trip.status === 'PUBLISHED' && (
                         <>
                             {trip.acceptingRequests && (
-                                <ActionForm
-                                    fields={[
-                                        {
-                                            name: 'offeredSeats',
-                                            label: 'fields.offeredSeats',
-                                            initial: String(trip.offeredSeats),
-                                            validate: (value) =>
-                                                /^\d+$/.test(value) &&
-                                                Number(value) >= trip.offeredSeats - trip.availableSeats &&
-                                                Number(value) <=
-                                                    (trip.pricePerPassenger != null
-                                                        ? trip.vehicle.passengerCapacity
-                                                        : 0)
-                                                    ? ''
-                                                    : 'out_of_range',
-                                        },
-                                    ]}
-                                    label="details.manage.saveSeats"
-                                    submit={(values) =>
-                                        act(
-                                            `/api/trips/${trip.id}/seats`,
-                                            { offeredSeats: Number(values.offeredSeats) },
-                                            'PATCH',
-                                        )
-                                    }
-                                />
+                                <>
+                                    <p className="details-hint">
+                                        {t('details.manage.seatsSummary', {
+                                            occupied: trip.offeredSeats - trip.availableSeats,
+                                            available: trip.availableSeats,
+                                        })}
+                                    </p>
+                                    <ActionForm
+                                        fields={[
+                                            {
+                                                name: 'offeredSeats',
+                                                label: 'fields.offeredSeats',
+                                                initial: String(trip.offeredSeats),
+                                                validate: (value) =>
+                                                    /^\d+$/.test(value) &&
+                                                    Number(value) >=
+                                                        trip.offeredSeats - trip.availableSeats &&
+                                                    Number(value) <=
+                                                        (trip.pricePerPassenger != null
+                                                            ? trip.vehicle.passengerCapacity
+                                                            : 0)
+                                                        ? ''
+                                                        : 'out_of_range',
+                                            },
+                                        ]}
+                                        label="details.manage.saveSeats"
+                                        submit={(values) =>
+                                            act(
+                                                `/api/trips/${trip.id}/seats`,
+                                                { offeredSeats: Number(values.offeredSeats) },
+                                                'PATCH',
+                                            )
+                                        }
+                                    />
+                                </>
                             )}
                             <Action
                                 label="details.manage.complete"
