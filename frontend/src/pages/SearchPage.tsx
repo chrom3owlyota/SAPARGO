@@ -119,8 +119,8 @@ export function PublicationCard({ item, mode }: { item: Publication; mode: Mode 
                 <RatingBadge userId={person.id} />
             </div>
             <div className="feed-card__footer">
-                <strong className="feed-card__price">
-                    <Money value={price} />
+                <strong className={`feed-card__price${mode === 'parcel' ? ' feed-card__price--muted' : ''}`}>
+                    {mode === 'parcel' ? t('card.parcelPriceNegotiable') : <Money value={price} />}
                 </strong>
                 <Link
                     className="sg-btn sg-btn--outline sg-btn--sm feed-card__details"

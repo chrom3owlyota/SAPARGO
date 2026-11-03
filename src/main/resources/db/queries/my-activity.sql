@@ -3,7 +3,7 @@ select 'cargo-publication' as kind, p.id as id,
        to_jsonb(v) as vehicle, case when u.id is not null then jsonb_build_object('id', u.id, 'name', u.name) end as person,
        p.created_at as created_at, (p.status = 'DRIVER_SELECTED' or (p.status = 'OPEN' and p.departure_at > :now and p.removed_at is null)) as active,
        pending.total as pending_count, 0 as confirmed_count,
-       (not (p.status = 'DRIVER_SELECTED' or (p.status = 'OPEN' and p.departure_at > :now and p.removed_at is null)) or p.status = 'DRIVER_SELECTED' or pending.total > 0) as has_order, case when p.status = 'DRIVER_SELECTED' then 1 when pending.total > 0 then 0 else 2 end as priority, true as publication
+       (exists (select 1 from cargo_offers history where history.cargo_request_id = p.id)) as has_order, case when p.status = 'DRIVER_SELECTED' then 1 when pending.total > 0 then 0 else 2 end as priority, true as publication
 from cargo_requests p
 left join lateral (
     select * from cargo_offers chosen
@@ -40,7 +40,7 @@ select 'parcel-publication' as kind, p.id as id,
        to_jsonb(v) as vehicle, case when u.id is not null then jsonb_build_object('id', u.id, 'name', u.name) end as person,
        p.created_at as created_at, (p.status = 'DRIVER_SELECTED' or (p.status = 'OPEN' and p.delivery_date >= :today and p.removed_at is null)) as active,
        pending.total as pending_count, 0 as confirmed_count,
-       (not (p.status = 'DRIVER_SELECTED' or (p.status = 'OPEN' and p.delivery_date >= :today and p.removed_at is null)) or p.status = 'DRIVER_SELECTED' or pending.total > 0) as has_order, case when p.status = 'DRIVER_SELECTED' then 1 when pending.total > 0 then 0 else 2 end as priority, true as publication
+       (exists (select 1 from parcel_offers history where history.parcel_order_id = p.id)) as has_order, case when p.status = 'DRIVER_SELECTED' then 1 when pending.total > 0 then 0 else 2 end as priority, true as publication
 from parcel_orders p
 left join lateral (
     select * from parcel_offers chosen
@@ -77,7 +77,7 @@ select 'ride-publication' as kind, p.id as id,
        to_jsonb(v) as vehicle, case when u.id is not null then jsonb_build_object('id', u.id, 'name', u.name) end as person,
        p.created_at as created_at, (p.status = 'DRIVER_SELECTED' or (p.status = 'OPEN' and p.departure_at > :now and p.removed_at is null)) as active,
        pending.total as pending_count, 0 as confirmed_count,
-       (not (p.status = 'DRIVER_SELECTED' or (p.status = 'OPEN' and p.departure_at > :now and p.removed_at is null)) or p.status = 'DRIVER_SELECTED' or pending.total > 0) as has_order, case when p.status = 'DRIVER_SELECTED' then 1 when pending.total > 0 then 0 else 2 end as priority, true as publication
+       (exists (select 1 from ride_offers history where history.ride_request_id = p.id)) as has_order, case when p.status = 'DRIVER_SELECTED' then 1 when pending.total > 0 then 0 else 2 end as priority, true as publication
 from ride_requests p
 left join lateral (
     select * from ride_offers chosen
@@ -114,13 +114,13 @@ select 'trip-publication' as kind, t.id as id,
        to_jsonb(v) as vehicle, null::jsonb as person,
        t.created_at as created_at, (t.status = 'PUBLISHED') as active,
        counts.pending as pending_count, counts.confirmed as confirmed_count,
-       (t.status <> 'PUBLISHED' or counts.pending + counts.confirmed + counts.priced > 0) as has_order, case when counts.pending > 0 then 0 when counts.confirmed > 0 then 1 else 2 end as priority, true as publication
+       (counts.total > 0) as has_order, case when counts.pending > 0 then 0 when counts.confirmed > 0 then 1 else 2 end as priority, true as publication
 from trips t
 join vehicles v on v.id = t.vehicle_id
 cross join lateral (
-    select count(*) filter (where r.status in ('PENDING', 'WAITING_PRICE') and t.departure_at > :now) as pending,
-           count(*) filter (where r.status = 'CONFIRMED') as confirmed,
-           count(*) filter (where r.status = 'PRICE_OFFERED' and t.departure_at > :now) as priced
+    select count(*) as total,
+           count(*) filter (where r.status in ('PENDING', 'WAITING_PRICE') and t.departure_at > :now) as pending,
+           count(*) filter (where r.status = 'CONFIRMED') as confirmed
     from (select status from passenger_requests where trip_id = t.id
           union all select status from parcel_requests where trip_id = t.id) r
 ) counts

@@ -99,7 +99,7 @@
         "date": "Дата",
         "time": "Время",
         "departureTime": "Время отправления",
-        "offeredSeats": "Свободных мест",
+        "offeredSeats": "Всего мест для пассажиров",
         "pricePerPassenger": "Цена за пассажира, сом",
         "allowsParcels": "Можно передать посылку",
         "allowsBaggage": "Можно взять багаж",
@@ -122,7 +122,8 @@
         "baggage": "Есть багаж",
         "desiredPrice": "Желаемая цена за пассажира, сом",
         "contactMethod": "Способ связи",
-        "commentForDrivers": "Комментарий для водителей"
+        "commentForDrivers": "Комментарий для водителей",
+        "availableSeats": "Свободных мест"
     },
     "placeholders": {
         "email": "name@example.com",
@@ -362,7 +363,8 @@
         },
         "withBaggage": "С багажом",
         "noBaggage": "Без багажа",
-        "priceNotSet": "Цена не указана"
+        "priceNotSet": "Цена не указана",
+        "parcelPriceNegotiable": "Доставка по договорённости"
     },
     "feed": {
         "mobileTitle": "Куда едем?",
@@ -725,7 +727,8 @@
         },
         "animals": {
             "title": "Перевезти животных",
-            "lead": "Укажите животных, маршрут и подходящую машину."
+            "lead": "Укажите животных, маршрут и подходящую машину.",
+            "submit": "Опубликовать заявку"
         },
         "steps": {
             "details": "Детали перевозки",
@@ -870,7 +873,8 @@
             "completed": "Поездка завершена.",
             "cancelTrip": "Отменить поездку",
             "cancelTripConfirm": "Отменить поездку? Все незавершённые заявки будут отменены.",
-            "tripCancelled": "Поездка отменена."
+            "tripCancelled": "Поездка отменена.",
+            "seatsSummary": "Занято: {occupied}. Свободно: {available}."
         },
         "cargoStatus": {
             "client": {
@@ -889,7 +893,7 @@
         "cargo": {
             "cancelRequest": "Отменить заявку",
             "cancelTransport": "Отменить перевозку",
-            "cancelConfirm": "Отменить грузовую перевозку? Для нового поиска понадобится новая заявка.",
+            "cancelConfirm": "Отменить перевозку? Для нового поиска понадобится новая заявка.",
             "cancelled": "Перевозка отменена.",
             "complete": "Завершить перевозку",
             "completeConfirm": "Отметить перевозку завершённой?",

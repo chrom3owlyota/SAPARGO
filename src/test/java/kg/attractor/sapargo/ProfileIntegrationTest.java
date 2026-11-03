@@ -295,6 +295,12 @@ class ProfileIntegrationTest {
         assertIds(List.of(offer), as(driver, () -> offers.findMine(MyScope.HISTORY, 0, 20)).items(), CargoOfferResponse::id);
         assertTrue(as(client, () -> publications.myCargo(MyScope.ACTIVE, 0, 20)).items().isEmpty());
         assertEquals(2, as(client, () -> publications.myCargo(MyScope.HISTORY, 0, 20)).totalElements());
+        var orders = as(client, () -> activity.find("client", "history", "orders", 0, 20));
+        var listings = as(client, () -> activity.find("client", "history", "publications", 0, 20));
+        assertEquals(1, orders.totalElements());
+        assertEquals(2, listings.totalElements());
+        assertEquals(open.id(), orders.items().get(0).targetId());
+
     }
 
     @Test

@@ -2,7 +2,6 @@ package kg.attractor.sapargo.repository;
 
 import jakarta.persistence.LockModeType;
 import kg.attractor.sapargo.models.CargoRequest;
-import kg.attractor.sapargo.dto.PopularDirectionCount;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
@@ -20,20 +19,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID> {
-
-    @Query("""
-        select new kg.attractor.sapargo.dto.PopularDirectionCount(
-            c.from.localityKey, max(coalesce(c.from.localityName, c.from.label)),
-            c.to.localityKey, max(coalesce(c.to.localityName, c.to.label)), count(c))
-        from CargoRequest c
-        where c.status = :status and c.createdAt >= :since and c.removedAt is null
-          and c.from.localityKey is not null and trim(c.from.localityKey) <> ''
-          and c.to.localityKey is not null and trim(c.to.localityKey) <> ''
-        group by c.from.localityKey, c.to.localityKey
-        """)
-    List<PopularDirectionCount> findPopularDirections(
-            @Param("status") CargoRequestStatus status,
-            @Param("since") OffsetDateTime since);
 
     @EntityGraph(attributePaths = "client")
     List<CargoRequest> findAllByOrderByIdDesc();

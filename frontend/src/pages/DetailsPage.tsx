@@ -148,7 +148,7 @@ export default function DetailsPage() {
                                             'freeTransport.vehicle',
                                             `${item.vehicle.brand} ${item.vehicle.model}, ${item.vehicle.color}`,
                                         )}
-                                        {row('fields.offeredSeats', item.availableSeats)}
+                                        {row('fields.availableSeats', item.availableSeats)}
                                         {item.allowsPickupAtAddress &&
                                             item.pickupArea &&
                                             row('fields.pickupArea', item.pickupArea)}
