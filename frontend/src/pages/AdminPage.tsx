@@ -164,6 +164,7 @@ function AdminContent() {
                                         'RESTRICTION_LIFTED',
                                         'LISTING_REMOVED',
                                         'ORDER_CANCELLED',
+                                        'CHAT_VIEWED',
                                     ].map((value) => (
                                         <option key={value} value={value}>
                                             {t(`admin.actions.${value}`)}

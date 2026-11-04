@@ -1650,7 +1650,8 @@
             "RESTRICTION_APPLIED": "Чектөө коюлду",
             "RESTRICTION_LIFTED": "Чектөө алынды",
             "LISTING_REMOVED": "Жарыя алынды",
-            "ORDER_CANCELLED": "Буйрутма жокко чыгарылды"
+            "ORDER_CANCELLED": "Буйрутма жокко чыгарылды",
+            "CHAT_VIEWED": "Кат алышуу каралды"
         },
         "kinds": {
             "TRIP": "Сапар",

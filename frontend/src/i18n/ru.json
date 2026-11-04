@@ -1694,7 +1694,8 @@
             "RESTRICTION_APPLIED": "Наложено ограничение",
             "RESTRICTION_LIFTED": "Снято ограничение",
             "LISTING_REMOVED": "Снято объявление",
-            "ORDER_CANCELLED": "Отменён заказ"
+            "ORDER_CANCELLED": "Отменён заказ",
+            "CHAT_VIEWED": "Просмотрена переписка"
         },
         "kinds": {
             "TRIP": "Поездка",
