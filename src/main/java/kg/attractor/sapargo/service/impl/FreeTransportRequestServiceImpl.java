@@ -50,14 +50,14 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
 
     @Autowired
     public FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
-            FreeTransportRepository transports, VehicleService vehicles, UserService users,
-            RestrictionService restrictions) {
+                                           FreeTransportRepository transports, VehicleService vehicles, UserService users,
+                                           RestrictionService restrictions) {
         this(requests, transports, vehicles, users, restrictions, Clock.systemUTC());
     }
 
     FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
-            FreeTransportRepository transports, VehicleService vehicles, UserService users,
-            RestrictionService restrictions, Clock clock) {
+                                    FreeTransportRepository transports, VehicleService vehicles, UserService users,
+                                    RestrictionService restrictions, Clock clock) {
         this.requests = requests;
         this.transports = transports;
         this.vehicles = vehicles;
@@ -79,8 +79,17 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         ensureOpen(transport, now);
         if (restrictions.isRestricted(transport.getDriver().getId())) throw conflict("publication_closed");
         validate(body, transport, now);
-        if (requests.existsByFreeTransport_IdAndClient_IdAndStatusIn(transportId, client.getId(),
-                List.of(PENDING, ACCEPTED))) throw conflict("duplicate_request");
+        for (FreeTransportRequest previous : requests.findByFreeTransport_IdAndClient_IdAndStatusIn(
+                transportId, client.getId(), List.of(PENDING, ACCEPTED))) {
+            if (previous.getStatus() == ACCEPTED || effectiveStatus(previous, now) == PENDING) {
+                throw conflict("duplicate_request");
+            }
+            previous.setStatus(CLOSED);
+            if (eventNotifications != null) eventNotifications.send(client, null,
+                    NotificationType.REQUEST_CLOSED, "FREE_TRANSPORT_REQUEST", previous.getId(),
+                    "/details.html?type=free-transport&id=" + transportId, "expired");
+        }
+        requests.flush();
 
         FreeTransportRequest request = new FreeTransportRequest();
         request.setFreeTransport(transport);

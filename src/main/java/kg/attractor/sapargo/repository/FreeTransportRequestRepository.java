@@ -26,8 +26,11 @@ public interface FreeTransportRequestRepository extends JpaRepository<FreeTransp
     @Query("select r.freeTransport.id from FreeTransportRequest r where r.id = :id")
     Optional<UUID> findFreeTransportIdById(@Param("id") UUID id);
 
+    List<FreeTransportRequest> findByFreeTransport_IdAndClient_IdAndStatusIn(
+            UUID transportId, UUID clientId, Collection<FreeTransportRequestStatus> statuses);
+
     boolean existsByFreeTransport_IdAndClient_IdAndStatusIn(UUID transportId, UUID clientId,
-            Collection<FreeTransportRequestStatus> statuses);
+                                                            Collection<FreeTransportRequestStatus> statuses);
 
     @Modifying(flushAutomatically = true)
     @Query("""
@@ -35,8 +38,8 @@ public interface FreeTransportRequestRepository extends JpaRepository<FreeTransp
             where r.freeTransport.id = :transportId and r.status = :pending
             """)
     int closePending(@Param("transportId") UUID transportId,
-            @Param("pending") FreeTransportRequestStatus pending,
-            @Param("closed") FreeTransportRequestStatus closed, @Param("now") OffsetDateTime now);
+                     @Param("pending") FreeTransportRequestStatus pending,
+                     @Param("closed") FreeTransportRequestStatus closed, @Param("now") OffsetDateTime now);
 
     @Modifying(flushAutomatically = true)
     @Query("""
@@ -44,9 +47,9 @@ public interface FreeTransportRequestRepository extends JpaRepository<FreeTransp
             where r.freeTransport.id = :transportId and r.status = :pending and r.date < :today
             """)
     int closePastDates(@Param("transportId") UUID transportId,
-            @Param("pending") FreeTransportRequestStatus pending,
-            @Param("closed") FreeTransportRequestStatus closed,
-            @Param("today") LocalDate today, @Param("now") OffsetDateTime now);
+                       @Param("pending") FreeTransportRequestStatus pending,
+                       @Param("closed") FreeTransportRequestStatus closed,
+                       @Param("today") LocalDate today, @Param("now") OffsetDateTime now);
     List<FreeTransportRequest> findByFreeTransport_IdAndStatus(UUID transportId, FreeTransportRequestStatus status);
 
     @Query("""
