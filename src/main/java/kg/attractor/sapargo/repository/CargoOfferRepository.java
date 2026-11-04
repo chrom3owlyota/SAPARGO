@@ -88,4 +88,13 @@ public interface CargoOfferRepository extends JpaRepository<CargoOffer, UUID> {
             @Param("pending") kg.attractor.sapargo.models.enums.CargoOfferStatus pending,
             @Param("closed") kg.attractor.sapargo.models.enums.CargoOfferStatus closed,
             @Param("open") kg.attractor.sapargo.models.enums.CargoRequestStatus open);
+    @Query("""
+        select o from CargoOffer o where o.status = :pending and
+        (o.cargoRequest.departureAt <= :now or o.cargoRequest.status <> :open
+         or o.cargoRequest.removedAt is not null)
+        """)
+    List<CargoOffer> findPendingToClose(@Param("pending") CargoOfferStatus pending,
+            @Param("open") CargoRequestStatus open, @Param("now") java.time.OffsetDateTime now,
+            Pageable pageable);
+
 }

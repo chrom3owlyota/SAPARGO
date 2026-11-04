@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.*;
@@ -19,6 +22,9 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 
 @Service
 public class PassengerRequestServiceImpl implements PassengerRequestService {
+    @Autowired(required = false)
+    private NotificationService eventNotifications;
+
     private final PassengerRequestRepository passengerRequestRepository;
     private final TripService trips;
     private final UserService userService;
@@ -57,7 +63,11 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         request.setTrip(trip);
         request.setPassenger(passenger);
         request.setStatus(PassengerRequestStatus.PENDING);
-        return save(request);
+        PassengerRequestResponse result = save(request);
+        if (eventNotifications != null) eventNotifications.send(trip.getDriver(), passenger,
+                NotificationType.REQUEST_RECEIVED, "PASSENGER_REQUEST", request.getId(),
+                "/details.html?type=trip&id=" + trip.getId(), null);
+        return result;
     }
 
     @Override
@@ -66,7 +76,6 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         User user = userService.getCurrentUser();
         Trip trip = trips.findEntity(tripId);
         if (!isDriver(trip, user)) throw forbidden();
-        closeExpired();
         return responses(passengerRequestRepository.findByTrip_Id(tripId, pageRequest(page, size)), user);
     }
 
@@ -75,7 +84,6 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
     public PageResponse<PassengerRequestResponse> findMine(MyScope scope, int page, int size) {
         User user = userService.getCurrentUser();
         Pageable pageable = pageRequest(page, size);
-        closeExpired();
         if (scope == null) {
             return responses(passengerRequestRepository.findByPassenger_Id(user.getId(), pageable), user);
         }
@@ -113,7 +121,11 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         if (request.getTrip().getPricePerPassenger() == null) throw conflict("price_required");
         request.setAgreedPrice(money(request.getTrip().getPricePerPassenger()));
         request.setStatus(PassengerRequestStatus.CONFIRMED);
-        return save(request);
+        PassengerRequestResponse result = save(request);
+        if (eventNotifications != null) eventNotifications.send(request.getPassenger(), user,
+                NotificationType.REQUEST_ACCEPTED, "PASSENGER_REQUEST", request.getId(),
+                "/details.html?type=trip&id=" + request.getTrip().getId(), null);
+        return result;
     }
 
     @Override
@@ -127,7 +139,11 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         ensureOpen(request.getTrip());
         if (request.getStatus() != PassengerRequestStatus.PENDING) throw conflict("invalid_state");
         request.setStatus(PassengerRequestStatus.REJECTED);
-        return save(request);
+        PassengerRequestResponse result = save(request);
+        if (eventNotifications != null) eventNotifications.send(request.getPassenger(), user,
+                NotificationType.REQUEST_REJECTED, "PASSENGER_REQUEST", request.getId(),
+                "/details.html?type=trip&id=" + request.getTrip().getId(), null);
+        return result;
     }
 
     @Override
@@ -139,8 +155,15 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         if (request.getStatus() != PassengerRequestStatus.PENDING
                 && request.getStatus() != PassengerRequestStatus.CONFIRMED) throw conflict("invalid_state");
         if (request.getTrip().getStatus() != TripStatus.PUBLISHED) throw conflict("publication_closed");
+        PassengerRequestStatus oldStatus = request.getStatus();
         request.setStatus(PassengerRequestStatus.CANCELLED);
-        return save(request);
+        PassengerRequestResponse result = save(request);
+        if (oldStatus == PassengerRequestStatus.CONFIRMED && eventNotifications != null)
+            eventNotifications.send(request.getPassenger().getId().equals(userService.getCurrentUser().getId())
+                            ? request.getTrip().getDriver() : request.getPassenger(),
+                    userService.getCurrentUser(), NotificationType.ORDER_CANCELLED, "PASSENGER_REQUEST",
+                    request.getId(), "/details.html?type=trip&id=" + request.getTrip().getId(), null);
+        return result;
     }
 
     @Override
@@ -199,6 +222,9 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
                 && !request.getTrip().getDepartureAt().isAfter(OffsetDateTime.now())) {
             request.setStatus(PassengerRequestStatus.CLOSED);
             passengerRequestRepository.flush();
+            if (eventNotifications != null) eventNotifications.send(request.getPassenger(), null,
+                    NotificationType.REQUEST_CLOSED, "PASSENGER_REQUEST", request.getId(),
+                    "/details.html?type=trip&id=" + request.getTrip().getId(), "expired");
         }
     }
 

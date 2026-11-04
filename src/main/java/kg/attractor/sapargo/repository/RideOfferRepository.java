@@ -100,4 +100,12 @@ public interface RideOfferRepository extends JpaRepository<RideOffer, UUID> {
             @Param("rideRequestId") UUID rideRequestId,
             @Param("status") RideOfferStatus status
     );
+    @Query("""
+        select o from RideOffer o where o.status = :pending and
+        (o.rideRequest.departureAt <= :now or o.rideRequest.status <> :open
+         or o.rideRequest.removedAt is not null)
+        """)
+    List<RideOffer> findPendingToClose(@Param("pending") RideOfferStatus pending,
+            @Param("open") RideRequestStatus open, @Param("now") OffsetDateTime now, Pageable pageable);
+
 }

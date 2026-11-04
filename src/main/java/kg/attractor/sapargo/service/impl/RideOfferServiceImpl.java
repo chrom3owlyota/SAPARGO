@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.PublicVehicleResponse;
@@ -46,6 +49,9 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.trimToNull;
 @Service
 @Transactional(readOnly = true)
 public class RideOfferServiceImpl implements RideOfferService {
+    @Autowired(required = false)
+    private NotificationService eventNotifications;
+
 
     private final RideOfferRepository offers;
     private final RideRequestRepository requests;
@@ -122,7 +128,11 @@ public class RideOfferServiceImpl implements RideOfferService {
         offer.setComment(OfferMapper.trimToNull(request.comment()));
         offer.setStatus(RideOfferStatus.PENDING);
 
-        return response(offers.saveAndFlush(offer));
+        RideOfferResponse result = response(offers.saveAndFlush(offer));
+        if (eventNotifications != null) eventNotifications.send(ride.getPassenger(), driver,
+                NotificationType.OFFER_RECEIVED, "RIDE_OFFER", offer.getId(),
+                "/details.html?type=ride&id=" + ride.getId(), null);
+        return result;
     }
 
     @Override
@@ -254,10 +264,16 @@ public class RideOfferServiceImpl implements RideOfferService {
         for (RideOffer other : pendingOffers) {
             if (!other.getId().equals(offer.getId())) {
                 other.setStatus(RideOfferStatus.NOT_SELECTED);
+                if (eventNotifications != null) eventNotifications.send(other.getDriver(), user,
+                        NotificationType.OFFER_NOT_SELECTED, "RIDE_OFFER", other.getId(),
+                        "/details.html?type=ride&id=" + ride.getId(), "other_selected");
             }
         }
 
         offers.flush();
+        if (eventNotifications != null) eventNotifications.send(offer.getDriver(), user,
+                NotificationType.OFFER_ACCEPTED, "RIDE_OFFER", offer.getId(),
+                "/details.html?type=ride&id=" + ride.getId(), null);
         return response(offer);
     }
 

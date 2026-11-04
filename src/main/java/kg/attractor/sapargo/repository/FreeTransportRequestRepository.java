@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -46,4 +47,16 @@ public interface FreeTransportRequestRepository extends JpaRepository<FreeTransp
             @Param("pending") FreeTransportRequestStatus pending,
             @Param("closed") FreeTransportRequestStatus closed,
             @Param("today") LocalDate today, @Param("now") OffsetDateTime now);
+    List<FreeTransportRequest> findByFreeTransport_IdAndStatus(UUID transportId, FreeTransportRequestStatus status);
+
+    @Query("""
+        select r from FreeTransportRequest r where r.status = :pending and
+        (r.date < :today or r.freeTransport.availableUntil <= :now
+         or r.freeTransport.status <> :open or r.freeTransport.removedAt is not null)
+        """)
+    java.util.List<FreeTransportRequest> findPendingToClose(
+            @Param("pending") FreeTransportRequestStatus pending,
+            @Param("open") kg.attractor.sapargo.models.enums.FreeTransportStatus open,
+            @Param("today") LocalDate today, @Param("now") OffsetDateTime now, Pageable pageable);
+
 }

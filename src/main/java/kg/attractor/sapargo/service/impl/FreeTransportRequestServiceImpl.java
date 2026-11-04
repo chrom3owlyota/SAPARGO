@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.FreeTransport;
@@ -35,6 +38,9 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 @Service
 @Transactional(readOnly = true)
 public class FreeTransportRequestServiceImpl implements FreeTransportRequestService {
+    @Autowired(required = false)
+    private NotificationService eventNotifications;
+
     private final FreeTransportRequestRepository requests;
     private final FreeTransportRepository transports;
     private final VehicleService vehicles;
@@ -73,7 +79,6 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         ensureOpen(transport, now);
         if (restrictions.isRestricted(transport.getDriver().getId())) throw conflict("publication_closed");
         validate(body, transport, now);
-        requests.closePastDates(transportId, PENDING, CLOSED, today(now), now);
         if (requests.existsByFreeTransport_IdAndClient_IdAndStatusIn(transportId, client.getId(),
                 List.of(PENDING, ACCEPTED))) throw conflict("duplicate_request");
 
@@ -83,7 +88,11 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         request.setDate(body.date());
         request.setDescription(body.description().trim());
         request.setComment(trimToNull(body.comment()));
-        return response(requests.saveAndFlush(request), now);
+        FreeTransportRequestResponse result = response(requests.saveAndFlush(request), now);
+        if (eventNotifications != null) eventNotifications.send(transport.getDriver(), client,
+                NotificationType.REQUEST_RECEIVED, "FREE_TRANSPORT_REQUEST", request.getId(),
+                "/details.html?type=free-transport&id=" + transport.getId(), null);
+        return result;
     }
 
     @Override
@@ -130,7 +139,17 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         request.setStatus(ACCEPTED);
         transport.setStatus(FreeTransportStatus.BOOKED);
         requests.saveAndFlush(request);
-        requests.closePending(transport.getId(), PENDING, CLOSED, now);
+        for (FreeTransportRequest other : requests.findByFreeTransport_IdAndStatus(transport.getId(), PENDING)) {
+            if (!other.getId().equals(request.getId())) {
+                other.setStatus(CLOSED);
+                if (eventNotifications != null) eventNotifications.send(other.getClient(), driver,
+                        NotificationType.REQUEST_CLOSED, "FREE_TRANSPORT_REQUEST", other.getId(),
+                        "/details.html?type=free-transport&id=" + transport.getId(), "other_selected");
+            }
+        }
+        if (eventNotifications != null) eventNotifications.send(request.getClient(), driver,
+                NotificationType.REQUEST_ACCEPTED, "FREE_TRANSPORT_REQUEST", request.getId(),
+                "/details.html?type=free-transport&id=" + transport.getId(), null);
         return response(request, now);
     }
 
@@ -144,7 +163,11 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         if (request.getStatus() == REJECTED) return response(request, now);
         ensurePending(request, now);
         request.setStatus(REJECTED);
-        return response(requests.saveAndFlush(request), now);
+        FreeTransportRequestResponse result = response(requests.saveAndFlush(request), now);
+        if (eventNotifications != null) eventNotifications.send(request.getClient(), driver,
+                NotificationType.REQUEST_REJECTED, "FREE_TRANSPORT_REQUEST", request.getId(),
+                "/details.html?type=free-transport&id=" + request.getFreeTransport().getId(), null);
+        return result;
     }
 
     @Override
@@ -157,7 +180,13 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         if (status != PENDING && status != ACCEPTED) throw conflict("invalid_state");
         if (status == ACCEPTED) request.getFreeTransport().setStatus(FreeTransportStatus.WITHDRAWN);
         request.setStatus(CANCELLED);
-        return response(requests.saveAndFlush(request), now);
+        FreeTransportRequestResponse result = response(requests.saveAndFlush(request), now);
+        if (status == ACCEPTED && eventNotifications != null) eventNotifications.send(
+                request.getClient().getId().equals(users.getCurrentUser().getId())
+                        ? request.getFreeTransport().getDriver() : request.getClient(), users.getCurrentUser(),
+                NotificationType.ORDER_CANCELLED, "FREE_TRANSPORT_REQUEST", request.getId(),
+                "/details.html?type=free-transport&id=" + request.getFreeTransport().getId(), null);
+        return result;
     }
 
     @Override
@@ -171,7 +200,11 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         if (request.getStatus() != ACCEPTED) throw conflict("invalid_state");
         request.setStatus(COMPLETED);
         request.getFreeTransport().setStatus(FreeTransportStatus.COMPLETED);
-        return response(requests.saveAndFlush(request), now);
+        FreeTransportRequestResponse result = response(requests.saveAndFlush(request), now);
+        if (eventNotifications != null) eventNotifications.send(request.getClient(), driver,
+                NotificationType.ORDER_COMPLETED, "FREE_TRANSPORT_REQUEST", request.getId(),
+                "/details.html?type=free-transport&id=" + request.getFreeTransport().getId(), null);
+        return result;
     }
 
     @Override

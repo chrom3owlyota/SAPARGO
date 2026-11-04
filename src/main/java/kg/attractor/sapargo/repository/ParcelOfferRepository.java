@@ -71,4 +71,13 @@ public interface ParcelOfferRepository extends JpaRepository<ParcelOffer, UUID> 
     int closeExpired(@Param("pending") ParcelOfferStatus pending,
             @Param("closed") ParcelOfferStatus closed, @Param("open") ParcelOrderStatus open,
             @Param("today") LocalDate today);
+    @Query("""
+        select o from ParcelOffer o where o.status = :pending and
+        (o.parcelOrder.deliveryDate < :today or o.parcelOrder.status <> :open
+         or o.parcelOrder.removedAt is not null)
+        """)
+    List<ParcelOffer> findPendingToClose(@Param("pending") ParcelOfferStatus pending,
+            @Param("open") ParcelOrderStatus open, @Param("today") LocalDate today,
+            Pageable pageable);
+
 }

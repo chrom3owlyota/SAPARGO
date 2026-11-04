@@ -46,4 +46,13 @@ public interface ParcelRequestRepository extends JpaRepository<ParcelRequest, UU
     int closeExpired(@Param("now") java.time.OffsetDateTime now,
                      @Param("waiting") java.util.Collection<kg.attractor.sapargo.models.enums.ParcelRequestStatus> waiting,
                      @Param("closed") kg.attractor.sapargo.models.enums.ParcelRequestStatus closed);
+    @Query("""
+        select p from ParcelRequest p where p.status in :waiting
+        and (p.trip.departureAt <= :now or p.trip.status <> :open or p.trip.removedAt is not null)
+        """)
+    List<ParcelRequest> findPendingToClose(
+            @Param("waiting") java.util.Collection<kg.attractor.sapargo.models.enums.ParcelRequestStatus> waiting,
+            @Param("open") kg.attractor.sapargo.models.enums.TripStatus open,
+            @Param("now") java.time.OffsetDateTime now, org.springframework.data.domain.Pageable pageable);
+
 }

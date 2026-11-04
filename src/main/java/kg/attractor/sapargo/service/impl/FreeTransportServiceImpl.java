@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.Root;
@@ -47,6 +50,9 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 @Service
 @Transactional(readOnly = true)
 public class FreeTransportServiceImpl implements FreeTransportService {
+    @Autowired(required = false)
+    private NotificationService eventNotifications;
+
     private static final BigDecimal MAX_PRICE = new BigDecimal("9999999999.99");
     private static final ZoneOffset BISHKEK_OFFSET = ZoneOffset.ofHours(6);
 
@@ -190,7 +196,20 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         }
         transport.setStatus(FreeTransportStatus.WITHDRAWN);
         transports.flush();
-        requests.closePending(id, FreeTransportRequestStatus.PENDING, FreeTransportRequestStatus.CLOSED, now);
+        for (kg.attractor.sapargo.models.FreeTransportRequest pending :
+                requests.findByFreeTransport_IdAndStatus(id, FreeTransportRequestStatus.PENDING)) {
+            pending.setStatus(FreeTransportRequestStatus.CLOSED);
+            if (eventNotifications != null) eventNotifications.send(pending.getClient(), users.getCurrentUser(),
+                    NotificationType.REQUEST_CLOSED, "FREE_TRANSPORT_REQUEST", pending.getId(),
+                    "/details.html?type=free-transport&id=" + id, "listing_withdrawn");
+        }
+        for (kg.attractor.sapargo.models.FreeTransportRequest selected :
+                requests.findByFreeTransport_IdAndStatus(id, FreeTransportRequestStatus.ACCEPTED)) {
+            selected.setStatus(FreeTransportRequestStatus.CANCELLED);
+            if (eventNotifications != null) eventNotifications.send(selected.getClient(), users.getCurrentUser(),
+                    NotificationType.ORDER_CANCELLED, "FREE_TRANSPORT_REQUEST", selected.getId(),
+                    "/details.html?type=free-transport&id=" + id, null);
+        }
         return response(transport, now);
     }
 

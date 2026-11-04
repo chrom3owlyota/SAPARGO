@@ -39,4 +39,12 @@ public interface PassengerRequestRepository extends JpaRepository<PassengerReque
             + "(select t.id from Trip t where t.departureAt <= :now)")
     int closeExpired(@Param("now") OffsetDateTime now, @Param("pending") PassengerRequestStatus pending,
                      @Param("closed") PassengerRequestStatus closed);
+    @Query("""
+        select p from PassengerRequest p where p.status = :pending
+        and (p.trip.departureAt <= :now or p.trip.status <> :open or p.trip.removedAt is not null)
+        """)
+    List<PassengerRequest> findPendingToClose(@Param("pending") PassengerRequestStatus pending,
+            @Param("open") kg.attractor.sapargo.models.enums.TripStatus open,
+            @Param("now") OffsetDateTime now, Pageable pageable);
+
 }
