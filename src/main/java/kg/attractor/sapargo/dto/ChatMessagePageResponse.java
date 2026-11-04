@@ -1,0 +1,6 @@
+package kg.attractor.sapargo.dto;
+
+import java.util.List;
+
+public record ChatMessagePageResponse(List<ChatMessageResponse> items, boolean hasMore) {
+}
