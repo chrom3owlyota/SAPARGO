@@ -254,7 +254,7 @@ public class PublicationService {
     }
     private static Pageable searchPage(int page, int size) {
         pageRequest(page, size);
-        return PageRequest.of(page, size, Sort.by(Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
+        return PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
     }
     private static OffsetDateTime start(LocalDate date) { return date.atStartOfDay(BISHKEK).toOffsetDateTime(); }
     static void validateDeparture(OffsetDateTime value) {

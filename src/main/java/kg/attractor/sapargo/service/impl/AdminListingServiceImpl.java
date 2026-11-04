@@ -51,6 +51,7 @@ public class AdminListingServiceImpl implements AdminListingService {
     private final AdminActionService actions;
     private final NotificationService notifications;
     private final UserService users;
+    private final PromotionService promotions;
 
     public AdminListingServiceImpl(AdminListingQueryRepository listings,
             TripModerationService trips,
@@ -62,7 +63,8 @@ public class AdminListingServiceImpl implements AdminListingService {
             RestrictionService restrictions,
             AdminActionService actions,
             NotificationService notifications,
-            UserService users) {
+            UserService users, PromotionService promotions) {
+        this.promotions = promotions;
         this.listings = listings;
         this.trips = trips;
         this.cargo = cargo;
@@ -108,6 +110,7 @@ public class AdminListingServiceImpl implements AdminListingService {
             case FREE_TRANSPORT -> freeTransports.remove(id, reason, now);
         };
         if (removal.changed()) {
+            promotions.listingRemoved(type, id, admin.getId());
             Map<String, Object> changes = new LinkedHashMap<>();
             changes.put("removed", Map.of("from", false, "to", true));
             changes.put("status", removal.status());

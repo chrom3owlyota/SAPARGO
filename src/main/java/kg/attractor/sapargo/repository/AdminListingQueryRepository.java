@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Collection;
 import java.util.UUID;
 
 @Repository
@@ -67,6 +68,24 @@ public class AdminListingQueryRepository {
 
     public AdminListingQueryRepository(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    public void lockListing(ListingType type, UUID id) {
+        String table = switch (type) {
+            case TRIP -> "trips";
+            case CARGO, ANIMALS -> "cargo_requests";
+            case PARCEL_ORDER -> "parcel_orders";
+            case RIDE_REQUEST -> "ride_requests";
+            case FREE_TRANSPORT -> "free_transports";
+        };
+        jdbc.queryForList("select id from " + table + " where id = :id for update",
+                new MapSqlParameterSource("id", id), UUID.class);
+    }
+
+    public List<Row> byIds(ListingType type, Collection<UUID> ids, OffsetDateTime now, LocalDate today) {
+        var params = new MapSqlParameterSource("type", type.name()).addValue("ids", ids)
+                .addValue("now", now).addValue("today", today);
+        return jdbc.query("select * from (" + LISTINGS + ") l where l.type = :type and l.id in (:ids)", params, ROW);
     }
 
     public List<Row> find(Filter filter, OffsetDateTime now, LocalDate today, int limit, long offset) {

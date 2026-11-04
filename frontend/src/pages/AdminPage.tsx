@@ -1,3 +1,4 @@
+import { AdminPromotions } from '../promotions/PromotionPanels';
 import { Link, useSearchParams } from 'react-router';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
@@ -13,7 +14,7 @@ import { ActionRows } from '../admin/ActionRows';
 
 const listingTypes = ['TRIP', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE_REQUEST', 'FREE_TRANSPORT'];
 const orderTypes = ['PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'];
-const tabs = ['users', 'listings', 'orders', 'complaints', 'actions'] as const;
+const tabs = ['users', 'listings', 'orders', 'complaints', 'promotions', 'actions'] as const;
 const statuses = [
     'OPEN',
     'PUBLISHED',
@@ -69,7 +70,9 @@ function AdminContent() {
                     </Link>
                 ))}
             </nav>
-            {tab === 'complaints' ? (
+            {tab === 'promotions' ? (
+                <AdminPromotions />
+            ) : tab === 'complaints' ? (
                 <ComplaintList admin />
             ) : id && (tab === 'users' || tab === 'orders') ? (
                 <>

@@ -84,7 +84,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
     public PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date, int page, int size) {
         OfferMapper.pageRequest(page, size);
         LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
-        var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("deliveryDate"), Sort.Order.asc("id")));
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("deliveryDate"), Sort.Order.asc("id")));
         return OfferMapper.toPage(orders.search(ParcelOrderStatus.OPEN, today,
                 searchKey(fromKey), searchKey(toKey), date, pageable), order -> toResponse(order, today));
     }

@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.models;
 
+import org.hibernate.annotations.Formula;
 import jakarta.persistence.*;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
@@ -20,6 +21,9 @@ import java.util.UUID;
 @Entity
 @Table(name = "free_transports")
 public class FreeTransport {
+    @Formula("listing_is_boosted('FREE_TRANSPORT', id)")
+    private boolean boosted;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

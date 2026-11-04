@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.models;
 
+import org.hibernate.annotations.Formula;
 import jakarta.persistence.*;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import lombok.Getter;
@@ -24,6 +25,9 @@ import java.util.UUID;
 @Entity
 @Table(name = "cargo_requests")
 public class CargoRequest {
+    @Formula("listing_is_boosted(request_type, id)")
+    private boolean boosted;
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

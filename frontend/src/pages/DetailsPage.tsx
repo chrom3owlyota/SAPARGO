@@ -1,3 +1,6 @@
+import { listingTypes } from '../promotions/api';
+import { ListingBadges } from '../promotions/PromotionCard';
+import { OwnerPromotions } from '../promotions/PromotionPanels';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -107,6 +110,7 @@ export default function DetailsPage() {
                                         status={item.status}
                                     />
                                     {owner && <span className="sg-chip">{t('details.yours')}</span>}
+                                    <ListingBadges type={listingTypes[type]} id={item.id} />
                                     <FavoriteButton type={type} id={item.id} />
                                 </div>
                                 {'cargoType' in item && (
@@ -181,6 +185,7 @@ export default function DetailsPage() {
                             </dl>
                             {'vehicle' in item && <TripCapabilities trip={item} />}
                         </article>
+                        {owner && <OwnerPromotions type={type} id={item.id} />}
                         {(type === 'cargo' || type === 'animals' || type === 'parcel') && (
                             <Panel title="photos.title">
                                 <Photos
