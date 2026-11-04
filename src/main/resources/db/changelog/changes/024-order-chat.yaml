@@ -1,0 +1,46 @@
+databaseChangeLog:
+  - changeSet:
+      id: 024-order-chat
+      author: Argen
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              CREATE TABLE chat_conversations (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                order_type varchar(20) NOT NULL,
+                order_id uuid NOT NULL,
+                customer_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                driver_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_chat_conversations_order UNIQUE (order_type, order_id),
+                CONSTRAINT ck_chat_conversations_type CHECK (order_type IN
+                  ('PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT')),
+                CONSTRAINT ck_chat_conversations_parties CHECK (customer_id <> driver_id)
+              );
+              CREATE INDEX ix_chat_conversations_customer ON chat_conversations (customer_id);
+              CREATE INDEX ix_chat_conversations_driver ON chat_conversations (driver_id);
+
+              CREATE TABLE chat_messages (
+                id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                conversation_id uuid NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE,
+                sender_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                client_message_id uuid NOT NULL,
+                body varchar(2000) NOT NULL,
+                created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_chat_messages_client UNIQUE (conversation_id, sender_id, client_message_id),
+                CONSTRAINT ck_chat_messages_body CHECK (length(btrim(body)) > 0)
+              );
+              CREATE INDEX ix_chat_messages_conversation ON chat_messages (conversation_id, id);
+
+              CREATE TABLE chat_read_states (
+                conversation_id uuid NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE,
+                user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                last_read_message_id bigint NOT NULL DEFAULT 0,
+                updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (conversation_id, user_id)
+              );
+
+              ALTER TABLE admin_actions DROP CONSTRAINT ck_admin_actions_action;
+              ALTER TABLE admin_actions ADD CONSTRAINT ck_admin_actions_action CHECK (action IN
+                ('RESTRICTION_APPLIED', 'RESTRICTION_LIFTED', 'LISTING_REMOVED', 'ORDER_CANCELLED', 'CHAT_VIEWED'));
