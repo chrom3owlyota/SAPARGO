@@ -39,6 +39,10 @@ public class Photo {
     @JoinColumn(name = "parcel_request_id")
     private ParcelRequest parcelRequest;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "complaint_id")
+    private Complaint complaint;
+
     @Column(name = "storage_key", nullable = false, unique = true, length = 80)
     private String storageKey;
 

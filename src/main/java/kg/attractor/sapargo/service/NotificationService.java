@@ -22,6 +22,8 @@ public interface NotificationService {
 
     void listingRemoved(User author, AdminAction action, String link);
 
+    void complaintResolved(User author, AdminAction action);
+
     void orderCancelledByAdmin(Collection<User> participants, AdminAction action, String link);
     PageResponse<NotificationResponse> findMine(int page, int size);
     UnreadCountResponse unreadCount();

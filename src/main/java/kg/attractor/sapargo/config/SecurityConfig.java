@@ -66,7 +66,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/auth.html", "/reset-password.html", "/create.html",
                         "/details.html", "/profile.html", "/user.html", "/map-demo.html",
                         "/login.html", "/register.html", "/forgot-password.html", "/reset-password.html",
-                        "/notifications.html", "/favorites.html", "/animals.html",
+                        "/notifications.html", "/complaints.html", "/favorites.html", "/animals.html",
                         "/assets/react/js/**", "/favicon.ico").permitAll()
                 .requestMatchers(HttpMethod.GET, "/admin.html").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/csrf", "/api/trips", "/api/trips/{id}",

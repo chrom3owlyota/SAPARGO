@@ -136,8 +136,23 @@ public class OrderModerationServiceImpl implements AdminOrderService, OrderHisto
             throw OfferMapper.notFound();
         }
         Optional<AdminAction> cancellation = adminCancellation(order);
-        return new OrderHistoryResponse(type, id, order.status(), cancellation.isPresent(),
+        return new OrderHistoryResponse(type, id, order.status(),
+                orders.complaintOrder(user.getId(), type, id).isPresent(), cancellation.isPresent(),
                 cancellation.map(AdminAction::getReason).orElse(null), statusHistory(order));
+    }
+
+    @Override
+    public PageResponse<AdminOrderSummaryResponse> complaintOrders(UUID participant, int page, int size) {
+        pageRequest(page, size);
+        var items = orders.complaintOrders(participant, size, (long) page * size).stream()
+                .map(OrderModerationServiceImpl::summary).toList();
+        return new PageResponse<>(items, page, size, orders.countComplaintOrders(participant));
+    }
+
+    @Override
+    public AdminOrderSummaryResponse complaintOrder(UUID participant, OrderType type, UUID id) {
+        return orders.complaintOrder(participant, type, id).map(OrderModerationServiceImpl::summary)
+                .orElseThrow(OfferMapper::notFound);
     }
 
     private AdminOrderResponse detail(ModeratedOrder order) {

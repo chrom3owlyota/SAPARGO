@@ -81,6 +81,13 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional
+    public void complaintResolved(User author, AdminAction action) {
+        createModeration(author, NotificationType.COMPLAINT_RESOLVED, action, null,
+                "/complaints.html?id=" + action.getTargetId());
+    }
+
+    @Override
+    @Transactional
     public void listingRemoved(User author, AdminAction action, String link) {
         createModeration(author, NotificationType.LISTING_REMOVED, action, null, link);
     }

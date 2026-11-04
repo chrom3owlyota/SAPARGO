@@ -5,6 +5,7 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.*;
 import kg.attractor.sapargo.models.enums.PhotoOwnerType;
 import kg.attractor.sapargo.repository.*;
+import kg.attractor.sapargo.service.impl.ComplaintService;
 import kg.attractor.sapargo.storage.PhotoStorageService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,11 +27,12 @@ public class PhotoMetadataService {
     private final CargoRequestRepository cargoRequests;
     private final ParcelOrderRepository parcelOrders;
     private final ParcelRequestRepository parcelRequests;
+    private final ComplaintService complaints;
     private final PhotoStorageService storage;
 
     public PhotoMetadataService(PhotoRepository photos, UserRepository users, VehicleRepository vehicles,
                                 CargoRequestRepository cargoRequests, ParcelOrderRepository parcelOrders,
-                                ParcelRequestRepository parcelRequests, PhotoStorageService storage) {
+                                ParcelRequestRepository parcelRequests, PhotoStorageService storage, ComplaintService complaints) {
         this.photos = photos;
         this.users = users;
         this.vehicles = vehicles;
@@ -38,6 +40,7 @@ public class PhotoMetadataService {
         this.parcelOrders = parcelOrders;
         this.parcelRequests = parcelRequests;
         this.storage = storage;
+        this.complaints = complaints;
     }
 
 
@@ -133,37 +136,42 @@ public class PhotoMetadataService {
     private Owner lockAndAuthorize(PhotoOwnerType type, UUID ownerId, UUID actorId) {
         if (actorId == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "authentication_required");
         return switch (type) {
+            case COMPLAINT -> {
+                Complaint complaint = complaints.lockForPhotos(requireOwnerId(ownerId), actorId);
+                yield new Owner(null, null, null, null, null, complaint, complaint.getId());
+            }
             case PROFILE -> {
                 UUID targetId = ownerId == null ? actorId : ownerId;
                 if (!targetId.equals(actorId)) throw forbidden();
                 User user = users.findByIdForUpdate(actorId).orElseThrow(() -> notFound());
-                yield new Owner(user, null, null, null, null, user.getId());
+                yield new Owner(user, null, null, null, null, null, user.getId());
             }
             case VEHICLE -> {
                 Vehicle vehicle = vehicles.findByIdForUpdate(requireOwnerId(ownerId)).orElseThrow(() -> notFound());
                 if (!vehicle.getOwner().getId().equals(actorId)) throw forbidden();
-                yield new Owner(null, vehicle, null, null, null, vehicle.getId());
+                yield new Owner(null, vehicle, null, null, null, null, vehicle.getId());
             }
             case CARGO_REQUEST -> {
                 CargoRequest cargo = cargoRequests.findByIdForUpdate(requireOwnerId(ownerId)).orElseThrow(() -> notFound());
                 if (!cargo.getClient().getId().equals(actorId)) throw forbidden();
-                yield new Owner(null, null, cargo, null, null, cargo.getId());
+                yield new Owner(null, null, cargo, null, null, null, cargo.getId());
             }
             case PARCEL_ORDER -> {
                 ParcelOrder order = parcelOrders.findByIdForUpdate(requireOwnerId(ownerId)).orElseThrow(() -> notFound());
                 if (!order.getSender().getId().equals(actorId)) throw forbidden();
-                yield new Owner(null, null, null, order, null, order.getId());
+                yield new Owner(null, null, null, order, null, null, order.getId());
             }
             case PARCEL_REQUEST -> {
                 ParcelRequest request = parcelRequests.findByIdForUpdate(requireOwnerId(ownerId)).orElseThrow(() -> notFound());
                 if (!request.getSender().getId().equals(actorId)) throw forbidden();
-                yield new Owner(null, null, null, null, request, request.getId());
+                yield new Owner(null, null, null, null, request, null, request.getId());
             }
         };
     }
 
     private void assertOwnerExistsAndReadable(PhotoOwnerType type, UUID ownerId, UUID actorId) {
         switch (type) {
+            case COMPLAINT -> complaints.checkPhotoAccess(ownerId, actorId);
             case PROFILE -> {
                 if (!users.existsById(ownerId)) throw notFound();
             }
@@ -187,6 +195,7 @@ public class PhotoMetadataService {
     }
 
     private long count(Owner owner) {
+        if (owner.complaint() != null) return photos.countByComplaint_Id(owner.id());
         if (owner.vehicle() != null) return photos.countByVehicle_Id(owner.id());
         if (owner.cargoRequest() != null) return photos.countByCargoRequest_Id(owner.id());
         if (owner.parcelOrder() != null) return photos.countByParcelOrder_Id(owner.id());
@@ -196,6 +205,7 @@ public class PhotoMetadataService {
 
     private List<Photo> photosFor(PhotoOwnerType type, UUID id) {
         return switch (type) {
+            case COMPLAINT -> photos.findByComplaint_IdOrderByCreatedAtAscIdAsc(id);
             case PROFILE -> photos.findByProfileOwner_IdOrderByCreatedAtAscIdAsc(id);
             case VEHICLE -> photos.findByVehicle_IdOrderByCreatedAtAscIdAsc(id);
             case CARGO_REQUEST -> photos.findByCargoRequest_IdOrderByCreatedAtAscIdAsc(id);
@@ -206,6 +216,7 @@ public class PhotoMetadataService {
 
     private static void applyOwner(Photo photo, PhotoOwnerType type, Owner owner) {
         switch (type) {
+            case COMPLAINT -> photo.setComplaint(owner.complaint());
             case PROFILE -> photo.setProfileOwner(owner.user());
             case VEHICLE -> photo.setVehicle(owner.vehicle());
             case CARGO_REQUEST -> photo.setCargoRequest(owner.cargoRequest());
@@ -217,8 +228,9 @@ public class PhotoMetadataService {
     private static PhotoOwnerType ownerType(Photo photo) {
         int count = (photo.getProfileOwner() != null ? 1 : 0) + (photo.getVehicle() != null ? 1 : 0)
                 + (photo.getCargoRequest() != null ? 1 : 0) + (photo.getParcelOrder() != null ? 1 : 0)
-                + (photo.getParcelRequest() != null ? 1 : 0);
+                + (photo.getParcelRequest() != null ? 1 : 0) + (photo.getComplaint() != null ? 1 : 0);
         if (count != 1) throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "invalid_photo_owner");
+        if (photo.getComplaint() != null) return PhotoOwnerType.COMPLAINT;
         if (photo.getProfileOwner() != null) return PhotoOwnerType.PROFILE;
         if (photo.getVehicle() != null) return PhotoOwnerType.VEHICLE;
         if (photo.getCargoRequest() != null) return PhotoOwnerType.CARGO_REQUEST;
@@ -228,6 +240,7 @@ public class PhotoMetadataService {
 
     private static UUID ownerId(Photo photo, PhotoOwnerType type) {
         return switch (type) {
+            case COMPLAINT -> photo.getComplaint().getId();
             case PROFILE -> photo.getProfileOwner().getId();
             case VEHICLE -> photo.getVehicle().getId();
             case CARGO_REQUEST -> photo.getCargoRequest().getId();
@@ -250,7 +263,7 @@ public class PhotoMetadataService {
     private static ApiException forbidden() { return new ApiException(HttpStatus.FORBIDDEN, "forbidden"); }
 
     private record Owner(User user, Vehicle vehicle, CargoRequest cargoRequest,
-                         ParcelOrder parcelOrder, ParcelRequest parcelRequest, UUID id) { }
+                         ParcelOrder parcelOrder, ParcelRequest parcelRequest, Complaint complaint, UUID id) { }
     public record SaveResult(List<PhotoResponse> photos, List<String> removedKeys) { }
     public record ReplaceResult(PhotoResponse photo, String removedKey) { }
     public record PhotoAccess(String storageKey, String contentType, long sizeBytes) { }
