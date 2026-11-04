@@ -91,6 +91,12 @@ function PromotionRow({
     );
 }
 
+function nextActiveExpiry(requests: Promotion[] = []) {
+    return nextExpiry(
+        requests.flatMap((item) => (item.status === 'ACTIVE' && item.endsAt ? [item.endsAt] : [])),
+    );
+}
+
 export function OwnerPromotions({ type, id }: { type: string; id: string }) {
     const { t } = useLanguage();
     const { account } = useSession();
@@ -100,12 +106,7 @@ export function OwnerPromotions({ type, id }: { type: string; id: string }) {
     const mine = useQuery({
         queryKey: ['promotions', 'owner', account?.id, type, id],
         queryFn: ({ signal }) => request<OwnerView>(path, { signal }),
-        refetchInterval: (query) =>
-            nextExpiry(
-                (query.state.data?.requests ?? [])
-                    .filter((item) => item.status === 'ACTIVE' && item.endsAt)
-                    .map((item) => item.endsAt!),
-            ),
+        refetchInterval: ({ state }) => nextActiveExpiry(state.data?.requests),
     });
     if (mine.isError || tariffs.isError)
         return (
@@ -214,7 +215,9 @@ export function AdminPromotions() {
     const { t } = useLanguage();
     const [page, setPage] = useState(0);
     const tariffs = useTariffs();
-    const list = useAdmin<Page<Promotion>>('promotions', { page, size: 10 });
+    const list = useAdmin<Page<Promotion>>('promotions', { page, size: 10 }, (data) =>
+        nextActiveExpiry(data.items),
+    );
     return (
         <div className="promo-panel">
             <section className="sg-card promo-panel">

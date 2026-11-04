@@ -63,7 +63,10 @@ export interface OrderDetail {
     status: string;
     cancellable: boolean;
     link: string;
-    participants: (UserRow & { role: string; restrictions: RestrictionRow[] })[];
+    participants: (Pick<UserRow, 'id' | 'name' | 'email' | 'phone'> & {
+        role: string;
+        activeRestrictions: RestrictionRow[];
+    })[];
     history: History[];
     adminActions: AdminAction[];
     conditions: {

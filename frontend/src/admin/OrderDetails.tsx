@@ -55,7 +55,7 @@ export function OrderDetails({ type, id }: { type: string; id: string }) {
                                     {t(`admin.participantRoles.${person.role}`)} · {person.email} ·{' '}
                                     {person.phone}
                                 </p>
-                                {person.restrictions.map((entry) => (
+                                {person.activeRestrictions.map((entry) => (
                                     <p key={entry.id}>
                                         {t(`moderation.types.${entry.type}`)}: {entry.reason}
                                     </p>
