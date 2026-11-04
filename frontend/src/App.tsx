@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useMatch, useNavigationType, useSearchParams } from 'react-router';
 import { useSession } from './session';
 import { Shell } from './components/Shell';
 import { State } from './components/ui';
@@ -64,6 +64,7 @@ function Feed() {
 }
 function NavigationEffects() {
     const location = useLocation();
+    const adminPage = useMatch('/admin.html');
     const type = useNavigationType();
     const positions = useRef(new Map<string, number>());
     const { t } = useLanguage();
@@ -100,6 +101,7 @@ function NavigationEffects() {
         };
     }, [location.key]);
     useEffect(() => {
+        if (adminPage) return;
         document.title = `${t(location.pathname.includes('profile') ? 'nav.profile' : new URLSearchParams(location.search).get('view') === 'search' ? 'nav.search' : 'nav.home')} · SaparGo`;
     });
     return null;

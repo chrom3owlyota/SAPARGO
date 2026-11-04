@@ -1,4 +1,5 @@
 import { AdminPromotions } from '../promotions/PromotionPanels';
+import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
@@ -32,10 +33,9 @@ const statuses = [
     'NOT_SELECTED',
     'CLOSED',
 ];
-function AdminContent() {
+function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
-    const tab = tabs.includes(params.get('tab') as (typeof tabs)[number]) ? params.get('tab')! : 'users';
     const id = params.get('id');
     const type = params.get('type') || '';
     const page = Math.max(0, Number(params.get('page')) || 0);
@@ -58,7 +58,7 @@ function AdminContent() {
     }
     return (
         <>
-            <nav className="feed-modes" aria-label={t('future.admin.title')}>
+            <nav className="feed-modes" aria-label={t('profileUi.admin')}>
                 {tabs.map((value) => (
                     <Link
                         key={value}
@@ -312,16 +312,23 @@ function AdminList({
 export default function AdminPage() {
     const { account } = useSession();
     const { t } = useLanguage();
+    const [params] = useSearchParams();
+    const requestedTab = params.get('tab');
+    const tab = tabs.find((value) => value === requestedTab) ?? 'users';
+    const title = account?.roles.includes('ADMIN') ? t(`admin.tabs.${tab}`) : t('profileUi.admin');
+    useEffect(() => {
+        document.title = `${title} · SaparGo`;
+    }, [title]);
     return (
         <div className="sg-page">
             <div className="sg-container admin-page">
-                <h1>{t('future.admin.title')}</h1>
+                <h1>{title}</h1>
                 {!account ? (
                     <Guest next="/admin.html" />
                 ) : !account.roles.includes('ADMIN') ? (
                     <State state="error" title="future.admin.deniedTitle" />
                 ) : (
-                    <AdminContent />
+                    <AdminContent tab={tab} />
                 )}
             </div>
         </div>
