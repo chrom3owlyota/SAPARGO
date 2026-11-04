@@ -147,3 +147,14 @@
         min-width: 0;
     }
 }
+
+.complaint-form, .complaint-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.complaint-text {
+    white-space: pre-wrap;
+}
+.complaint-form select {
+    max-width: 100%;
+}

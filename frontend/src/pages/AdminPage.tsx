@@ -8,11 +8,12 @@ import type { UserRow, Listing, OrderRow, AdminAction } from '../admin/types';
 import { AdminStatus, useAdmin, Results, Pager, ReasonAction } from '../admin/common';
 import { UserDetails } from '../admin/UserDetails';
 import { OrderDetails } from '../admin/OrderDetails';
+import { ComplaintList } from '../complaints/ComplaintList';
 import { ActionRows } from '../admin/ActionRows';
 
 const listingTypes = ['TRIP', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE_REQUEST', 'FREE_TRANSPORT'];
 const orderTypes = ['PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'];
-const tabs = ['users', 'listings', 'orders', 'actions'] as const;
+const tabs = ['users', 'listings', 'orders', 'complaints', 'actions'] as const;
 const statuses = [
     'OPEN',
     'PUBLISHED',
@@ -68,7 +69,9 @@ function AdminContent() {
                     </Link>
                 ))}
             </nav>
-            {id && (tab === 'users' || tab === 'orders') ? (
+            {tab === 'complaints' ? (
+                <ComplaintList admin />
+            ) : id && (tab === 'users' || tab === 'orders') ? (
                 <>
                     <Link className="sg-inline-action" to={`/admin.html?tab=${tab}`}>
                         {t('common.back')}
@@ -164,6 +167,8 @@ function AdminContent() {
                                         'RESTRICTION_LIFTED',
                                         'LISTING_REMOVED',
                                         'ORDER_CANCELLED',
+                                        'COMPLAINT_REVIEWED',
+                                        'COMPLAINT_CLOSED',
                                     ].map((value) => (
                                         <option key={value} value={value}>
                                             {t(`admin.actions.${value}`)}

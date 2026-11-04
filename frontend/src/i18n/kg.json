@@ -222,7 +222,10 @@
         "photo_invalid_format": "JPEG, PNG жана WebP колдоого алынат.",
         "photo_read_failed": "Сүрөттү окуу мүмкүн болгон жок.",
         "photo_storage_failed": "Аракетти аткаруу мүмкүн болбоду. Кайра кайталап көрүңүз.",
-        "vehicle_not_suitable_for_animals": "Унаа жаныбарларды ташууга жабдылган."
+        "vehicle_not_suitable_for_animals": "Унаа жаныбарларды ташууга жабдылган.",
+        "complaint_already_open": "Бул буйрутма боюнча ачык даттануу бар. Аны «Менин даттанууларым» бөлүмүнөн көрө аласыз.",
+        "complaint_closed": "Даттануу жабылган",
+        "complaint_photos_locked": "Сүрөттөрдү кароо башталганга чейин өзгөртө аласыз"
     },
     "status": {
         "trip": {
@@ -1556,7 +1559,8 @@
             "ACCOUNT_RESTRICTED": "Аккаунтка чектөө коюлду",
             "ACCOUNT_RESTRICTION_LIFTED": "Чектөө алынды",
             "LISTING_REMOVED": "Жарыя администратор тарабынан алынды",
-            "ORDER_CANCELLED_BY_ADMIN": "Буйрутма администратор тарабынан жокко чыгарылды"
+            "ORDER_CANCELLED_BY_ADMIN": "Буйрутма администратор тарабынан жокко чыгарылды",
+            "COMPLAINT_RESOLVED": "Даттанууңуз боюнча чечим кабыл алынды"
         }
     },
     "password": {
@@ -1616,7 +1620,8 @@
             "users": "Колдонуучулар",
             "listings": "Жарыялар",
             "orders": "Буйрутмалар",
-            "actions": "Аракеттер журналы"
+            "actions": "Аракеттер журналы",
+            "complaints": "Даттануулар"
         },
         "search": "Аты, email, телефон же каттам",
         "next": "Кийинки",
@@ -1650,7 +1655,9 @@
             "RESTRICTION_APPLIED": "Чектөө коюлду",
             "RESTRICTION_LIFTED": "Чектөө алынды",
             "LISTING_REMOVED": "Жарыя алынды",
-            "ORDER_CANCELLED": "Буйрутма жокко чыгарылды"
+            "ORDER_CANCELLED": "Буйрутма жокко чыгарылды",
+            "COMPLAINT_REVIEWED": "Даттануу кароого алынды",
+            "COMPLAINT_CLOSED": "Даттануу жабылды"
         },
         "kinds": {
             "TRIP": "Сапар",
@@ -1662,7 +1669,8 @@
             "RIDE": "Жүргүнчүнүн өтүнмөсү",
             "RIDE_REQUEST": "Жүргүнчүнүн өтүнмөсү",
             "FREE_TRANSPORT": "Бош унаа",
-            "USER": "Колдонуучу"
+            "USER": "Колдонуучу",
+            "COMPLAINT": "Даттануу"
         },
         "changeFields": {
             "status": "Абал",
@@ -1673,7 +1681,8 @@
             "permanent": "Мөөнөтсүз",
             "endsAt": "Аякташы",
             "blockedUserId": "Бөгөттөлгөн катышуучу",
-            "removedAt": "Алынды"
+            "removedAt": "Алынды",
+            "result": "Жыйынтык"
         }
     },
     "tripCapabilities": {
@@ -1685,5 +1694,38 @@
     },
     "contacts": {
         "call": "Чалуу"
+    },
+    "complaints": {
+        "mine": "Менин даттанууларым",
+        "new": "Даттануу берүү",
+        "order": "Буйрутма",
+        "reason": "Себеп",
+        "description": "Эмне болду?",
+        "date": "Берилген күнү",
+        "send": "Даттанууну жөнөтүү",
+        "author": "Даттануунун автору",
+        "subject": "Экинчи тарап",
+        "review": "Кароо үчүн кабыл алуу",
+        "result": "Жыйынтык",
+        "explanation": "Түшүндүрмө",
+        "close": "Даттанууну жабуу",
+        "empty": "Азырынча даттануу жок",
+        "noOrders": "Даттануу бере ала турган буйрутма жок",
+        "reasons": {
+            "NO_SHOW": "Келбей калды",
+            "AGREEMENT": "Шарттар бузулду",
+            "PAYMENT": "Төлөм боюнча маселе",
+            "BEHAVIOR": "Орунсуз жүрүм-турум",
+            "OTHER": "Башка"
+        },
+        "status": {
+            "NEW": "Жаңы",
+            "IN_REVIEW": "Каралууда",
+            "CLOSED": "Жабылды"
+        },
+        "results": {
+            "UPHELD": "Негиздүү",
+            "REJECTED": "Четке кагылды"
+        }
     }
 }

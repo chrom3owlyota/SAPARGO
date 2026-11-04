@@ -15,6 +15,7 @@ const Create = lazy(() => import('./pages/CreatePage'));
 const PublicProfile = lazy(() => import('./pages/PublicProfilePage'));
 const Details = lazy(() => import('./pages/DetailsPage'));
 const Notifications = lazy(() => import('./pages/NotificationsPage'));
+const Complaints = lazy(() => import('./pages/ComplaintsPage'));
 const Favorites = lazy(() => import('./pages/FavoritesPage'));
 const Admin = lazy(() => import('./pages/AdminPage'));
 const Password = lazy(() => import('./pages/PasswordPage'));
@@ -162,6 +163,14 @@ export default function App() {
                             element={
                                 <SessionGate required>
                                     <Profile />
+                                </SessionGate>
+                            }
+                        />
+                        <Route
+                            path="/complaints.html"
+                            element={
+                                <SessionGate required>
+                                    <Complaints />
                                 </SessionGate>
                             }
                         />

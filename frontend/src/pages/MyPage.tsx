@@ -55,6 +55,11 @@ export default function MyPage() {
                         {t(scope === 'history' ? 'my.toCurrent' : 'my.archive')}
                     </Link>
                 </div>
+                {account && !publications && (
+                    <Link className="sg-inline-action" to="/complaints.html">
+                        {t('complaints.mine')}
+                    </Link>
+                )}
                 <Orders
                     key={`${account?.id}:${role}:${scope}:${publications}`}
                     scope={scope}

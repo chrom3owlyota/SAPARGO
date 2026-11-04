@@ -222,7 +222,10 @@
         "photo_invalid_format": "Поддерживаются JPEG, PNG и WebP.",
         "photo_read_failed": "Не удалось прочитать фотографию.",
         "photo_storage_failed": "Не удалось выполнить действие. Попробуйте ещё раз.",
-        "vehicle_not_suitable_for_animals": "Машина не оборудована для перевозки животных."
+        "vehicle_not_suitable_for_animals": "Машина не оборудована для перевозки животных.",
+        "complaint_already_open": "По этому заказу уже есть открытая жалоба. Она доступна в разделе «Мои жалобы».",
+        "complaint_closed": "Жалоба уже закрыта",
+        "complaint_photos_locked": "Фотографии можно менять до начала рассмотрения"
     },
     "status": {
         "trip": {
@@ -1600,7 +1603,8 @@
             "ACCOUNT_RESTRICTED": "Аккаунт ограничен",
             "ACCOUNT_RESTRICTION_LIFTED": "Ограничение снято",
             "LISTING_REMOVED": "Объявление снято администратором",
-            "ORDER_CANCELLED_BY_ADMIN": "Заказ отменён администратором"
+            "ORDER_CANCELLED_BY_ADMIN": "Заказ отменён администратором",
+            "COMPLAINT_RESOLVED": "По вашей жалобе принято решение"
         }
     },
     "password": {
@@ -1660,7 +1664,8 @@
             "users": "Пользователи",
             "listings": "Объявления",
             "orders": "Заказы",
-            "actions": "Журнал действий"
+            "actions": "Журнал действий",
+            "complaints": "Жалобы"
         },
         "search": "Имя, email, телефон или маршрут",
         "next": "Далее",
@@ -1694,7 +1699,9 @@
             "RESTRICTION_APPLIED": "Наложено ограничение",
             "RESTRICTION_LIFTED": "Снято ограничение",
             "LISTING_REMOVED": "Снято объявление",
-            "ORDER_CANCELLED": "Отменён заказ"
+            "ORDER_CANCELLED": "Отменён заказ",
+            "COMPLAINT_REVIEWED": "Жалоба принята на рассмотрение",
+            "COMPLAINT_CLOSED": "Жалоба закрыта"
         },
         "kinds": {
             "TRIP": "Поездка",
@@ -1706,7 +1713,8 @@
             "RIDE": "Заявка пассажира",
             "RIDE_REQUEST": "Заявка пассажира",
             "FREE_TRANSPORT": "Свободный транспорт",
-            "USER": "Пользователь"
+            "USER": "Пользователь",
+            "COMPLAINT": "Жалоба"
         },
         "changeFields": {
             "status": "Статус",
@@ -1717,7 +1725,8 @@
             "permanent": "Бессрочно",
             "endsAt": "Окончание",
             "blockedUserId": "Заблокированный участник",
-            "removedAt": "Снято"
+            "removedAt": "Снято",
+            "result": "Результат"
         }
     },
     "tripCapabilities": {
@@ -1729,5 +1738,38 @@
     },
     "contacts": {
         "call": "Звонок"
+    },
+    "complaints": {
+        "mine": "Мои жалобы",
+        "new": "Подать жалобу",
+        "order": "Заказ",
+        "reason": "Причина",
+        "description": "Что произошло?",
+        "date": "Дата подачи",
+        "send": "Отправить жалобу",
+        "author": "Автор жалобы",
+        "subject": "Второй участник",
+        "review": "Взять на рассмотрение",
+        "result": "Результат",
+        "explanation": "Пояснение",
+        "close": "Закрыть жалобу",
+        "empty": "Жалоб пока нет",
+        "noOrders": "Нет заказов, по которым можно подать жалобу",
+        "reasons": {
+            "NO_SHOW": "Неявка",
+            "AGREEMENT": "Нарушение условий",
+            "PAYMENT": "Проблема с оплатой",
+            "BEHAVIOR": "Некорректное поведение",
+            "OTHER": "Другое"
+        },
+        "status": {
+            "NEW": "Новая",
+            "IN_REVIEW": "На рассмотрении",
+            "CLOSED": "Закрыта"
+        },
+        "results": {
+            "UPHELD": "Обоснована",
+            "REJECTED": "Отклонена"
+        }
     }
 }
