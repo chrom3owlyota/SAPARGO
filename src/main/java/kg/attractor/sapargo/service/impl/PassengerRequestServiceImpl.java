@@ -84,13 +84,17 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
     public PageResponse<PassengerRequestResponse> findMine(MyScope scope, int page, int size) {
         User user = userService.getCurrentUser();
         Pageable pageable = pageRequest(page, size);
+        for (PassengerRequest pending : passengerRequestRepository.findByPassenger_IdAndStatusIn(
+                user.getId(), List.of(PassengerRequestStatus.PENDING), Pageable.unpaged()).getContent()) {
+            expire(pending);
+        }
         if (scope == null) {
             return responses(passengerRequestRepository.findByPassenger_Id(user.getId(), pageable), user);
         }
         List<PassengerRequestStatus> statuses = scope == MyScope.ACTIVE
                 ? List.of(PassengerRequestStatus.PENDING, PassengerRequestStatus.CONFIRMED)
                 : List.of(PassengerRequestStatus.COMPLETED, PassengerRequestStatus.CANCELLED,
-                        PassengerRequestStatus.REJECTED, PassengerRequestStatus.CLOSED);
+                PassengerRequestStatus.REJECTED, PassengerRequestStatus.CLOSED);
         return responses(passengerRequestRepository.findByPassenger_IdAndStatusIn(user.getId(), statuses, pageable),
                 user);
     }
