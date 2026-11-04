@@ -118,8 +118,8 @@ public class FreeTransportServiceImpl implements FreeTransportService {
 
     @Override
     public PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey,
-            String toLocalityKey, String areaLocalityKey, LocalDate date, VehicleType vehicleType,
-            int page, int size) {
+                                                      String toLocalityKey, String areaLocalityKey, LocalDate date, VehicleType vehicleType,
+                                                      int page, int size) {
         pageRequest(page, size);
         String fromKey = key(fromLocalityKey);
         String toKey = key(toLocalityKey);
@@ -203,13 +203,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
                     NotificationType.REQUEST_CLOSED, "FREE_TRANSPORT_REQUEST", pending.getId(),
                     "/details.html?type=free-transport&id=" + id, "listing_withdrawn");
         }
-        for (kg.attractor.sapargo.models.FreeTransportRequest selected :
-                requests.findByFreeTransport_IdAndStatus(id, FreeTransportRequestStatus.ACCEPTED)) {
-            selected.setStatus(FreeTransportRequestStatus.CANCELLED);
-            if (eventNotifications != null) eventNotifications.send(selected.getClient(), users.getCurrentUser(),
-                    NotificationType.ORDER_CANCELLED, "FREE_TRANSPORT_REQUEST", selected.getId(),
-                    "/details.html?type=free-transport&id=" + id, null);
-        }
+        // Withdrawal hides the listing but preserves accepted orders and vehicle reservation.
         return response(transport, now);
     }
 
