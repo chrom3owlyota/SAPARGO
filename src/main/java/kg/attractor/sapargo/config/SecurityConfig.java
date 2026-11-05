@@ -78,7 +78,7 @@ public class SecurityConfig {
                         "/api/maps/**",
                         "/api/users/{id}", "/api/users/{id}/reviews", "/api/users/{id}/free-transports",
                         "/api/reviews/ratings", "/api/photos", "/api/photos/**",
-                        "/api/directions/popular").permitAll()
+                        "/api/directions/popular", "/api/catalog").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
                         "/api/auth/password-reset", "/api/auth/password-reset/check",
                         "/api/auth/password-reset/confirm").permitAll()

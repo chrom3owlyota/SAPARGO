@@ -1,7 +1,6 @@
 package kg.attractor.sapargo.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import kg.attractor.sapargo.models.enums.AnimalType;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.VehicleType;
@@ -16,7 +15,7 @@ public record CargoRequestResponse(
         String dimensions, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal budget,
         String comment, int loaders, CargoRequestStatus status, boolean acceptingOffers,
         OffsetDateTime createdAt, OffsetDateTime updatedAt,
-        CargoRequestKind requestType, AnimalType animalType, Integer animalCount
+        CargoRequestKind requestType, String animalType, Integer animalCount
 ) {
     public CargoRequestResponse(UUID id, UserSummaryResponse client, LocationResponse from, LocationResponse to,
                                 OffsetDateTime departureAt, VehicleType vehicleType, String cargoType, BigDecimal weightKg,

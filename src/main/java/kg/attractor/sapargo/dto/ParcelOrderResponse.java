@@ -1,7 +1,6 @@
 package kg.attractor.sapargo.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import kg.attractor.sapargo.models.enums.ParcelCategory;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 
 import java.math.BigDecimal;
@@ -14,7 +13,7 @@ public record ParcelOrderResponse(
         UserSummaryResponse sender,
         LocationResponse from,
         LocationResponse to,
-        ParcelCategory category,
+        String category,
         String description,
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal weightKg,
         String dimensions,

@@ -6,7 +6,6 @@ import kg.attractor.sapargo.dto.ParcelOrderCreateRequest;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.BodyType;
-import kg.attractor.sapargo.models.enums.ParcelCategory;
 import kg.attractor.sapargo.models.enums.ParcelOfferStatus;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
@@ -277,7 +276,7 @@ class ParcelOfferIntegrationTest {
                 "offer-test:" + UUID.randomUUID(), "Бишкек");
         var locationTo = new LocationRequest("Каракол", new BigDecimal("42.4907"), new BigDecimal("78.3936"),
                 "offer-test-to:" + UUID.randomUUID(), "Каракол");
-        var request = new ParcelOrderCreateRequest(locationFrom, locationTo, ParcelCategory.CLOTHES,
+        var request = new ParcelOrderCreateRequest(locationFrom, locationTo, "CLOTHES",
                 "Тестовая посылка", new BigDecimal("2.000"), "30x20x10", date, new BigDecimal("300.00"));
         var result = as(sender, () -> orders.create(request));
         testOrderIds.add(result.id());
