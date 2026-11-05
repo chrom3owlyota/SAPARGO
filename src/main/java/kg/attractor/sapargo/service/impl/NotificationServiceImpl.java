@@ -92,6 +92,12 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional
+    public void reviewHidden(User author, AdminAction action, String link) {
+        createModeration(author, NotificationType.REVIEW_HIDDEN, action, null, link);
+    }
+
+    @Override
     public PageResponse<NotificationResponse> findMine(int page, int size) {
         UUID userId = users.getCurrentUser().getId();
         return toPage(notifications.findByRecipient_Id(userId, pageRequest(page, size)), NotificationServiceImpl::response);
@@ -145,7 +151,7 @@ public class NotificationServiceImpl implements NotificationService {
                     toBishkek(notification.getCreatedAt()), null, null, null, null, null, null, null, action.getReason(),
                     restriction == null ? null : restriction.getType(),
                     restriction == null ? null : toBishkek(restriction.getEndsAt()),
-                    restriction == null ? action.getTargetKind() : null,
+                    restriction == null ? targetType(action) : null,
                     restriction == null ? action.getTargetId() : null, notification.getLink());
         }
         CargoRequest cargo = notification.getCargoRequest();
@@ -155,6 +161,10 @@ public class NotificationServiceImpl implements NotificationService {
                 cargo.getId(), offer.getId(), cargo.getCargoType(), place(cargo.getFrom()), place(cargo.getTo()),
                 money(offer.getPrice()), offer.getVehicle().getOwner().getName(), null, null, null, null, null,
                 "/details.html?type=cargo&id=" + cargo.getId());
+    }
+
+    private static String targetType(AdminAction action) {
+        return action.getTargetKind() != null ? action.getTargetKind() : action.getTargetType().name();
     }
 
     private static String place(Location location) {
