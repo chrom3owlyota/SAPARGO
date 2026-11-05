@@ -208,6 +208,10 @@
         "restriction_not_active": "Чектөө күчүн жоготкон. Баракты жаңыртыңыз.",
         "cannot_restrict_admin": "Администраторду чектөөгө болбойт.",
         "participant_not_blocked": "Катышуучу бөгөттөлгөндө жокко чыгарууга болот.",
+        "catalog_read_only": "Бул маалымдаманы өзгөртүүгө болбойт.",
+        "catalog_code_taken": "Мындай код маалымдамада бар.",
+        "catalog_item_system": "Орнотулган маанини өчүрүүгө болбойт, аны токтотууга болот.",
+        "catalog_item_in_use": "Маани жарыяларда же буйрутмаларда колдонулат. Аны токтотууга болот.",
         "reset_link_invalid": "Шилтеме жараксыз. Жаңысын сураңыз.",
         "reset_link_expired": "Шилтеменин мөөнөтү бүттү. Жаңысын сураңыз.",
         "reset_link_used": "Бул шилтеме колдонулган. Жаңысын сураңыз.",
@@ -1556,7 +1560,8 @@
             "ACCOUNT_RESTRICTED": "Аккаунтка чектөө коюлду",
             "ACCOUNT_RESTRICTION_LIFTED": "Чектөө алынды",
             "LISTING_REMOVED": "Жарыя администратор тарабынан алынды",
-            "ORDER_CANCELLED_BY_ADMIN": "Буйрутма администратор тарабынан жокко чыгарылды"
+            "ORDER_CANCELLED_BY_ADMIN": "Буйрутма администратор тарабынан жокко чыгарылды",
+            "REVIEW_HIDDEN": "Пикириңиз жарыялоодон алынды"
         }
     },
     "password": {
@@ -1650,7 +1655,11 @@
             "RESTRICTION_APPLIED": "Чектөө коюлду",
             "RESTRICTION_LIFTED": "Чектөө алынды",
             "LISTING_REMOVED": "Жарыя алынды",
-            "ORDER_CANCELLED": "Буйрутма жокко чыгарылды"
+            "ORDER_CANCELLED": "Буйрутма жокко чыгарылды",
+            "CATALOG_ITEM_CREATED": "Маалымдамага маани кошулду",
+            "CATALOG_ITEM_UPDATED": "Маалымдаманын мааниси өзгөртүлдү",
+            "CATALOG_ITEM_DELETED": "Маалымдаманын мааниси өчүрүлдү",
+            "REVIEW_HIDDEN": "Пикир алынды"
         },
         "kinds": {
             "TRIP": "Сапар",
@@ -1662,7 +1671,13 @@
             "RIDE": "Жүргүнчүнүн өтүнмөсү",
             "RIDE_REQUEST": "Жүргүнчүнүн өтүнмөсү",
             "FREE_TRANSPORT": "Бош унаа",
-            "USER": "Колдонуучу"
+            "USER": "Колдонуучу",
+            "SERVICE_TYPE": "Кызматтын түрү",
+            "VEHICLE_TYPE": "Транспорттун түрү",
+            "BODY_TYPE": "Кузовдун түрү",
+            "PARCEL_CATEGORY": "Посылканын категориясы",
+            "ANIMAL_TYPE": "Жаныбарлардын түрү",
+            "REVIEW": "Пикир"
         },
         "changeFields": {
             "status": "Абал",
