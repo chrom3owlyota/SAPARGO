@@ -44,7 +44,7 @@
 | `NameUpdateRequest` | `name`: 1-100, как при регистрации |
 | `TripCreateRequest` | `from`, `to`: LocationRequest; `departureAt`; `offeredSeats`: целое 0..passengerCapacity автомобиля; `pricePerPassenger`: деньги, обязательно при offeredSeats > 0, иначе null; `allowsParcels`, `allowsBaggage`, `allowsAnimals`: boolean; `allowsAnimals` необязательно и по умолчанию false; `comment`: необязательно ≤1000. Есть хотя бы место или allowsParcels=true |
 | `CargoRequestCreateRequest` | `from`, `to`, `departureAt`; `vehicleType`: PORTER/GAZELLE/TRUCK; `cargoType`: 1-200; `weightKg`; `dimensions`: 1-1000, например размеры нескольких предметов в см; `budget`: деньги; `comment`: необязательно ≤1000 |
-| `AnimalRequestCreateRequest` | `from`, `to`, `departureAt`; `animalType`: HORSES/COWS/SHEEP/GOATS/OTHER; `animalCount`: целое 1-2147483647; `vehicleType`: тип автомобиля; `budget`: деньги; `comment`: необязательно ≤1000. Вес, габариты, грузчики и `cargoType` не передаются |
+| `AnimalRequestCreateRequest` | `from`, `to`, `departureAt`; `animalType`: код активного значения справочника ANIMAL_TYPE (раздел 24), встроенные HORSES/COWS/SHEEP/GOATS/OTHER; `animalCount`: целое 1-2147483647; `vehicleType`: тип автомобиля; `budget`: деньги; `comment`: необязательно ≤1000. Вес, габариты, грузчики и `cargoType` не передаются |
 | `SeatsUpdateRequest` | `offeredSeats`: целое 0..вместимость авто, не ниже числа подтверждённых пассажиров; если offeredSeats > 0, в поездке уже должна быть цена за место |
 | `ParcelCreateRequest` | `description`: 1-1000; подсказка формы просит указать тип, вес и размеры |
 | `PriceRequest` | `price`: деньги, общая стоимость перевозки |
@@ -245,6 +245,8 @@ Email и пароль через API не меняются. Телефон дл�
 
 Коды модерации: `account_restricted`, `account_blocked` (403, в ответе есть поле `restriction`), `counterparty_unavailable`, `participant_not_blocked`, `restriction_already_active`, `restriction_not_active`, `cannot_restrict_admin` (409) - раздел 23.
 
+Коды справочников: `catalog_read_only`, `catalog_code_taken`, `catalog_item_system`, `catalog_item_in_use` (409) - раздел 24.
+
 Общие коды: `invalid_request`, `validation_failed`, `authentication_required`, `invalid_credentials`, `csrf_invalid`, `forbidden`, `not_found`, `method_not_allowed`, `unsupported_media_type`, `internal_error`. Коды fieldErrors: `required`, `invalid_email`, `invalid_length`, `out_of_range`, `invalid_precision`, `must_be_future`, `invalid`. Фронт переводит их на RU/KY и имеет общий текст для неизвестного кода. Локальные ошибки JS: `network_error`, `invalid_response`, `request_failed`.
 
 Для каждого адреса проверяются его успешный ответ по схеме, неправильное поле → 400, отсутствие сессии там, где она нужна → 401, чужой объект → 403/404, неверный статус → 409. Запрос без CSRF может получить 403 до проверки сессии; это ожидаемый порядок фильтров.
@@ -406,7 +408,7 @@ ParcelOrderCreateRequest:
 | Поле | Правило |
 | --- | --- |
 | from, to | Обязательные LocationRequest из раздела 3, включая localityKey |
-| category | DOCUMENTS, CLOTHES, PHONE, PARTS, BOX, FOOD или OTHER; обязательно |
+| category | Код активного значения справочника PARCEL_CATEGORY (раздел 24); встроенные DOCUMENTS, CLOTHES, PHONE, PARTS, BOX, FOOD, OTHER; обязательно |
 | description | Непустое описание до 1000 символов |
 | weightKg | Десятичная строка от 0.001 до 999999999.999, до 3 знаков после точки |
 | dimensions | Необязательная строка до 200 символов; пустая строка сохраняется как null |
@@ -436,7 +438,7 @@ ParcelOrderResponse содержит `id`, `sender: {id, name}`, `from`, `to`, `
 
 Отменить действующую OPEN может только автор. Повторная отмена CANCELLED возвращает её без изменения updatedAt, в том числе после даты заявки. У прошедшей OPEN действия запрещены: отмена возвращает 409 publication_closed. Проверка авторства выполняется до проверки статуса, поэтому чужая заявка всегда даёт 403 forbidden. Запись и ранее созданные перевозки физически не удаляются.
 
-Ошибки полей соответствуют разделу 9. Прошедшая дата: `{"status":400,"code":"validation_failed","fieldErrors":{"date":"invalid"}}`; пустая категория: `category: required`. Неизвестный код категории, неверный формат даты/UUID или числа в JSON дают 400 invalid_request. Введённые значения формы должны сохраняться при ошибке; точная дата из сервера учитывается по Бишкеку.
+Ошибки полей соответствуют разделу 9. Прошедшая дата: `{"status":400,"code":"validation_failed","fieldErrors":{"date":"invalid"}}`; пустая категория: `category: required`. Неизвестный или отключённый код категории — `category: invalid`. Неверный формат даты/UUID или числа в JSON дают 400 invalid_request. Введённые значения формы должны сохраняться при ошибке; точная дата из сервера учитывается по Бишкеку.
 
 Фото, предложения водителей, выбор исполнителя, раскрытие контактов, завершение, отзывы по ParcelOrder, подбор поездок, уведомления и чат в этап 1 не входят. Результаты будущих обсуждений заказчика не считаются утверждёнными требованиями этого этапа.
 
@@ -803,7 +805,7 @@ TripMatchesResponse:
 }
 ```
 
-`animalType` принимает HORSES, COWS, SHEEP, GOATS или OTHER. `animalCount` - целое число от 1 до 2147483647 (верхняя граница типа Integer); дробное, нулевое и отрицательное значения не принимаются. `departureAt` должен быть в будущем и иметь смещение +06:00. `comment` и фотографии необязательны. Фотографии заявки на животных загружаются тем же API `/api/photos` с `ownerType=CARGO_REQUEST`, как описано в разделе «Фотографии (задача #56)». У заявки на животных `cargoType`, `weightKg` и `dimensions` не требуются и хранятся как null. Для обычных грузовых заявок обязательность этих полей сохраняется; правила целостности закреплены в БД ограничением CHECK.
+`animalType` принимает код активного значения справочника ANIMAL_TYPE (раздел 24): встроенные HORSES, COWS, SHEEP, GOATS, OTHER и добавленные администратором. Неизвестный или отключённый код — `animalType: invalid`. `animalCount` - целое число от 1 до 2147483647 (верхняя граница типа Integer); дробное, нулевое и отрицательное значения не принимаются. `departureAt` должен быть в будущем и иметь смещение +06:00. `comment` и фотографии необязательны. Фотографии заявки на животных загружаются тем же API `/api/photos` с `ownerType=CARGO_REQUEST`, как описано в разделе «Фотографии (задача #56)». У заявки на животных `cargoType`, `weightKg` и `dimensions` не требуются и хранятся как null. Для обычных грузовых заявок обязательность этих полей сохраняется; правила целостности закреплены в БД ограничением CHECK.
 
 Водитель может отправить предложение через существующий `POST /api/cargo-requests/{id}/offers` только если тип его автомобиля точно совпадает с `vehicleType` заявки и у автомобиля установлено `supportsAnimalTransport=true`. Проверка выполняется на сервере. Перед принятием ожидающего предложения сервер повторно проверяет тип и отметку; после снятия отметки ожидающее предложение нельзя принять (`409 vehicle_not_suitable_for_animals`). Уже принятое предложение и заказ не отменяются, если водитель позже снимет отметку. Остальные предложения при выборе перевозчика закрываются по существующим правилам: PENDING → NOT_SELECTED, заявка получает DRIVER_SELECTED и исчезает из открытого поиска. Контакты выдаются только участникам после выбора перевозчика в разрешённом статусе. Предложение на собственную заявку запрещено существующей проверкой self-request.
 
@@ -1180,3 +1182,101 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 - Груз: тип автомобиля совпадает с требуемым.
 
 Если условие не выполнено, соответствующий список пуст. Подбор только читает данные; отклик отправляется из подробностей заказа. Поиск по близости, GPS и автоматическое принятие не выполняются.
+
+## 24. Справочники и модерация отзывов (#99)
+
+Продолжение административного раздела (21, 23). Все адреса `/api/admin/**` доступны только роли ADMIN: гость получает `401 authentication_required`, обычный пользователь — `403 forbidden`. Изменяющие запросы требуют CSRF. Каждое изменение записывается в журнал действий (раздел 23) в той же транзакции. React-экраны подключаются в #90.
+
+### Справочники
+
+Справочные значения хранятся в таблице `catalog_items` (миграция `024-catalog-review-moderation`). Виды справочников `CatalogKind`:
+
+| kind | Что содержит | Изменение |
+| --- | --- | --- |
+| `SERVICE_TYPE` | Типы перевозок: TRIP, CARGO, ANIMALS, PARCEL_ORDER, RIDE_REQUEST, FREE_TRANSPORT | Только просмотр |
+| `VEHICLE_TYPE` | Типы транспорта: CAR, MINIVAN, PORTER, GAZELLE, TRUCK | Только просмотр |
+| `BODY_TYPE` | Типы кузова: OPEN, CLOSED, TENT, REFRIGERATED, OTHER | Только просмотр |
+| `PARCEL_CATEGORY` | Категории заявок на посылку | Создание, изменение, отключение, удаление неиспользуемых |
+| `ANIMAL_TYPE` | Виды животных в заявках на перевозку животных | Создание, изменение, отключение, удаление неиспользуемых |
+
+Типы перевозок, транспорта и кузова связаны с правилами подбора, вместимостью и проверками сервера, поэтому администратор их только просматривает: любая попытка изменить — `409 catalog_read_only`.
+
+Значения, которые были в системе до миграции, отмечены `system=true`: их можно переименовать и отключить, но нельзя удалить (`409 catalog_item_system`). Код значения после создания не меняется.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/catalog?kind=PARCEL_CATEGORY` | Все; `kind` обязателен | 200 массив CatalogItemResponse, только активные | 400 invalid_request |
+| GET `/api/admin/catalog` | ADMIN; необязательный `kind` | 200 массив AdminCatalogItemResponse | 400 invalid_request |
+| POST `/api/admin/catalog` | ADMIN; CatalogItemCreateRequest | 201 AdminCatalogItemResponse | 400 validation_failed; 409 catalog_read_only/catalog_code_taken |
+| PATCH `/api/admin/catalog/{id}` | ADMIN; CatalogItemUpdateRequest | 200 AdminCatalogItemResponse | 400 validation_failed; 404 not_found; 409 catalog_read_only |
+| DELETE `/api/admin/catalog/{id}` | ADMIN | 204 без тела | 404 not_found; 409 catalog_read_only/catalog_item_system/catalog_item_in_use |
+
+CatalogItemCreateRequest:
+
+| Поле | Правило |
+| --- | --- |
+| `kind` | Обязательно; PARCEL_CATEGORY или ANIMAL_TYPE, остальные — 409 catalog_read_only |
+| `code` | Обязательно; пробелы по краям убираются, буквы переводятся в верхний регистр; латиница, цифры и `_`, начинается с буквы, 2–30 символов (иначе `code: invalid`); уникален внутри вида (иначе 409 catalog_code_taken) |
+| `nameRu`, `nameKy` | Обязательно, 1–100 символов после обрезки пробелов |
+| `sortOrder` | Необязательно; целое 0–9999, по умолчанию 0 |
+| `active` | Необязательно; по умолчанию true |
+
+Пример: `{"kind":"PARCEL_CATEGORY","code":"GLASS","nameRu":"Стекло и посуда","nameKy":"Айнек жана идиш","sortOrder":80}`.
+
+CatalogItemUpdateRequest: `nameRu`, `nameKy`, `sortOrder`, `active` — все необязательны, переданные поля меняются, остальные сохраняются. Пустое имя — `required`. `active=false` отключает значение. Запрос без фактических изменений возвращает запись и не создаёт записи в журнале.
+
+CatalogItemResponse: `kind`, `code`, `nameRu`, `nameKy`, `sortOrder`. Сортировка sortOrder ASC, code ASC.
+
+AdminCatalogItemResponse: `id`, `kind`, `code`, `nameRu`, `nameKy`, `active`, `system`, `editable` (вид допускает изменение), `sortOrder`, `usageCount` (сколько записей используют значение), `deletable` (вид допускает изменение, значение не встроенное и не используется), `createdAt`, `updatedAt`, `updatedBy` (id/name администратора или null).
+
+Правила целостности:
+
+- создание заявки на посылку и заявки на перевозку животных принимает только активный код своего справочника; неизвестный или отключённый код — 400 validation_failed с `category: invalid` или `animalType: invalid`;
+- отключение не меняет существующие записи: они сохраняют код и показываются как раньше;
+- удалить можно только неиспользуемое и не встроенное значение; используемое — `409 catalog_item_in_use`, вместо удаления его отключают;
+- в БД колонки `parcel_orders.category` и `cargo_requests.animal_type` связаны с `catalog_items` внешним ключом, поэтому удаление используемого значения невозможно даже при одновременных запросах.
+
+Интерфейс берёт список значений из `GET /api/catalog` и показывает `nameRu` или `nameKy` по языку. Встроенные коды по-прежнему переводятся ключами `parcelCategory.*` и `animalType.*`.
+
+### Модерация отзывов
+
+Отзыв, снятый с публикации, не показывается в `GET /api/users/{id}/reviews` и не учитывается в рейтинге (`rating`, `/api/reviews/ratings`, публичный профиль). Текст, оценка, автор и получатель отзыва не меняются. Автор не может оставить новый отзыв по тому же заказу: правило уникальности сохраняется. Статусы модерации `ReviewStatus`: `PUBLISHED` — опубликован, `HIDDEN` — снят администратором.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/admin/reviews` | ADMIN; authorId, recipientId, rating, status, page, size | 200 страница AdminReviewResponse | 400 invalid_request |
+| GET `/api/admin/reviews/{id}` | ADMIN | 200 AdminReviewDetailsResponse | 404 not_found |
+| POST `/api/admin/reviews/{id}/hide` | ADMIN; `{"reason":"..."}` | 200 AdminReviewDetailsResponse | 400 validation_failed; 404 not_found |
+
+Фильтры необязательны и действуют вместе: `authorId`, `recipientId` — UUID; `rating` — целое 1–5; `status` — PUBLISHED или HIDDEN. Сортировка createdAt DESC, id DESC, страница по разделу 1.
+
+AdminReviewResponse: `id`, `author` и `recipient` (`id`, `name`, `email`), `rating`, `text`, `createdAt`, `status`, `hiddenAt`, `hiddenBy` (id/name администратора), `hiddenReason`, `orderType` и `orderId` — заказ, к которому относится отзыв (OrderType из раздела 23, для перехода к `/api/admin/orders/{type}/{id}`).
+
+AdminReviewDetailsResponse: `review` (AdminReviewResponse) и `adminActions` — записи журнала по отзыву.
+
+Снятие с публикации:
+
+- причина обязательна, до 1000 символов;
+- сохраняются причина, администратор и время;
+- автор получает уведомление `REVIEW_HIDDEN` с причиной и ссылкой на профиль получателя (`/user.html?id={recipientId}`), в NotificationResponse `targetType=REVIEW`, `targetId` — ID отзыва;
+- повторный запрос возвращает отзыв без изменений, не создаёт записи в журнале и уведомления;
+- автоматической модерации нет.
+
+### Журнал
+
+Новые значения `action` в `admin_actions`:
+
+| action | targetType / targetKind / targetId | reason | changes |
+| --- | --- | --- | --- |
+| `CATALOG_ITEM_CREATED` | CATALOG_ITEM / CatalogKind / ID значения | null | `code`, `nameRu`, `nameKy`, `sortOrder`, `active` |
+| `CATALOG_ITEM_UPDATED` | CATALOG_ITEM / CatalogKind / ID значения | null | только изменённые поля в виде `{from, to}` |
+| `CATALOG_ITEM_DELETED` | CATALOG_ITEM / CatalogKind / ID значения | null | `code`, `nameRu`, `nameKy` |
+| `REVIEW_HIDDEN` | REVIEW / null / ID отзыва | причина | `status: {from: PUBLISHED, to: HIDDEN}`, `recipientId`, `rating`; `userId` — автор отзыва |
+
+Для справочников причина не требуется, для модерации отзывов, ограничений, объявлений и заказов она обязательна. Это закреплено ограничением CHECK в БД.
+
+### Хранение и проверка
+
+Миграция `024-catalog-review-moderation` создаёт `catalog_items` и заполняет её значениями, которые раньше были зашиты в код, добавляет внешние ключи категорий, поля `hidden_at`, `hidden_by_id`, `hidden_reason` в `reviews`, новые действия журнала и тип уведомления. Все данные сохраняются после перезапуска.
+
+Проверки: `AdminCatalogReviewIntegrationTest` — доступ гостя, пользователя и администратора; справочники только для просмотра; создание, изменение, отключение и удаление; запрет удаления используемых и встроенных значений; создание заявки с отключённой категорией; снятие отзыва, повтор, рейтинг, уведомление и журнал.
