@@ -1,0 +1,138 @@
+databaseChangeLog:
+  - changeSet:
+      id: 024-catalog-items
+      author: Dastan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              CREATE TABLE catalog_items (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                kind varchar(30) NOT NULL,
+                code varchar(30) NOT NULL,
+                name_ru varchar(100) NOT NULL,
+                name_ky varchar(100) NOT NULL,
+                active boolean NOT NULL DEFAULT true,
+                system boolean NOT NULL DEFAULT false,
+                sort_order integer NOT NULL DEFAULT 0,
+                created_at timestamptz NOT NULL DEFAULT now(),
+                updated_at timestamptz NOT NULL DEFAULT now(),
+                updated_by_id uuid REFERENCES users(id),
+                CONSTRAINT uq_catalog_items_kind_code UNIQUE (kind, code),
+                CONSTRAINT ck_catalog_items_kind CHECK (kind IN ('SERVICE_TYPE', 'VEHICLE_TYPE', 'BODY_TYPE', 'PARCEL_CATEGORY', 'ANIMAL_TYPE')),
+                CONSTRAINT ck_catalog_items_code CHECK (code ~ '^[A-Z][A-Z0-9_]{1,29}$'),
+                CONSTRAINT ck_catalog_items_names CHECK (length(btrim(name_ru)) > 0 AND length(btrim(name_ky)) > 0),
+                CONSTRAINT ck_catalog_items_sort CHECK (sort_order BETWEEN 0 AND 9999)
+              );
+              CREATE INDEX idx_catalog_items_kind_sort ON catalog_items (kind, sort_order, code);
+
+              INSERT INTO catalog_items (kind, code, name_ru, name_ky, system, sort_order) VALUES
+                ('SERVICE_TYPE', 'TRIP', 'Поездка', 'Сапар', true, 10),
+                ('SERVICE_TYPE', 'CARGO', 'Грузоперевозка', 'Жүк ташуу', true, 20),
+                ('SERVICE_TYPE', 'ANIMALS', 'Перевозка животных', 'Жаныбарларды ташуу', true, 30),
+                ('SERVICE_TYPE', 'PARCEL_ORDER', 'Посылка', 'Посылка', true, 40),
+                ('SERVICE_TYPE', 'RIDE_REQUEST', 'Заявка пассажира', 'Жүргүнчүнүн өтүнмөсү', true, 50),
+                ('SERVICE_TYPE', 'FREE_TRANSPORT', 'Свободный транспорт', 'Бош транспорт', true, 60),
+                ('VEHICLE_TYPE', 'CAR', 'Легковой автомобиль', 'Жеңил унаа', true, 10),
+                ('VEHICLE_TYPE', 'MINIVAN', 'Минивэн', 'Минивэн', true, 20),
+                ('VEHICLE_TYPE', 'PORTER', 'Porter', 'Портер', true, 30),
+                ('VEHICLE_TYPE', 'GAZELLE', 'Газель', 'Газель', true, 40),
+                ('VEHICLE_TYPE', 'TRUCK', 'Грузовик', 'Грузовик', true, 50),
+                ('BODY_TYPE', 'OPEN', 'Открытый', 'Ачык', true, 10),
+                ('BODY_TYPE', 'CLOSED', 'Закрытый', 'Жабык', true, 20),
+                ('BODY_TYPE', 'TENT', 'Тент', 'Тент', true, 30),
+                ('BODY_TYPE', 'REFRIGERATED', 'Рефрижератор', 'Рефрижератор', true, 40),
+                ('BODY_TYPE', 'OTHER', 'Другое', 'Башка', true, 50),
+                ('PARCEL_CATEGORY', 'DOCUMENTS', 'Документы', 'Документтер', true, 10),
+                ('PARCEL_CATEGORY', 'CLOTHES', 'Одежда', 'Кийим', true, 20),
+                ('PARCEL_CATEGORY', 'PHONE', 'Телефон', 'Телефон', true, 30),
+                ('PARCEL_CATEGORY', 'PARTS', 'Запчасти', 'Тетиктер', true, 40),
+                ('PARCEL_CATEGORY', 'BOX', 'Коробка', 'Куту', true, 50),
+                ('PARCEL_CATEGORY', 'FOOD', 'Продукты', 'Азык-түлүк', true, 60),
+                ('PARCEL_CATEGORY', 'OTHER', 'Другое', 'Башка', true, 70),
+                ('ANIMAL_TYPE', 'HORSES', 'Лошади', 'Жылкылар', true, 10),
+                ('ANIMAL_TYPE', 'COWS', 'Коровы', 'Уйлар', true, 20),
+                ('ANIMAL_TYPE', 'SHEEP', 'Овцы', 'Койлор', true, 30),
+                ('ANIMAL_TYPE', 'GOATS', 'Козы', 'Эчкилер', true, 40),
+                ('ANIMAL_TYPE', 'OTHER', 'Другие животные', 'Башка жаныбарлар', true, 50);
+
+  - changeSet:
+      id: 024-catalog-references
+      author: Dastan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE parcel_orders
+                ADD COLUMN category_kind varchar(30) NOT NULL DEFAULT 'PARCEL_CATEGORY',
+                ADD CONSTRAINT ck_parcel_orders_category_kind CHECK (category_kind = 'PARCEL_CATEGORY'),
+                ADD CONSTRAINT fk_parcel_orders_category FOREIGN KEY (category_kind, category)
+                  REFERENCES catalog_items (kind, code);
+              ALTER TABLE cargo_requests ALTER COLUMN animal_type TYPE varchar(30);
+              ALTER TABLE cargo_requests
+                ADD COLUMN animal_type_kind varchar(30) NOT NULL DEFAULT 'ANIMAL_TYPE',
+                ADD CONSTRAINT ck_cargo_requests_animal_type_kind CHECK (animal_type_kind = 'ANIMAL_TYPE'),
+                ADD CONSTRAINT fk_cargo_requests_animal_type FOREIGN KEY (animal_type_kind, animal_type)
+                  REFERENCES catalog_items (kind, code);
+
+  - changeSet:
+      id: 024-review-moderation
+      author: Dastan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE reviews
+                ADD COLUMN hidden_at timestamptz,
+                ADD COLUMN hidden_by_id uuid REFERENCES users(id),
+                ADD COLUMN hidden_reason varchar(1000),
+                ADD CONSTRAINT ck_reviews_hidden CHECK (
+                  (hidden_at IS NULL AND hidden_by_id IS NULL AND hidden_reason IS NULL)
+                  OR (hidden_at IS NOT NULL AND hidden_by_id IS NOT NULL AND length(btrim(hidden_reason)) > 0)
+                );
+              CREATE INDEX idx_reviews_recipient_visible ON reviews (recipient_id, created_at DESC) WHERE hidden_at IS NULL;
+
+  - changeSet:
+      id: 024-admin-actions-catalog-reviews
+      author: Dastan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE admin_actions ALTER COLUMN reason DROP NOT NULL;
+              ALTER TABLE admin_actions
+                DROP CONSTRAINT ck_admin_actions_action,
+                DROP CONSTRAINT ck_admin_actions_target,
+                DROP CONSTRAINT ck_admin_actions_reason;
+              ALTER TABLE admin_actions
+                ADD CONSTRAINT ck_admin_actions_action CHECK (action IN ('RESTRICTION_APPLIED', 'RESTRICTION_LIFTED',
+                  'LISTING_REMOVED', 'ORDER_CANCELLED', 'CATALOG_ITEM_CREATED', 'CATALOG_ITEM_UPDATED',
+                  'CATALOG_ITEM_DELETED', 'REVIEW_HIDDEN')),
+                ADD CONSTRAINT ck_admin_actions_target CHECK (
+                  (target_type = 'RESTRICTION' AND target_kind IS NULL)
+                  OR (target_type = 'LISTING' AND target_kind IN ('TRIP', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE_REQUEST', 'FREE_TRANSPORT'))
+                  OR (target_type = 'ORDER' AND target_kind IN ('PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'))
+                  OR (target_type = 'CATALOG_ITEM' AND target_kind IN ('SERVICE_TYPE', 'VEHICLE_TYPE', 'BODY_TYPE', 'PARCEL_CATEGORY', 'ANIMAL_TYPE'))
+                  OR (target_type = 'REVIEW' AND target_kind IS NULL)
+                ),
+                ADD CONSTRAINT ck_admin_actions_reason CHECK (
+                  (reason IS NULL OR length(btrim(reason)) > 0)
+                  AND (reason IS NOT NULL OR action IN ('CATALOG_ITEM_CREATED', 'CATALOG_ITEM_UPDATED', 'CATALOG_ITEM_DELETED'))
+                );
+
+  - changeSet:
+      id: 024-review-notifications
+      author: Dastan
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE notifications DROP CONSTRAINT ck_notifications_type;
+              ALTER TABLE notifications ADD CONSTRAINT ck_notifications_type CHECK (
+                (type IN ('CARGO_OFFER_RECEIVED', 'CARGO_OFFER_ACCEPTED', 'CARGO_OFFER_NOT_SELECTED')
+                  AND cargo_request_id IS NOT NULL AND cargo_offer_id IS NOT NULL AND admin_action_id IS NULL)
+                OR (type IN ('ACCOUNT_RESTRICTED', 'ACCOUNT_RESTRICTION_LIFTED')
+                  AND admin_action_id IS NOT NULL AND restriction_id IS NOT NULL)
+                OR (type IN ('LISTING_REMOVED', 'ORDER_CANCELLED_BY_ADMIN', 'REVIEW_HIDDEN')
+                  AND admin_action_id IS NOT NULL AND link IS NOT NULL)
+              );
