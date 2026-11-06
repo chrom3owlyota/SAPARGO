@@ -208,6 +208,10 @@
         "restriction_not_active": "Ограничение уже не действует. Обновите страницу.",
         "cannot_restrict_admin": "Нельзя ограничить администратора.",
         "participant_not_blocked": "Отмена доступна, когда участник заблокирован.",
+        "catalog_read_only": "Этот справочник нельзя изменять.",
+        "catalog_code_taken": "Такой код уже есть в справочнике.",
+        "catalog_item_system": "Встроенное значение нельзя удалить, его можно отключить.",
+        "catalog_item_in_use": "Значение используется в объявлениях или заказах. Его можно отключить.",
         "reset_link_invalid": "Ссылка недействительна. Запросите новую.",
         "reset_link_expired": "Срок действия ссылки истёк. Запросите новую.",
         "reset_link_used": "Эта ссылка уже использована. Запросите новую.",
@@ -1600,7 +1604,8 @@
             "ACCOUNT_RESTRICTED": "Аккаунт ограничен",
             "ACCOUNT_RESTRICTION_LIFTED": "Ограничение снято",
             "LISTING_REMOVED": "Объявление снято администратором",
-            "ORDER_CANCELLED_BY_ADMIN": "Заказ отменён администратором"
+            "ORDER_CANCELLED_BY_ADMIN": "Заказ отменён администратором",
+            "REVIEW_HIDDEN": "Ваш отзыв снят с публикации"
         }
     },
     "password": {
@@ -1694,7 +1699,11 @@
             "RESTRICTION_APPLIED": "Наложено ограничение",
             "RESTRICTION_LIFTED": "Снято ограничение",
             "LISTING_REMOVED": "Снято объявление",
-            "ORDER_CANCELLED": "Отменён заказ"
+            "ORDER_CANCELLED": "Отменён заказ",
+            "CATALOG_ITEM_CREATED": "Добавлено значение справочника",
+            "CATALOG_ITEM_UPDATED": "Изменено значение справочника",
+            "CATALOG_ITEM_DELETED": "Удалено значение справочника",
+            "REVIEW_HIDDEN": "Снят отзыв"
         },
         "kinds": {
             "TRIP": "Поездка",
@@ -1706,7 +1715,13 @@
             "RIDE": "Заявка пассажира",
             "RIDE_REQUEST": "Заявка пассажира",
             "FREE_TRANSPORT": "Свободный транспорт",
-            "USER": "Пользователь"
+            "USER": "Пользователь",
+            "SERVICE_TYPE": "Тип услуги",
+            "VEHICLE_TYPE": "Тип транспорта",
+            "BODY_TYPE": "Тип кузова",
+            "PARCEL_CATEGORY": "Категория посылки",
+            "ANIMAL_TYPE": "Вид животных",
+            "REVIEW": "Отзыв"
         },
         "changeFields": {
             "status": "Статус",

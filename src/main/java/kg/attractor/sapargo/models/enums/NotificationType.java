@@ -17,5 +17,6 @@ public enum NotificationType {
     OFFER_NOT_SELECTED,
     ORDER_CANCELLED,
     ORDER_COMPLETED,
-    REQUEST_CLOSED
+    REQUEST_CLOSED,
+    REVIEW_HIDDEN
 }

@@ -12,11 +12,13 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.ParcelOrder;
 import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.enums.CatalogKind;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.repository.ParcelOrderRepository;
 import kg.attractor.sapargo.repository.ParcelOfferRepository;
 import kg.attractor.sapargo.models.ParcelOffer;
 import kg.attractor.sapargo.models.enums.ParcelOfferStatus;
+import kg.attractor.sapargo.service.CatalogService;
 import kg.attractor.sapargo.service.ParcelOrderService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
@@ -41,18 +43,21 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
     private final UserService users;
     private final ParcelOfferRepository offers;
     private final RestrictionService restrictions;
+    private final CatalogService catalog;
 
     @Autowired
     public ParcelOrderServiceImpl(ParcelOrderRepository orders, ParcelOfferRepository offers, UserService users,
-                                  RestrictionService restrictions) {
+                                  RestrictionService restrictions, CatalogService catalog) {
         this.orders = orders;
         this.offers = offers;
         this.users = users;
         this.restrictions = restrictions;
+        this.catalog = catalog;
     }
 
-    ParcelOrderServiceImpl(ParcelOrderRepository orders, UserService users, RestrictionService restrictions) {
-        this(orders, null, users, restrictions);
+    ParcelOrderServiceImpl(ParcelOrderRepository orders, UserService users, RestrictionService restrictions,
+                           CatalogService catalog) {
+        this(orders, null, users, restrictions, catalog);
     }
 
     @Override
@@ -71,7 +76,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         order.setSender(sender);
         order.setFrom(toLocation(request.from()));
         order.setTo(toLocation(request.to()));
-        order.setCategory(request.category());
+        order.setCategory(catalog.requireActive(CatalogKind.PARCEL_CATEGORY, request.category(), "category"));
         order.setDescription(request.description().trim());
         order.setWeightKg(request.weightKg().setScale(3));
         order.setDimensions(OfferMapper.trimToNull(request.dimensions()));

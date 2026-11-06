@@ -1275,3 +1275,101 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 Если настроек нет, `appliedScope: null`, `enabled: false`, `percent: 0`, `commission: 0`. Отключённая настройка возвращает свой `appliedScope`, но `enabled: false` и комиссию 0. Неверные сочетания полей, проценты и суммы: 400 `validation_failed` с указанием поля; без входа 401, без ADMIN 403. Изменение требует CSRF. Расчёт предназначен для серверной финансовой логики и административной диагностики; автоматическое использование в денежных операциях отдельно согласовывается с заказчиком.
 
 DELETE `/api/admin/commissions/{id}` удаляет настройку и возвращает 204. После удаления снова действует наследование от следующего уровня. Требуются ADMIN и CSRF.
+
+## 26. Справочники и модерация отзывов (#99)
+
+Продолжение административного раздела (21, 23). Все адреса `/api/admin/**` доступны только роли ADMIN: гость получает `401 authentication_required`, обычный пользователь - `403 forbidden`. Изменяющие запросы требуют CSRF. Каждое изменение записывается в журнал действий (раздел 23) в той же транзакции. React-экраны подключаются в #90.
+
+### Справочники
+
+Справочные значения хранятся в таблице `catalog_items` (миграция `024-catalog-review-moderation`). Виды справочников `CatalogKind`:
+
+| kind | Что содержит | Изменение |
+| --- | --- | --- |
+| `SERVICE_TYPE` | Типы перевозок: TRIP, CARGO, ANIMALS, PARCEL_ORDER, RIDE_REQUEST, FREE_TRANSPORT | Только просмотр |
+| `VEHICLE_TYPE` | Типы транспорта: CAR, MINIVAN, PORTER, GAZELLE, TRUCK | Только просмотр |
+| `BODY_TYPE` | Типы кузова: OPEN, CLOSED, TENT, REFRIGERATED, OTHER | Только просмотр |
+| `PARCEL_CATEGORY` | Категории заявок на посылку | Создание, изменение, отключение, удаление неиспользуемых |
+| `ANIMAL_TYPE` | Виды животных в заявках на перевозку животных | Создание, изменение, отключение, удаление неиспользуемых |
+
+Типы перевозок, транспорта и кузова связаны с правилами подбора, вместимостью и проверками сервера, поэтому администратор их только просматривает: любая попытка изменить - `409 catalog_read_only`.
+
+Значения, которые были в системе до миграции, отмечены `system=true`: их можно переименовать и отключить, но нельзя удалить (`409 catalog_item_system`). Код значения после создания не меняется.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/catalog?kind=PARCEL_CATEGORY` | Все; `kind` обязателен | 200 массив CatalogItemResponse, только активные | 400 invalid_request |
+| GET `/api/admin/catalog` | ADMIN; необязательный `kind` | 200 массив AdminCatalogItemResponse | 400 invalid_request |
+| POST `/api/admin/catalog` | ADMIN; CatalogItemCreateRequest | 201 AdminCatalogItemResponse | 400 validation_failed; 409 catalog_read_only/catalog_code_taken |
+| PATCH `/api/admin/catalog/{id}` | ADMIN; CatalogItemUpdateRequest | 200 AdminCatalogItemResponse | 400 validation_failed; 404 not_found; 409 catalog_read_only |
+| DELETE `/api/admin/catalog/{id}` | ADMIN | 204 без тела | 404 not_found; 409 catalog_read_only/catalog_item_system/catalog_item_in_use |
+
+CatalogItemCreateRequest:
+
+| Поле | Правило |
+| --- | --- |
+| `kind` | Обязательно; PARCEL_CATEGORY или ANIMAL_TYPE, остальные - 409 catalog_read_only |
+| `code` | Обязательно; пробелы по краям убираются, буквы переводятся в верхний регистр; латиница, цифры и `_`, начинается с буквы, 2-30 символов (иначе `code: invalid`); уникален внутри вида (иначе 409 catalog_code_taken) |
+| `nameRu`, `nameKy` | Обязательно, 1-100 символов после обрезки пробелов |
+| `sortOrder` | Необязательно; целое 0-9999, по умолчанию 0 |
+| `active` | Необязательно; по умолчанию true |
+
+Пример: `{"kind":"PARCEL_CATEGORY","code":"GLASS","nameRu":"Стекло и посуда","nameKy":"Айнек жана идиш","sortOrder":80}`.
+
+CatalogItemUpdateRequest: `nameRu`, `nameKy`, `sortOrder`, `active` - все необязательны, переданные поля меняются, остальные сохраняются. Пустое имя - `required`. `active=false` отключает значение. Запрос без фактических изменений возвращает запись и не создаёт записи в журнале.
+
+CatalogItemResponse: `kind`, `code`, `nameRu`, `nameKy`, `sortOrder`. Сортировка sortOrder ASC, code ASC.
+
+AdminCatalogItemResponse: `id`, `kind`, `code`, `nameRu`, `nameKy`, `active`, `system`, `editable` (вид допускает изменение), `sortOrder`, `usageCount` (сколько записей используют значение), `deletable` (вид допускает изменение, значение не встроенное и не используется), `createdAt`, `updatedAt`, `updatedBy` (id/name администратора или null).
+
+Правила целостности:
+
+- создание заявки на посылку и заявки на перевозку животных принимает только активный код своего справочника; неизвестный или отключённый код - 400 validation_failed с `category: invalid` или `animalType: invalid`;
+- отключение не меняет существующие записи: они сохраняют код и показываются как раньше;
+- удалить можно только неиспользуемое и не встроенное значение; используемое - `409 catalog_item_in_use`, вместо удаления его отключают;
+- в БД колонки `parcel_orders.category` и `cargo_requests.animal_type` связаны с `catalog_items` внешним ключом, поэтому удаление используемого значения невозможно даже при одновременных запросах.
+
+Интерфейс берёт список значений из `GET /api/catalog` и показывает `nameRu` или `nameKy` по языку. Встроенные коды по-прежнему переводятся ключами `parcelCategory.*` и `animalType.*`.
+
+### Модерация отзывов
+
+Отзыв, снятый с публикации, не показывается в `GET /api/users/{id}/reviews` и не учитывается в рейтинге (`rating`, `/api/reviews/ratings`, публичный профиль). Текст, оценка, автор и получатель отзыва не меняются. Автор не может оставить новый отзыв по тому же заказу: правило уникальности сохраняется. Статусы модерации `ReviewStatus`: `PUBLISHED` - опубликован, `HIDDEN` - снят администратором.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/admin/reviews` | ADMIN; authorId, recipientId, rating, status, page, size | 200 страница AdminReviewResponse | 400 invalid_request |
+| GET `/api/admin/reviews/{id}` | ADMIN | 200 AdminReviewDetailsResponse | 404 not_found |
+| POST `/api/admin/reviews/{id}/hide` | ADMIN; `{"reason":"..."}` | 200 AdminReviewDetailsResponse | 400 validation_failed; 404 not_found |
+
+Фильтры необязательны и действуют вместе: `authorId`, `recipientId` - UUID; `rating` - целое 1-5; `status` - PUBLISHED или HIDDEN. Сортировка createdAt DESC, id DESC, страница по разделу 1.
+
+AdminReviewResponse: `id`, `author` и `recipient` (`id`, `name`, `email`), `rating`, `text`, `createdAt`, `status`, `hiddenAt`, `hiddenBy` (id/name администратора), `hiddenReason`, `orderType` и `orderId` - заказ, к которому относится отзыв (OrderType из раздела 23, для перехода к `/api/admin/orders/{type}/{id}`).
+
+AdminReviewDetailsResponse: `review` (AdminReviewResponse) и `adminActions` - записи журнала по отзыву.
+
+Снятие с публикации:
+
+- причина обязательна, до 1000 символов;
+- сохраняются причина, администратор и время;
+- автор получает уведомление `REVIEW_HIDDEN` с причиной и ссылкой на профиль получателя (`/user.html?id={recipientId}`), в NotificationResponse `targetType=REVIEW`, `targetId` - ID отзыва;
+- повторный запрос возвращает отзыв без изменений, не создаёт записи в журнале и уведомления;
+- автоматической модерации нет.
+
+### Журнал
+
+Новые значения `action` в `admin_actions`:
+
+| action | targetType / targetKind / targetId | reason | changes |
+| --- | --- | --- | --- |
+| `CATALOG_ITEM_CREATED` | CATALOG_ITEM / CatalogKind / ID значения | null | `code`, `nameRu`, `nameKy`, `sortOrder`, `active` |
+| `CATALOG_ITEM_UPDATED` | CATALOG_ITEM / CatalogKind / ID значения | null | только изменённые поля в виде `{from, to}` |
+| `CATALOG_ITEM_DELETED` | CATALOG_ITEM / CatalogKind / ID значения | null | `code`, `nameRu`, `nameKy` |
+| `REVIEW_HIDDEN` | REVIEW / null / ID отзыва | причина | `status: {from: PUBLISHED, to: HIDDEN}`, `recipientId`, `rating`; `userId` - автор отзыва |
+
+Для справочников причина не требуется, для модерации отзывов, ограничений, объявлений и заказов она обязательна. Это закреплено ограничением CHECK в БД.
+
+### Хранение и проверка
+
+Миграция `024-catalog-review-moderation` создаёт `catalog_items` и заполняет её значениями, которые раньше были зашиты в код, добавляет внешние ключи категорий, поля `hidden_at`, `hidden_by_id`, `hidden_reason` в `reviews`, новые действия журнала и тип уведомления. Все данные сохраняются после перезапуска.
+
+Проверки: `AdminCatalogReviewIntegrationTest` - доступ гостя, пользователя и администратора; справочники только для просмотра; создание, изменение, отключение и удаление; запрет удаления используемых и встроенных значений; создание заявки с отключённой категорией; снятие отзыва, повтор, рейтинг, уведомление и журнал.

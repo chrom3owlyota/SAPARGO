@@ -5,7 +5,6 @@ import kg.attractor.sapargo.dto.ParcelOrderCreateRequest;
 import kg.attractor.sapargo.dto.ParcelOrderResponse;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
-import kg.attractor.sapargo.models.enums.ParcelCategory;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.RoleRepository;
@@ -48,6 +47,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class ParcelOrderIntegrationTest {
+    private static final List<String> PARCEL_CATEGORIES =
+            List.of("DOCUMENTS", "CLOTHES", "PHONE", "PARTS", "BOX", "FOOD", "OTHER");
     @Autowired ParcelOrderService orders;
     @Autowired UserRepository users;
     @Autowired RoleRepository roles;
@@ -79,7 +80,7 @@ class ParcelOrderIntegrationTest {
         assertEquals("Бишкек", loaded.from().label());
         assertEquals(routeKey, loaded.from().localityKey());
         assertEquals("Каракол", loaded.to().label());
-        assertEquals(ParcelCategory.CLOTHES, loaded.category());
+        assertEquals("CLOTHES", loaded.category());
         assertEquals("Коробка с одеждой", loaded.description());
         assertEquals(new BigDecimal("3.000"), loaded.weightKg());
         assertEquals("40 x 30 x 20 см", loaded.dimensions());
@@ -205,7 +206,7 @@ class ParcelOrderIntegrationTest {
         return new ParcelOrderCreateRequest(
                 new LocationRequest(" Бишкек ", new BigDecimal("42.8746"), new BigDecimal("74.5698"), routeKey, "Бишкек"),
                 new LocationRequest("Каракол", new BigDecimal("42.4907"), new BigDecimal("78.3936"), routeKey + ":to", "Каракол"),
-                ParcelCategory.CLOTHES, " Коробка с одеждой ", new BigDecimal("3"),
+                "CLOTHES", " Коробка с одеждой ", new BigDecimal("3"),
                 " 40 x 30 x 20 см ", date, new BigDecimal("300"));
     }
 
@@ -328,7 +329,7 @@ class ParcelOrderIntegrationTest {
     @Test
     void acceptsMaximumAmountsLengthsAndAllCategories() throws Exception {
         User sender = createUser("+996700123456");
-        for (ParcelCategory category : ParcelCategory.values()) {
+        for (String category : PARCEL_CATEGORIES) {
             var from = new LocationRequest("Юг", new BigDecimal("-90"), new BigDecimal("-180"), routeKey, "Юг");
             var to = new LocationRequest("Север", new BigDecimal("90"), new BigDecimal("180"), routeKey + ":to", "Север");
             var input = new ParcelOrderCreateRequest(from, to, category, "я".repeat(1000),
@@ -337,7 +338,7 @@ class ParcelOrderIntegrationTest {
             String response = mvc.perform(post("/api/parcel-orders").with(user(sender.getEmail())).with(csrf())
                             .contentType("application/json").content(json.writeValueAsString(input)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.category").value(category.name()))
+                    .andExpect(jsonPath("$.category").value(category))
                     .andExpect(jsonPath("$.weightKg").value("999999999.999"))
                     .andExpect(jsonPath("$.budget").value("9999999999.99"))
                     .andReturn().getResponse().getContentAsString();
@@ -346,7 +347,7 @@ class ParcelOrderIntegrationTest {
             assertEquals(input.dimensions(), loaded.dimensions());
             assertEquals(input.category(), loaded.category());
         }
-        assertEquals(ParcelCategory.values().length, as(sender, () -> orders.findMine(0, 20)).totalElements());
+        assertEquals(PARCEL_CATEGORIES.size(), as(sender, () -> orders.findMine(0, 20)).totalElements());
     }
 
     private User createUser(String phone) {

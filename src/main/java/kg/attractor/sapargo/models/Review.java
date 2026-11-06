@@ -59,4 +59,14 @@ public class Review {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    @Column(name = "hidden_at")
+    private OffsetDateTime hiddenAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "hidden_by_id")
+    private User hiddenBy;
+
+    @Column(name = "hidden_reason", length = 1000)
+    private String hiddenReason;
 }
