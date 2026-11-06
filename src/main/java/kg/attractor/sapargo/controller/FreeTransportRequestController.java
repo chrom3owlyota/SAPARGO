@@ -52,8 +52,9 @@ public class FreeTransportRequestController {
     }
 
     @PostMapping("/api/free-transport-requests/{id}/complete")
-    public FreeTransportRequestResponse complete(@PathVariable UUID id) {
-        return requests.complete(id);
+    public FreeTransportRequestResponse complete(@PathVariable UUID id,
+            @Valid @RequestBody(required = false) CompleteTransportRequest body) {
+        return body == null ? requests.complete(id) : requests.complete(id, body.totalPrice());
     }
 
     @GetMapping("/api/free-transport-requests/{id}/contacts")

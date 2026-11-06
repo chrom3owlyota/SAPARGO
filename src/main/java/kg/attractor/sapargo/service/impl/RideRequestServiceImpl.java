@@ -1,5 +1,10 @@
 package kg.attractor.sapargo.service.impl;
 
+import java.math.BigDecimal;
+
+import kg.attractor.sapargo.service.DriverBalanceService;
+import kg.attractor.sapargo.models.enums.OrderType;
+
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,20 +62,22 @@ public class RideRequestServiceImpl implements RideRequestService {
     private final RideRequestRepository rideRequests;
     private final RideOfferRepository rideOffers;
     private final UserService users;
+    private final DriverBalanceService balances;
     private final RestrictionService restrictions;
     private final Clock clock;
 
     @Autowired
     public RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users,
-                                  RestrictionService restrictions) {
-        this(rideRequests,rideOffers, users, restrictions, Clock.systemUTC());
+                                  RestrictionService restrictions, DriverBalanceService balances) {
+        this(rideRequests,rideOffers, users, restrictions, balances, Clock.systemUTC());
     }
 
     RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users,
-                           RestrictionService restrictions, Clock clock) {
+                           RestrictionService restrictions, DriverBalanceService balances, Clock clock) {
         this.rideRequests = rideRequests;
         this.rideOffers = rideOffers;
         this.users = users;
+        this.balances = balances;
         this.restrictions = restrictions;
         this.clock = clock;
     }
@@ -225,6 +232,10 @@ public class RideRequestServiceImpl implements RideRequestService {
             throw conflict("invalid_state");
         }
 
+        balances.charge(user, OrderType.RIDE, ride.getId(),
+                balances.vehicleType(acceptedOffer.getVehicleSnapshot(), acceptedOffer.getDriver().getVehicle()),
+                acceptedOffer.getPrice().multiply(BigDecimal.valueOf(ride.getPassengers())),
+                "/details.html?type=ride&id=" + ride.getId());
         ride.setStatus(RideRequestStatus.COMPLETED);
         RideRequestResponse result = response(rideRequests.saveAndFlush(ride));
         if (eventNotifications != null) eventNotifications.send(ride.getPassenger(), user,

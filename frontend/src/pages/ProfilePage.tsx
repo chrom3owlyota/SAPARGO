@@ -99,6 +99,7 @@ export default function ProfilePage() {
     const menu = [
         ['/?view=my', 'inbox', 'profileUi.myOrders'],
         ['/complaints.html', 'inbox', 'complaints.mine'],
+        ...(account.roles.includes('DRIVER') ? [['/balance.html', 'wallet', 'balance.title']] : []),
         ['/favorites.html', 'heart', 'profileUi.favorites'],
         [`${publicUrl}#reviews`, 'star', 'publicProfile.reviewsTitle'],
         ['/notifications.html', 'bell', 'profileUi.notifications'],

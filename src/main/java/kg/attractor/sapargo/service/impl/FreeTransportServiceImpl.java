@@ -108,6 +108,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         transport.setConditions(trimToNull(request.conditions()));
         transport.setPriceUnit(request.priceUnit());
         transport.setPrice(request.price() == null ? null : money(request.price()));
+        restrictions.requireDriverAvailable(driver);
         return response(transports.saveAndFlush(transport), now);
     }
 

@@ -325,6 +325,8 @@ class OfferFlowIntegrationTest {
     }
 
     private Vehicle vehicle(User owner, VehicleType type) {
+        owner.addRole(roleRepository.findByRoleName(RoleName.DRIVER).orElseThrow());
+        userRepository.saveAndFlush(owner);
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
         vehicle.setType(type);

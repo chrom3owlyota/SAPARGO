@@ -52,6 +52,8 @@ class AuthAccountIntegrationTest {
             users.findByEmailIgnoreCase(email).ifPresent(user -> {
                 jdbc.update("delete from vehicles where owner_id = ?", user.getId());
                 jdbc.update("delete from user_roles where user_id = ?", user.getId());
+                jdbc.update("delete from balance_operations where driver_id = ?", user.getId());
+                jdbc.update("delete from driver_balances where driver_id = ?", user.getId());
                 jdbc.update("delete from users where id = ?", user.getId());
             });
         }

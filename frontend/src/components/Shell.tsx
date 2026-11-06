@@ -1,3 +1,4 @@
+import { BalanceNotice } from '../balance/BalanceNotice';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useLanguage } from '../i18n';
@@ -257,6 +258,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         </p>
                     </aside>
                 )}
+                <BalanceNotice />
                 {children}
             </main>
             <footer className="sg-footer">

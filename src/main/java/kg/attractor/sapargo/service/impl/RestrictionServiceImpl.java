@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.DriverBalanceService;
+
 import kg.attractor.sapargo.dto.RestrictionResponse;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
@@ -31,15 +33,19 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.toBishkek;
 public class RestrictionServiceImpl implements RestrictionService {
     private final UserRestrictionRepository restrictions;
     private final Clock clock;
+    private final DriverBalanceService balances;
 
     @Autowired
-    public RestrictionServiceImpl(UserRestrictionRepository restrictions) {
-        this(restrictions, Clock.systemUTC());
+    public RestrictionServiceImpl(UserRestrictionRepository restrictions,
+                                  DriverBalanceService balances) {
+        this(restrictions, balances, Clock.systemUTC());
     }
 
-    RestrictionServiceImpl(UserRestrictionRepository restrictions, Clock clock) {
+    RestrictionServiceImpl(UserRestrictionRepository restrictions,
+                           DriverBalanceService balances, Clock clock) {
         this.restrictions = restrictions;
         this.clock = clock;
+        this.balances = balances;
     }
 
     @Override
@@ -57,6 +63,13 @@ public class RestrictionServiceImpl implements RestrictionService {
         if (isRestricted(counterparty.getId())) {
             throw new ApiException(HttpStatus.CONFLICT, "counterparty_unavailable");
         }
+    }
+
+    @Override
+    @Transactional(noRollbackFor = ApiException.class)
+    public void requireDriverAvailable(User driver) {
+        requireAvailable(driver);
+        balances.requireAvailable(driver);
     }
 
     @Override

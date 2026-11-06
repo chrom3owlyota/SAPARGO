@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.repository.DriverBalanceRepository;
+
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.Role;
 import kg.attractor.sapargo.models.User;
@@ -22,10 +24,13 @@ import java.util.Optional;
 public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final RoleService roleService;
+    private final DriverBalanceRepository balances;
 
-    public UserServiceImpl(UserRepository userRepository, RoleService roleService) {
+    public UserServiceImpl(UserRepository userRepository, RoleService roleService,
+                           DriverBalanceRepository balances) {
         this.userRepository = userRepository;
         this.roleService = roleService;
+        this.balances = balances;
     }
 
     @Override
@@ -73,7 +78,7 @@ public class UserServiceImpl implements UserService {
         user.setPhone(phone);
         user.setLanguage(language);
         addRole(user, role);
-        return userRepository.save(user);
+        return save(user);
     }
 
     @Override
@@ -83,8 +88,13 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public User save(User user) {
-        return userRepository.save(user);
+        User saved = userRepository.saveAndFlush(user);
+        if (saved.getRoles().stream().anyMatch(role -> role.getRoleName() == RoleName.DRIVER)) {
+            balances.createIfMissing(saved.getId());
+        }
+        return saved;
     }
 
     @Override

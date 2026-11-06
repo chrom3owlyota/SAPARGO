@@ -1,5 +1,12 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
+
+import java.math.BigDecimal;
+
+import kg.attractor.sapargo.service.DriverBalanceService;
+import kg.attractor.sapargo.models.enums.OrderType;
+
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,23 +52,25 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
     private final FreeTransportRepository transports;
     private final VehicleService vehicles;
     private final UserService users;
+    private final DriverBalanceService balances;
     private final RestrictionService restrictions;
     private final Clock clock;
 
     @Autowired
     public FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
                                            FreeTransportRepository transports, VehicleService vehicles, UserService users,
-                                           RestrictionService restrictions) {
-        this(requests, transports, vehicles, users, restrictions, Clock.systemUTC());
+                                           RestrictionService restrictions, DriverBalanceService balances) {
+        this(requests, transports, vehicles, users, restrictions, balances, Clock.systemUTC());
     }
 
     FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
                                     FreeTransportRepository transports, VehicleService vehicles, UserService users,
-                                    RestrictionService restrictions, Clock clock) {
+                                    RestrictionService restrictions, DriverBalanceService balances, Clock clock) {
         this.requests = requests;
         this.transports = transports;
         this.vehicles = vehicles;
         this.users = users;
+        this.balances = balances;
         this.restrictions = restrictions;
         this.clock = clock;
     }
@@ -145,6 +154,7 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         ensureOpen(transport, now);
         if (!hasPhone(driver) || !hasPhone(request.getClient())) throw conflict("phone_required");
         restrictions.requireAvailable(request.getClient());
+        restrictions.requireDriverAvailable(driver);
         request.setStatus(ACCEPTED);
         transport.setStatus(FreeTransportStatus.BOOKED);
         requests.saveAndFlush(request);
@@ -201,12 +211,24 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
     @Override
     @Transactional
     public FreeTransportRequestResponse complete(UUID id) {
+        return complete(id, null);
+    }
+
+    @Override
+    @Transactional
+    public FreeTransportRequestResponse complete(UUID id, BigDecimal totalPrice) {
         User driver = users.getCurrentUser();
         FreeTransportRequest request = loadForChange(id, driver);
         if (!isDriver(request.getFreeTransport(), driver)) throw forbidden();
         OffsetDateTime now = now();
         if (request.getStatus() == COMPLETED) return response(request, now);
         if (request.getStatus() != ACCEPTED) throw conflict("invalid_state");
+        FreeTransport transport = request.getFreeTransport();
+        BigDecimal amount = transport.getPriceUnit() == FreeTransportPriceUnit.PER_TRIP
+                ? transport.getPrice() : totalPrice;
+        balances.charge(driver, OrderType.FREE_TRANSPORT, request.getId(),
+                balances.vehicleType(transport.getVehicleSnapshot(), transport.getVehicle()), amount,
+                "/details.html?type=free-transport&id=" + transport.getId() + "#request-" + request.getId());
         request.setStatus(COMPLETED);
         request.getFreeTransport().setStatus(FreeTransportStatus.COMPLETED);
         FreeTransportRequestResponse result = response(requests.saveAndFlush(request), now);

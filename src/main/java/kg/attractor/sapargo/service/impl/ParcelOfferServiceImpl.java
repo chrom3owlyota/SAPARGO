@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.DriverBalanceService;
+import kg.attractor.sapargo.models.enums.OrderType;
+
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,22 +49,24 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
     private final ParcelOrderRepository orders;
     private final VehicleService vehicles;
     private final UserService users;
+    private final DriverBalanceService balances;
     private final RestrictionService restrictions;
     private final Clock clock;
 
     @Autowired
     public ParcelOfferServiceImpl(ParcelOfferRepository offers, ParcelOrderRepository orders,
-                                  VehicleService vehicles, UserService users, RestrictionService restrictions) {
-        this(offers, orders, vehicles, users, restrictions, Clock.systemUTC());
+                                  VehicleService vehicles, UserService users, RestrictionService restrictions, DriverBalanceService balances) {
+        this(offers, orders, vehicles, users, restrictions, balances, Clock.systemUTC());
     }
 
     ParcelOfferServiceImpl(ParcelOfferRepository offers, ParcelOrderRepository orders,
-                           VehicleService vehicles, UserService users, RestrictionService restrictions,
+                           VehicleService vehicles, UserService users, RestrictionService restrictions, DriverBalanceService balances,
                            Clock clock) {
         this.offers = offers;
         this.orders = orders;
         this.vehicles = vehicles;
         this.users = users;
+        this.balances = balances;
         this.restrictions = restrictions;
         this.clock = clock;
     }
@@ -90,6 +95,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
             throw conflict("duplicate_offer");
         }
 
+        restrictions.requireDriverAvailable(driver);
         ParcelOffer offer = new ParcelOffer();
         offer.setParcelOrder(order);
         offer.setVehicle(vehicle);
@@ -162,6 +168,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         restrictions.requireAvailable(offer.getVehicle().getOwner());
 
         Vehicle vehicle = vehicles.findByOwnerIdForUpdate(offer.getVehicle().getOwner().getId());
+        restrictions.requireDriverAvailable(vehicle.getOwner());
         offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
         offer.setStatus(ParcelOfferStatus.ACCEPTED);
         order.setStatus(ParcelOrderStatus.DRIVER_SELECTED);
@@ -197,7 +204,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
     }
 
     @Override
-    @Transactional(noRollbackFor = ApiException.class)
+    @Transactional
     public ParcelOfferResponse complete(UUID parcelOrderId) {
         User driver = users.getCurrentUser();
         ParcelOrder order = orders.findByIdForUpdate(parcelOrderId).orElseThrow(OfferMapper::notFound);
@@ -206,6 +213,9 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         if (!isOfferDriver(selected, driver)) throw forbidden();
         if (order.getStatus() == ParcelOrderStatus.COMPLETED) return response(selected);
         if (order.getStatus() != ParcelOrderStatus.DRIVER_SELECTED) throw conflict("invalid_state");
+        balances.charge(driver, OrderType.PARCEL_ORDER, order.getId(),
+                balances.vehicleType(selected.getVehicleSnapshot(), selected.getVehicle()), selected.getPrice(),
+                "/details.html?type=parcel&id=" + order.getId());
         order.setStatus(ParcelOrderStatus.COMPLETED);
         offers.flush();
         if (eventNotifications != null) eventNotifications.send(order.getSender(), driver,

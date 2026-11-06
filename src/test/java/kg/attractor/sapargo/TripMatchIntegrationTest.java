@@ -99,6 +99,8 @@ class TripMatchIntegrationTest {
         }
         for (UUID id : testUsers) {
             jdbc.update("delete from user_roles where user_id = ?", id);
+            jdbc.update("delete from balance_operations where driver_id = ?", id);
+            jdbc.update("delete from driver_balances where driver_id = ?", id);
             jdbc.update("delete from users where id = ?", id);
         }
     }

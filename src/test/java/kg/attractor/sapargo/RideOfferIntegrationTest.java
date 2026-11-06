@@ -101,6 +101,8 @@ class RideOfferIntegrationTest {
         for (UUID id : testUsers) {
             jdbc.update("delete from vehicles where owner_id = ?", id);
             jdbc.update("delete from user_roles where user_id = ?", id);
+            jdbc.update("delete from balance_operations where driver_id = ?", id);
+            jdbc.update("delete from driver_balances where driver_id = ?", id);
             jdbc.update("delete from users where id = ?", id);
         }
 
@@ -703,6 +705,8 @@ class RideOfferIntegrationTest {
     }
 
     private void vehicle(User owner) {
+        owner.addRole(roles.findByRoleName(RoleName.DRIVER).orElseThrow());
+        users.saveAndFlush(owner);
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
         vehicle.setType(VehicleType.CAR);

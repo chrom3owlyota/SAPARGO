@@ -1,3 +1,4 @@
+import { CompleteTransport } from '../balance/CompleteTransport';
 import { ListingBadges } from '../promotions/PromotionCard';
 import { OwnerPromotions } from '../promotions/PromotionPanels';
 import { DateInput } from '../components/DateInput';
@@ -171,16 +172,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                             />
                                         )}
                                         {author && entry.status === 'ACCEPTED' && (
-                                            <Action
-                                                label="freeTransport.requests.complete"
-                                                confirm="freeTransport.requests.completeConfirm"
-                                                variant="primary"
-                                                action={() =>
-                                                    changed(
-                                                        `/api/free-transport-requests/${entry.id}/complete`,
-                                                    )
-                                                }
-                                            />
+                                            <CompleteTransport id={entry.id} transport={item} />
                                         )}
                                         {['ACCEPTED', 'COMPLETED'].includes(entry.status) && (
                                             <Contacts

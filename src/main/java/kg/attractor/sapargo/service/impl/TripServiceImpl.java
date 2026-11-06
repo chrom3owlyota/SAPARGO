@@ -112,6 +112,7 @@ public class TripServiceImpl implements TripService {
         trip.setComment(OfferMapper.trimToNull(request.comment()));
         trip.setPricePerPassenger(request.offeredSeats() == 0 ? null : OfferMapper.money(request.pricePerPassenger()));
 
+        restrictionService.requireDriverAvailable(driver);
         return tripRepository.save(trip);
     }
 
