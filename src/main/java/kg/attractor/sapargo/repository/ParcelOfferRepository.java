@@ -10,10 +10,12 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
 
 public interface ParcelOfferRepository extends JpaRepository<ParcelOffer, UUID> {
     @Query("select o.parcelOrder.id from ParcelOffer o where o.id = :id")
@@ -80,4 +82,10 @@ public interface ParcelOfferRepository extends JpaRepository<ParcelOffer, UUID> 
             @Param("open") ParcelOrderStatus open, @Param("today") LocalDate today,
             Pageable pageable);
 
+    @Modifying(flushAutomatically = true)
+    @Query("update ParcelOffer e set e.status = :closed, e.updatedAt = :now "
+            + "where e.id = :id and e.status = :pending")
+    int closeIfPending(@Param("id") UUID id, @Param("pending") ParcelOfferStatus pending,
+            @Param("closed") ParcelOfferStatus closed,
+            @Param("now") OffsetDateTime now);
 }

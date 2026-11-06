@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+
 public interface FreeTransportRequestRepository extends JpaRepository<FreeTransportRequest, UUID>,
         JpaSpecificationExecutor<FreeTransportRequest> {
     boolean existsByFreeTransport_Vehicle_IdAndStatus(UUID vehicleId, FreeTransportRequestStatus status);
@@ -62,4 +63,10 @@ public interface FreeTransportRequestRepository extends JpaRepository<FreeTransp
             @Param("open") kg.attractor.sapargo.models.enums.FreeTransportStatus open,
             @Param("today") LocalDate today, @Param("now") OffsetDateTime now, Pageable pageable);
 
+    @Modifying(flushAutomatically = true)
+    @Query("update FreeTransportRequest e set e.status = :closed, e.updatedAt = :now "
+            + "where e.id = :id and e.status = :pending")
+    int closeIfPending(@Param("id") UUID id, @Param("pending") FreeTransportRequestStatus pending,
+            @Param("closed") FreeTransportRequestStatus closed,
+            @Param("now") OffsetDateTime now);
 }

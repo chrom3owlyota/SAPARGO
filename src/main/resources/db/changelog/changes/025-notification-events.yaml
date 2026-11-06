@@ -1,6 +1,7 @@
 databaseChangeLog:
   - changeSet:
       id: 025-notification-events
+      validCheckSum: 9:5bdd4d0ae3fe142fc841d18db88a34c4
       author: yaguzov
       changes:
         - sql:
@@ -17,7 +18,7 @@ databaseChangeLog:
                   AND cargo_request_id IS NOT NULL AND cargo_offer_id IS NOT NULL AND admin_action_id IS NULL)
                 OR (type IN ('ACCOUNT_RESTRICTED','ACCOUNT_RESTRICTION_LIFTED')
                   AND admin_action_id IS NOT NULL AND restriction_id IS NOT NULL)
-                OR (type IN ('LISTING_REMOVED','ORDER_CANCELLED_BY_ADMIN')
+                OR (type IN ('LISTING_REMOVED','ORDER_CANCELLED_BY_ADMIN','REVIEW_HIDDEN','COMPLAINT_RESOLVED')
                   AND admin_action_id IS NOT NULL AND link IS NOT NULL)
                 OR (type IN ('REQUEST_RECEIVED','PRICE_OFFERED','REQUEST_ACCEPTED','REQUEST_REJECTED',
                              'OFFER_RECEIVED','OFFER_ACCEPTED','OFFER_NOT_SELECTED',

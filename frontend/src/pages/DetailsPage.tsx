@@ -12,6 +12,7 @@ import { OfferActions } from '../publications/OfferActions';
 import FreeTransportDetails from '../free-transport/Details';
 import { Photos } from '../components/Photos';
 import { FavoriteButton } from '../components/Favorites';
+import { TripCapabilities } from '../components/TripCapabilities';
 
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
@@ -147,15 +148,7 @@ export default function DetailsPage() {
                                             'freeTransport.vehicle',
                                             `${item.vehicle.brand} ${item.vehicle.model}, ${item.vehicle.color}`,
                                         )}
-                                        {row('fields.offeredSeats', item.availableSeats)}
-                                        {(
-                                            [
-                                                'allowsParcels',
-                                                'allowsBaggage',
-                                                'allowsSmallCargo',
-                                                'allowsPickupAtAddress',
-                                            ] as const
-                                        ).map((key) => row(`fields.${key}`, yesNo(item[key])))}
+                                        {row('fields.availableSeats', item.availableSeats)}
                                         {item.allowsPickupAtAddress &&
                                             item.pickupArea &&
                                             row('fields.pickupArea', item.pickupArea)}
@@ -186,6 +179,7 @@ export default function DetailsPage() {
                                     </>
                                 )}
                             </dl>
+                            {'vehicle' in item && <TripCapabilities trip={item} />}
                         </article>
                         {(type === 'cargo' || type === 'animals' || type === 'parcel') && (
                             <Panel title="photos.title">

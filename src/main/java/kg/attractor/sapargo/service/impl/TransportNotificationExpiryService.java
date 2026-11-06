@@ -48,7 +48,8 @@ public class TransportNotificationExpiryService {
         var batch = PageRequest.of(0, BATCH_SIZE);
         for (PassengerRequest request : passengers.findPendingToClose(PassengerRequestStatus.PENDING,
                 TripStatus.PUBLISHED, now, batch)) {
-            request.setStatus(PassengerRequestStatus.CLOSED);
+            if (passengers.closeIfPending(request.getId(), PassengerRequestStatus.PENDING,
+                    PassengerRequestStatus.CLOSED, now) == 0) continue;
             notifications.send(request.getPassenger(), null, NotificationType.REQUEST_CLOSED,
                     "PASSENGER_REQUEST", request.getId(),
                     "/details.html?type=trip&id=" + request.getTrip().getId(),
@@ -58,7 +59,8 @@ public class TransportNotificationExpiryService {
         for (ParcelRequest request : parcels.findPendingToClose(
                 List.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED),
                 TripStatus.PUBLISHED, now, batch)) {
-            request.setStatus(ParcelRequestStatus.CLOSED);
+            if (parcels.closeIfPending(request.getId(), List.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED),
+                    ParcelRequestStatus.CLOSED, now) == 0) continue;
             notifications.send(request.getSender(), null, NotificationType.REQUEST_CLOSED,
                     "PARCEL_REQUEST", request.getId(),
                     "/details.html?type=trip&id=" + request.getTrip().getId(),
@@ -67,7 +69,8 @@ public class TransportNotificationExpiryService {
         }
         for (RideOffer offer : rideOffers.findPendingToClose(RideOfferStatus.PENDING,
                 RideRequestStatus.OPEN, now, batch)) {
-            offer.setStatus(RideOfferStatus.NOT_SELECTED);
+            if (rideOffers.closeIfPending(offer.getId(), RideOfferStatus.PENDING,
+                    RideOfferStatus.NOT_SELECTED, now) == 0) continue;
             notifications.send(offer.getDriver(), null, NotificationType.OFFER_NOT_SELECTED,
                     "RIDE_OFFER", offer.getId(),
                     "/details.html?type=ride&id=" + offer.getRideRequest().getId(),
@@ -76,7 +79,8 @@ public class TransportNotificationExpiryService {
         }
         for (CargoOffer offer : cargoOffers.findPendingToClose(CargoOfferStatus.PENDING,
                 CargoRequestStatus.OPEN, now, batch)) {
-            offer.setStatus(CargoOfferStatus.NOT_SELECTED);
+            if (cargoOffers.closeIfPending(offer.getId(), CargoOfferStatus.PENDING,
+                    CargoOfferStatus.NOT_SELECTED, now) == 0) continue;
             notifications.send(offer.getVehicle().getOwner(), null, NotificationType.OFFER_NOT_SELECTED,
                     "CARGO_OFFER", offer.getId(),
                     "/details.html?type=cargo&id=" + offer.getCargoRequest().getId(),
@@ -85,7 +89,8 @@ public class TransportNotificationExpiryService {
         }
         for (ParcelOffer offer : parcelOffers.findPendingToClose(ParcelOfferStatus.PENDING,
                 ParcelOrderStatus.OPEN, today, batch)) {
-            offer.setStatus(ParcelOfferStatus.NOT_SELECTED);
+            if (parcelOffers.closeIfPending(offer.getId(), ParcelOfferStatus.PENDING,
+                    ParcelOfferStatus.NOT_SELECTED, now) == 0) continue;
             notifications.send(offer.getVehicle().getOwner(), null, NotificationType.OFFER_NOT_SELECTED,
                     "PARCEL_OFFER", offer.getId(),
                     "/details.html?type=parcel&id=" + offer.getParcelOrder().getId(),
@@ -94,7 +99,8 @@ public class TransportNotificationExpiryService {
         }
         for (FreeTransportRequest request : freeRequests.findPendingToClose(FreeTransportRequestStatus.PENDING,
                 FreeTransportStatus.OPEN, today, now, batch)) {
-            request.setStatus(FreeTransportRequestStatus.CLOSED);
+            if (freeRequests.closeIfPending(request.getId(), FreeTransportRequestStatus.PENDING,
+                    FreeTransportRequestStatus.CLOSED, now) == 0) continue;
             notifications.send(request.getClient(), null, NotificationType.REQUEST_CLOSED,
                     "FREE_TRANSPORT_REQUEST", request.getId(),
                     "/details.html?type=free-transport&id=" + request.getFreeTransport().getId(),

@@ -1,13 +1,16 @@
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { request } from '../api';
+import { query, request } from '../api';
 import { useLanguage } from '../i18n';
+import { useSession } from '../session';
 import { Icon, State } from './ui';
 
 export function PopularDirections() {
     const { t } = useLanguage();
+    const { role } = useSession();
+    const mode = role === 'driver' ? 'rides' : 'passenger';
     const result = useQuery({
-        queryKey: ['directions'],
+        queryKey: ['directions', role],
         queryFn: ({ signal }) =>
             request<{
                 items: {
@@ -15,8 +18,7 @@ export function PopularDirections() {
                     to: { localityKey: string; localityName: string };
                     publicationCount: number;
                 }[];
-            }>('/api/directions/popular', { signal }),
-        staleTime: 60_000,
+            }>(query('/api/directions/popular', { role }), { signal }),
     });
     return (
         <section className="feed-home-section dashboard-directions">
@@ -33,7 +35,7 @@ export function PopularDirections() {
                         <Link
                             className="feed-direction-card"
                             key={`${item.from.localityKey}:${item.to.localityKey}`}
-                            to={`/?${new URLSearchParams({ view: 'search', fromKey: item.from.localityKey, fromName: item.from.localityName, toKey: item.to.localityKey, toName: item.to.localityName })}`}
+                            to={`/?${new URLSearchParams({ view: 'search', mode, fromKey: item.from.localityKey, fromName: item.from.localityName, toKey: item.to.localityKey, toName: item.to.localityName })}`}
                         >
                             <span className="feed-direction-card__route">
                                 <span>{item.from.localityName}</span>

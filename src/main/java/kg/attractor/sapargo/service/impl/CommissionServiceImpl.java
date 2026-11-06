@@ -79,6 +79,16 @@ public class CommissionServiceImpl implements CommissionService {
                 setting.map(CommissionSetting::getScope).orElse(null), enabled);
     }
 
+    @Override
+    @Transactional
+    public void delete(java.util.UUID id) {
+        User actor = users.getCurrentUser();
+        if (actor.getRoles().stream().noneMatch(role -> role.getRoleName() == RoleName.ADMIN)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "forbidden");
+        }
+        repository.findById(id).ifPresent(repository::delete);
+    }
+
     private Optional<CommissionSetting> find(CommissionScope scope, OrderType service, VehicleType vehicle) {
         return switch (scope) {
             case GENERAL -> repository.findByScopeAndVehicleTypeIsNullAndServiceTypeIsNull(scope);

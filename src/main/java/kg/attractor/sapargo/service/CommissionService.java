@@ -12,5 +12,6 @@ import java.util.List;
 public interface CommissionService {
     List<CommissionSettingResponse> listSettings();
     CommissionSettingResponse upsert(CommissionSettingRequest request);
+    void delete(java.util.UUID id);
     CommissionCalculationResponse calculate(OrderType serviceType, VehicleType vehicleType, BigDecimal amount);
 }

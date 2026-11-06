@@ -1,6 +1,5 @@
 package kg.attractor.sapargo.repository;
 
-
 import kg.attractor.sapargo.models.CargoOffer;
 import kg.attractor.sapargo.models.enums.CargoOfferStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
@@ -8,13 +7,16 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
 
 public interface CargoOfferRepository extends JpaRepository<CargoOffer, UUID> {
     @EntityGraph(attributePaths = {"cargoRequest", "cargoRequest.client", "vehicle", "vehicle.owner"})
@@ -75,18 +77,18 @@ public interface CargoOfferRepository extends JpaRepository<CargoOffer, UUID> {
             and ((o.status = :pending and o.cargoRequest.status = :open and o.cargoRequest.departureAt > :now)
               or (o.status = :accepted and o.cargoRequest.status = :selected))
           """)
-    boolean isVehicleInUse(@Param("vehicleId") UUID vehicleId, @Param("now") java.time.OffsetDateTime now,
+    boolean isVehicleInUse(@Param("vehicleId") UUID vehicleId, @Param("now") OffsetDateTime now,
             @Param("pending") CargoOfferStatus pending, @Param("accepted") CargoOfferStatus accepted,
             @Param("open") CargoRequestStatus open, @Param("selected") CargoRequestStatus selected);
-    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
           update CargoOffer o set o.status = :closed, o.updatedAt = :now
           where o.status = :pending and o.cargoRequest.id in
           (select c.id from CargoRequest c where c.status = :open and c.departureAt <= :now)
           """)
-    int closeExpired(@Param("now") java.time.OffsetDateTime now,
-            @Param("pending") kg.attractor.sapargo.models.enums.CargoOfferStatus pending,
-            @Param("closed") kg.attractor.sapargo.models.enums.CargoOfferStatus closed,
+    int closeExpired(@Param("now") OffsetDateTime now,
+            @Param("pending") CargoOfferStatus pending,
+            @Param("closed") CargoOfferStatus closed,
             @Param("open") kg.attractor.sapargo.models.enums.CargoRequestStatus open);
     @Query("""
         select o from CargoOffer o where o.status = :pending and
@@ -94,7 +96,13 @@ public interface CargoOfferRepository extends JpaRepository<CargoOffer, UUID> {
          or o.cargoRequest.removedAt is not null)
         """)
     List<CargoOffer> findPendingToClose(@Param("pending") CargoOfferStatus pending,
-            @Param("open") CargoRequestStatus open, @Param("now") java.time.OffsetDateTime now,
+            @Param("open") CargoRequestStatus open, @Param("now") OffsetDateTime now,
             Pageable pageable);
 
+    @Modifying(flushAutomatically = true)
+    @Query("update CargoOffer e set e.status = :closed, e.updatedAt = :now "
+            + "where e.id = :id and e.status = :pending")
+    int closeIfPending(@Param("id") UUID id, @Param("pending") CargoOfferStatus pending,
+            @Param("closed") CargoOfferStatus closed,
+            @Param("now") OffsetDateTime now);
 }

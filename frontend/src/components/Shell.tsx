@@ -5,6 +5,7 @@ import { useLayout } from '../layout';
 import { useSession } from '../session';
 import { Action, Avatar, DateTime, Icon, Modal } from './ui';
 import { NotificationCount } from './NotificationCount';
+import { PageScrolling } from './PageScrolling';
 
 const links = [
     { key: 'home', to: '/', icon: 'home' },
@@ -159,6 +160,7 @@ export function Shell({ children }: { children: ReactNode }) {
     );
     return (
         <>
+            <PageScrolling />
             <a className="sg-skip-link" href="#sg-main">
                 {t('shell.skip')}
             </a>
@@ -216,7 +218,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         </button>
                     </div>
                 </div>
-                {account?.vehicle && (
+                {account?.vehicle && active !== 'my' && (
                     <div className="sg-container sg-header__role">
                         <div className="sg-role" id="sg-role">
                             <div

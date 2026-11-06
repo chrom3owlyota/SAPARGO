@@ -35,13 +35,16 @@ class PopularDirectionsIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private TripRepository trips;
     @Autowired private CargoRequestRepository cargoRequests;
+    @Autowired private PopularDirectionsRepository directions;
+    @Autowired private RideRequestRepository rides;
+    @Autowired private PassengerRequestRepository passengers;
     @Autowired private RoleRepository roles;
     @Autowired private UserRepository users;
     @Autowired private VehicleRepository vehicles;
     @Autowired private JdbcTemplate jdbc;
 
     @Test
-    void repositoryAggregatesOnlyRecentEligibleTripsAndCargoByLocalityKeys() throws Exception {
+    void countsMatchSearchForEachRoleAndIgnoreUnavailablePublications() throws Exception {
         Role driverRole = roles.findByRoleName(RoleName.DRIVER).orElseThrow();
         Role clientRole = roles.findByRoleName(RoleName.CLIENT).orElseThrow();
         String fromA = prefix + ":bishkek";
@@ -52,7 +55,7 @@ class PopularDirectionsIntegrationTest {
         createTrip(fromA, "Бишкек", toA, "Нарын", TripStatus.PUBLISHED, driverRole);
         createTrip(fromA, "Бишкек", toA, "Нарын", TripStatus.PUBLISHED, driverRole);
         createTrip(fromA, "Бишкек", toA, "Нарын", TripStatus.PUBLISHED, driverRole);
-        createCargo(fromA, "Бишкек", toA, "Нарын", CargoRequestStatus.OPEN, clientRole);
+        CargoRequest cargo = createCargo(fromA, "Бишкек", toA, "Нарын", CargoRequestStatus.OPEN, clientRole);
         createTrip(fromB, "Ош", toB, "Узген", TripStatus.PUBLISHED, driverRole);
         createCargo(fromB, "Ош", toB, "Узген", CargoRequestStatus.OPEN, clientRole);
 
@@ -62,22 +65,54 @@ class PopularDirectionsIntegrationTest {
         jdbc.update("update trips set created_at = now() - interval '31 days' where id = ?", oldPublication.getId());
         createCargo(fromA, "Бишкек", toA, "Нарын", CargoRequestStatus.CANCELLED, clientRole);
         createCargo(fromA, "Бишкек", toA, "Нарын", CargoRequestStatus.DRIVER_SELECTED, clientRole);
+        Trip past = createTrip(fromA, "Бишкек", toA, "Нарын", TripStatus.PUBLISHED, driverRole);
+        past.setDepartureAt(OffsetDateTime.now().minusHours(1));
+        Trip removed = createTrip(fromA, "Бишкек", toA, "Нарын", TripStatus.PUBLISHED, driverRole);
+        removed.setRemovedAt(OffsetDateTime.now());
+        removed.setRemovalReason("Проверка скрытой публикации");
+        Trip full = createTrip(fromA, "Бишкек", toA, "Нарын", TripStatus.PUBLISHED, driverRole);
+        full.setOfferedSeats(1);
+        PassengerRequest passenger = new PassengerRequest();
+        passenger.setTrip(full);
+        passenger.setPassenger(cargo.getClient());
+        passenger.setStatus(PassengerRequestStatus.CONFIRMED);
+        passengers.saveAndFlush(passenger);
         trips.flush();
         cargoRequests.flush();
 
-        OffsetDateTime since = OffsetDateTime.now().minusDays(30);
-        List<PopularDirectionCount> tripRows = trips.findPopularDirections(TripStatus.PUBLISHED, since);
-        List<PopularDirectionCount> cargoRows = cargoRequests.findPopularDirections(CargoRequestStatus.OPEN, since);
+        RideRequest ride = new RideRequest();
+        ride.setPassenger(cargo.getClient());
+        ride.setFrom(location("Бишкек", fromA));
+        ride.setTo(location("Нарын", toA));
+        ride.setDepartureAt(OffsetDateTime.now().plusDays(2));
+        ride.setPassengers(1);
+        ride.setContactMethod(ContactMethod.CALL);
+        rides.saveAndFlush(ride);
 
-        assertEquals(3L, countFor(tripRows, fromA, toA));
+        OffsetDateTime now = OffsetDateTime.now();
+        List<PopularDirectionCount> tripRows = directions.find("client", now, 1000);
+        List<PopularDirectionCount> rideRows = directions.find("driver", now, 1000);
+        assertEquals(4L, countFor(tripRows, fromA, toA));
         assertEquals(1L, countFor(tripRows, fromB, toB));
         assertFalse(tripRows.stream().anyMatch(row -> row.fromLocalityKey() == null));
-        assertEquals(1L, countFor(cargoRows, fromA, toA));
-        assertEquals(1L, countFor(cargoRows, fromB, toB));
+        assertEquals(1L, countFor(rideRows, fromA, toA));
+        assertEquals(0L, countFor(rideRows, fromB, toB));
+        var page = org.springframework.data.domain.PageRequest.of(0, 20);
+        assertEquals(countFor(tripRows, fromA, toA), trips.search(TripStatus.PUBLISHED, now,
+                fromA, toA, false, now, now.plusDays(1), false, PassengerRequestStatus.CONFIRMED,
+                null, null, null, page).getTotalElements());
+        assertEquals(countFor(rideRows, fromA, toA), rides.search(RideRequestStatus.OPEN, now,
+                fromA, toA, false, now, now.plusDays(1), page).getTotalElements());
 
+        ride.setStatus(RideRequestStatus.CANCELLED);
+        rides.flush();
+        assertEquals(0L, countFor(directions.find("driver", now, 1000), fromA, toA));
         mvc.perform(get("/api/directions/popular"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items").isArray());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray());
+        mvc.perform(get("/api/directions/popular").param("role", "driver"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray());
+        mvc.perform(get("/api/directions/popular").param("role", "admin"))
+                .andExpect(status().isBadRequest());
     }
 
     private static long countFor(List<PopularDirectionCount> rows, String fromKey, String toKey) {

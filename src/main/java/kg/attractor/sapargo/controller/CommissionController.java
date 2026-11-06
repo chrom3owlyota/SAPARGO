@@ -34,4 +34,10 @@ public class CommissionController {
                                                     @RequestParam BigDecimal amount) {
         return commissions.calculate(serviceType, vehicleType, amount);
     }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable java.util.UUID id) {
+        commissions.delete(id);
+    }
 }

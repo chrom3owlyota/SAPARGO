@@ -53,7 +53,9 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (text == null) {
             result = users.findAll(pageable);
         } else {
-            String digits = text.replaceAll("[^0-9]", "");
+            String digits = text.matches("[+()0-9\\s-]+")
+                    ? text.replaceAll("[^0-9]", "")
+                    : "";
             String phone = digits.isEmpty() ? "" : "%" + digits + "%";
             result = users.searchForAdmin("%" + escape(text.toLowerCase(Locale.ROOT)) + "%", phone,
                     PageRequest.of(page, size));

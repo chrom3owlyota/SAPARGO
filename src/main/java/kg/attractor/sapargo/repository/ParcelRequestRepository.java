@@ -1,20 +1,23 @@
 package kg.attractor.sapargo.repository;
 
-
-
-import kg.attractor.sapargo.models.ParcelRequest;
 import jakarta.persistence.LockModeType;
+import kg.attractor.sapargo.models.ParcelRequest;
+import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
 
 public interface ParcelRequestRepository extends JpaRepository<ParcelRequest, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -35,24 +38,30 @@ public interface ParcelRequestRepository extends JpaRepository<ParcelRequest, UU
 
     @EntityGraph(attributePaths = {"trip", "trip.driver", "sender"})
     Page<ParcelRequest> findBySender_IdAndStatusIn(UUID senderId,
-                                                   java.util.Collection<kg.attractor.sapargo.models.enums.ParcelRequestStatus> statuses, Pageable pageable);
+                                                   java.util.Collection<ParcelRequestStatus> statuses, Pageable pageable);
     List<ParcelRequest> findByTrip_IdAndStatusIn(UUID tripId,
-                                                 java.util.Collection<kg.attractor.sapargo.models.enums.ParcelRequestStatus> statuses);
-    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+                                                 java.util.Collection<ParcelRequestStatus> statuses);
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
           update ParcelRequest p set p.status = :closed, p.updatedAt = :now
           where p.status in :waiting and p.trip.id in (select t.id from Trip t where t.departureAt <= :now)
           """)
-    int closeExpired(@Param("now") java.time.OffsetDateTime now,
-                     @Param("waiting") java.util.Collection<kg.attractor.sapargo.models.enums.ParcelRequestStatus> waiting,
-                     @Param("closed") kg.attractor.sapargo.models.enums.ParcelRequestStatus closed);
+    int closeExpired(@Param("now") OffsetDateTime now,
+                     @Param("waiting") java.util.Collection<ParcelRequestStatus> waiting,
+                     @Param("closed") ParcelRequestStatus closed);
     @Query("""
         select p from ParcelRequest p where p.status in :waiting
         and (p.trip.departureAt <= :now or p.trip.status <> :open or p.trip.removedAt is not null)
         """)
     List<ParcelRequest> findPendingToClose(
-            @Param("waiting") java.util.Collection<kg.attractor.sapargo.models.enums.ParcelRequestStatus> waiting,
+            @Param("waiting") java.util.Collection<ParcelRequestStatus> waiting,
             @Param("open") kg.attractor.sapargo.models.enums.TripStatus open,
-            @Param("now") java.time.OffsetDateTime now, org.springframework.data.domain.Pageable pageable);
+            @Param("now") OffsetDateTime now, org.springframework.data.domain.Pageable pageable);
 
+    @Modifying(flushAutomatically = true)
+    @Query("update ParcelRequest e set e.status = :closed, e.updatedAt = :now "
+            + "where e.id = :id and e.status in :pending")
+    int closeIfPending(@Param("id") UUID id, @Param("pending") Collection<ParcelRequestStatus> pending,
+            @Param("closed") ParcelRequestStatus closed,
+            @Param("now") OffsetDateTime now);
 }

@@ -106,6 +106,31 @@ class AdminUserIntegrationTest {
     }
 
     @Test
+    void numbersInNamesAndEmailsDoNotMatchUnrelatedPhones() throws Exception {
+        User admin = account("Admin " + marker, null, RoleName.ADMIN);
+        User driver = account("Водитель 1", null);
+        driver.setEmail("driver1@" + marker.replaceAll("[0-9]", "a") + ".test");
+        users.saveAndFlush(driver);
+        account("Другой клиент " + marker, "+996555000001");
+
+        for (String query : List.of(driver.getEmail(), "Водитель 1")) {
+            search(admin, query)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalElements").value(1))
+                    .andExpect(jsonPath("$.items[0].id").value(driver.getId().toString()));
+        }
+        search(admin, "missing1@example.test")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+        search(admin, "+996 (555) 000-001")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+        search(admin, "() - +")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
     void searchIsPagedNewestFirst() throws Exception {
         User admin = account("Admin " + marker, null, RoleName.ADMIN);
         User first = account("Page one " + marker, null);
