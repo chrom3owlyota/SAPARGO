@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.dto.LocationResponse;
 import kg.attractor.sapargo.dto.PageResponse;
@@ -33,6 +36,9 @@ import java.util.UUID;
 @Service
 @Transactional(readOnly = true)
 public class ParcelOrderServiceImpl implements ParcelOrderService {
+    @Autowired(required = false)
+    private NotificationService eventNotifications;
+
     private final ParcelOrderRepository orders;
     private final UserService users;
     private final ParcelOfferRepository offers;
@@ -125,9 +131,16 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
             throw OfferMapper.conflict("publication_closed");
         }
         order.setStatus(ParcelOrderStatus.CANCELLED);
+        if (selected != null && eventNotifications != null) eventNotifications.send(
+                isSender ? selected.getVehicle().getOwner() : order.getSender(), actor,
+                NotificationType.ORDER_CANCELLED, "PARCEL_ORDER", order.getId(),
+                "/details.html?type=parcel&id=" + order.getId(), null);
         if (offers != null) {
             for (ParcelOffer pending : offers.findByParcelOrder_IdAndStatus(order.getId(), ParcelOfferStatus.PENDING)) {
                 pending.setStatus(ParcelOfferStatus.NOT_SELECTED);
+                if (eventNotifications != null) eventNotifications.send(pending.getVehicle().getOwner(), actor,
+                        NotificationType.OFFER_NOT_SELECTED, "PARCEL_OFFER", pending.getId(),
+                        "/details.html?type=parcel&id=" + order.getId(), "listing_withdrawn");
             }
         }
         orders.flush();

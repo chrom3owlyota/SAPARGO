@@ -80,7 +80,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
         Review review = reviews.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
         if (review.getHiddenAt() != null) return details(review);
 
-        review.setHiddenAt(OffsetDateTime.now());
+        review.setHiddenAt(OffsetDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS));
         review.setHiddenBy(admin);
         review.setHiddenReason(request.reason().trim());
         reviews.flush();

@@ -94,6 +94,7 @@ databaseChangeLog:
 
   - changeSet:
       id: 024-admin-actions-catalog-reviews
+      validCheckSum: 9:5f7dca1d30abad007c8c52184a76bc94
       author: Dastan
       changes:
         - sql:
@@ -105,15 +106,14 @@ databaseChangeLog:
                 DROP CONSTRAINT ck_admin_actions_target,
                 DROP CONSTRAINT ck_admin_actions_reason;
               ALTER TABLE admin_actions
-                ADD CONSTRAINT ck_admin_actions_action CHECK (action IN ('RESTRICTION_APPLIED', 'RESTRICTION_LIFTED',
-                  'LISTING_REMOVED', 'ORDER_CANCELLED', 'CATALOG_ITEM_CREATED', 'CATALOG_ITEM_UPDATED',
-                  'CATALOG_ITEM_DELETED', 'REVIEW_HIDDEN')),
+                ADD CONSTRAINT ck_admin_actions_action CHECK (action IN ('RESTRICTION_APPLIED', 'RESTRICTION_LIFTED', 'LISTING_REMOVED', 'ORDER_CANCELLED', 'CATALOG_ITEM_CREATED', 'CATALOG_ITEM_UPDATED', 'CATALOG_ITEM_DELETED', 'REVIEW_HIDDEN', 'CHAT_VIEWED', 'COMPLAINT_REVIEWED', 'COMPLAINT_CLOSED')),
                 ADD CONSTRAINT ck_admin_actions_target CHECK (
                   (target_type = 'RESTRICTION' AND target_kind IS NULL)
                   OR (target_type = 'LISTING' AND target_kind IN ('TRIP', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE_REQUEST', 'FREE_TRANSPORT'))
                   OR (target_type = 'ORDER' AND target_kind IN ('PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'))
                   OR (target_type = 'CATALOG_ITEM' AND target_kind IN ('SERVICE_TYPE', 'VEHICLE_TYPE', 'BODY_TYPE', 'PARCEL_CATEGORY', 'ANIMAL_TYPE'))
                   OR (target_type = 'REVIEW' AND target_kind IS NULL)
+                  OR (target_type = 'COMPLAINT' AND target_kind = 'COMPLAINT')
                 ),
                 ADD CONSTRAINT ck_admin_actions_reason CHECK (
                   (reason IS NULL OR length(btrim(reason)) > 0)
@@ -122,6 +122,7 @@ databaseChangeLog:
 
   - changeSet:
       id: 024-review-notifications
+      validCheckSum: 9:877cec57be1779a43501076dc111d4b5
       author: Dastan
       changes:
         - sql:
@@ -133,6 +134,7 @@ databaseChangeLog:
                   AND cargo_request_id IS NOT NULL AND cargo_offer_id IS NOT NULL AND admin_action_id IS NULL)
                 OR (type IN ('ACCOUNT_RESTRICTED', 'ACCOUNT_RESTRICTION_LIFTED')
                   AND admin_action_id IS NOT NULL AND restriction_id IS NOT NULL)
-                OR (type IN ('LISTING_REMOVED', 'ORDER_CANCELLED_BY_ADMIN', 'REVIEW_HIDDEN')
+                OR (type IN ('LISTING_REMOVED', 'ORDER_CANCELLED_BY_ADMIN', 'REVIEW_HIDDEN', 'COMPLAINT_RESOLVED')
                   AND admin_action_id IS NOT NULL AND link IS NOT NULL)
+                OR (type IN ('REQUEST_RECEIVED','PRICE_OFFERED','REQUEST_ACCEPTED','REQUEST_REJECTED','OFFER_RECEIVED','OFFER_ACCEPTED','OFFER_NOT_SELECTED','ORDER_CANCELLED','ORDER_COMPLETED','REQUEST_CLOSED') AND link IS NOT NULL)
               );

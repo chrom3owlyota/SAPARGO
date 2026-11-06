@@ -3,18 +3,20 @@ package kg.attractor.sapargo.repository;
 
 import kg.attractor.sapargo.models.RideOffer;
 import kg.attractor.sapargo.models.enums.RideOfferStatus;
+import kg.attractor.sapargo.models.enums.RideRequestStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import kg.attractor.sapargo.models.enums.RideRequestStatus;
 
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
 
 public interface RideOfferRepository extends JpaRepository<RideOffer, UUID> {
 
@@ -100,4 +102,18 @@ public interface RideOfferRepository extends JpaRepository<RideOffer, UUID> {
             @Param("rideRequestId") UUID rideRequestId,
             @Param("status") RideOfferStatus status
     );
+    @Query("""
+        select o from RideOffer o where o.status = :pending and
+        (o.rideRequest.departureAt <= :now or o.rideRequest.status <> :open
+         or o.rideRequest.removedAt is not null)
+        """)
+    List<RideOffer> findPendingToClose(@Param("pending") RideOfferStatus pending,
+            @Param("open") RideRequestStatus open, @Param("now") OffsetDateTime now, Pageable pageable);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update RideOffer e set e.status = :closed, e.updatedAt = :now "
+            + "where e.id = :id and e.status = :pending")
+    int closeIfPending(@Param("id") UUID id, @Param("pending") RideOfferStatus pending,
+            @Param("closed") RideOfferStatus closed,
+            @Param("now") OffsetDateTime now);
 }

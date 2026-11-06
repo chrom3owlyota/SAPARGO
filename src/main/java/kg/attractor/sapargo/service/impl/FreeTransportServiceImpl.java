@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.Root;
@@ -47,6 +50,9 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 @Service
 @Transactional(readOnly = true)
 public class FreeTransportServiceImpl implements FreeTransportService {
+    @Autowired(required = false)
+    private NotificationService eventNotifications;
+
     private static final BigDecimal MAX_PRICE = new BigDecimal("9999999999.99");
     private static final ZoneOffset BISHKEK_OFFSET = ZoneOffset.ofHours(6);
 
@@ -112,8 +118,8 @@ public class FreeTransportServiceImpl implements FreeTransportService {
 
     @Override
     public PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey,
-            String toLocalityKey, String areaLocalityKey, LocalDate date, VehicleType vehicleType,
-            int page, int size) {
+                                                      String toLocalityKey, String areaLocalityKey, LocalDate date, VehicleType vehicleType,
+                                                      int page, int size) {
         pageRequest(page, size);
         String fromKey = key(fromLocalityKey);
         String toKey = key(toLocalityKey);
@@ -190,7 +196,14 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         }
         transport.setStatus(FreeTransportStatus.WITHDRAWN);
         transports.flush();
-        requests.closePending(id, FreeTransportRequestStatus.PENDING, FreeTransportRequestStatus.CLOSED, now);
+        for (kg.attractor.sapargo.models.FreeTransportRequest pending :
+                requests.findByFreeTransport_IdAndStatus(id, FreeTransportRequestStatus.PENDING)) {
+            pending.setStatus(FreeTransportRequestStatus.CLOSED);
+            if (eventNotifications != null) eventNotifications.send(pending.getClient(), users.getCurrentUser(),
+                    NotificationType.REQUEST_CLOSED, "FREE_TRANSPORT_REQUEST", pending.getId(),
+                    "/details.html?type=free-transport&id=" + id, "listing_withdrawn");
+        }
+        // Withdrawal hides the listing but preserves accepted orders and vehicle reservation.
         return response(transport, now);
     }
 
