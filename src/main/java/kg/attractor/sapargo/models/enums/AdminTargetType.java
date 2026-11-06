@@ -4,5 +4,7 @@ public enum AdminTargetType {
     RESTRICTION,
     LISTING,
     ORDER,
+    CATALOG_ITEM,
+    REVIEW,
     COMPLAINT
 }

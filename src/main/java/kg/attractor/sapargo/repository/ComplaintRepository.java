@@ -12,6 +12,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ComplaintRepository extends JpaRepository<Complaint, UUID> {
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    Optional<Complaint> findFirstByOrderTypeAndOrderIdAndStatusOrderByCreatedAtAsc(
+            OrderType orderType, UUID orderId, ComplaintStatus status);
+
     Page<Complaint> findByAuthor_Id(UUID authorId, Pageable page);
 
     Optional<Complaint> findByIdAndAuthor_Id(UUID id, UUID authorId);

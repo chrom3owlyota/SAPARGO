@@ -7,11 +7,15 @@ import kg.attractor.sapargo.models.AdminAction;
 import kg.attractor.sapargo.models.CargoOffer;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.UserRestriction;
+import kg.attractor.sapargo.models.enums.NotificationType;
 
 import java.util.Collection;
 import java.util.UUID;
 
 public interface NotificationService {
+    void send(User recipient, User actor, NotificationType type, String targetType,
+              UUID targetId, String link, String reasonCode);
+
     void cargoOfferReceived(CargoOffer offer);
     void cargoOfferAccepted(CargoOffer offer);
     void cargoOfferNotSelected(CargoOffer offer);
@@ -25,6 +29,8 @@ public interface NotificationService {
     void complaintResolved(User author, AdminAction action);
 
     void orderCancelledByAdmin(Collection<User> participants, AdminAction action, String link);
+
+    void reviewHidden(User author, AdminAction action, String link);
     PageResponse<NotificationResponse> findMine(int page, int size);
     UnreadCountResponse unreadCount();
     NotificationResponse markRead(UUID id);

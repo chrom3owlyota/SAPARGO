@@ -6,9 +6,9 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.ParcelOrder;
 import kg.attractor.sapargo.models.User;
-import kg.attractor.sapargo.models.enums.ParcelCategory;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.repository.ParcelOrderRepository;
+import kg.attractor.sapargo.service.CatalogService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,12 +35,14 @@ class ParcelOrderServiceImplTest {
     @Mock ParcelOrderRepository orders;
     @Mock UserService users;
     @Mock RestrictionService restrictions;
+    @Mock CatalogService catalog;
     private ParcelOrderServiceImpl service;
     private User sender;
 
     @BeforeEach
     void setup() {
-        service = new ParcelOrderServiceImpl(orders, users, restrictions);
+        service = new ParcelOrderServiceImpl(orders, users, restrictions, catalog);
+        lenient().when(catalog.requireActive(any(), any(), any())).thenAnswer(call -> call.getArgument(1));
         sender = new User();
         sender.setId(UUID.randomUUID());
         sender.setName("Sender");
@@ -144,7 +146,7 @@ class ParcelOrderServiceImplTest {
         location.setLocalityName("Бишкек");
         order.setFrom(location);
         order.setTo(location);
-        order.setCategory(ParcelCategory.CLOTHES);
+        order.setCategory("CLOTHES");
         order.setDescription("Одежда");
         order.setWeightKg(new BigDecimal("3.000"));
         order.setBudget(BigDecimal.ZERO);
@@ -157,7 +159,7 @@ class ParcelOrderServiceImplTest {
     private ParcelOrderCreateRequest request(LocalDate date) {
         var location = new LocationRequest(" Бишкек ", BigDecimal.ZERO, BigDecimal.ZERO,
                 " kg:bishkek ", " Бишкек ");
-        return new ParcelOrderCreateRequest(location, location, ParcelCategory.CLOTHES,
+        return new ParcelOrderCreateRequest(location, location, "CLOTHES",
                 " Одежда ", new BigDecimal("3"), " ", date, BigDecimal.ZERO);
     }
 

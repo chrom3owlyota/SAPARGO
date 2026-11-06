@@ -10,7 +10,6 @@ import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
-import kg.attractor.sapargo.models.enums.ParcelCategory;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.FreeTransportRepository;
@@ -260,7 +259,7 @@ class ModerationScenariosIntegrationTest {
         order.setSender(sender);
         order.setFrom(location("from"));
         order.setTo(location("to"));
-        order.setCategory(ParcelCategory.BOX);
+        order.setCategory("BOX");
         order.setDescription("Коробка");
         order.setWeightKg(new BigDecimal("2.000"));
         order.setDeliveryDate(LocalDate.now(ZoneId.of("Asia/Bishkek")).plusDays(3));

@@ -280,7 +280,7 @@ class ReviewJpaIntegrationTest {
             order.setSender(client);
             order.setFrom(location("Бишкек", "kg:bishkek", "42.8746", "74.5698"));
             order.setTo(location("Нарын", "kg:naryn", "41.4287", "75.9911"));
-            order.setCategory(ParcelCategory.BOX);
+            order.setCategory("BOX");
             order.setDescription("Посылка");
             order.setWeightKg(new BigDecimal("2.000"));
             order.setDeliveryDate(java.time.LocalDate.now());

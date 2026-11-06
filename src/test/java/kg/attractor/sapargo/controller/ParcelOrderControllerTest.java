@@ -7,7 +7,6 @@ import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.ParcelOrderResponse;
 import kg.attractor.sapargo.dto.UserSummaryResponse;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
-import kg.attractor.sapargo.models.enums.ParcelCategory;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.service.ParcelOrderService;
 import org.junit.jupiter.api.Test;
@@ -91,7 +90,7 @@ class ParcelOrderControllerTest {
         mvc.perform(post("/api/parcel-orders").with(user("sender@example.com")).with(csrf())
                         .contentType("application/json").content(validJson()))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("OPEN"));
-        verify(orders).create(argThat(input -> input.category() == ParcelCategory.CLOTHES
+        verify(orders).create(argThat(input -> "CLOTHES".equals(input.category())
                 && input.date().equals(LocalDate.of(2030, 1, 3))));
     }
 
@@ -134,9 +133,8 @@ class ParcelOrderControllerTest {
     }
 
     @Test
-    void rejectsMalformedDatesCategoriesAndIds() throws Exception {
-        for (String input : List.of(validJson().replace("CLOTHES", "UNKNOWN"),
-                validJson().replace("2030-01-03", "not-a-date"))) {
+    void rejectsMalformedDatesAndIds() throws Exception {
+        for (String input : List.of(validJson().replace("2030-01-03", "not-a-date"))) {
             mvc.perform(post("/api/parcel-orders").with(user("sender@example.com")).with(csrf())
                             .contentType("application/json").content(input))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("invalid_request"));
@@ -214,7 +212,7 @@ class ParcelOrderControllerTest {
                 new BigDecimal("74.5698"), "kg:bishkek", "Бишкек");
         var now = OffsetDateTime.now(ZoneOffset.ofHours(6));
         return new ParcelOrderResponse(UUID.randomUUID(), new UserSummaryResponse(UUID.randomUUID(), "Sender"),
-                location, location, ParcelCategory.CLOTHES, "Одежда", new BigDecimal("3.000"), null,
+                location, location, "CLOTHES", "Одежда", new BigDecimal("3.000"), null,
                 LocalDate.of(2030, 1, 3), new BigDecimal("300.00"), ParcelOrderStatus.OPEN, true, now, now);
     }
 }

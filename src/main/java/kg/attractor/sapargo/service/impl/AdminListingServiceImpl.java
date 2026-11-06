@@ -10,6 +10,9 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.AdminActionType;
 import kg.attractor.sapargo.models.enums.AdminTargetType;
 import kg.attractor.sapargo.models.enums.ListingType;
+import kg.attractor.sapargo.models.enums.*;
+import kg.attractor.sapargo.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.repository.AdminListingQueryRepository;
 import kg.attractor.sapargo.service.AdminActionService;
 import kg.attractor.sapargo.service.AdminListingService;
@@ -52,6 +55,19 @@ public class AdminListingServiceImpl implements AdminListingService {
     private final NotificationService notifications;
     private final UserService users;
     private final PromotionService promotions;
+
+    @Autowired(required = false)
+    private PassengerRequestRepository passengerEvents;
+    @Autowired(required = false)
+    private ParcelRequestRepository tripParcelEvents;
+    @Autowired(required = false)
+    private CargoOfferRepository cargoEvents;
+    @Autowired(required = false)
+    private ParcelOfferRepository parcelEvents;
+    @Autowired(required = false)
+    private RideOfferRepository rideEvents;
+    @Autowired(required = false)
+    private FreeTransportRequestRepository freeEvents;
 
     public AdminListingServiceImpl(AdminListingQueryRepository listings,
             TripModerationService trips,
@@ -118,11 +134,48 @@ public class AdminListingServiceImpl implements AdminListingService {
             AdminAction action = actions.record(admin, AdminActionType.LISTING_REMOVED, AdminTargetType.LISTING,
                     type.name(), id, removal.author().getId(), reason, changes);
             history.attachAdminAction(action.getId());
+            notifyPendingForRemoval(type, id, admin);
             removal.closePending().forEach(Runnable::run);
             history.flush();
             notifications.listingRemoved(removal.author(), action, link(type, id));
         }
         return single(type, id);
+    }
+
+    private void notifyPendingForRemoval(ListingType type, UUID id, User admin) {
+        String url = link(type, id);
+        if (type == ListingType.TRIP && passengerEvents != null && tripParcelEvents != null) {
+            for (var request : passengerEvents.findByTrip_IdAndStatusIn(id,
+                    List.of(PassengerRequestStatus.PENDING))) {
+                notifications.send(request.getPassenger(), admin, NotificationType.REQUEST_CLOSED,
+                        "PASSENGER_REQUEST", request.getId(), url, "listing_withdrawn");
+            }
+            for (var request : tripParcelEvents.findByTrip_IdAndStatusIn(id,
+                    List.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED))) {
+                notifications.send(request.getSender(), admin, NotificationType.REQUEST_CLOSED,
+                        "PARCEL_REQUEST", request.getId(), url, "listing_withdrawn");
+            }
+        } else if ((type == ListingType.CARGO || type == ListingType.ANIMALS) && cargoEvents != null) {
+            for (var offer : cargoEvents.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.PENDING)) {
+                notifications.send(offer.getVehicle().getOwner(), admin, NotificationType.OFFER_NOT_SELECTED,
+                        "CARGO_OFFER", offer.getId(), url, "listing_withdrawn");
+            }
+        } else if (type == ListingType.PARCEL_ORDER && parcelEvents != null) {
+            for (var offer : parcelEvents.findByParcelOrder_IdAndStatus(id, ParcelOfferStatus.PENDING)) {
+                notifications.send(offer.getVehicle().getOwner(), admin, NotificationType.OFFER_NOT_SELECTED,
+                        "PARCEL_OFFER", offer.getId(), url, "listing_withdrawn");
+            }
+        } else if (type == ListingType.RIDE_REQUEST && rideEvents != null) {
+            for (var offer : rideEvents.findByRideRequestIdAndStatus(id, RideOfferStatus.PENDING)) {
+                notifications.send(offer.getDriver(), admin, NotificationType.OFFER_NOT_SELECTED,
+                        "RIDE_OFFER", offer.getId(), url, "listing_withdrawn");
+            }
+        } else if (type == ListingType.FREE_TRANSPORT && freeEvents != null) {
+            for (var request : freeEvents.findByFreeTransport_IdAndStatus(id, FreeTransportRequestStatus.PENDING)) {
+                notifications.send(request.getClient(), admin, NotificationType.REQUEST_CLOSED,
+                        "FREE_TRANSPORT_REQUEST", request.getId(), url, "listing_withdrawn");
+            }
+        }
     }
 
     private AdminListingResponse single(ListingType type, UUID id) {

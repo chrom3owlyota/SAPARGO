@@ -8,7 +8,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
-import kg.attractor.sapargo.models.enums.AnimalType;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -105,9 +104,8 @@ public class CargoRequest {
     @Column(name = "cargo_type", length = 200)
     private String cargoType;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "animal_type", length = 20)
-    private AnimalType animalType;
+    @Column(name = "animal_type", length = 30)
+    private String animalType;
 
     @Column(name = "animal_count")
     private Integer animalCount;

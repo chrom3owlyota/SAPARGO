@@ -1227,3 +1227,196 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 Новая заявка получает статус `AWAITING_PAYMENT`, после демо-оплаты переходит в `AWAITING_ACTIVATION`. В момент активации устанавливаются `startsAt`, `endsAt` и статус `ACTIVE`. Когда срок заканчивается, статус становится `EXPIRED`. Принудительное отключение даёт статус `DISABLED`. История хранит цену заявки, даты и имена администраторов, которые включили и отключили услугу.
 
 Чужая заявка для владельца возвращает 404. Повторный запрос одной услуги, изменение цены до отправки и попытка продвинуть недоступное объявление возвращают 409. Повторное подтверждение оплаты или действующей активации не продлевает срок. При снятии объявления администратором ожидающие заявки и активные услуги отключаются.
+
+## 26. Уведомления по перевозкам, этап 2 (#88)
+
+Это дополнение к разделу 22. Механизм хранения, GET `/api/notifications`, GET `/api/notifications/unread-count` и POST `/api/notifications/{id}/read` не изменён. Уведомления создаются в одной транзакции с изменением заказа. Для всех новых событий используется `eventKey` - уникальный ключ из получателя, типа события, вида записи и ID записи. Повторная команда не создаёт второй записи; существующие события `CARGO_OFFER_*` по-прежнему пишутся старым способом и не дублируются.
+
+Новые уведомления используют **тип события**, **тип объекта** (`targetType`), **ID объекта** (`targetId`), `link` и необязательный `reason` - машинный код причины. Поля с контактами, телефоном или персональными заметками из заявок не передаются. Старые поля `cargoRequestId`, `cargoOfferId`, `price` и т. д. в новых событиях имеют `null`. `read` и `readAt` по-прежнему принадлежат только владельцу уведомления.
+
+| Событие | Когда | Получатель | Объекты |
+| --- | --- | --- | --- |
+| `REQUEST_RECEIVED` | Новая пассажирская заявка, посылка в поездке либо запрос на свободный транспорт | Водитель объявления | `PASSENGER_REQUEST`, `PARCEL_REQUEST`, `FREE_TRANSPORT_REQUEST` |
+| `PRICE_OFFERED` | Водитель предложил цену на посылку в поездке | Отправитель посылки | `PARCEL_REQUEST` |
+| `REQUEST_ACCEPTED` | Подтверждение пассажира / цены посылки / запроса свободного транспорта | Автор заявки или водитель, предложивший цену (посылка) | Соответствующий тип запроса |
+| `REQUEST_REJECTED` | Отклонение пассажира, посылки либо свободного транспорта | Противоположная сторона | Соответствующий тип запроса |
+| `OFFER_RECEIVED` | Новое предложение на самостоятельный пассажирский заказ либо самостоятельную посылку | Автор объявления | `RIDE_OFFER`, `PARCEL_OFFER` |
+| `OFFER_ACCEPTED` | Автор выбрал исполнителя | Выбранный водитель | `RIDE_OFFER`, `PARCEL_OFFER` |
+| `OFFER_NOT_SELECTED` | Выбран другой исполнитель; публикация закрыта; срок истёк | Водитель ожидающего предложения | `RIDE_OFFER`, `PARCEL_OFFER`, `CARGO_OFFER` |
+| `ORDER_CANCELLED` | Отмена уже принятого заказа | Второй участник | `PASSENGER_REQUEST`, `PARCEL_REQUEST`, `FREE_TRANSPORT_REQUEST`, `RIDE_OFFER`, `PARCEL_ORDER`, `CARGO_REQUEST` |
+| `ORDER_COMPLETED` | Завершение принятого заказа | Второй участник | `PASSENGER_REQUEST`, `PARCEL_REQUEST`, `FREE_TRANSPORT_REQUEST`, `RIDE_REQUEST`, `PARCEL_ORDER`, `CARGO_REQUEST` |
+| `REQUEST_CLOSED` | Ожидающий запрос закрыт без принятия | Автор ожидающего запроса | `PASSENGER_REQUEST`, `PARCEL_REQUEST`, `FREE_TRANSPORT_REQUEST` |
+
+**Груз и животные:** действия по новым предложениям и выбору водителя сохраняют события `CARGO_OFFER_RECEIVED`, `CARGO_OFFER_ACCEPTED`, `CARGO_OFFER_NOT_SELECTED` этапа 1. Тип заявки `ANIMALS` передаётся через `cargoType`. Завершение и отмена принятых грузов и животных создают `ORDER_COMPLETED` / `ORDER_CANCELLED`. События о модерации по-прежнему обрабатываются разделом 23.
+
+**Причины:** `expired` - истёк срок; `listing_withdrawn` - публикация закрыта или снята; `other_selected` - выбран другой участник; `publication_closed` - публикация перестала принимать запросы. В случае отмены принятого заказа `reason = null`.
+
+**Локализация:** React получает код события и объекта, а текст формирует по текущему языку интерфейса. Рекомендуемые локализации:
+
+| Код | Русский | Кыргызча |
+| --- | --- | --- |
+| `REQUEST_RECEIVED` | Новый запрос по объявлению | Жарыя боюнча жаңы суроо-талап |
+| `PRICE_OFFERED` | Водитель предложил цену | Айдоочу баа сунуштады |
+| `REQUEST_ACCEPTED` | Ваш запрос принят | Суроо-талабыңыз кабыл алынды |
+| `REQUEST_REJECTED` | Ваш запрос отклонён | Суроо-талабыңыз четке кагылды |
+| `OFFER_RECEIVED` | Получено новое предложение | Жаңы сунуш түштү |
+| `OFFER_ACCEPTED` | Ваше предложение принято | Сунушуңуз кабыл алынды |
+| `OFFER_NOT_SELECTED` | Предложение закрыто | Сунуш жабылды |
+| `ORDER_CANCELLED` | Заказ отменён | Буйрутма жокко чыгарылды |
+| `ORDER_COMPLETED` | Заказ завершён | Буйрутма аяктады |
+| `REQUEST_CLOSED` | Запрос закрыт | Суроо-талап жабылды |
+| `expired` | Истёк срок | Мөөнөтү бүттү |
+| `listing_withdrawn` | Объявление снято | Жарыя алынып салынды |
+| `other_selected` | Выбран другой участник | Башка катышуучу тандалды |
+| `publication_closed` | Объявление закрыто | Жарыя жабылды |
+
+**Навигация:** `targetId` идентифицирует сам запрос/предложение; `link` открывает родительскую публикацию: `type=trip`, `type=cargo`, `type=ride`, `type=parcel`, `type=free-transport`. Серверные GET защищены существующими проверками доступа; например, чужие предложения не возвращаются. Для закрытой или завершённой публикации GET возвращает её актуальное состояние, если доступ разрешён; для удалённой/недоступной записи UI обрабатывает обычный 404/403, не раскрывая содержимое.
+
+**Автозакрытие:** фоновый обработчик каждые ~60 секунд просматривает порциями до 100 ожидающих записей каждого вида и закрывает просроченные, сохраняя событие в той же транзакции. Он не требует открытия страницы. Повторное сканирование терминальных статусов не создаёт уведомлений. Новые уведомления имеют уникальный `event_key` в БД. SMS, email, push и React-экран в этот этап не входят.
+
+Пример нового уведомления:
+
+```json
+{
+  "id":"2b7f0c1a-9d3e-4f51-8a62-7c1d0e9f3b44",
+  "type":"REQUEST_CLOSED", "read":false, "readAt":null,
+  "createdAt":"2026-11-04T18:00:00+06:00",
+  "cargoRequestId":null, "cargoOfferId":null, "price":null,
+  "reason":"expired", "targetType":"FREE_TRANSPORT_REQUEST",
+  "targetId":"5a1e2d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+  "link":"/details.html?type=free-transport&id=7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f"
+}
+```
+
+## 27. Настраиваемые комиссии (#101)
+
+Комиссии хранятся в `commission_settings` (миграция `024-commission-settings`), и меняются без правки кода. Они **только рассчитываются**, списаний денег, штрафов, платёжного шлюза и изменения баланса водителя в этом модуле нет. Процент от суммы применяется один раз с округлением до сотых (HALF_UP).
+
+Настройки имеют три `scope`: `VEHICLE` - один тип `vehicleType` из `VehicleType` (`CAR`, `MINIVAN`, `PORTER`, `GAZELLE`, `TRUCK`); `SERVICE` - один `serviceType` из `OrderType` (`PASSENGER`, `PARCEL`, `CARGO`, `ANIMALS`, `PARCEL_ORDER`, `RIDE`, `FREE_TRANSPORT`); `GENERAL` - без обоих типов. Указывать два типа одновременно либо тип не соответствующий уровню нельзя. На каждый ключ существует максимум одна запись. `enabled=true` требует `percent` от `0` до `100` с максимум двумя знаками после точки. `0%` считается **заданной комиссией**. Для `enabled=false` следует передать `percent: null`: отключённый уровень останавливает поиск и даёт комиссию 0. **Отсутствующая строка** в таблице означает переход к более общему уровню.
+
+Правило поиска: VEHICLE → SERVICE → GENERAL → комиссия отсутствует (0). Проценты не суммируются; результат не кэшируется, каждый новый расчёт читает актуальные настройки из БД.
+
+| Метод | Доступ | Назначение |
+| --- | --- | --- |
+| GET `/api/admin/commissions` | ADMIN | Список сохранённых настроек, включая отключённые |
+| PUT `/api/admin/commissions` | ADMIN + CSRF | Создать или заменить по ключу `(scope, serviceType, vehicleType)` |
+| GET `/api/admin/commissions/calculate?serviceType=CARGO&vehicleType=PORTER&amount=1000.00` | ADMIN | Расчёт без изменения БД |
+
+Запрос на создание/изменение:
+
+```json
+{"scope":"VEHICLE","vehicleType":"PORTER","serviceType":null,"enabled":true,"percent":5.00}
+```
+
+Для `GENERAL` оба типа должны быть null; для `SERVICE` необходим `serviceType`, а `vehicleType` null; для `VEHICLE` наоборот. Ответ `CommissionSettingResponse`: `id`, `scope`, `serviceType`, `vehicleType`, `enabled`, `percent`, `updatedBy` (UUID администратора), `updatedAt` (ISO 8601). Обновление сохраняет прежний `id`, нового значения достаточно для изменения без перезапуска сервера.
+
+Пример расчёта:
+
+```json
+{
+  "serviceType":"CARGO", "vehicleType":"PORTER", "amount":1000.00,
+  "percent":5.00, "commission":50.00, "appliedScope":"VEHICLE", "enabled":true
+}
+```
+
+Если настроек нет, `appliedScope: null`, `enabled: false`, `percent: 0`, `commission: 0`. Отключённая настройка возвращает свой `appliedScope`, но `enabled: false` и комиссию 0. Неверные сочетания полей, проценты и суммы: 400 `validation_failed` с указанием поля; без входа 401, без ADMIN 403. Изменение требует CSRF. Расчёт предназначен для серверной финансовой логики и административной диагностики; автоматическое использование в денежных операциях отдельно согласовывается с заказчиком.
+
+DELETE `/api/admin/commissions/{id}` удаляет настройку и возвращает 204. После удаления снова действует наследование от следующего уровня. Требуются ADMIN и CSRF. Уже рассчитанные финансовые операции не меняются.
+
+## 28. Справочники и модерация отзывов (#99)
+
+Продолжение административного раздела (21, 23). Все адреса `/api/admin/**` доступны только роли ADMIN: гость получает `401 authentication_required`, обычный пользователь - `403 forbidden`. Изменяющие запросы требуют CSRF. Каждое изменение записывается в журнал действий (раздел 23) в той же транзакции. React-экраны подключаются в #90.
+
+### Справочники
+
+Справочные значения хранятся в таблице `catalog_items` (миграция `024-catalog-review-moderation`). Виды справочников `CatalogKind`:
+
+| kind | Что содержит | Изменение |
+| --- | --- | --- |
+| `SERVICE_TYPE` | Типы перевозок: TRIP, CARGO, ANIMALS, PARCEL_ORDER, RIDE_REQUEST, FREE_TRANSPORT | Только просмотр |
+| `VEHICLE_TYPE` | Типы транспорта: CAR, MINIVAN, PORTER, GAZELLE, TRUCK | Только просмотр |
+| `BODY_TYPE` | Типы кузова: OPEN, CLOSED, TENT, REFRIGERATED, OTHER | Только просмотр |
+| `PARCEL_CATEGORY` | Категории заявок на посылку | Создание, изменение, отключение, удаление неиспользуемых |
+| `ANIMAL_TYPE` | Виды животных в заявках на перевозку животных | Создание, изменение, отключение, удаление неиспользуемых |
+
+Типы перевозок, транспорта и кузова связаны с правилами подбора, вместимостью и проверками сервера, поэтому администратор их только просматривает: любая попытка изменить - `409 catalog_read_only`.
+
+Значения, которые были в системе до миграции, отмечены `system=true`: их можно переименовать и отключить, но нельзя удалить (`409 catalog_item_system`). Код значения после создания не меняется.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/catalog?kind=PARCEL_CATEGORY` | Все; `kind` обязателен | 200 массив CatalogItemResponse, только активные | 400 invalid_request |
+| GET `/api/admin/catalog` | ADMIN; необязательный `kind` | 200 массив AdminCatalogItemResponse | 400 invalid_request |
+| POST `/api/admin/catalog` | ADMIN; CatalogItemCreateRequest | 201 AdminCatalogItemResponse | 400 validation_failed; 409 catalog_read_only/catalog_code_taken |
+| PATCH `/api/admin/catalog/{id}` | ADMIN; CatalogItemUpdateRequest | 200 AdminCatalogItemResponse | 400 validation_failed; 404 not_found; 409 catalog_read_only |
+| DELETE `/api/admin/catalog/{id}` | ADMIN | 204 без тела | 404 not_found; 409 catalog_read_only/catalog_item_system/catalog_item_in_use |
+
+CatalogItemCreateRequest:
+
+| Поле | Правило |
+| --- | --- |
+| `kind` | Обязательно; PARCEL_CATEGORY или ANIMAL_TYPE, остальные - 409 catalog_read_only |
+| `code` | Обязательно; пробелы по краям убираются, буквы переводятся в верхний регистр; латиница, цифры и `_`, начинается с буквы, 2-30 символов (иначе `code: invalid`); уникален внутри вида (иначе 409 catalog_code_taken) |
+| `nameRu`, `nameKy` | Обязательно, 1-100 символов после обрезки пробелов |
+| `sortOrder` | Необязательно; целое 0-9999, по умолчанию 0 |
+| `active` | Необязательно; по умолчанию true |
+
+Пример: `{"kind":"PARCEL_CATEGORY","code":"GLASS","nameRu":"Стекло и посуда","nameKy":"Айнек жана идиш","sortOrder":80}`.
+
+CatalogItemUpdateRequest: `nameRu`, `nameKy`, `sortOrder`, `active` - все необязательны, переданные поля меняются, остальные сохраняются. Пустое имя - `required`. `active=false` отключает значение. Запрос без фактических изменений возвращает запись и не создаёт записи в журнале.
+
+CatalogItemResponse: `kind`, `code`, `nameRu`, `nameKy`, `sortOrder`. Сортировка sortOrder ASC, code ASC.
+
+AdminCatalogItemResponse: `id`, `kind`, `code`, `nameRu`, `nameKy`, `active`, `system`, `editable` (вид допускает изменение), `sortOrder`, `usageCount` (сколько записей используют значение), `deletable` (вид допускает изменение, значение не встроенное и не используется), `createdAt`, `updatedAt`, `updatedBy` (id/name администратора или null).
+
+Правила целостности:
+
+- создание заявки на посылку и заявки на перевозку животных принимает только активный код своего справочника; неизвестный или отключённый код - 400 validation_failed с `category: invalid` или `animalType: invalid`;
+- отключение не меняет существующие записи: они сохраняют код и показываются как раньше;
+- удалить можно только неиспользуемое и не встроенное значение; используемое - `409 catalog_item_in_use`, вместо удаления его отключают;
+- в БД колонки `parcel_orders.category` и `cargo_requests.animal_type` связаны с `catalog_items` внешним ключом, поэтому удаление используемого значения невозможно даже при одновременных запросах.
+
+Интерфейс берёт список значений из `GET /api/catalog` и показывает `nameRu` или `nameKy` по языку. Встроенные коды по-прежнему переводятся ключами `parcelCategory.*` и `animalType.*`.
+
+### Модерация отзывов
+
+Отзыв, снятый с публикации, не показывается в `GET /api/users/{id}/reviews` и не учитывается в рейтинге (`rating`, `/api/reviews/ratings`, публичный профиль). Текст, оценка, автор и получатель отзыва не меняются. Автор не может оставить новый отзыв по тому же заказу: правило уникальности сохраняется. Статусы модерации `ReviewStatus`: `PUBLISHED` - опубликован, `HIDDEN` - снят администратором.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/admin/reviews` | ADMIN; authorId, recipientId, rating, status, page, size | 200 страница AdminReviewResponse | 400 invalid_request |
+| GET `/api/admin/reviews/{id}` | ADMIN | 200 AdminReviewDetailsResponse | 404 not_found |
+| POST `/api/admin/reviews/{id}/hide` | ADMIN; `{"reason":"..."}` | 200 AdminReviewDetailsResponse | 400 validation_failed; 404 not_found |
+
+Фильтры необязательны и действуют вместе: `authorId`, `recipientId` - UUID; `rating` - целое 1-5; `status` - PUBLISHED или HIDDEN. Сортировка createdAt DESC, id DESC, страница по разделу 1.
+
+AdminReviewResponse: `id`, `author` и `recipient` (`id`, `name`, `email`), `rating`, `text`, `createdAt`, `status`, `hiddenAt`, `hiddenBy` (id/name администратора), `hiddenReason`, `orderType` и `orderId` - заказ, к которому относится отзыв (OrderType из раздела 23, для перехода к `/api/admin/orders/{type}/{id}`).
+
+AdminReviewDetailsResponse: `review` (AdminReviewResponse) и `adminActions` - записи журнала по отзыву.
+
+Снятие с публикации:
+
+- причина обязательна, до 1000 символов;
+- сохраняются причина, администратор и время;
+- автор получает уведомление `REVIEW_HIDDEN` с причиной и ссылкой на профиль получателя (`/user.html?id={recipientId}`), в NotificationResponse `targetType=REVIEW`, `targetId` - ID отзыва;
+- повторный запрос возвращает отзыв без изменений, не создаёт записи в журнале и уведомления;
+- автоматической модерации нет.
+
+### Журнал
+
+Новые значения `action` в `admin_actions`:
+
+| action | targetType / targetKind / targetId | reason | changes |
+| --- | --- | --- | --- |
+| `CATALOG_ITEM_CREATED` | CATALOG_ITEM / CatalogKind / ID значения | null | `code`, `nameRu`, `nameKy`, `sortOrder`, `active` |
+| `CATALOG_ITEM_UPDATED` | CATALOG_ITEM / CatalogKind / ID значения | null | только изменённые поля в виде `{from, to}` |
+| `CATALOG_ITEM_DELETED` | CATALOG_ITEM / CatalogKind / ID значения | null | `code`, `nameRu`, `nameKy` |
+| `REVIEW_HIDDEN` | REVIEW / null / ID отзыва | причина | `status: {from: PUBLISHED, to: HIDDEN}`, `recipientId`, `rating`; `userId` - автор отзыва |
+
+Для справочников причина не требуется, для модерации отзывов, ограничений, объявлений и заказов она обязательна. Это закреплено ограничением CHECK в БД.
+
+### Хранение и проверка
+
+Миграция `024-catalog-review-moderation` создаёт `catalog_items` и заполняет её значениями, которые раньше были зашиты в код, добавляет внешние ключи категорий, поля `hidden_at`, `hidden_by_id`, `hidden_reason` в `reviews`, новые действия журнала и тип уведомления. Все данные сохраняются после перезапуска.
+
+Проверки: `AdminCatalogReviewIntegrationTest` - доступ гостя, пользователя и администратора; справочники только для просмотра; создание, изменение, отключение и удаление; запрет удаления используемых и встроенных значений; создание заявки с отключённой категорией; снятие отзыва, повтор, рейтинг, уведомление и журнал.

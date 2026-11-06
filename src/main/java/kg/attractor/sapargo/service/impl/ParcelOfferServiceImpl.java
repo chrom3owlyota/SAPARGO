@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.ParcelOffer;
@@ -32,6 +35,9 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 
 @Service
 public class ParcelOfferServiceImpl implements ParcelOfferService {
+    @Autowired(required = false)
+    private NotificationService eventNotifications;
+
     private static final ZoneId BISHKEK = ZoneId.of("Asia/Bishkek");
     private static final EnumSet<ParcelOfferStatus> ACTIVE_STATUSES =
             EnumSet.of(ParcelOfferStatus.PENDING, ParcelOfferStatus.ACCEPTED);
@@ -92,7 +98,11 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         offer.setPickupAt(pickupAt);
         offer.setComment(trimToNull(request.comment()));
         offer.setStatus(ParcelOfferStatus.PENDING);
-        return response(offers.saveAndFlush(offer));
+        ParcelOfferResponse result = response(offers.saveAndFlush(offer));
+        if (eventNotifications != null) eventNotifications.send(order.getSender(), driver,
+                NotificationType.OFFER_RECEIVED, "PARCEL_OFFER", offer.getId(),
+                "/details.html?type=parcel&id=" + order.getId(), null);
+        return result;
     }
 
     @Override
@@ -102,7 +112,6 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         ParcelOrder order = orders.findById(parcelOrderId).orElseThrow(OfferMapper::notFound);
         if (!isAuthor(order, user)) throw forbidden();
         var pageable = pageRequest(page, size);
-        closeExpiredOffers();
         Page<ParcelOffer> result = offers.findByParcelOrder_Id(parcelOrderId, pageable);
         return toPage(result, this::response);
     }
@@ -112,7 +121,6 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
     public PageResponse<ParcelOfferResponse> findMine(MyScope scope, int page, int size) {
         User user = users.getCurrentUser();
         var pageable = pageRequest(page, size);
-        closeExpiredOffers();
         Page<ParcelOffer> result;
         if (scope == null) {
             result = offers.findByVehicle_Owner_Id(user.getId(), pageable);
@@ -129,7 +137,6 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
     @Override
     @Transactional(noRollbackFor = ApiException.class)
     public ParcelOfferResponse findById(UUID id) {
-        closeExpiredOffers();
         User user = users.getCurrentUser();
         ParcelOffer offer = offers.findById(id).orElseThrow(OfferMapper::notFound);
         if (!isParticipant(offer, user)) throw notFound();
@@ -159,9 +166,17 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         offer.setStatus(ParcelOfferStatus.ACCEPTED);
         order.setStatus(ParcelOrderStatus.DRIVER_SELECTED);
         for (ParcelOffer other : offers.findByParcelOrder_IdAndStatus(order.getId(), ParcelOfferStatus.PENDING)) {
-            if (!other.getId().equals(offer.getId())) other.setStatus(ParcelOfferStatus.NOT_SELECTED);
+            if (!other.getId().equals(offer.getId())) {
+                other.setStatus(ParcelOfferStatus.NOT_SELECTED);
+                if (eventNotifications != null) eventNotifications.send(other.getVehicle().getOwner(), sender,
+                        NotificationType.OFFER_NOT_SELECTED, "PARCEL_OFFER", other.getId(),
+                        "/details.html?type=parcel&id=" + order.getId(), "other_selected");
+            }
         }
         offers.flush();
+        if (eventNotifications != null) eventNotifications.send(offer.getVehicle().getOwner(), sender,
+                NotificationType.OFFER_ACCEPTED, "PARCEL_OFFER", offer.getId(),
+                "/details.html?type=parcel&id=" + order.getId(), null);
         return response(offer);
     }
 
@@ -193,6 +208,9 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         if (order.getStatus() != ParcelOrderStatus.DRIVER_SELECTED) throw conflict("invalid_state");
         order.setStatus(ParcelOrderStatus.COMPLETED);
         offers.flush();
+        if (eventNotifications != null) eventNotifications.send(order.getSender(), driver,
+                NotificationType.ORDER_COMPLETED, "PARCEL_ORDER", order.getId(),
+                "/details.html?type=parcel&id=" + order.getId(), null);
         return response(selected);
     }
 
@@ -232,8 +250,14 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         if (order.getStatus() != ParcelOrderStatus.OPEN
                 || !order.getDeliveryDate().isBefore(LocalDate.now(clock.withZone(BISHKEK)))) return;
         current.setStatus(ParcelOfferStatus.NOT_SELECTED);
+        if (eventNotifications != null) eventNotifications.send(current.getVehicle().getOwner(), null,
+                NotificationType.OFFER_NOT_SELECTED, "PARCEL_OFFER", current.getId(),
+                "/details.html?type=parcel&id=" + order.getId(), "expired");
         for (ParcelOffer other : offers.findByParcelOrder_IdAndStatus(order.getId(), ParcelOfferStatus.PENDING)) {
             other.setStatus(ParcelOfferStatus.NOT_SELECTED);
+            if (eventNotifications != null) eventNotifications.send(other.getVehicle().getOwner(), null,
+                    NotificationType.OFFER_NOT_SELECTED, "PARCEL_OFFER", other.getId(),
+                    "/details.html?type=parcel&id=" + order.getId(), "expired");
         }
         offers.flush();
     }

@@ -5,7 +5,7 @@ update parcel_requests set status = 'CONFIRMED', price = 200
 where id = 'b3893085-6573-51d3-a45c-3098a7fa77fa';
 
 update cargo_requests set request_type = 'ANIMALS', cargo_type = null, weight_kg = null, dimensions = null,
-    animal_type = 'Кот', animal_count = 1, status = 'DRIVER_SELECTED'
+    animal_type = 'OTHER', animal_count = 1, status = 'DRIVER_SELECTED'
 where id = 'caa86e97-0d3d-5c7f-844e-2412fd6d6564';
 
 insert into cargo_offers (cargo_request_id, vehicle_id, price, status)

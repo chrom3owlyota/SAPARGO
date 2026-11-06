@@ -170,6 +170,11 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                                         'RESTRICTION_LIFTED',
                                         'LISTING_REMOVED',
                                         'ORDER_CANCELLED',
+                                        'CHAT_VIEWED',
+                                        'CATALOG_ITEM_CREATED',
+                                        'CATALOG_ITEM_UPDATED',
+                                        'CATALOG_ITEM_DELETED',
+                                        'REVIEW_HIDDEN',
                                         'COMPLAINT_REVIEWED',
                                         'COMPLAINT_CLOSED',
                                     ].map((value) => (

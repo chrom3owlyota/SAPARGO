@@ -17,6 +17,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     @EntityGraph(attributePaths = {"cargoRequest", "cargoOffer", "cargoOffer.vehicle", "cargoOffer.vehicle.owner", "adminAction", "restriction"})
     Optional<Notification> findByIdAndRecipient_Id(UUID id, UUID recipientId);
 
+    boolean existsByEventKey(String eventKey);
+
     long countByRecipient_IdAndReadAtIsNull(UUID recipientId);
 
     boolean existsByRecipient_IdAndTypeAndCargoOffer_Id(UUID recipientId, NotificationType type, UUID cargoOfferId);

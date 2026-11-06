@@ -9,8 +9,10 @@ import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
+import kg.attractor.sapargo.models.enums.CatalogKind;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.service.CargoRequestService;
+import kg.attractor.sapargo.service.CatalogService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.http.HttpStatus;
@@ -25,15 +27,18 @@ public class CargoRequestServiceImpl implements CargoRequestService {
     private final CargoRequestRepository cargoRequestRepository;
     private final UserService userService;
     private final RestrictionService restrictionService;
+    private final CatalogService catalogService;
 
     public CargoRequestServiceImpl(
             CargoRequestRepository cargoRequestRepository,
             UserService userService,
-            RestrictionService restrictionService
+            RestrictionService restrictionService,
+            CatalogService catalogService
     ) {
         this.cargoRequestRepository = cargoRequestRepository;
         this.userService = userService;
         this.restrictionService = restrictionService;
+        this.catalogService = catalogService;
     }
 
     @Override
@@ -111,7 +116,7 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         animalRequest.setDepartureAt(request.departureAt());
         animalRequest.setRequestType(CargoRequestKind.ANIMALS);
         animalRequest.setCargoType(null);
-        animalRequest.setAnimalType(request.animalType());
+        animalRequest.setAnimalType(catalogService.requireActive(CatalogKind.ANIMAL_TYPE, request.animalType(), "animalType"));
         animalRequest.setAnimalCount(request.animalCount().intValueExact());
         animalRequest.setVehicleType(request.vehicleType());
         animalRequest.setWeightKg(null);

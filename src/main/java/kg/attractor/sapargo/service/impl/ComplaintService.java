@@ -1,6 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.exception.ApiException;
+import org.springframework.http.HttpStatus;
 import kg.attractor.sapargo.models.Complaint;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.*;
@@ -74,6 +76,14 @@ public class ComplaintService {
 
     public ComplaintResponse details(UUID id) {
         return response(complaints.findById(id).orElseThrow(OfferMapper::notFound));
+    }
+
+    public UUID requireReview(OrderType type, UUID orderId) {
+        return complaints.findFirstByOrderTypeAndOrderIdAndStatusOrderByCreatedAtAsc(
+                        type, orderId, ComplaintStatus.IN_REVIEW)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.FORBIDDEN, "complaint_review_required"))
+                .getId();
     }
 
     @Transactional
