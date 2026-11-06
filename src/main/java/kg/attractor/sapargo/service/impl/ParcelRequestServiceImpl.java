@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.ParcelCreateRequest;
@@ -44,6 +47,9 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
 
 @Service
 public class ParcelRequestServiceImpl implements ParcelRequestService {
+    @Autowired(required = false)
+    private NotificationService eventNotifications;
+
     private static final Set<ParcelRequestStatus> WAITING =
             EnumSet.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED);
     private static final Set<ParcelRequestStatus> CONTACTS_ALLOWED =
@@ -103,7 +109,11 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         parcel.setSender(sender);
         parcel.setDescription(request.description().trim());
         parcel.setStatus(ParcelRequestStatus.WAITING_PRICE);
-        return response(parcelRequestRepository.saveAndFlush(parcel));
+        ParcelRequestResponse result = response(parcelRequestRepository.saveAndFlush(parcel));
+        if (eventNotifications != null) eventNotifications.send(trip.getDriver(), sender,
+                NotificationType.REQUEST_RECEIVED, "PARCEL_REQUEST", parcel.getId(),
+                "/details.html?type=trip&id=" + trip.getId(), null);
+        return result;
     }
 
     @Override
@@ -114,7 +124,6 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         if (!isDriver(trip, user)) {
             throw forbidden();
         }
-        parcelRequestRepository.closeExpired(OffsetDateTime.now(clock), WAITING, ParcelRequestStatus.CLOSED);
         Page<ParcelRequest> result = parcelRequestRepository.findByTrip_Id(tripId, pageRequest(page, size));
         var states = reviewService.parcelStates(result.getContent(), user);
         return toPage(result, parcel -> OfferMapper.toResponse(parcel, states.get(parcel.getId())));
@@ -125,7 +134,6 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
     public PageResponse<ParcelRequestResponse> findMine(MyScope scope, int page, int size) {
         User user = userService.getCurrentUser();
         Pageable pageable = pageRequest(page, size);
-        parcelRequestRepository.closeExpired(OffsetDateTime.now(clock), WAITING, ParcelRequestStatus.CLOSED);
         Page<ParcelRequest> result;
         if (scope == null) {
             result = parcelRequestRepository.findBySender_Id(user.getId(), pageable);
@@ -173,7 +181,11 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
 
         parcel.setPrice(money(request.price()));
         parcel.setStatus(ParcelRequestStatus.PRICE_OFFERED);
-        return save(parcel);
+        ParcelRequestResponse result = save(parcel);
+        if (eventNotifications != null) eventNotifications.send(parcel.getSender(), user,
+                NotificationType.PRICE_OFFERED, "PARCEL_REQUEST", parcel.getId(),
+                "/details.html?type=trip&id=" + parcel.getTrip().getId(), null);
+        return result;
     }
 
     @Override
@@ -198,7 +210,11 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         restrictionService.requireAvailable(parcel.getTrip().getDriver());
 
         parcel.setStatus(ParcelRequestStatus.CONFIRMED);
-        return save(parcel);
+        ParcelRequestResponse result = save(parcel);
+        if (eventNotifications != null) eventNotifications.send(parcel.getTrip().getDriver(), user,
+                NotificationType.REQUEST_ACCEPTED, "PARCEL_REQUEST", parcel.getId(),
+                "/details.html?type=trip&id=" + parcel.getTrip().getId(), null);
+        return result;
     }
 
     @Override
@@ -220,7 +236,11 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         }
 
         parcel.setStatus(ParcelRequestStatus.REJECTED);
-        return save(parcel);
+        ParcelRequestResponse result = save(parcel);
+        if (eventNotifications != null) eventNotifications.send(driverBeforePrice ? parcel.getSender() : parcel.getTrip().getDriver(),
+                user, NotificationType.REQUEST_REJECTED, "PARCEL_REQUEST", parcel.getId(),
+                "/details.html?type=trip&id=" + parcel.getTrip().getId(), null);
+        return result;
     }
 
     @Override
@@ -241,8 +261,14 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
             throw conflict("invalid_state");
         }
 
+        boolean accepted = parcel.getStatus() == ParcelRequestStatus.CONFIRMED;
         parcel.setStatus(ParcelRequestStatus.CANCELLED);
-        return save(parcel);
+        ParcelRequestResponse result = save(parcel);
+        if (accepted && eventNotifications != null) eventNotifications.send(isSender(parcel, user)
+                        ? parcel.getTrip().getDriver() : parcel.getSender(), user,
+                NotificationType.ORDER_CANCELLED, "PARCEL_REQUEST", parcel.getId(),
+                "/details.html?type=trip&id=" + parcel.getTrip().getId(), null);
+        return result;
     }
 
     @Override
@@ -292,6 +318,9 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
     private void closeIfExpired(ParcelRequest parcel) {
         if (WAITING.contains(parcel.getStatus()) && !isBeforeDeparture(parcel.getTrip())) {
             parcel.setStatus(ParcelRequestStatus.CLOSED);
+            if (eventNotifications != null) eventNotifications.send(parcel.getSender(), null,
+                    NotificationType.REQUEST_CLOSED, "PARCEL_REQUEST", parcel.getId(),
+                    "/details.html?type=trip&id=" + parcel.getTrip().getId(), "expired");
         }
     }
 

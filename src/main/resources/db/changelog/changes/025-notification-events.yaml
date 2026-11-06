@@ -1,0 +1,28 @@
+databaseChangeLog:
+  - changeSet:
+      id: 025-notification-events
+      validCheckSum: 9:5bdd4d0ae3fe142fc841d18db88a34c4
+      author: yaguzov
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE notifications ADD COLUMN event_key varchar(200);
+              ALTER TABLE notifications ADD COLUMN target_type varchar(40);
+              ALTER TABLE notifications ADD COLUMN target_id uuid;
+              ALTER TABLE notifications ADD COLUMN reason_code varchar(40);
+              CREATE UNIQUE INDEX uq_notifications_event_key ON notifications(event_key);
+              ALTER TABLE notifications DROP CONSTRAINT ck_notifications_type;
+              ALTER TABLE notifications ADD CONSTRAINT ck_notifications_type CHECK (
+                (type IN ('CARGO_OFFER_RECEIVED','CARGO_OFFER_ACCEPTED','CARGO_OFFER_NOT_SELECTED')
+                  AND cargo_request_id IS NOT NULL AND cargo_offer_id IS NOT NULL AND admin_action_id IS NULL)
+                OR (type IN ('ACCOUNT_RESTRICTED','ACCOUNT_RESTRICTION_LIFTED')
+                  AND admin_action_id IS NOT NULL AND restriction_id IS NOT NULL)
+                OR (type IN ('LISTING_REMOVED','ORDER_CANCELLED_BY_ADMIN','REVIEW_HIDDEN','COMPLAINT_RESOLVED')
+                  AND admin_action_id IS NOT NULL AND link IS NOT NULL)
+                OR (type IN ('REQUEST_RECEIVED','PRICE_OFFERED','REQUEST_ACCEPTED','REQUEST_REJECTED',
+                             'OFFER_RECEIVED','OFFER_ACCEPTED','OFFER_NOT_SELECTED',
+                             'ORDER_CANCELLED','ORDER_COMPLETED','REQUEST_CLOSED')
+                  AND target_type IS NOT NULL AND target_id IS NOT NULL AND link IS NOT NULL
+                  AND event_key IS NOT NULL)
+              );

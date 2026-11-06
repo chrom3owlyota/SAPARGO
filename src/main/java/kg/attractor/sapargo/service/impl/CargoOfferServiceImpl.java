@@ -133,8 +133,6 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         if (!isAuthor(cargo, user)) {
             throw forbidden();
         }
-        cargoOfferRepository.closeExpired(OffsetDateTime.now(clock), CargoOfferStatus.PENDING,
-                CargoOfferStatus.NOT_SELECTED, CargoRequestStatus.OPEN);
         Page<CargoOffer> result = cargoOfferRepository.findByCargoRequest_Id(cargoRequestId, pageRequest(page, size));
         var states = reviewService.offerStates(result.getContent(), user);
         return toPage(result, offer -> OfferMapper.toResponse(offer, states.get(offer.getId())));
@@ -145,8 +143,6 @@ public class CargoOfferServiceImpl implements CargoOfferService {
     public PageResponse<CargoOfferResponse> findMine(MyScope scope, int page, int size) {
         User user = userService.getCurrentUser();
         Pageable pageable = pageRequest(page, size);
-        cargoOfferRepository.closeExpired(OffsetDateTime.now(clock), CargoOfferStatus.PENDING,
-                CargoOfferStatus.NOT_SELECTED, CargoRequestStatus.OPEN);
         Page<CargoOffer> result;
         if (scope == null) {
             result = cargoOfferRepository.findByVehicle_Owner_Id(user.getId(), pageable);
@@ -281,6 +277,10 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         boolean expired = cargo.getStatus() == CargoRequestStatus.OPEN && !isBeforeDeparture(cargo);
         if (offer.getStatus() == CargoOfferStatus.PENDING && expired) {
             offer.setStatus(CargoOfferStatus.NOT_SELECTED);
+            notificationService.send(offer.getVehicle().getOwner(), null,
+                    kg.attractor.sapargo.models.enums.NotificationType.OFFER_NOT_SELECTED,
+                    "CARGO_OFFER", offer.getId(),
+                    "/details.html?type=cargo&id=" + cargo.getId(), "expired");
         }
     }
 

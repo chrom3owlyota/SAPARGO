@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.*;
@@ -22,6 +25,9 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 @Service
 @Transactional(readOnly = true)
 public class PublicationService {
+    @Autowired(required = false)
+    private NotificationService eventNotifications;
+
     private final TripRepository trips;
     private final CargoRequestRepository cargo;
     private final PassengerRequestRepository passengers;
@@ -165,15 +171,25 @@ public class PublicationService {
         if (trip.getStatus() != TripStatus.PUBLISHED) throw conflict("invalid_state");
         for (PassengerRequest request : passengers.findByTrip_IdAndStatusIn(id,
                 List.of(PassengerRequestStatus.PENDING, PassengerRequestStatus.CONFIRMED))) {
+            boolean accepted = request.getStatus() == PassengerRequestStatus.CONFIRMED;
             request.setStatus(complete
-                    ? (request.getStatus() == PassengerRequestStatus.CONFIRMED ? PassengerRequestStatus.COMPLETED : PassengerRequestStatus.CLOSED)
+                    ? (accepted ? PassengerRequestStatus.COMPLETED : PassengerRequestStatus.CLOSED)
                     : PassengerRequestStatus.CANCELLED);
+            if (eventNotifications != null) eventNotifications.send(request.getPassenger(), trip.getDriver(),
+                    accepted ? (complete ? NotificationType.ORDER_COMPLETED : NotificationType.ORDER_CANCELLED)
+                            : NotificationType.REQUEST_CLOSED, "PASSENGER_REQUEST", request.getId(),
+                    "/details.html?type=trip&id=" + id, accepted ? null : "listing_withdrawn");
         }
         for (ParcelRequest request : parcels.findByTrip_IdAndStatusIn(id,
                 List.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED, ParcelRequestStatus.CONFIRMED))) {
+            boolean accepted = request.getStatus() == ParcelRequestStatus.CONFIRMED;
             request.setStatus(complete
-                    ? (request.getStatus() == ParcelRequestStatus.CONFIRMED ? ParcelRequestStatus.COMPLETED : ParcelRequestStatus.CLOSED)
+                    ? (accepted ? ParcelRequestStatus.COMPLETED : ParcelRequestStatus.CLOSED)
                     : ParcelRequestStatus.CANCELLED);
+            if (eventNotifications != null) eventNotifications.send(request.getSender(), trip.getDriver(),
+                    accepted ? (complete ? NotificationType.ORDER_COMPLETED : NotificationType.ORDER_CANCELLED)
+                            : NotificationType.REQUEST_CLOSED, "PARCEL_REQUEST", request.getId(),
+                    "/details.html?type=trip&id=" + id, accepted ? null : "listing_withdrawn");
         }
         trip.setStatus(target);
         trips.flush();
@@ -193,8 +209,21 @@ public class PublicationService {
         if (request.getStatus() != CargoRequestStatus.OPEN && request.getStatus() != CargoRequestStatus.DRIVER_SELECTED)
             throw conflict("invalid_state");
         if (complete && request.getStatus() != CargoRequestStatus.DRIVER_SELECTED) throw conflict("invalid_state");
-        offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.PENDING)
-                .forEach(offer -> offer.setStatus(CargoOfferStatus.NOT_SELECTED));
+        for (CargoOffer pending : offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.PENDING)) {
+            pending.setStatus(CargoOfferStatus.NOT_SELECTED);
+            if (eventNotifications != null) eventNotifications.send(pending.getVehicle().getOwner(),
+                    users.getCurrentUser(), NotificationType.OFFER_NOT_SELECTED, "CARGO_OFFER", pending.getId(),
+                    "/details.html?type=cargo&id=" + id, "listing_withdrawn");
+        }
+        if (request.getStatus() == CargoRequestStatus.DRIVER_SELECTED && eventNotifications != null) {
+            for (CargoOffer selected : offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED)) {
+                User recipient = request.getClient().getId().equals(userId)
+                        ? selected.getVehicle().getOwner() : request.getClient();
+                eventNotifications.send(recipient, users.getCurrentUser(),
+                        complete ? NotificationType.ORDER_COMPLETED : NotificationType.ORDER_CANCELLED,
+                        "CARGO_REQUEST", request.getId(), "/details.html?type=cargo&id=" + id, null);
+            }
+        }
         request.setStatus(target);
         cargo.flush();
         return cargoResponse(request);
