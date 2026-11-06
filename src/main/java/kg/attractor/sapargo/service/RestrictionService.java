@@ -15,6 +15,8 @@ public interface RestrictionService {
 
     void requireAvailable(User counterparty);
 
+    void requireDriverAvailable(User driver);
+
     boolean isRestricted(UUID userId);
 
     Set<UUID> restrictedAmong(Collection<UUID> userIds);

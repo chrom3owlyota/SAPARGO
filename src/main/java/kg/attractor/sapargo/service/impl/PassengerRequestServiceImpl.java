@@ -123,6 +123,7 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         restrictionService.requireAvailable(request.getPassenger());
         ensureSeat(request.getTrip());
         if (request.getTrip().getPricePerPassenger() == null) throw conflict("price_required");
+        restrictionService.requireDriverAvailable(user);
         request.setAgreedPrice(money(request.getTrip().getPricePerPassenger()));
         request.setStatus(PassengerRequestStatus.CONFIRMED);
         PassengerRequestResponse result = save(request);

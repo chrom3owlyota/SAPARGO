@@ -120,6 +120,7 @@ public class RideOfferServiceImpl implements RideOfferService {
             throw conflict("duplicate_offer");
         }
 
+        restrictions.requireDriverAvailable(driver);
         RideOffer offer = new RideOffer();
         offer.setRideRequest(ride);
         offer.setDriver(driver);
@@ -253,6 +254,7 @@ public class RideOfferServiceImpl implements RideOfferService {
         requireCapacity(vehicle, ride);
         offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
 
+        restrictions.requireDriverAvailable(offer.getDriver());
         offer.setStatus(RideOfferStatus.ACCEPTED);
         ride.setStatus(RideRequestStatus.DRIVER_SELECTED);
 

@@ -11,6 +11,7 @@ const pages = [
     'details',
     'notifications',
     'complaints',
+    'balance',
     'favorites',
     'animals',
     'admin',

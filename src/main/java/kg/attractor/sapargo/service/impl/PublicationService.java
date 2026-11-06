@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.DriverBalanceService;
+import kg.attractor.sapargo.models.enums.OrderType;
+
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,13 +39,14 @@ public class PublicationService {
     private final TripService tripCreation;
     private final CargoRequestService cargoCreation;
     private final UserService users;
+    private final DriverBalanceService balances;
 
     public PublicationService(TripRepository trips, CargoRequestRepository cargo,
                               PassengerRequestRepository passengers, ParcelRequestRepository parcels,
                               CargoOfferRepository offers, TripService tripCreation,
-                              CargoRequestService cargoCreation, UserService users) {
+                              CargoRequestService cargoCreation, UserService users, DriverBalanceService balances) {
         this.trips = trips; this.cargo = cargo; this.passengers = passengers; this.parcels = parcels;
-        this.offers = offers; this.tripCreation = tripCreation; this.cargoCreation = cargoCreation; this.users = users;
+        this.offers = offers; this.tripCreation = tripCreation; this.cargoCreation = cargoCreation; this.users = users; this.balances = balances;
     }
 
     @Transactional
@@ -172,6 +176,10 @@ public class PublicationService {
         for (PassengerRequest request : passengers.findByTrip_IdAndStatusIn(id,
                 List.of(PassengerRequestStatus.PENDING, PassengerRequestStatus.CONFIRMED))) {
             boolean accepted = request.getStatus() == PassengerRequestStatus.CONFIRMED;
+            if (complete && accepted) balances.charge(trip.getDriver(), OrderType.PASSENGER, request.getId(),
+                    balances.vehicleType(trip.getVehicleSnapshot(), trip.getVehicle()),
+                    request.getAgreedPrice() == null ? trip.getPricePerPassenger() : request.getAgreedPrice(),
+                    "/details.html?type=trip&id=" + id);
             request.setStatus(complete
                     ? (accepted ? PassengerRequestStatus.COMPLETED : PassengerRequestStatus.CLOSED)
                     : PassengerRequestStatus.CANCELLED);
@@ -183,6 +191,9 @@ public class PublicationService {
         for (ParcelRequest request : parcels.findByTrip_IdAndStatusIn(id,
                 List.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED, ParcelRequestStatus.CONFIRMED))) {
             boolean accepted = request.getStatus() == ParcelRequestStatus.CONFIRMED;
+            if (complete && accepted) balances.charge(trip.getDriver(), OrderType.PARCEL, request.getId(),
+                    balances.vehicleType(trip.getVehicleSnapshot(), trip.getVehicle()), request.getPrice(),
+                    "/details.html?type=trip&id=" + id);
             request.setStatus(complete
                     ? (accepted ? ParcelRequestStatus.COMPLETED : ParcelRequestStatus.CLOSED)
                     : ParcelRequestStatus.CANCELLED);
@@ -223,6 +234,14 @@ public class PublicationService {
                         complete ? NotificationType.ORDER_COMPLETED : NotificationType.ORDER_CANCELLED,
                         "CARGO_REQUEST", request.getId(), "/details.html?type=cargo&id=" + id, null);
             }
+        }
+        if (complete) {
+            CargoOffer selected = offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.ACCEPTED)
+                    .stream().findFirst().orElseThrow(OfferMapper::notFound);
+            balances.charge(selected.getVehicle().getOwner(),
+                    request.getRequestType() == CargoRequestKind.ANIMALS ? OrderType.ANIMALS : OrderType.CARGO,
+                    id, balances.vehicleType(selected.getVehicleSnapshot(), selected.getVehicle()), selected.getPrice(),
+                    "/details.html?type=" + (request.getRequestType() == CargoRequestKind.ANIMALS ? "animals" : "cargo") + "&id=" + id);
         }
         request.setStatus(target);
         cargo.flush();

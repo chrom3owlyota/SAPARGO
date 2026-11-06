@@ -179,6 +179,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
             throw conflict("invalid_state");
         }
 
+        restrictionService.requireDriverAvailable(user);
         parcel.setPrice(money(request.price()));
         parcel.setStatus(ParcelRequestStatus.PRICE_OFFERED);
         ParcelRequestResponse result = save(parcel);
@@ -209,6 +210,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         }
         restrictionService.requireAvailable(parcel.getTrip().getDriver());
 
+        restrictionService.requireDriverAvailable(parcel.getTrip().getDriver());
         parcel.setStatus(ParcelRequestStatus.CONFIRMED);
         ParcelRequestResponse result = save(parcel);
         if (eventNotifications != null) eventNotifications.send(parcel.getTrip().getDriver(), user,

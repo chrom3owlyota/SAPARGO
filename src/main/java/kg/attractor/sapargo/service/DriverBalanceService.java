@@ -1,0 +1,120 @@
+package kg.attractor.sapargo.service;
+
+import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.models.*;
+import kg.attractor.sapargo.models.enums.*;
+import kg.attractor.sapargo.repository.BalanceOperationRepository;
+import kg.attractor.sapargo.repository.DriverBalanceRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import static kg.attractor.sapargo.service.impl.OfferMapper.*;
+
+@Service
+@Transactional(readOnly = true)
+public class DriverBalanceService {
+    private final DriverBalanceRepository balances;
+    private final BalanceOperationRepository operations;
+    private final CommissionService commissions;
+    private final JdbcTemplate jdbc;
+
+    public DriverBalanceService(DriverBalanceRepository balances, BalanceOperationRepository operations,
+                                CommissionService commissions, JdbcTemplate jdbc) {
+        this.balances = balances;
+        this.operations = operations;
+        this.commissions = commissions;
+        this.jdbc = jdbc;
+    }
+
+    @Transactional
+    public DriverBalanceResponse current(User driver) {
+        requireDriver(driver);
+        balances.createIfMissing(driver.getId());
+        BigDecimal amount = jdbc.queryForObject("select amount from driver_balances where driver_id = ?",
+                BigDecimal.class, driver.getId());
+        return new DriverBalanceResponse(amount, "KGS", amount.signum() < 0);
+    }
+
+    public PageResponse<BalanceOperationResponse> history(User driver, int page, int size) {
+        requireDriver(driver);
+        if (page < 0 || size < 1 || size > 100) throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+        var result = operations.findByDriverId(driver.getId(), PageRequest.of(page, size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
+        return new PageResponse<>(result.getContent().stream().map(this::response).toList(),
+                page, size, result.getTotalElements());
+    }
+
+    public BalanceOperationResponse operation(User driver, UUID id) {
+        requireDriver(driver);
+        return response(operations.findByIdAndDriverId(id, driver.getId()).orElseThrow(
+                kg.attractor.sapargo.service.impl.OfferMapper::notFound));
+    }
+
+    @Transactional(noRollbackFor = ApiException.class)
+    public void requireAvailable(User driver) {
+        requireDriver(driver);
+        if (lock(driver.getId()).signum() < 0) throw new ApiException(HttpStatus.CONFLICT, "driver_balance_negative");
+    }
+
+    @Transactional
+    public void charge(User driver, OrderType type, UUID orderId, VehicleType vehicleType,
+                       BigDecimal orderAmount, String orderLink) {
+        requireDriver(driver);
+        BigDecimal before = lock(driver.getId());
+        if (operations.existsByTypeAndOrderTypeAndOrderId(BalanceOperationType.COMMISSION, type, orderId)) return;
+        CommissionCalculationResponse calculation = commissions.calculate(type, vehicleType,
+                orderAmount == null ? BigDecimal.ZERO : orderAmount);
+        if (orderAmount == null && calculation.percent().signum() > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "order_total_required");
+        }
+        BigDecimal debit = calculation.commission().negate();
+        BigDecimal after = before.add(debit);
+        jdbc.update("update driver_balances set amount = ? where driver_id = ?", after, driver.getId());
+        BalanceOperation operation = new BalanceOperation();
+        operation.setDriverId(driver.getId());
+        operation.setType(BalanceOperationType.COMMISSION);
+        operation.setAmount(debit);
+        operation.setBalanceAfter(after);
+        operation.setReason("ORDER_COMPLETED");
+        operation.setOrderType(type);
+        operation.setOrderId(orderId);
+        operation.setOrderLink(orderLink);
+        operation.setOrderAmount(orderAmount);
+        operation.setCommissionPercent(calculation.percent());
+        operation.setCommissionEnabled(calculation.enabled());
+        operation.setCommissionScope(calculation.appliedScope());
+        operations.saveAndFlush(operation);
+    }
+
+    public VehicleType vehicleType(VehicleSnapshot snapshot, Vehicle vehicle) {
+        return snapshot != null && snapshot.getType() != null ? snapshot.getType()
+                : vehicle == null ? null : vehicle.getType();
+    }
+
+    private BigDecimal lock(UUID driverId) {
+        balances.createIfMissing(driverId);
+        return jdbc.queryForObject("select amount from driver_balances where driver_id = ? for update",
+                BigDecimal.class, driverId);
+    }
+
+    private void requireDriver(User user) {
+        if (user.getRoles().stream().noneMatch(role -> role.getRoleName() == RoleName.DRIVER)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "forbidden");
+        }
+    }
+
+    private BalanceOperationResponse response(BalanceOperation operation) {
+        return new BalanceOperationResponse(operation.getId(), operation.getType(), operation.getAmount(),
+                operation.getBalanceAfter(), operation.getReason(), operation.getOrderType(), operation.getOrderId(),
+                operation.getOrderLink(), operation.getOrderAmount(), operation.getCommissionPercent(),
+                operation.getCommissionEnabled(), operation.getCommissionScope(), toBishkek(operation.getCreatedAt()));
+    }
+}

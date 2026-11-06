@@ -1,0 +1,69 @@
+.balance-page {
+    display: grid;
+    gap: 20px;
+    max-width: 900px;
+}
+.balance-summary,
+.balance-operation {
+    padding: 24px;
+    min-width: 0;
+}
+.balance-summary p,
+.balance-operation p {
+    margin: 8px 0;
+    overflow-wrap: anywhere;
+}
+.balance-amount {
+    font-size: clamp(28px, 6vw, 40px);
+    font-weight: 700;
+}
+.balance-amount--negative {
+    color: #ab3030;
+}
+.balance-list {
+    display: grid;
+    gap: 12px;
+}
+.balance-operation-heading,
+.balance-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+.balance-operation-heading h3 {
+    margin: 0;
+    font-size: 17px;
+}
+.balance-operation-heading strong {
+    overflow-wrap: anywhere;
+}
+.balance-details {
+    display: grid;
+    gap: 12px;
+}
+.balance-details div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    justify-content: space-between;
+}
+.balance-details dd {
+    margin: 0;
+}
+.balance-complete {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    max-width: 420px;
+}
+@media (max-width: 480px) {
+    .balance-summary,
+    .balance-operation {
+        padding: 16px;
+    }
+    .balance-page {
+        gap: 16px;
+    }
+}

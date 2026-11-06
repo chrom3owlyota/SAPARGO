@@ -113,6 +113,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             throw conflict("duplicate_offer");
         }
 
+        restrictionService.requireDriverAvailable(driver);
         CargoOffer offer = new CargoOffer();
         offer.setCargoRequest(cargo);
         offer.setVehicle(vehicle);
@@ -203,6 +204,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             throw conflict("vehicle_not_suitable_for_animals");
         }
 
+        restrictionService.requireDriverAvailable(currentVehicle.getOwner());
         offer.setVehicleSnapshot(VehicleSnapshot.from(currentVehicle));
         offer.setStatus(CargoOfferStatus.ACCEPTED);
         cargo.setStatus(CargoRequestStatus.DRIVER_SELECTED);

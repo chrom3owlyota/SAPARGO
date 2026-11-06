@@ -1,5 +1,13 @@
 import { Component, Suspense, lazy, useEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useMatch, useNavigationType, useSearchParams } from 'react-router';
+import {
+    Navigate,
+    Route,
+    Routes,
+    useLocation,
+    useMatch,
+    useNavigationType,
+    useSearchParams,
+} from 'react-router';
 import { useSession } from './session';
 import { Shell } from './components/Shell';
 import { State } from './components/ui';
@@ -16,6 +24,7 @@ const PublicProfile = lazy(() => import('./pages/PublicProfilePage'));
 const Details = lazy(() => import('./pages/DetailsPage'));
 const Notifications = lazy(() => import('./pages/NotificationsPage'));
 const Complaints = lazy(() => import('./pages/ComplaintsPage'));
+const Balance = lazy(() => import('./pages/BalancePage'));
 const Favorites = lazy(() => import('./pages/FavoritesPage'));
 const Admin = lazy(() => import('./pages/AdminPage'));
 const Password = lazy(() => import('./pages/PasswordPage'));
@@ -173,6 +182,14 @@ export default function App() {
                             element={
                                 <SessionGate required>
                                     <Complaints />
+                                </SessionGate>
+                            }
+                        />
+                        <Route
+                            path="/balance.html"
+                            element={
+                                <SessionGate required>
+                                    <Balance />
                                 </SessionGate>
                             }
                         />

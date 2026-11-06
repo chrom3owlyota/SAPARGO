@@ -62,7 +62,7 @@ public class CommissionServiceImpl implements CommissionService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("serviceType", "required"));
         }
         if (amount == null || amount.signum() < 0 || amount.scale() > 2
-                || amount.compareTo(new BigDecimal("9999999999.99")) > 0) {
+                || amount.compareTo(new BigDecimal("99999999999999999.99")) > 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("amount", "invalid"));
         }
         Optional<CommissionSetting> setting = vehicleType == null ? Optional.empty()

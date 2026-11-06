@@ -41,7 +41,7 @@ class StaticAssetsIntegrationTest {
         assertTrue(count >= 2, "React scripts and styles must use versioned URLs");
 
         for (String path : new String[]{"/index.html", "/profile.html", "/login.html", "/register.html",
-                "/create.html", "/details.html", "/auth.html", "/reset-password.html"}) {
+                "/create.html", "/details.html", "/auth.html", "/reset-password.html", "/balance.html"}) {
             mvc.perform(get(path)).andExpect(status().isOk())
                     .andExpect(content().string(html))
                     .andExpect(header().string("Cache-Control", containsString("no-store")));

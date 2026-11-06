@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.service;
 
+import java.math.BigDecimal;
+
 import kg.attractor.sapargo.dto.*;
 
 import java.util.UUID;
@@ -12,5 +14,6 @@ public interface FreeTransportRequestService {
     FreeTransportRequestResponse reject(UUID id);
     FreeTransportRequestResponse cancel(UUID id);
     FreeTransportRequestResponse complete(UUID id);
+    FreeTransportRequestResponse complete(UUID id, BigDecimal totalPrice);
     TransportContactsResponse getContacts(UUID id);
 }
