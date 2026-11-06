@@ -76,6 +76,17 @@ public class AdminOrderQueryRepository {
                 or o.customer_id = cast(:participantId as uuid) or o.driver_id = cast(:participantId as uuid))
             """;
 
+    private static final String COMPLAINABLE = """
+            where (o.customer_id = :participant or o.driver_id = :participant)
+              and (o.status in ('CONFIRMED', 'DRIVER_SELECTED', 'ACCEPTED', 'COMPLETED')
+                or (o.status = 'CANCELLED' and (
+                  o.type in ('CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE')
+                  or exists (select 1 from status_history h where h.entity_id = o.id
+                    and h.entity_type = case o.type when 'PASSENGER' then 'PASSENGER_REQUEST'
+                      when 'PARCEL' then 'PARCEL_REQUEST' when 'FREE_TRANSPORT' then 'FREE_TRANSPORT_REQUEST' end
+                    and h.status in ('CONFIRMED', 'ACCEPTED')))))
+            """;
+
     private static final RowMapper<Row> ROW = (rs, index) -> new Row(OrderType.valueOf(rs.getString("type")),
             rs.getObject("id", UUID.class), rs.getString("status"), rs.getObject("created_at", OffsetDateTime.class),
             rs.getObject("updated_at", OffsetDateTime.class), rs.getObject("customer_id", UUID.class),
@@ -100,6 +111,25 @@ public class AdminOrderQueryRepository {
         Long total = jdbc.queryForObject("select count(*) from (" + ORDERS + ") o " + FILTER,
                 params(type, status, participantId), Long.class);
         return total == null ? 0 : total;
+    }
+
+    public List<Row> complaintOrders(UUID participant, int limit, long offset) {
+        var params = new MapSqlParameterSource("participant", participant)
+                .addValue("limit", limit).addValue("offset", offset);
+        return jdbc.query("select * from (" + ORDERS + ") o " + COMPLAINABLE
+                + " order by o.updated_at desc, o.type, o.id limit :limit offset :offset", params, ROW);
+    }
+
+    public long countComplaintOrders(UUID participant) {
+        return jdbc.queryForObject("select count(*) from (" + ORDERS + ") o " + COMPLAINABLE,
+                new MapSqlParameterSource("participant", participant), Long.class);
+    }
+
+    public java.util.Optional<Row> complaintOrder(UUID participant, OrderType type, UUID id) {
+        var params = new MapSqlParameterSource("participant", participant)
+                .addValue("type", type.name()).addValue("id", id);
+        return jdbc.query("select * from (" + ORDERS + ") o " + COMPLAINABLE
+                + " and o.type = :type and o.id = :id", params, ROW).stream().findFirst();
     }
 
     private static MapSqlParameterSource params(OrderType type, String status, UUID participantId) {

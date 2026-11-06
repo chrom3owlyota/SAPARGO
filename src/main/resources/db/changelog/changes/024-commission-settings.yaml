@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 024-commission-settings
+      author: yaguzov
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              CREATE TABLE commission_settings (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                scope varchar(20) NOT NULL,
+                service_type varchar(30),
+                vehicle_type varchar(30),
+                enabled boolean NOT NULL,
+                percent numeric(5,2),
+                updated_by uuid NOT NULL REFERENCES users(id),
+                updated_at timestamptz NOT NULL,
+                CONSTRAINT ck_commission_scope CHECK (
+                  (scope = 'GENERAL' AND service_type IS NULL AND vehicle_type IS NULL) OR
+                  (scope = 'SERVICE' AND service_type IS NOT NULL AND vehicle_type IS NULL) OR
+                  (scope = 'VEHICLE' AND service_type IS NULL AND vehicle_type IS NOT NULL)
+                ),
+                CONSTRAINT ck_commission_percent CHECK (
+                  (enabled = false AND percent IS NULL) OR
+                  (enabled = true AND percent IS NOT NULL AND percent BETWEEN 0 AND 100)
+                )
+              );
+              CREATE UNIQUE INDEX uq_commission_general ON commission_settings (scope) WHERE scope = 'GENERAL';
+              CREATE UNIQUE INDEX uq_commission_service ON commission_settings (service_type) WHERE scope = 'SERVICE';
+              CREATE UNIQUE INDEX uq_commission_vehicle ON commission_settings (vehicle_type) WHERE scope = 'VEHICLE';

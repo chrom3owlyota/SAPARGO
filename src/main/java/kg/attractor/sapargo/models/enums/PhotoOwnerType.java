@@ -5,5 +5,6 @@ public enum PhotoOwnerType {
     VEHICLE,
     CARGO_REQUEST,
     PARCEL_ORDER,
-    PARCEL_REQUEST
+    PARCEL_REQUEST,
+    COMPLAINT
 }

@@ -1,3 +1,5 @@
+import { PromotionCard } from '../promotions/PromotionCard';
+import { activeEffects, listingTypes, nextExpiry, type Effect } from '../promotions/api';
 import { DateInput, validDate } from '../components/DateInput';
 import { RatingBadge } from '../components/RatingBadge';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -25,6 +27,16 @@ export const endpoints: Record<Mode, string> = {
     animals: 'animal-requests',
 };
 
+const promotionTypes: Record<Mode, string> = {
+    passenger: 'TRIP',
+    parcel: 'TRIP',
+    freeTransport: 'FREE_TRANSPORT',
+    rides: 'RIDE_REQUEST',
+    parcelOrders: 'PARCEL_ORDER',
+    cargo: 'CARGO',
+    animals: 'ANIMALS',
+};
+
 function readPlace(params: URLSearchParams, name: string): PlaceValue {
     const key = params.get(`${name}Key`);
     const label = params.get(`${name}Label`) || params.get(`${name}Name`) || '';
@@ -46,9 +58,17 @@ function filters(params: URLSearchParams) {
     };
 }
 
-export function PublicationCard({ item, mode }: { item: Publication; mode: Mode }) {
+export function PublicationCard({
+    item,
+    mode,
+    effects,
+}: {
+    item: Publication;
+    mode: Mode;
+    effects?: Effect[];
+}) {
     const { t } = useLanguage();
-    if (mode === 'freeTransport') return <FreeTransportCard item={item as FreeTransport} />;
+    if (mode === 'freeTransport') return <FreeTransportCard item={item as FreeTransport} effects={effects} />;
     const trip = item as Trip,
         cargo = item as Cargo,
         parcel = item as Parcel,
@@ -80,7 +100,7 @@ export function PublicationCard({ item, mode }: { item: Publication; mode: Mode 
                 ? cargo.budget
                 : parcel.budget;
     return (
-        <article className="sg-card feed-card feed-card--linked">
+        <PromotionCard type={listingTypes[type]} id={item.id} effects={effects}>
             <div className="feed-card__top">
                 <span className="sg-chip">{t(`orders.types.${type}`)}</span>
                 <FavoriteButton type={type} id={item.id} />
@@ -129,7 +149,7 @@ export function PublicationCard({ item, mode }: { item: Publication; mode: Mode 
                     {t('card.details')}
                 </Link>
             </div>
-        </article>
+        </PromotionCard>
     );
 }
 
@@ -168,10 +188,23 @@ export default function SearchPage() {
     const results = useInfiniteQuery({
         queryKey: ['search', mode, searchParams],
         initialPageParam: 0,
-        queryFn: ({ pageParam, signal }) =>
-            request<Page<Publication>>(
+        queryFn: async ({ pageParam, signal }) => {
+            const page = await request<Page<Publication>>(
                 query(`/api/${endpoints[mode]}`, { ...searchParams, page: pageParam, size: 9 }),
                 { signal },
+            );
+            const effects = await activeEffects(
+                promotionTypes[mode],
+                page.items.map((item) => item.id),
+                signal,
+            );
+            return { ...page, effects };
+        },
+        refetchInterval: (query) =>
+            nextExpiry(
+                (query.state.data?.pages ?? []).flatMap((page) =>
+                    page.effects.map((effect) => effect.endsAt),
+                ),
             ),
         getNextPageParam: (last, pages) =>
             pages.reduce((sum, page) => sum + page.items.length, 0) < last.totalElements
@@ -437,9 +470,18 @@ export default function SearchPage() {
                         ) : results.data.pages[0].totalElements === 0 ? (
                             <State state="empty" />
                         ) : (
-                            results.data.pages
-                                .flatMap((page) => page.items)
-                                .map((item) => <PublicationCard key={item.id} item={item} mode={mode} />)
+                            results.data.pages.flatMap((page) =>
+                                page.items.map((item) => (
+                                    <PublicationCard
+                                        key={item.id}
+                                        item={item}
+                                        mode={mode}
+                                        effects={page.effects.filter(
+                                            (effect) => effect.listingId === item.id,
+                                        )}
+                                    />
+                                )),
+                            )
                         )}
                     </div>
                     {results.hasNextPage && (

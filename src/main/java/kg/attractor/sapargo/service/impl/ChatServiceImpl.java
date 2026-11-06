@@ -19,6 +19,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.AdminActionType;
 import kg.attractor.sapargo.models.enums.AdminTargetType;
 import kg.attractor.sapargo.models.enums.OrderType;
+import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.ChatConversationRepository;
 import kg.attractor.sapargo.repository.ChatMessageRepository;
 import kg.attractor.sapargo.repository.ChatQueryRepository;
@@ -69,6 +70,7 @@ public class ChatServiceImpl implements ChatService {
     private final ChatMessageRepository messages;
     private final ChatQueryRepository queries;
     private final AdminActionService actions;
+    private final ComplaintService complaints;
 
     public ChatServiceImpl(UserService users,
                            TripModerationService trips,
@@ -79,7 +81,8 @@ public class ChatServiceImpl implements ChatService {
                            ChatConversationRepository conversations,
                            ChatMessageRepository messages,
                            ChatQueryRepository queries,
-                           AdminActionService actions) {
+                           AdminActionService actions,
+                           ComplaintService complaints) {
         this.users = users;
         this.trips = trips;
         this.cargo = cargo;
@@ -90,6 +93,7 @@ public class ChatServiceImpl implements ChatService {
         this.messages = messages;
         this.queries = queries;
         this.actions = actions;
+        this.complaints = complaints;
     }
 
     @Override
@@ -188,10 +192,16 @@ public class ChatServiceImpl implements ChatService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("reason", "invalid_length"));
         }
         User admin = users.getCurrentUser();
+        if (admin.getRoles().stream().noneMatch(role -> role.getRoleName()
+                == RoleName.ADMIN)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "forbidden");
+        }
+        UUID complaintId = complaints.requireReview(type, orderId);
         ModeratedOrder order = load(type, orderId, false);
         Optional<ChatConversation> conversation = conversations.findByOrderTypeAndOrderId(type, orderId);
         ChatMessagePageResponse page = page(conversation, order.customer().getId(), null, before, null, limit);
         Map<String, Object> details = new LinkedHashMap<>();
+        details.put("complaintId", complaintId);
         details.put("before", before);
         details.put("limit", limit == null ? DEFAULT_LIMIT : limit);
         details.put("messages", page.items().size());

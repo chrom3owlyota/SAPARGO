@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationType;
+import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.dto.LocationResponse;
 import kg.attractor.sapargo.dto.PageResponse;
@@ -46,6 +49,9 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.trimToNull;
 @Service
 @Transactional(readOnly = true)
 public class RideRequestServiceImpl implements RideRequestService {
+    @Autowired(required = false)
+    private NotificationService eventNotifications;
+
     private static final int MAX_KEY_LENGTH = 100;
 
     private final RideRequestRepository rideRequests;
@@ -101,7 +107,7 @@ public class RideRequestServiceImpl implements RideRequestService {
         String toKey = key(toLocalityKey);
         OffsetDateTime now = now();
         OffsetDateTime dateFrom = date == null ? now : date.atStartOfDay(BISHKEK).toOffsetDateTime();
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
         return toPage(rideRequests.search(RideRequestStatus.OPEN, now, fromKey, toKey, date != null,
                 dateFrom, dateFrom.plusDays(1), pageable), this::response);
     }
@@ -174,12 +180,19 @@ public class RideRequestServiceImpl implements RideRequestService {
         if (acceptedOffer != null) {
             acceptedOffer.setStatus(RideOfferStatus.CANCELLED);
             rideOffers.save(acceptedOffer);
+            if (eventNotifications != null) eventNotifications.send(
+                    passenger ? acceptedOffer.getDriver() : ride.getPassenger(), user,
+                    NotificationType.ORDER_CANCELLED, "RIDE_OFFER", acceptedOffer.getId(),
+                    "/details.html?type=ride&id=" + ride.getId(), null);
         }
 
         for (RideOffer pendingOffer : rideOffers.findByRideRequestIdAndStatus(
                 ride.getId(), RideOfferStatus.PENDING)) {
             pendingOffer.setStatus(RideOfferStatus.NOT_SELECTED);
             rideOffers.save(pendingOffer);
+            if (eventNotifications != null) eventNotifications.send(pendingOffer.getDriver(), user,
+                    NotificationType.OFFER_NOT_SELECTED, "RIDE_OFFER", pendingOffer.getId(),
+                    "/details.html?type=ride&id=" + ride.getId(), "listing_withdrawn");
         }
 
         ride.setStatus(RideRequestStatus.CANCELLED);
@@ -213,7 +226,11 @@ public class RideRequestServiceImpl implements RideRequestService {
         }
 
         ride.setStatus(RideRequestStatus.COMPLETED);
-        return response(rideRequests.saveAndFlush(ride));
+        RideRequestResponse result = response(rideRequests.saveAndFlush(ride));
+        if (eventNotifications != null) eventNotifications.send(ride.getPassenger(), user,
+                NotificationType.ORDER_COMPLETED, "RIDE_REQUEST", ride.getId(),
+                "/details.html?type=ride&id=" + ride.getId(), null);
+        return result;
     }
 
 

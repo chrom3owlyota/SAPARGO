@@ -10,7 +10,6 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.ContactMethod;
-import kg.attractor.sapargo.models.enums.ParcelCategory;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
@@ -265,7 +264,7 @@ class TripMatchIntegrationTest {
         order.setSender(sender);
         order.setFrom(location("Бишкек", fromKey));
         order.setTo(location("Нарын", toKey));
-        order.setCategory(ParcelCategory.BOX);
+        order.setCategory("BOX");
         order.setDescription("Коробка");
         order.setWeightKg(new BigDecimal("2.000"));
         order.setDeliveryDate(date);

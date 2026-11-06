@@ -6,7 +6,7 @@ import { useLanguage } from '../i18n';
 import { FormError, Icon, State } from './ui';
 import { PhotoPicker } from './PhotoPicker';
 
-export type PhotoOwner = 'PROFILE' | 'VEHICLE' | 'CARGO_REQUEST' | 'PARCEL_ORDER' | 'PARCEL_REQUEST';
+export type PhotoOwner = 'PROFILE' | 'VEHICLE' | 'CARGO_REQUEST' | 'PARCEL_ORDER' | 'PARCEL_REQUEST' | 'COMPLAINT';
 export interface Photo {
     id: string;
     url: string;

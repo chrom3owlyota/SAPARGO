@@ -1,3 +1,5 @@
+import { ListingBadges } from '../promotions/PromotionCard';
+import { OwnerPromotions } from '../promotions/PromotionPanels';
 import { DateInput } from '../components/DateInput';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -48,6 +50,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                         <div className="details-head__chips">
                             <span className="sg-chip">{t('freeTransport.title')}</span>
                             <TransportStatus item={item} />
+                            <ListingBadges type="FREE_TRANSPORT" id={item.id} />
                             <FavoriteButton type="free-transport" id={item.id} />
                             {author && <span className="sg-chip">{t('details.yours')}</span>}
                         </div>
@@ -92,6 +95,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                         </div>
                     </dl>
                 </article>
+                {author && <OwnerPromotions type="free-transport" id={item.id} />}
                 {item.conditions && (
                     <section className="sg-card details-panel">
                         <h2 className="details-panel__title">{t('freeTransport.conditions')}</h2>

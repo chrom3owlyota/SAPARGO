@@ -18,11 +18,18 @@ export function AdminStatus({ value }: { value: string }) {
         </span>
     );
 }
-export function useAdmin<T>(path: string, params: Record<string, string | number | undefined> = {}) {
+export function useAdmin<T>(
+    path: string,
+    params: Record<string, string | number | undefined> = {},
+    refreshAfter?: (data: T) => number | false,
+) {
     const { account } = useSession();
     return useQuery({
         queryKey: ['admin', account?.id, path, params],
         queryFn: ({ signal }) => request<T>(query(`/api/admin/${path}`, params), { signal }),
+        refetchInterval: ({ state }) =>
+            refreshAfter && state.data !== undefined ? refreshAfter(state.data) : false,
+        refetchIntervalInBackground: Boolean(refreshAfter),
     });
 }
 export function Results<T>({

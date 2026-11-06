@@ -17,6 +17,7 @@ import kg.attractor.sapargo.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -46,6 +47,27 @@ public class NotificationServiceImpl implements NotificationService {
         this.notifications = notifications;
         this.users = users;
         this.clock = clock;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void send(User recipient, User actor, NotificationType type, String targetType,
+                     UUID targetId, String link, String reasonCode) {
+        if (recipient == null || targetId == null || targetType == null || link == null) {
+            throw new IllegalArgumentException("notification target required");
+        }
+        if (actor != null && recipient.getId().equals(actor.getId())) return;
+        String eventKey = recipient.getId() + ":" + type + ":" + targetType + ":" + targetId;
+        if (notifications.existsByEventKey(eventKey)) return;
+        Notification notification = new Notification();
+        notification.setEventKey(eventKey);
+        notification.setRecipient(recipient);
+        notification.setType(type);
+        notification.setTargetType(targetType);
+        notification.setTargetId(targetId);
+        notification.setLink(link);
+        notification.setReasonCode(reasonCode);
+        notifications.save(notification);
     }
 
     @Override
@@ -81,6 +103,13 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional
+    public void complaintResolved(User author, AdminAction action) {
+        createModeration(author, NotificationType.COMPLAINT_RESOLVED, action, null,
+                "/complaints.html?id=" + action.getTargetId());
+    }
+
+    @Override
+    @Transactional
     public void listingRemoved(User author, AdminAction action, String link) {
         createModeration(author, NotificationType.LISTING_REMOVED, action, null, link);
     }
@@ -89,6 +118,12 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
     public void orderCancelledByAdmin(Collection<User> participants, AdminAction action, String link) {
         participants.forEach(user -> createModeration(user, NotificationType.ORDER_CANCELLED_BY_ADMIN, action, null, link));
+    }
+
+    @Override
+    @Transactional
+    public void reviewHidden(User author, AdminAction action, String link) {
+        createModeration(author, NotificationType.REVIEW_HIDDEN, action, null, link);
     }
 
     @Override
@@ -145,16 +180,27 @@ public class NotificationServiceImpl implements NotificationService {
                     toBishkek(notification.getCreatedAt()), null, null, null, null, null, null, null, action.getReason(),
                     restriction == null ? null : restriction.getType(),
                     restriction == null ? null : toBishkek(restriction.getEndsAt()),
-                    restriction == null ? action.getTargetKind() : null,
+                    restriction == null ? targetType(action) : null,
                     restriction == null ? action.getTargetId() : null, notification.getLink());
+        }
+        if (notification.getTargetId() != null) {
+            return new NotificationResponse(notification.getId(), notification.getType(),
+                    notification.getReadAt() != null, toBishkek(notification.getReadAt()),
+                    toBishkek(notification.getCreatedAt()), null, null, null, null, null,
+                    null, null, notification.getReasonCode(), null, null,
+                    notification.getTargetType(), notification.getTargetId(), notification.getLink());
         }
         CargoRequest cargo = notification.getCargoRequest();
         CargoOffer offer = notification.getCargoOffer();
         return new NotificationResponse(notification.getId(), notification.getType(), notification.getReadAt() != null,
                 toBishkek(notification.getReadAt()), toBishkek(notification.getCreatedAt()),
-                cargo.getId(), offer.getId(), cargo.getCargoType(), place(cargo.getFrom()), place(cargo.getTo()),
+                cargo.getId(), offer.getId(), cargo.getRequestType() == kg.attractor.sapargo.models.enums.CargoRequestKind.ANIMALS ? "ANIMALS" : cargo.getCargoType(), place(cargo.getFrom()), place(cargo.getTo()),
                 money(offer.getPrice()), offer.getVehicle().getOwner().getName(), null, null, null, null, null,
                 "/details.html?type=cargo&id=" + cargo.getId());
+    }
+
+    private static String targetType(AdminAction action) {
+        return action.getTargetKind() != null ? action.getTargetKind() : action.getTargetType().name();
     }
 
     private static String place(Location location) {

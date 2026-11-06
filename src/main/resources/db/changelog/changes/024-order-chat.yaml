@@ -1,6 +1,7 @@
 databaseChangeLog:
   - changeSet:
       id: 024-order-chat
+      validCheckSum: 9:fcfb6322c738519ade9304c642bf8259
       author: Argen
       changes:
         - sql:
@@ -42,5 +43,4 @@ databaseChangeLog:
               );
 
               ALTER TABLE admin_actions DROP CONSTRAINT ck_admin_actions_action;
-              ALTER TABLE admin_actions ADD CONSTRAINT ck_admin_actions_action CHECK (action IN
-                ('RESTRICTION_APPLIED', 'RESTRICTION_LIFTED', 'LISTING_REMOVED', 'ORDER_CANCELLED', 'CHAT_VIEWED'));
+              ALTER TABLE admin_actions ADD CONSTRAINT ck_admin_actions_action CHECK (action IN ('RESTRICTION_APPLIED', 'RESTRICTION_LIFTED', 'LISTING_REMOVED', 'ORDER_CANCELLED', 'CATALOG_ITEM_CREATED', 'CATALOG_ITEM_UPDATED', 'CATALOG_ITEM_DELETED', 'REVIEW_HIDDEN', 'CHAT_VIEWED', 'COMPLAINT_REVIEWED', 'COMPLAINT_CLOSED'));

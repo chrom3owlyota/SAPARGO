@@ -12,7 +12,6 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.ContactMethod;
-import kg.attractor.sapargo.models.enums.ParcelCategory;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
 import kg.attractor.sapargo.models.enums.VehicleType;
@@ -110,7 +109,7 @@ class TripMatchControllerTest {
         UserSummaryResponse author = new UserSummaryResponse(UUID.randomUUID(), "Клиент");
         RideRequestResponse ride = new RideRequestResponse(UUID.randomUUID(), author, from, to, time, 2, true,
                 new BigDecimal("700.00"), null, ContactMethod.WHATSAPP, RideRequestStatus.OPEN, true, time, time);
-        ParcelOrderResponse parcel = new ParcelOrderResponse(UUID.randomUUID(), author, from, to, ParcelCategory.BOX,
+        ParcelOrderResponse parcel = new ParcelOrderResponse(UUID.randomUUID(), author, from, to, "BOX",
                 "Коробка", new BigDecimal("2.000"), null, LocalDate.of(2026, 10, 27), new BigDecimal("300.00"),
                 ParcelOrderStatus.OPEN, true, time, time);
         CargoRequestResponse cargo = new CargoRequestResponse(UUID.randomUUID(), author, from, to, time,

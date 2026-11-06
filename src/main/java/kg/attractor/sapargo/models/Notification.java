@@ -45,6 +45,18 @@ public class Notification {
     @JoinColumn(name = "restriction_id")
     private UserRestriction restriction;
 
+    @Column(name = "event_key", unique = true, length = 200)
+    private String eventKey;
+
+    @Column(name = "target_type", length = 40)
+    private String targetType;
+
+    @Column(name = "target_id")
+    private UUID targetId;
+
+    @Column(name = "reason_code", length = 40)
+    private String reasonCode;
+
     @Column(length = 300)
     private String link;
 

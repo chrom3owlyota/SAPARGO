@@ -52,7 +52,7 @@ export default function NotificationsPage() {
                 const url = new URL(item.link, window.location.origin);
                 if (
                     url.origin === window.location.origin &&
-                    ['/details.html', '/profile.html'].includes(url.pathname)
+                    ['/details.html', '/profile.html', '/complaints.html'].includes(url.pathname)
                 )
                     navigate(url.pathname + url.search);
             }

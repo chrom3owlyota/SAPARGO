@@ -15,7 +15,6 @@ import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.CargoOfferStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
-import kg.attractor.sapargo.models.enums.AnimalType;
 import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.TripStatus;
@@ -187,7 +186,7 @@ class OfferFlowIntegrationTest {
         animals.setCargoType(null);
         animals.setWeightKg(null);
         animals.setDimensions(null);
-        animals.setAnimalType(AnimalType.SHEEP);
+        animals.setAnimalType("SHEEP");
         animals.setAnimalCount(12);
         cargoRequestRepository.saveAndFlush(animals);
 

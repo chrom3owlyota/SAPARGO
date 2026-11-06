@@ -43,7 +43,7 @@ public class AdminAction {
     @Column(name = "user_id")
     private UUID userId;
 
-    @Column(nullable = false, length = 1000)
+    @Column(length = 1000)
     private String reason;
 
     @Column(nullable = false, columnDefinition = "text")

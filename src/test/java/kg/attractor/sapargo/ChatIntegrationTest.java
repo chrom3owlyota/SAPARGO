@@ -54,6 +54,7 @@ class ChatIntegrationTest {
     @Autowired TripRepository trips;
     @Autowired RideRequestRepository rideRequests;
     @Autowired JdbcTemplate jdbc;
+    @Autowired kg.attractor.sapargo.service.impl.TransportNotificationExpiryService expiry;
 
     private final List<UUID> testUsers = new ArrayList<>();
     private final String routeKey = "chat-test:" + UUID.randomUUID();
@@ -63,6 +64,7 @@ class ChatIntegrationTest {
     void cleanup() {
         for (UUID id : testUsers) {
             jdbc.update("delete from chat_conversations where customer_id = ? or driver_id = ?", id, id);
+            jdbc.update("delete from complaints where author_id = ? or subject_id = ?", id, id);
             jdbc.update("delete from notifications where recipient_id = ?", id);
             jdbc.update("delete from admin_actions where admin_id = ?", id);
             jdbc.update("delete from user_restrictions where user_id = ? or created_by_id = ? or lifted_by_id = ?", id, id, id);
@@ -96,6 +98,27 @@ class ChatIntegrationTest {
                 .andExpect(jsonPath("$.items[*].orderId", not(hasItem(request))));
         assertEquals(0L, jdbc.queryForObject("select count(*) from chat_conversations where order_id = ?::uuid",
                 Long.class, request));
+    }
+
+    @Test
+    void expiryNotifiesOnceAndCannotOverwriteAnAcceptedRequest() throws Exception {
+        User driver = driver("Водитель", VehicleType.CAR);
+        User passenger = account("Пассажир", RoleName.CLIENT);
+        User other = account("Другой пассажир", RoleName.CLIENT);
+        Trip trip = trip(driver);
+        String pending = requestSeat(trip, passenger);
+        String accepted = confirmed(trip, driver, other);
+        jdbc.update("update trips set departure_at = now() - interval '1 hour' where id = ?", trip.getId());
+        expiry.closeExpired();
+        expiry.closeExpired();
+        assertEquals("CLOSED", jdbc.queryForObject("select status from passenger_requests where id = ?::uuid",
+                String.class, pending));
+        assertEquals("CONFIRMED", jdbc.queryForObject("select status from passenger_requests where id = ?::uuid",
+                String.class, accepted));
+        assertEquals(1L, jdbc.queryForObject("select count(*) from notifications where target_id = ?::uuid and type = 'REQUEST_CLOSED'",
+                Long.class, pending));
+        assertEquals(0L, jdbc.queryForObject("select count(*) from notifications where target_id = ?::uuid and type = 'REQUEST_CLOSED'",
+                Long.class, accepted));
     }
 
     @Test
@@ -283,6 +306,20 @@ class ChatIntegrationTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/orders/RIDE/{id}/chat", rideId).param("reason", "Жалоба пассажира")
                         .with(as(admin)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("complaint_review_required"));
+        String complaint = text(mvc.perform(post("/api/complaints").with(csrf()).with(as(passenger))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(java.util.Map.of("orderType", "RIDE", "orderId", rideId,
+                                "reason", "BEHAVIOR", "description", "Проверка переписки"))))
+                .andExpect(status().isCreated()), "id");
+        mvc.perform(get("/api/admin/orders/RIDE/{id}/chat", rideId).param("reason", "Жалоба пассажира")
+                        .with(as(admin)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/complaints/{id}/review", complaint).with(csrf()).with(as(admin)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/admin/orders/RIDE/{id}/chat", rideId).param("reason", "Жалоба пассажира")
+                        .with(as(admin)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.items[0].senderRole").value("DRIVER"))
@@ -297,6 +334,14 @@ class ChatIntegrationTest {
                 where action = 'CHAT_VIEWED' and target_kind = 'RIDE' and target_id = ? and admin_id = ?
                   and reason = 'Жалоба пассажира'
                 """, Long.class, ride.getId(), admin.getId()));
+
+        mvc.perform(post("/api/admin/complaints/{id}/close", complaint).with(csrf()).with(as(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"result\":\"REJECTED\",\"explanation\":\"Нарушений нет\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/admin/orders/RIDE/{id}/chat", rideId).param("reason", "Повторный просмотр")
+                        .with(as(admin)))
+                .andExpect(status().isForbidden());
 
         mvc.perform(post("/api/ride-requests/{id}/complete", rideId).with(csrf()).with(as(driver)))
                 .andExpect(status().isOk());
