@@ -26,6 +26,8 @@ public interface NotificationService {
 
     void listingRemoved(User author, AdminAction action, String link);
 
+    void complaintResolved(User author, AdminAction action);
+
     void orderCancelledByAdmin(Collection<User> participants, AdminAction action, String link);
 
     void reviewHidden(User author, AdminAction action, String link);

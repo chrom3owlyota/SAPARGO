@@ -107,7 +107,7 @@ public class RideRequestServiceImpl implements RideRequestService {
         String toKey = key(toLocalityKey);
         OffsetDateTime now = now();
         OffsetDateTime dateFrom = date == null ? now : date.atStartOfDay(BISHKEK).toOffsetDateTime();
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
         return toPage(rideRequests.search(RideRequestStatus.OPEN, now, fromKey, toKey, date != null,
                 dateFrom, dateFrom.plusDays(1), pageable), this::response);
     }

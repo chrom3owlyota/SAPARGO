@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useMatch, useNavigationType, useSearchParams } from 'react-router';
 import { useSession } from './session';
 import { Shell } from './components/Shell';
 import { State } from './components/ui';
@@ -15,6 +15,7 @@ const Create = lazy(() => import('./pages/CreatePage'));
 const PublicProfile = lazy(() => import('./pages/PublicProfilePage'));
 const Details = lazy(() => import('./pages/DetailsPage'));
 const Notifications = lazy(() => import('./pages/NotificationsPage'));
+const Complaints = lazy(() => import('./pages/ComplaintsPage'));
 const Favorites = lazy(() => import('./pages/FavoritesPage'));
 const Admin = lazy(() => import('./pages/AdminPage'));
 const Password = lazy(() => import('./pages/PasswordPage'));
@@ -63,6 +64,7 @@ function Feed() {
 }
 function NavigationEffects() {
     const location = useLocation();
+    const adminPage = useMatch('/admin.html');
     const type = useNavigationType();
     const positions = useRef(new Map<string, number>());
     const { t } = useLanguage();
@@ -99,6 +101,7 @@ function NavigationEffects() {
         };
     }, [location.key]);
     useEffect(() => {
+        if (adminPage) return;
         document.title = `${t(location.pathname.includes('profile') ? 'nav.profile' : new URLSearchParams(location.search).get('view') === 'search' ? 'nav.search' : 'nav.home')} · SaparGo`;
     });
     return null;
@@ -162,6 +165,14 @@ export default function App() {
                             element={
                                 <SessionGate required>
                                     <Profile />
+                                </SessionGate>
+                            }
+                        />
+                        <Route
+                            path="/complaints.html"
+                            element={
+                                <SessionGate required>
+                                    <Complaints />
                                 </SessionGate>
                             }
                         />

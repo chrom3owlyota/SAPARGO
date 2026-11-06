@@ -66,7 +66,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/auth.html", "/reset-password.html", "/create.html",
                         "/details.html", "/profile.html", "/user.html", "/map-demo.html",
                         "/login.html", "/register.html", "/forgot-password.html", "/reset-password.html",
-                        "/notifications.html", "/favorites.html", "/animals.html",
+                        "/notifications.html", "/complaints.html", "/favorites.html", "/animals.html",
                         "/assets/react/js/**", "/favicon.ico").permitAll()
                 .requestMatchers(HttpMethod.GET, "/admin.html").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/csrf", "/api/trips", "/api/trips/{id}",
@@ -78,7 +78,7 @@ public class SecurityConfig {
                         "/api/maps/**",
                         "/api/users/{id}", "/api/users/{id}/reviews", "/api/users/{id}/free-transports",
                         "/api/reviews/ratings", "/api/photos", "/api/photos/**",
-                        "/api/directions/popular", "/api/catalog").permitAll()
+                        "/api/directions/popular", "/api/catalog", "/api/promotions/active", "/api/promotions/tariffs").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
                         "/api/auth/password-reset", "/api/auth/password-reset/check",
                         "/api/auth/password-reset/confirm").permitAll()

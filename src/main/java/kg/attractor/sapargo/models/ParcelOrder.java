@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.models;
 
+import org.hibernate.annotations.Formula;
 import jakarta.persistence.*;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import lombok.Getter;
@@ -19,6 +20,9 @@ import java.util.UUID;
 @Entity
 @Table(name = "parcel_orders")
 public class ParcelOrder {
+    @Formula("listing_is_boosted('PARCEL_ORDER', id)")
+    private boolean boosted;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

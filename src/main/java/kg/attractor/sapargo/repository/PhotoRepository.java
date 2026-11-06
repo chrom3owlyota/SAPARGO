@@ -18,6 +18,9 @@ public interface PhotoRepository extends JpaRepository<Photo, UUID> {
     List<Photo> findByParcelOrder_IdOrderByCreatedAtAscIdAsc(UUID ownerId);
     List<Photo> findByParcelRequest_IdOrderByCreatedAtAscIdAsc(UUID ownerId);
 
+    List<Photo> findByComplaint_IdOrderByCreatedAtAscIdAsc(UUID ownerId);
+    long countByComplaint_Id(UUID ownerId);
+
     long countByVehicle_Id(UUID ownerId);
     long countByCargoRequest_Id(UUID ownerId);
     long countByParcelOrder_Id(UUID ownerId);

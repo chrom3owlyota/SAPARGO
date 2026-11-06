@@ -1,3 +1,5 @@
+import { PromotionCard } from '../promotions/PromotionCard';
+import type { Effect } from '../promotions/api';
 import { FavoriteButton } from '../components/Favorites';
 import { PhotoPreview } from '../components/Photos';
 import { RatingBadge } from '../components/RatingBadge';
@@ -48,10 +50,10 @@ export function TransportStatus({ item }: { item: FreeTransport }) {
         />
     );
 }
-export function FreeTransportCard({ item }: { item: FreeTransport }) {
+export function FreeTransportCard({ item, effects }: { item: FreeTransport; effects?: Effect[] }) {
     const { t } = useLanguage();
     return (
-        <article className="sg-card feed-card feed-card--linked">
+        <PromotionCard id={item.id} type="FREE_TRANSPORT" effects={effects}>
             <div className="feed-card__top">
                 <span className="sg-chip">{t('freeTransport.title')}</span>
                 <FavoriteButton type="free-transport" id={item.id} />
@@ -81,6 +83,6 @@ export function FreeTransportCard({ item }: { item: FreeTransport }) {
                     {t('card.details')}
                 </Link>
             </div>
-        </article>
+        </PromotionCard>
     );
 }

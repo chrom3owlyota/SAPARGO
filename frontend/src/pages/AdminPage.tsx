@@ -1,3 +1,5 @@
+import { AdminPromotions } from '../promotions/PromotionPanels';
+import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
@@ -8,11 +10,12 @@ import type { UserRow, Listing, OrderRow, AdminAction } from '../admin/types';
 import { AdminStatus, useAdmin, Results, Pager, ReasonAction } from '../admin/common';
 import { UserDetails } from '../admin/UserDetails';
 import { OrderDetails } from '../admin/OrderDetails';
+import { ComplaintList } from '../complaints/ComplaintList';
 import { ActionRows } from '../admin/ActionRows';
 
 const listingTypes = ['TRIP', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE_REQUEST', 'FREE_TRANSPORT'];
 const orderTypes = ['PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'];
-const tabs = ['users', 'listings', 'orders', 'actions'] as const;
+const tabs = ['users', 'listings', 'orders', 'complaints', 'promotions', 'actions'] as const;
 const statuses = [
     'OPEN',
     'PUBLISHED',
@@ -30,10 +33,9 @@ const statuses = [
     'NOT_SELECTED',
     'CLOSED',
 ];
-function AdminContent() {
+function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
-    const tab = tabs.includes(params.get('tab') as (typeof tabs)[number]) ? params.get('tab')! : 'users';
     const id = params.get('id');
     const type = params.get('type') || '';
     const page = Math.max(0, Number(params.get('page')) || 0);
@@ -56,7 +58,7 @@ function AdminContent() {
     }
     return (
         <>
-            <nav className="feed-modes" aria-label={t('future.admin.title')}>
+            <nav className="feed-modes" aria-label={t('profileUi.admin')}>
                 {tabs.map((value) => (
                     <Link
                         key={value}
@@ -68,7 +70,11 @@ function AdminContent() {
                     </Link>
                 ))}
             </nav>
-            {id && (tab === 'users' || tab === 'orders') ? (
+            {tab === 'promotions' ? (
+                <AdminPromotions />
+            ) : tab === 'complaints' ? (
+                <ComplaintList admin />
+            ) : id && (tab === 'users' || tab === 'orders') ? (
                 <>
                     <Link className="sg-inline-action" to={`/admin.html?tab=${tab}`}>
                         {t('common.back')}
@@ -164,6 +170,13 @@ function AdminContent() {
                                         'RESTRICTION_LIFTED',
                                         'LISTING_REMOVED',
                                         'ORDER_CANCELLED',
+                                        'CHAT_VIEWED',
+                                        'CATALOG_ITEM_CREATED',
+                                        'CATALOG_ITEM_UPDATED',
+                                        'CATALOG_ITEM_DELETED',
+                                        'REVIEW_HIDDEN',
+                                        'COMPLAINT_REVIEWED',
+                                        'COMPLAINT_CLOSED',
                                     ].map((value) => (
                                         <option key={value} value={value}>
                                             {t(`admin.actions.${value}`)}
@@ -304,16 +317,23 @@ function AdminList({
 export default function AdminPage() {
     const { account } = useSession();
     const { t } = useLanguage();
+    const [params] = useSearchParams();
+    const requestedTab = params.get('tab');
+    const tab = tabs.find((value) => value === requestedTab) ?? 'users';
+    const title = account?.roles.includes('ADMIN') ? t(`admin.tabs.${tab}`) : t('profileUi.admin');
+    useEffect(() => {
+        document.title = `${title} · SaparGo`;
+    }, [title]);
     return (
         <div className="sg-page">
             <div className="sg-container admin-page">
-                <h1>{t('future.admin.title')}</h1>
+                <h1>{title}</h1>
                 {!account ? (
                     <Guest next="/admin.html" />
                 ) : !account.roles.includes('ADMIN') ? (
                     <State state="error" title="future.admin.deniedTitle" />
                 ) : (
-                    <AdminContent />
+                    <AdminContent tab={tab} />
                 )}
             </div>
         </div>

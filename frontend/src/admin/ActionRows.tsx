@@ -13,7 +13,11 @@ export function ActionRows({ items }: { items: AdminAction[] }) {
                     <p>
                         {item.admin.name} · <DateTime value={item.createdAt} />
                     </p>
-                    <p>{item.reason}</p>
+                    <p>
+                        {item.action === 'COMPLAINT_REVIEWED'
+                            ? t('complaints.status.IN_REVIEW')
+                            : item.reason}
+                    </p>
                     <p>{t(`admin.kinds.${item.targetKind}`)}</p>
                     <details>
                         <summary>{t('admin.changes')}</summary>
@@ -32,7 +36,11 @@ export function ActionRows({ items }: { items: AdminAction[] }) {
                                                           : String(entry)}{' '}
                                                   </span>
                                               ))
-                                            : String(value ?? '')}
+                                            : key === 'result' && item.targetKind === 'COMPLAINT'
+                                              ? t('complaints.results.' + value)
+                                              : key === 'status' && item.targetKind === 'COMPLAINT'
+                                                ? t('complaints.status.' + value)
+                                                : String(value ?? '')}
                                     </dd>
                                 </div>
                             ))}

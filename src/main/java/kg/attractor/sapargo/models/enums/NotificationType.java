@@ -18,5 +18,6 @@ public enum NotificationType {
     ORDER_CANCELLED,
     ORDER_COMPLETED,
     REQUEST_CLOSED,
-    REVIEW_HIDDEN
+    REVIEW_HIDDEN,
+    COMPLAINT_RESOLVED
 }

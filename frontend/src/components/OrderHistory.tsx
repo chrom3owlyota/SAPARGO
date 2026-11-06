@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
@@ -19,7 +20,7 @@ export function OrderHistory({ type, id }: { type: string; id: string }) {
         queryKey: ['order-history', account?.id, type, id],
         enabled: open && !!account,
         queryFn: ({ signal }) =>
-            request<{ adminCancellationReason: string | null; history: History[] }>(
+            request<{ canComplain: boolean; adminCancellationReason: string | null; history: History[] }>(
                 `/api/orders/${type}/${id}/history`,
                 { signal },
             ),
@@ -33,19 +34,29 @@ export function OrderHistory({ type, id }: { type: string; id: string }) {
                 ) : result.isError ? (
                     <State state="error" retry={() => void result.refetch()} />
                 ) : (
-                    <ol className="admin-timeline">
-                        {result.data.history.map((item, index) => (
-                            <li key={`${item.changedAt}:${index}`}>
-                                <strong>{t(`moderation.statuses.${item.status}`)}</strong> ·{' '}
-                                <DateTime value={item.changedAt} />
-                                {item.byAdmin && (
-                                    <p>
-                                        {t('admin.byAdmin')}: {item.reason}
-                                    </p>
-                                )}
-                            </li>
-                        ))}
-                    </ol>
+                    <>
+                        {result.data.canComplain && (
+                            <Link
+                                className="sg-inline-action"
+                                to={`/complaints.html?new=1&orderType=${type}&orderId=${id}`}
+                            >
+                                {t('complaints.new')}
+                            </Link>
+                        )}
+                        <ol className="admin-timeline">
+                            {result.data.history.map((item, index) => (
+                                <li key={`${item.changedAt}:${index}`}>
+                                    <strong>{t(`moderation.statuses.${item.status}`)}</strong> ·{' '}
+                                    <DateTime value={item.changedAt} />
+                                    {item.byAdmin && (
+                                        <p>
+                                            {t('admin.byAdmin')}: {item.reason}
+                                        </p>
+                                    )}
+                                </li>
+                            ))}
+                        </ol>
+                    </>
                 ))}
         </details>
     );

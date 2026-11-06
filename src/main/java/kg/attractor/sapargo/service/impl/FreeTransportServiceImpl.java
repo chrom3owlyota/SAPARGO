@@ -155,7 +155,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
                     cb.lessThan(root.<OffsetDateTime>get("availableFrom"), end),
                     cb.greaterThan(root.<OffsetDateTime>get("availableUntil"), start)));
         }
-        var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("availableFrom"), Sort.Order.asc("id")));
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("availableFrom"), Sort.Order.asc("id")));
         return toPage(transports.findAll(filter, pageable), transport -> response(transport, now));
     }
 

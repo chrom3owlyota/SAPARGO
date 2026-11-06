@@ -9,6 +9,7 @@ public record OrderHistoryResponse(
         OrderType type,
         UUID id,
         String status,
+        boolean canComplain,
         boolean cancelledByAdmin,
         String cancellationReason,
         List<StatusHistoryResponse> history

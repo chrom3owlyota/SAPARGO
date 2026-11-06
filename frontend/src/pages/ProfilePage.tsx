@@ -98,6 +98,7 @@ export default function ProfilePage() {
     const publicUrl = `/user.html?id=${account.id}`;
     const menu = [
         ['/?view=my', 'inbox', 'profileUi.myOrders'],
+        ['/complaints.html', 'inbox', 'complaints.mine'],
         ['/favorites.html', 'heart', 'profileUi.favorites'],
         [`${publicUrl}#reviews`, 'star', 'publicProfile.reviewsTitle'],
         ['/notifications.html', 'bell', 'profileUi.notifications'],

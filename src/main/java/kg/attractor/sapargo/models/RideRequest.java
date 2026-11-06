@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.models;
 
+import org.hibernate.annotations.Formula;
 import jakarta.persistence.*;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
@@ -19,6 +20,9 @@ import java.util.UUID;
 @Entity
 @Table(name = "ride_requests")
 public class RideRequest {
+    @Formula("listing_is_boosted('RIDE_REQUEST', id)")
+    private boolean boosted;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

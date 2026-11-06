@@ -11,6 +11,8 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
@@ -44,6 +46,14 @@ public class PhotoService {
         try {
             for (MultipartFile file : files) stored.add(storage.store(file));
             PhotoMetadataService.SaveResult result = metadata.saveAll(type, ownerId, actorId, stored);
+            if (type == PhotoOwnerType.COMPLAINT && TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status == STATUS_ROLLED_BACK) stored.forEach(file -> storage.deleteQuietly(file.storageKey()));
+                    }
+                });
+            }
             result.removedKeys().forEach(storage::deleteQuietly);
             return result.photos();
         } catch (RuntimeException exception) {
