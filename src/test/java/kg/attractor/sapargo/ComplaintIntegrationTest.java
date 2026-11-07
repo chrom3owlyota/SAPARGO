@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@Sql({"/db/mentor/demo-data.sql", "/db/mentor/free-transport-demo.sql"})
+@Sql({"/db/reusable-demo-data.sql", "/db/mentor/free-transport-demo.sql"})
 class ComplaintIntegrationTest {
     private static final String CLIENT = "client1@demo.test";
     private static final String DRIVER = "driver2@demo.test";
@@ -70,7 +70,7 @@ class ComplaintIntegrationTest {
     }
 
     @Test
-    @Sql({"/db/mentor/demo-data.sql", "/db/mentor/free-transport-demo.sql", "/db/complaints-accepted-orders.sql"})
+    @Sql({"/db/reusable-demo-data.sql", "/db/mentor/free-transport-demo.sql", "/db/complaints-accepted-orders.sql"})
     void acceptsEachOrderTypeEvenWhenNewOrdersAreRestricted() throws Exception {
         var eligible = mvc.perform(get("/api/complaints/orders").with(user(DRIVER)))
                 .andExpect(status().isOk()).andReturn().getResponse();
