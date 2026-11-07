@@ -61,6 +61,41 @@ export function run() {
         return html;
     }
     for (language of ['ru', 'ky']) {
+        const statistics = render('/admin.html?tab=statistics', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
+                currency: 'KGS',
+                metrics: {
+                    users: 2,
+                    drivers: 1,
+                    vehicles: 1,
+                    created: 3,
+                    completed: 1,
+                    cancelled: 0,
+                    turnover: 1500,
+                    commissions: 150,
+                },
+                types: [{ type: 'PASSENGER', count: 3 }],
+                daily: [{ day: '2026-11-07', created: 3, completed: 1, commission: 150 }],
+            }),
+        );
+        assert.match(statistics, language === 'ru' ? /Начисленные комиссии/ : /Эсептелген комиссиялар/);
+        assert.match(statistics, language === 'ru' ? /Динамика заказов/ : /Буйрутмалардын динамикасы/);
+        assert.doesNotMatch(statistics, /statistics\.[a-zA-Z]+/);
+        const emptyStatistics = render('/admin.html?tab=statistics', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
+                currency: 'KGS',
+                metrics: { created: 0, completed: 0, turnover: 0, commissions: 0 },
+                types: [],
+                daily: [],
+            }),
+        );
+        assert.doesNotMatch(emptyStatistics, /statistics\.[a-zA-Z]+/);
+        const deniedStatistics = render(
+            '/admin.html?tab=statistics',
+            { ...admin, roles: ['CLIENT'] },
+            () => {},
+        );
+        assert.doesNotMatch(deniedStatistics, /statistics-filters/);
         const oldDate = render('/', admin, () => {}, <DateTime value="2020-01-01T09:00:00+06:00" />);
         assert.match(oldDate, language === 'ru' ? /ср/ : /шарш\./);
         const commission = render('/admin.html?tab=commissions', admin, (client) =>
