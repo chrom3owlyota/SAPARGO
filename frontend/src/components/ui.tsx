@@ -194,12 +194,18 @@ export function DateTime({
             ? t('date.today')
             : day === tomorrow
               ? t('date.tomorrow')
-              : new Intl.DateTimeFormat(locales[language], {
-                    timeZone: 'Asia/Bishkek',
-                    day: 'numeric',
-                    month: 'short',
-                    weekday: 'short',
-                }).format(timestamp);
+              : language === 'ky'
+                ? t('calendar.dayLabel', {
+                      weekday: t(`calendar.weekdays.${(local.getUTCDay() + 6) % 7}`),
+                      day: local.getUTCDate(),
+                      month: t(`calendar.monthsShort.${local.getUTCMonth()}`).toLowerCase(),
+                  })
+                : new Intl.DateTimeFormat(locales[language], {
+                      timeZone: 'Asia/Bishkek',
+                      day: 'numeric',
+                      month: 'short',
+                      weekday: 'short',
+                  }).format(timestamp);
     const time = new Intl.DateTimeFormat(locales[language], {
         timeZone: 'Asia/Bishkek',
         hour: '2-digit',
@@ -249,10 +255,12 @@ export function Modal({
     title,
     children,
     onClose,
+    dismissible = true,
 }: {
     title: string;
     children: ReactNode;
     onClose: () => void;
+    dismissible?: boolean;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
     const { t } = useLanguage();
@@ -262,6 +270,7 @@ export function Modal({
         return () => dialog?.close();
     }, []);
     function close() {
+        if (!dismissible) return;
         ref.current?.close();
         onClose();
     }
@@ -286,6 +295,7 @@ export function Modal({
                         className="sg-icon-btn"
                         type="button"
                         aria-label={t('common.close')}
+                        disabled={!dismissible}
                         onClick={close}
                     >
                         <Icon name="close" />

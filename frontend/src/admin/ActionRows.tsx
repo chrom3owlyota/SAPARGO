@@ -18,7 +18,7 @@ export function ActionRows({ items }: { items: AdminAction[] }) {
                             ? t('complaints.status.IN_REVIEW')
                             : item.reason}
                     </p>
-                    <p>{t(`admin.kinds.${item.targetKind}`)}</p>
+                    <p>{t(`admin.kinds.${item.targetKind || item.targetType}`)}</p>
                     <details>
                         <summary>{t('admin.changes')}</summary>
                         <dl>
@@ -33,7 +33,9 @@ export function ActionRows({ items }: { items: AdminAction[] }) {
                                                       {typeof entry === 'string' &&
                                                       hasTranslation(`moderation.statuses.${entry}`)
                                                           ? t(`moderation.statuses.${entry}`)
-                                                          : String(entry)}{' '}
+                                                          : typeof entry === 'boolean'
+                                                            ? t(entry ? 'common.yes' : 'common.no')
+                                                            : String(entry)}{' '}
                                                   </span>
                                               ))
                                             : key === 'result' && item.targetKind === 'COMPLAINT'

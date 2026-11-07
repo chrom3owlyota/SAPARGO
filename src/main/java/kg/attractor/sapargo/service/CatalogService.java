@@ -8,5 +8,7 @@ import java.util.List;
 public interface CatalogService {
     List<CatalogItemResponse> active(CatalogKind kind);
 
+    List<CatalogItemResponse> labels(CatalogKind kind);
+
     String requireActive(CatalogKind kind, String code, String field);
 }

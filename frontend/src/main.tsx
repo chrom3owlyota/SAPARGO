@@ -21,6 +21,7 @@ import './styles/react.css';
 import './styles/integration.css';
 import './styles/refinements.css';
 import './styles/balance.css';
+import './styles/admin-settings.css';
 
 const client = new QueryClient({
     defaultOptions: { queries: { staleTime: 15_000, retry: false, refetchOnWindowFocus: true } },

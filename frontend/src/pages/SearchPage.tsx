@@ -3,7 +3,7 @@ import { activeEffects, listingTypes, nextExpiry, type Effect } from '../promoti
 import { DateInput, validDate } from '../components/DateInput';
 import { RatingBadge } from '../components/RatingBadge';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { query, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -68,6 +68,7 @@ export function PublicationCard({
     effects?: Effect[];
 }) {
     const { t } = useLanguage();
+    const location = useLocation();
     if (mode === 'freeTransport') return <FreeTransportCard item={item as FreeTransport} effects={effects} />;
     const trip = item as Trip,
         cargo = item as Cargo,
@@ -129,7 +130,7 @@ export function PublicationCard({
             {type === 'cargo' && <h4 className="feed-card__cargo-type">{cargo.cargoType}</h4>}
             {type === 'animals' && (
                 <h4 className="feed-card__cargo-type">
-                    {t(`animalType.${cargo.animalType}`)} · {cargo.animalCount}
+                    <CatalogLabel kind="ANIMAL_TYPE" code={cargo.animalType ?? ''} /> · {cargo.animalCount}
                 </h4>
             )}
             {type === 'parcel' && <p className="my-row__description">{parcel.description}</p>}
@@ -145,6 +146,7 @@ export function PublicationCard({
                 <Link
                     className="sg-btn sg-btn--outline sg-btn--sm feed-card__details"
                     to={`/details.html?type=${type}&id=${item.id}`}
+                    state={{ returnTo: location.pathname + location.search }}
                 >
                     {t('card.details')}
                 </Link>
@@ -500,3 +502,4 @@ export default function SearchPage() {
         </div>
     );
 }
+import { CatalogLabel } from '../components/Catalog';

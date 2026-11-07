@@ -18,7 +18,8 @@ public class CatalogController {
     }
 
     @GetMapping("/api/catalog")
-    public List<CatalogItemResponse> active(@RequestParam CatalogKind kind) {
-        return catalog.active(kind);
+    public List<CatalogItemResponse> active(@RequestParam CatalogKind kind,
+                                          @RequestParam(defaultValue = "false") boolean includeInactive) {
+        return includeInactive ? catalog.labels(kind) : catalog.active(kind);
     }
 }

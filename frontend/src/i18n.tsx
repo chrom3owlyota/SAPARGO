@@ -42,6 +42,28 @@ export function hasTranslation(key: string) {
     return lookup(ru, key) !== undefined;
 }
 
+export function calendarMonth(date: Date, language: Language) {
+    return language === 'ky'
+        ? translate(language, 'calendar.monthYear', {
+              year: date.getUTCFullYear(),
+              month: translate(language, `calendar.months.${date.getUTCMonth()}`).toLowerCase(),
+          })
+        : new Intl.DateTimeFormat(locales[language], {
+              month: 'long',
+              year: 'numeric',
+              timeZone: 'UTC',
+          }).format(date);
+}
+
+export function calendarWeekday(index: number, language: Language) {
+    return language === 'ky'
+        ? translate(language, `calendar.weekdays.${index}`)
+        : new Intl.DateTimeFormat(locales[language], {
+              weekday: 'short',
+              timeZone: 'UTC',
+          }).format(new Date(Date.UTC(2026, 0, 5 + index)));
+}
+
 const LanguageContext = createContext({
     language: 'ru' as Language,
     setLanguage: (_language: Language) => {},

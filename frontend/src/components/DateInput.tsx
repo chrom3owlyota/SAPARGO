@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { locales, useLanguage } from '../i18n';
+import { calendarMonth, calendarWeekday, useLanguage } from '../i18n';
 import { Icon, Modal, today } from './ui';
 
 export function validDate(value: string) {
@@ -141,13 +141,7 @@ export function DateInput({
                             >
                                 <Icon name="chevron-left" />
                             </button>
-                            <strong aria-live="polite">
-                                {new Intl.DateTimeFormat(locales[language], {
-                                    month: 'long',
-                                    year: 'numeric',
-                                    timeZone: 'UTC',
-                                }).format(first)}
-                            </strong>
+                            <strong aria-live="polite">{calendarMonth(first, language)}</strong>
                             <button
                                 type="button"
                                 className="sg-icon-btn"
@@ -160,10 +154,7 @@ export function DateInput({
                         <div className="sg-calendar__grid">
                             {Array.from({ length: 7 }, (_, index) => (
                                 <span className="sg-calendar__weekday" key={`weekday-${index}`}>
-                                    {new Intl.DateTimeFormat(locales[language], {
-                                        weekday: 'short',
-                                        timeZone: 'UTC',
-                                    }).format(new Date(Date.UTC(2026, 0, 5 + index)))}
+                                    {calendarWeekday(index, language)}
                                 </span>
                             ))}
                             {Array.from({ length: padding }, (_, index) => (

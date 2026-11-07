@@ -80,11 +80,13 @@ export function ReasonAction({
     path,
     target,
     children,
+    onSuccess,
 }: {
     label: string;
     path: string;
     target: string;
     children?: ReactNode;
+    onSuccess?: () => Promise<void>;
 }) {
     const { t } = useLanguage();
     const client = useQueryClient();
@@ -102,6 +104,7 @@ export function ReasonAction({
         try {
             await request(path, { method: 'POST', body: { reason: reason.trim() } });
             await client.invalidateQueries({ queryKey: ['admin'] });
+            await onSuccess?.();
             setOpen(false);
             setReason('');
         } catch (caught) {
@@ -125,6 +128,7 @@ export function ReasonAction({
             {open && (
                 <Modal
                     title={label}
+                    dismissible={!busy}
                     onClose={() => {
                         if (!busy) setOpen(false);
                     }}

@@ -1346,6 +1346,7 @@ DELETE `/api/admin/commissions/{id}` удаляет настройку и воз
 | Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
 | --- | --- | --- | --- |
 | GET `/api/catalog?kind=PARCEL_CATEGORY` | Все; `kind` обязателен | 200 массив CatalogItemResponse, только активные | 400 invalid_request |
+| GET `/api/catalog?kind=PARCEL_CATEGORY&includeInactive=true` | Все; `kind` обязателен | Названия активных и отключённых значений для ранее созданных заявок; без данных администратора | 400 invalid_request |
 | GET `/api/admin/catalog` | ADMIN; необязательный `kind` | 200 массив AdminCatalogItemResponse | 400 invalid_request |
 | POST `/api/admin/catalog` | ADMIN; CatalogItemCreateRequest | 201 AdminCatalogItemResponse | 400 validation_failed; 409 catalog_read_only/catalog_code_taken |
 | PATCH `/api/admin/catalog/{id}` | ADMIN; CatalogItemUpdateRequest | 200 AdminCatalogItemResponse | 400 validation_failed; 404 not_found; 409 catalog_read_only |
@@ -1376,7 +1377,7 @@ AdminCatalogItemResponse: `id`, `kind`, `code`, `nameRu`, `nameKy`, `active`, `s
 - удалить можно только неиспользуемое и не встроенное значение; используемое - `409 catalog_item_in_use`, вместо удаления его отключают;
 - в БД колонки `parcel_orders.category` и `cargo_requests.animal_type` связаны с `catalog_items` внешним ключом, поэтому удаление используемого значения невозможно даже при одновременных запросах.
 
-Интерфейс берёт список значений из `GET /api/catalog` и показывает `nameRu` или `nameKy` по языку. Встроенные коды по-прежнему переводятся ключами `parcelCategory.*` и `animalType.*`.
+Формы новых заявок берут только активные значения из `GET /api/catalog`. Для названий в существующих заявках интерфейс передаёт `includeInactive=true`, чтобы отключение категории не заменяло её название кодом. В обоих случаях показывается `nameRu` или `nameKy` по языку. Проверка создания на сервере по-прежнему запрещает отключённые значения.
 
 ### Модерация отзывов
 

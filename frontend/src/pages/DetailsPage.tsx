@@ -2,7 +2,7 @@ import { listingTypes } from '../promotions/api';
 import { ListingBadges } from '../promotions/PromotionCard';
 import { OwnerPromotions } from '../promotions/PromotionPanels';
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useSession } from '../session';
@@ -30,9 +30,22 @@ const endpoints: Record<PublicationType, string> = {
 };
 export default function DetailsPage() {
     const [params] = useSearchParams();
+    const location = useLocation();
     const requestedType = (params.get('type') || 'trip') as PublicationType;
     const id = params.get('id') || '';
     const { t } = useLanguage();
+    const returnTo = location.state?.returnTo;
+    const backPath =
+        typeof returnTo === 'string' && (returnTo === '/' || returnTo.startsWith('/?'))
+            ? returnTo
+            : params.get('from') === 'my'
+              ? '/?view=my'
+              : '/?view=search';
+    const backLink = (
+        <Link className="sg-inline-action" to={backPath}>
+            {t('common.back')}
+        </Link>
+    );
     const { account } = useSession();
     const result = useQuery({
         queryKey: ['publication', requestedType, id],
@@ -48,6 +61,7 @@ export default function DetailsPage() {
         return (
             <div className="sg-page">
                 <div className="sg-container details">
+                    {backLink}
                     <FreeTransportDetails item={result.data as FreeTransport} />
                 </div>
             </div>
@@ -87,12 +101,7 @@ export default function DetailsPage() {
     return (
         <div className="sg-page">
             <div className="sg-container details">
-                <Link
-                    className="sg-inline-action"
-                    to={params.get('from') === 'my' ? '/?view=my' : '/?view=search'}
-                >
-                    {t('common.back')}
-                </Link>
+                {backLink}
                 <div className="details-layout">
                     <div className="details-main">
                         <article className="sg-card details-card">
@@ -115,9 +124,17 @@ export default function DetailsPage() {
                                 </div>
                                 {'cargoType' in item && (
                                     <h1 className="details-head__title">
-                                        {item.requestType === 'ANIMALS'
-                                            ? `${t(`animalType.${item.animalType}`)} · ${item.animalCount}`
-                                            : item.cargoType}
+                                        {item.requestType === 'ANIMALS' ? (
+                                            <>
+                                                <CatalogLabel
+                                                    kind="ANIMAL_TYPE"
+                                                    code={item.animalType ?? ''}
+                                                />{' '}
+                                                · {item.animalCount}
+                                            </>
+                                        ) : (
+                                            item.cargoType
+                                        )}
                                     </h1>
                                 )}
                                 <h2 className="sg-route details-head__route">
@@ -171,7 +188,10 @@ export default function DetailsPage() {
                                     </>
                                 )}
                                 {'category' in item &&
-                                    row('fields.parcelCategory', t(`parcelCategory.${item.category}`))}
+                                    row(
+                                        'fields.parcelCategory',
+                                        <CatalogLabel kind="PARCEL_CATEGORY" code={item.category} />,
+                                    )}
                                 {'passengers' in item && (
                                     <>
                                         {row('fields.passengers', item.passengers)}
@@ -225,3 +245,4 @@ export default function DetailsPage() {
         </div>
     );
 }
+import { CatalogLabel } from '../components/Catalog';
