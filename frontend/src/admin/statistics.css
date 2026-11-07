@@ -1,0 +1,30 @@
+.statistics-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: end;
+}
+.statistics-filters label {
+    display: grid;
+    gap: 0.4rem;
+}
+.statistics-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin: 1rem 0;
+}
+.statistics-metrics h2 {
+    font-size: 1rem;
+}
+.statistics-metrics strong {
+    font-size: 1.6rem;
+}
+.statistics-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 1rem;
+}
+.statistics-charts section {
+    min-width: 0;
+}
