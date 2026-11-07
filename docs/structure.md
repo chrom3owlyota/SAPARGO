@@ -29,7 +29,7 @@ Java-код находится в `src/main/java/kg/attractor/sapargo`.
 | `publications` | Формы и действия для поездок, пассажирских заявок, грузов и посылок |
 | `free-transport` | Объявления свободного транспорта и запросы |
 | `orders` | Постраничная выдача заказов, публикаций и истории |
-| `admin` | Пользователи, подробности заказов, журнал и общие элементы админки |
+| `admin` | Пользователи, заказы, комиссии, справочники, отзывы, журнал и общие элементы админки |
 | `api.ts` | HTTP-запросы, CSRF и ошибки API |
 | `session.tsx` | Аккаунт и режим клиента или водителя |
 | `useDraft.ts` | Черновики форм в текущей вкладке |
@@ -44,4 +44,4 @@ Java-код находится в `src/main/java/kg/attractor/sapargo`.
 - `docs`: инструкции и описание приложения.
 - `src/test/java`: проверки Java-кода, API и работы с PostgreSQL.
 
-Запуск описан в [README](../README.md), незавершённые подключения в [frontend-connections.md](frontend-connections.md).
+Запуск описан в [README](../README.md), подключение разделов к API в [frontend-connections.md](frontend-connections.md).
