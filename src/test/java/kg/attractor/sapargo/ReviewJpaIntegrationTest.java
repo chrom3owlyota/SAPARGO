@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -70,8 +71,9 @@ class ReviewJpaIntegrationTest {
                 Integer.class, client.getId(), driver.getId()));
     }
 
-    @Test
-    void twoPassengersInOneTripHaveIndependentReviewsAndCorrectAverage() throws Exception {
+    @ParameterizedTest(name = "sameCreatedAt={0}")
+    @ValueSource(booleans = {false, true})
+    void twoPassengersInOneTripHaveIndependentReviewsAndCorrectAverage(boolean sameCreatedAt) throws Exception {
         User driver = createUser("+996700222121");
         User first = createUser("+996700222122");
         User second = createUser("+996700222123");
@@ -80,14 +82,24 @@ class ReviewJpaIntegrationTest {
         tripRepository.saveAndFlush(trip);
         UUID firstId = passenger(first, trip).getId();
         UUID secondId = passenger(second, trip).getId();
-        as(first, () -> reviewService.create(ReviewType.PASSENGER, firstId, rating(5)));
-        as(second, () -> reviewService.create(ReviewType.PASSENGER, secondId, rating(4)));
+        var firstReview = as(first, () -> reviewService.create(ReviewType.PASSENGER, firstId, rating(5)));
+        var secondReview = as(second, () -> reviewService.create(ReviewType.PASSENGER, secondId, rating(4)));
+        UUID highId = UUID.fromString("20000000-" + UUID.randomUUID().toString().substring(9));
+        UUID lowId = UUID.fromString("10000000-" + UUID.randomUUID().toString().substring(9));
+        OffsetDateTime newer = OffsetDateTime.now().withNano(0);
+        OffsetDateTime older = sameCreatedAt ? newer : newer.minusSeconds(1);
+        assertEquals(1, jdbc.update("update reviews set id = ?, created_at = ? where id = ?",
+                highId, older, firstReview.id()));
+        assertEquals(1, jdbc.update("update reviews set id = ?, created_at = ? where id = ?",
+                lowId, newer, secondReview.id()));
         var firstPage = reviewService.received(driver.getId(), 0, 1);
         var secondPage = reviewService.received(driver.getId(), 1, 1);
         assertEquals(2, firstPage.totalElements());
         assertEquals(new BigDecimal("4.5"), firstPage.rating().average());
-        assertEquals(second.getId(), firstPage.items().get(0).author().id());
-        assertEquals(first.getId(), secondPage.items().get(0).author().id());
+        assertEquals(sameCreatedAt ? first.getId() : second.getId(), firstPage.items().get(0).author().id());
+        assertEquals(sameCreatedAt ? second.getId() : first.getId(), secondPage.items().get(0).author().id());
+        assertEquals(sameCreatedAt ? highId : lowId, firstPage.items().get(0).id());
+        assertEquals(sameCreatedAt ? lowId : highId, secondPage.items().get(0).id());
         mvc.perform(get("/api/users/" + driver.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rating").value(4.5))
@@ -99,7 +111,12 @@ class ReviewJpaIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rating.average").value(4.5))
                 .andExpect(jsonPath("$.rating.count").value(2))
-                .andExpect(jsonPath("$.items.length()").value(1));
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value((sameCreatedAt ? highId : lowId).toString()));
+        mvc.perform(get("/api/users/" + driver.getId() + "/reviews").param("size", "1").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value((sameCreatedAt ? lowId : highId).toString()));
         expectCode("forbidden", () -> as(second, () -> reviewService.create(ReviewType.PASSENGER, firstId, rating(1))));
     }
 
