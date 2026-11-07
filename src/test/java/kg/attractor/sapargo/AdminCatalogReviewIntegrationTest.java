@@ -155,6 +155,10 @@ class AdminCatalogReviewIntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.nameKy").value("required"));
         mvc.perform(get("/api/catalog").param("kind", "PARCEL_CATEGORY"))
                 .andExpect(jsonPath("$[*].code", not(hasItem(code))));
+        mvc.perform(get("/api/catalog").param("kind", "PARCEL_CATEGORY").param("includeInactive", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code == '" + code + "')].nameRu").value("Стекло"))
+                .andExpect(jsonPath("$[0].updatedBy").doesNotExist());
         createParcel(sender, code).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.category").value("invalid"));
         mvc.perform(get("/api/my/parcel-orders").with(as(sender)))

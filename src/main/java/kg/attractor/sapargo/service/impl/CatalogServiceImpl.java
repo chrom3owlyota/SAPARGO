@@ -30,6 +30,14 @@ public class CatalogServiceImpl implements CatalogService {
     }
 
     @Override
+    public List<CatalogItemResponse> labels(CatalogKind kind) {
+        return items.findByKindOrderBySortOrderAscCodeAsc(kind).stream()
+                .map(item -> new CatalogItemResponse(item.getKind(), item.getCode(), item.getNameRu(),
+                        item.getNameKy(), item.getSortOrder()))
+                .toList();
+    }
+
+    @Override
     public String requireActive(CatalogKind kind, String code, String field) {
         String value = code == null ? null : code.trim();
         if (value == null || !items.existsByKindAndCodeAndActiveTrue(kind, value)) {

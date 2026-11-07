@@ -194,12 +194,18 @@ export function DateTime({
             ? t('date.today')
             : day === tomorrow
               ? t('date.tomorrow')
-              : new Intl.DateTimeFormat(locales[language], {
-                    timeZone: 'Asia/Bishkek',
-                    day: 'numeric',
-                    month: 'short',
-                    weekday: 'short',
-                }).format(timestamp);
+              : language === 'ky'
+                ? t('calendar.dayLabel', {
+                      weekday: t(`calendar.weekdays.${(local.getUTCDay() + 6) % 7}`),
+                      day: local.getUTCDate(),
+                      month: t(`calendar.monthsShort.${local.getUTCMonth()}`).toLowerCase(),
+                  })
+                : new Intl.DateTimeFormat(locales[language], {
+                      timeZone: 'Asia/Bishkek',
+                      day: 'numeric',
+                      month: 'short',
+                      weekday: 'short',
+                  }).format(timestamp);
     const time = new Intl.DateTimeFormat(locales[language], {
         timeZone: 'Asia/Bishkek',
         hour: '2-digit',

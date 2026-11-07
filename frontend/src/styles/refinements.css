@@ -5,7 +5,7 @@
 }
 
 html[data-scroll-sections='true'] {
-    scroll-snap-type: y mandatory;
+    scroll-snap-type: none;
     scroll-padding-top: var(--sg-scroll-top);
     scroll-padding-bottom: calc(var(--sg-scroll-bottom) + 16px);
 }

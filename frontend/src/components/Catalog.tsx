@@ -9,16 +9,19 @@ interface Item {
     nameRu: string;
     nameKy: string;
 }
-export function useCatalog(kind: EditableCatalog, enabled = true) {
+export function useCatalog(kind: EditableCatalog, enabled = true, includeInactive = false) {
     return useQuery({
-        queryKey: ['catalog', kind],
+        queryKey: includeInactive ? ['catalog', kind, 'labels'] : ['catalog', kind],
         enabled,
-        queryFn: ({ signal }) => request<Item[]>(`/api/catalog?kind=${kind}`, { signal }),
+        queryFn: ({ signal }) =>
+            request<Item[]>(`/api/catalog?kind=${kind}${includeInactive ? '&includeInactive=true' : ''}`, {
+                signal,
+            }),
     });
 }
 export function useCatalogLabel(kind: EditableCatalog) {
     const { language, t } = useLanguage();
-    const result = useCatalog(kind);
+    const result = useCatalog(kind, true, true);
     return (code: string) => {
         const item = result.data?.find((value) => value.code === code);
         const key = `${kind === 'ANIMAL_TYPE' ? 'animalType' : 'parcelCategory'}.${code}`;

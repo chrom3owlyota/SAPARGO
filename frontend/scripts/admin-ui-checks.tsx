@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { LanguageProvider } from '../src/i18n';
+import { calendarMonth, calendarWeekday, LanguageProvider } from '../src/i18n';
 import { SessionProvider } from '../src/session';
 import AdminPage from '../src/pages/AdminPage';
 import NotificationsPage, { notificationLink } from '../src/pages/NotificationsPage';
 import { CatalogLabel, CatalogSelect } from '../src/components/Catalog';
+import { DateTime } from '../src/components/ui';
 import { collectPublication, newDraft } from '../src/publications/draft';
 import type { Account } from '../src/types';
 
@@ -60,6 +61,8 @@ export function run() {
         return html;
     }
     for (language of ['ru', 'ky']) {
+        const oldDate = render('/', admin, () => {}, <DateTime value="2020-01-01T09:00:00+06:00" />);
+        assert.match(oldDate, language === 'ru' ? /ср/ : /шарш\./);
         const commission = render('/admin.html?tab=commissions', admin, (client) =>
             client.setQueryData(
                 ['admin', admin.id, 'commissions', {}],
@@ -182,13 +185,18 @@ export function run() {
         const labels = render(
             '/',
             clientAccount,
-            (client) =>
+            (client) => {
                 client.setQueryData(
                     ['catalog', 'ANIMAL_TYPE'],
                     [{ code: 'YAKS', nameRu: 'Яки', nameKy: 'Топоздор' }],
-                ),
+                );
+                client.setQueryData(
+                    ['catalog', 'ANIMAL_TYPE', 'labels'],
+                    [{ code: 'OLD', nameRu: 'Архивный вид', nameKy: 'Архивдеги түр' }],
+                );
+            },
             <>
-                <CatalogLabel kind="ANIMAL_TYPE" code="YAKS" />
+                <CatalogLabel kind="ANIMAL_TYPE" code="OLD" />
                 <CatalogSelect
                     kind="ANIMAL_TYPE"
                     id="animal"
@@ -201,6 +209,8 @@ export function run() {
         );
         assert.match(labels, /value="YAKS"/);
         assert.match(labels, /aria-invalid="true"/);
+        assert.match(labels, language === 'ru' ? /Архивный вид/ : /Архивдеги түр/);
+        assert.match(labels, /value="OLD" disabled/);
         const notifications = render(
             '/notifications.html',
             clientAccount,
@@ -248,5 +258,10 @@ export function run() {
         collectPublication('animals', draft, { ...admin, roles: ['CLIENT'] }).errors.animalType,
         undefined,
     );
-    return checked + 6;
+    assert.equal(calendarMonth(new Date('2026-11-01T12:00:00Z'), 'ky'), '2026-ж., ноябрь');
+    assert.deepEqual(
+        Array.from({ length: 7 }, (_, index) => calendarWeekday(index, 'ky')),
+        ['дүй.', 'шейш.', 'шарш.', 'бейш.', 'жума', 'ишм.', 'жек.'],
+    );
+    return checked + 8;
 }
