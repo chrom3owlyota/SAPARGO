@@ -109,13 +109,15 @@ class AdminUserIntegrationTest {
 
     @Test
     void numbersInNamesAndEmailsDoNotMatchUnrelatedPhones() throws Exception {
+        account("Водитель 12" + marker, null);
+        account("Водитель 13" + marker, null);
         User admin = account("Admin " + marker, null, RoleName.ADMIN);
-        User driver = account("Водитель 1", null);
+        User driver = account("Водитель 1 " + marker.replaceAll("[0-9]", "a"), null);
         driver.setEmail("driver1@" + marker.replaceAll("[0-9]", "a") + ".test");
         users.saveAndFlush(driver);
-        account("Другой клиент " + marker, "+996555000001");
+        User phoneClient = account("Другой клиент " + marker, "+996555000001");
 
-        for (String query : List.of(driver.getEmail(), "Водитель 1")) {
+        for (String query : List.of(driver.getEmail(), driver.getName())) {
             search(admin, query)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.totalElements").value(1))
@@ -126,7 +128,8 @@ class AdminUserIntegrationTest {
                 .andExpect(jsonPath("$.items").isEmpty());
         search(admin, "+996 (555) 000-001")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1));
+                .andExpect(jsonPath("$.items[*].id", hasItem(phoneClient.getId().toString())))
+                .andExpect(jsonPath("$.items[*].id", not(hasItem(driver.getId().toString()))));
         search(admin, "() - +")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isEmpty());
