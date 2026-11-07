@@ -1,0 +1,252 @@
+import assert from 'node:assert/strict';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LanguageProvider } from '../src/i18n';
+import { SessionProvider } from '../src/session';
+import AdminPage from '../src/pages/AdminPage';
+import NotificationsPage, { notificationLink } from '../src/pages/NotificationsPage';
+import { CatalogLabel, CatalogSelect } from '../src/components/Catalog';
+import { collectPublication, newDraft } from '../src/publications/draft';
+import type { Account } from '../src/types';
+
+export function run() {
+    let checked = 0;
+    let language = 'ru';
+    Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: { getItem: (key: string) => (key === 'sapargo.language' ? language : null) },
+    });
+    Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        value: { location: { origin: 'http://localhost' } },
+    });
+    const admin: Account = {
+        id: 'admin',
+        name: 'Администратор',
+        email: 'admin@example.test',
+        roles: ['ADMIN'],
+        phone: null,
+        vehicle: null,
+        language: 'ru',
+    };
+    const date = '2026-11-07T12:00:00+06:00';
+    function render(
+        path: string,
+        account: Account | null,
+        populate: (client: QueryClient) => void,
+        content = <AdminPage />,
+    ) {
+        const client = new QueryClient({
+            defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+        });
+        client.setQueryData(['account'], account);
+        populate(client);
+        const html = renderToStaticMarkup(
+            <QueryClientProvider client={client}>
+                <LanguageProvider>
+                    <SessionProvider>
+                        <MemoryRouter initialEntries={[path]}>{content}</MemoryRouter>
+                    </SessionProvider>
+                </LanguageProvider>
+            </QueryClientProvider>,
+        );
+        assert.doesNotMatch(
+            html,
+            /(?:commissions|catalogs|adminReviews|adminSettings|notifications\.types|notifications\.reasons|admin\.kinds)\.[a-zA-Z_]+/,
+        );
+        client.clear();
+        checked++;
+        return html;
+    }
+    for (language of ['ru', 'ky']) {
+        const commission = render('/admin.html?tab=commissions', admin, (client) =>
+            client.setQueryData(
+                ['admin', admin.id, 'commissions', {}],
+                [
+                    {
+                        id: 'g',
+                        scope: 'GENERAL',
+                        serviceType: null,
+                        vehicleType: null,
+                        enabled: true,
+                        percent: 0,
+                        updatedAt: date,
+                    },
+                    {
+                        id: 'v',
+                        scope: 'VEHICLE',
+                        serviceType: null,
+                        vehicleType: 'TRUCK',
+                        enabled: false,
+                        percent: null,
+                        updatedAt: date,
+                    },
+                ],
+            ),
+        );
+        assert.match(commission, /0%/);
+        assert.match(commission, language === 'ru' ? /Комиссия отключена/ : /Комиссия өчүрүлгөн/);
+        const catalog = render('/admin.html?tab=catalog', admin, (client) =>
+            client.setQueryData(
+                ['admin', admin.id, 'catalog', { kind: 'PARCEL_CATEGORY' }],
+                [
+                    {
+                        id: 'c',
+                        kind: 'PARCEL_CATEGORY',
+                        code: 'GLASS',
+                        nameRu: 'Стекло',
+                        nameKy: 'Айнек',
+                        active: true,
+                        system: false,
+                        editable: true,
+                        sortOrder: 0,
+                        usageCount: 1,
+                        deletable: false,
+                        updatedAt: date,
+                        updatedBy: admin,
+                    },
+                ],
+            ),
+        );
+        assert.match(catalog, language === 'ru' ? /Стекло/ : /Айнек/);
+        assert.doesNotMatch(catalog, language === 'ru' ? />Удалить</ : />Өчүрүү</);
+        const readonly = render('/admin.html?tab=catalog&kind=VEHICLE_TYPE', admin, (client) =>
+            client.setQueryData(
+                ['admin', admin.id, 'catalog', { kind: 'VEHICLE_TYPE' }],
+                [
+                    {
+                        id: 'v',
+                        kind: 'VEHICLE_TYPE',
+                        code: 'TRUCK',
+                        nameRu: 'Грузовик',
+                        nameKy: 'Жүк ташуучу',
+                        active: true,
+                        system: true,
+                        editable: false,
+                        usageCount: 1,
+                        deletable: false,
+                        updatedAt: date,
+                    },
+                ],
+            ),
+        );
+        assert.doesNotMatch(readonly, language === 'ru' ? />Добавить значение</ : />Маани кошуу</);
+        const review = {
+            id: 'r',
+            author: { id: 'a', name: 'Автор', email: 'a@example.test' },
+            recipient: { id: 'd', name: 'Водитель', email: 'd@example.test' },
+            rating: 4,
+            text: '<script>alert(1)</script>',
+            createdAt: date,
+            status: 'PUBLISHED',
+            hiddenAt: null,
+            hiddenBy: null,
+            hiddenReason: null,
+            orderType: 'PASSENGER',
+            orderId: 'order',
+        };
+        const reviews = render('/admin.html?tab=reviews', admin, (client) =>
+            client.setQueryData(
+                [
+                    'admin',
+                    admin.id,
+                    'reviews',
+                    { authorId: '', recipientId: '', rating: '', status: '', page: 0, size: 20 },
+                ],
+                { items: [review], page: 0, size: 20, totalElements: 21 },
+            ),
+        );
+        assert.match(reviews, /1 \/ 2/);
+        assert.doesNotMatch(reviews, /<script>/);
+        const details = render('/admin.html?tab=reviews&id=r', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'reviews/r', {}], {
+                review: {
+                    ...review,
+                    status: 'HIDDEN',
+                    hiddenAt: date,
+                    hiddenBy: admin,
+                    hiddenReason: 'Спам',
+                },
+                adminActions: [],
+            }),
+        );
+        assert.match(details, /Спам/);
+        assert.doesNotMatch(
+            details,
+            language === 'ru' ? />Снять отзыв с публикации</ : />Пикирди жарыялоодон алуу</,
+        );
+        const clientAccount = { ...admin, roles: ['CLIENT'] };
+        const denied = render('/admin.html?tab=commissions', clientAccount, () => {});
+        assert.doesNotMatch(denied, language === 'ru' ? />Добавить настройку</ : />Жөндөө кошуу</);
+        const labels = render(
+            '/',
+            clientAccount,
+            (client) =>
+                client.setQueryData(
+                    ['catalog', 'ANIMAL_TYPE'],
+                    [{ code: 'YAKS', nameRu: 'Яки', nameKy: 'Топоздор' }],
+                ),
+            <>
+                <CatalogLabel kind="ANIMAL_TYPE" code="YAKS" />
+                <CatalogSelect
+                    kind="ANIMAL_TYPE"
+                    id="animal"
+                    name="animalType"
+                    label="future.animals.type"
+                    value="OLD"
+                    onChange={() => {}}
+                />
+            </>,
+        );
+        assert.match(labels, /value="YAKS"/);
+        assert.match(labels, /aria-invalid="true"/);
+        const notifications = render(
+            '/notifications.html',
+            clientAccount,
+            (client) =>
+                client.setQueryData(['notifications', admin.id], {
+                    pages: [
+                        {
+                            items: [
+                                {
+                                    id: 'n',
+                                    type: 'REQUEST_CLOSED',
+                                    read: false,
+                                    createdAt: date,
+                                    reason: 'expired',
+                                    link: '/details.html?type=trip&id=t',
+                                },
+                                {
+                                    id: 'r',
+                                    type: 'REVIEW_HIDDEN',
+                                    read: false,
+                                    createdAt: date,
+                                    reason: 'Причина автора',
+                                    link: '/user.html?id=d',
+                                },
+                            ],
+                            page: 0,
+                            size: 20,
+                            totalElements: 2,
+                        },
+                    ],
+                    pageParams: [0],
+                }),
+            <NotificationsPage />,
+        );
+        assert.doesNotMatch(notifications, />expired</);
+        assert.match(notifications, /Причина автора/);
+    }
+    assert.equal(notificationLink('/user.html?id=a', 'http://localhost'), '/user.html?id=a');
+    assert.equal(notificationLink('https://other.test/details.html', 'http://localhost'), null);
+    assert.equal(notificationLink('javascript:alert(1)', 'http://localhost'), null);
+    assert.equal(notificationLink('/api/admin/users', 'http://localhost'), null);
+    assert.equal(notificationLink('http://[bad', 'http://localhost'), null);
+    const draft = { ...newDraft(), animalType: 'YAKS' };
+    assert.equal(
+        collectPublication('animals', draft, { ...admin, roles: ['CLIENT'] }).errors.animalType,
+        undefined,
+    );
+    return checked + 6;
+}

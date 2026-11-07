@@ -152,8 +152,7 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
                 pickupArea: draft.allowsPickupAtAddress ? text('pickupArea', 200) : null,
             });
         } else if (type === 'animals') {
-            if (!['HORSES', 'COWS', 'SHEEP', 'GOATS', 'OTHER'].includes(draft.animalType))
-                errors.animalType = 'required';
+            if (!/^[A-Z][A-Z0-9_]{1,29}$/.test(draft.animalType)) errors.animalType = 'required';
             if (
                 !/^\d+$/.test(draft.animalCount) ||
                 Number(draft.animalCount) < 1 ||

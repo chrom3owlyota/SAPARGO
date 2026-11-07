@@ -115,9 +115,17 @@ export default function DetailsPage() {
                                 </div>
                                 {'cargoType' in item && (
                                     <h1 className="details-head__title">
-                                        {item.requestType === 'ANIMALS'
-                                            ? `${t(`animalType.${item.animalType}`)} · ${item.animalCount}`
-                                            : item.cargoType}
+                                        {item.requestType === 'ANIMALS' ? (
+                                            <>
+                                                <CatalogLabel
+                                                    kind="ANIMAL_TYPE"
+                                                    code={item.animalType ?? ''}
+                                                />{' '}
+                                                · {item.animalCount}
+                                            </>
+                                        ) : (
+                                            item.cargoType
+                                        )}
                                     </h1>
                                 )}
                                 <h2 className="sg-route details-head__route">
@@ -171,7 +179,10 @@ export default function DetailsPage() {
                                     </>
                                 )}
                                 {'category' in item &&
-                                    row('fields.parcelCategory', t(`parcelCategory.${item.category}`))}
+                                    row(
+                                        'fields.parcelCategory',
+                                        <CatalogLabel kind="PARCEL_CATEGORY" code={item.category} />,
+                                    )}
                                 {'passengers' in item && (
                                     <>
                                         {row('fields.passengers', item.passengers)}
@@ -225,3 +236,4 @@ export default function DetailsPage() {
         </div>
     );
 }
+import { CatalogLabel } from '../components/Catalog';

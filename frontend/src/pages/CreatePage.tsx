@@ -1,4 +1,5 @@
 import { DateInput } from '../components/DateInput';
+import { CatalogLabel, CatalogSelect, useCatalog } from '../components/Catalog';
 import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -114,6 +115,10 @@ function PublicationForm({ type }: { type: PublicationType }) {
     const navigate = useNavigate();
     const client = useQueryClient();
     const phone = usePhone();
+    const catalog = useCatalog(
+        type === 'animals' ? 'ANIMAL_TYPE' : 'PARCEL_CATEGORY',
+        type === 'animals' || type === 'parcel',
+    );
     const [draft, setDraft, clearDraft] = useDraft(
         `sapargo.publicationDraft.${account?.id}.${type}`,
         newDraft,
@@ -253,10 +258,16 @@ function PublicationForm({ type }: { type: PublicationType }) {
         event.preventDefault();
         if (lock.current || !account) return;
         const result = createdId ? { body: {}, errors: {} } : collectPublication(type, draft, account);
+        if (!createdId && (type === 'animals' || type === 'parcel')) {
+            const name = type === 'animals' ? 'animalType' : 'category';
+            if (!catalog.data?.some((item) => item.code === draft[name]))
+                result.errors[name] = 'catalog_inactive';
+        }
         const phoneValid = createdId ? true : phone.validate();
         setErrors(result.errors);
         setError(undefined);
         if (Object.keys(result.errors).length || !phoneValid) {
+            setError(new ApiError(400, 'validation_failed', result.errors));
             focusInvalid();
             return;
         }
@@ -431,13 +442,15 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         )}
                         {type === 'animals' && (
                             <div className="sg-form-grid sg-form-grid--2">
-                                {select(
-                                    'animalType',
-                                    'future.animals.type',
-                                    ['HORSES', 'COWS', 'SHEEP', 'GOATS', 'OTHER'],
-                                    'animalType',
-                                    true,
-                                )}
+                                <CatalogSelect
+                                    kind="ANIMAL_TYPE"
+                                    id={`${type}-animalType`}
+                                    name="animalType"
+                                    label="future.animals.type"
+                                    value={draft.animalType}
+                                    error={errors.animalType}
+                                    onChange={(value) => update('animalType', value)}
+                                />
                                 {field('animalCount', 'future.animals.count', 'number')}
                                 {select(
                                     'vehicleType',
@@ -468,13 +481,15 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         {type === 'parcel' && (
                             <>
                                 <div className="sg-form-grid sg-form-grid--2">
-                                    {select(
-                                        'category',
-                                        'fields.parcelCategory',
-                                        ['DOCUMENTS', 'CLOTHES', 'PHONE', 'PARTS', 'BOX', 'FOOD', 'OTHER'],
-                                        'parcelCategory',
-                                        true,
-                                    )}
+                                    <CatalogSelect
+                                        kind="PARCEL_CATEGORY"
+                                        id={`${type}-category`}
+                                        name="category"
+                                        label="fields.parcelCategory"
+                                        value={draft.category}
+                                        error={errors.category}
+                                        onChange={(value) => update('category', value)}
+                                    />
                                     {field('weightKg', 'fields.weightKg', 'number')}
                                 </div>
                                 {field('description', 'fields.parcelDescription', 'textarea', 1000)}
@@ -597,7 +612,9 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                 <>
                                     {summary(
                                         'future.animals.type',
-                                        draft.animalType && t(`animalType.${draft.animalType}`),
+                                        draft.animalType && (
+                                            <CatalogLabel kind="ANIMAL_TYPE" code={draft.animalType} />
+                                        ),
                                     )}
                                     {summary('future.animals.count', draft.animalCount)}
                                 </>
@@ -623,7 +640,9 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                 <>
                                     {summary(
                                         'fields.parcelCategory',
-                                        draft.category && t(`parcelCategory.${draft.category}`),
+                                        draft.category && (
+                                            <CatalogLabel kind="PARCEL_CATEGORY" code={draft.category} />
+                                        ),
                                     )}
                                     {summary('fields.parcelDescription', draft.description)}
                                 </>

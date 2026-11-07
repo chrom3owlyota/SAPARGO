@@ -249,10 +249,12 @@ export function Modal({
     title,
     children,
     onClose,
+    dismissible = true,
 }: {
     title: string;
     children: ReactNode;
     onClose: () => void;
+    dismissible?: boolean;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
     const { t } = useLanguage();
@@ -262,6 +264,7 @@ export function Modal({
         return () => dialog?.close();
     }, []);
     function close() {
+        if (!dismissible) return;
         ref.current?.close();
         onClose();
     }
@@ -286,6 +289,7 @@ export function Modal({
                         className="sg-icon-btn"
                         type="button"
                         aria-label={t('common.close')}
+                        disabled={!dismissible}
                         onClick={close}
                     >
                         <Icon name="close" />

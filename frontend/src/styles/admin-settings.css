@@ -1,0 +1,61 @@
+.admin-settings,
+.admin-settings-group,
+.admin-settings-form,
+.admin-user-options {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+.admin-settings .integration-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.admin-settings > .sg-btn {
+    justify-self: start;
+}
+.admin-settings-group h2,
+.admin-settings-group h3 {
+    margin: 0;
+}
+.admin-setting-value {
+    font-size: 24px;
+    font-weight: 600;
+}
+.admin-review-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+}
+.admin-user-options {
+    max-height: 260px;
+    overflow-y: auto;
+    margin-top: 8px;
+}
+.admin-user-options .sg-btn {
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+    justify-content: flex-start;
+}
+.admin-settings-form .sg-input,
+.admin-settings-form .sg-select,
+.admin-settings .sg-input,
+.admin-settings .sg-select {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+}
+.admin-page .feed-modes {
+    max-width: 100%;
+    flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+    .admin-review-filters {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .admin-settings .integration-row {
+        flex-wrap: wrap;
+    }
+}

@@ -129,7 +129,7 @@ export function PublicationCard({
             {type === 'cargo' && <h4 className="feed-card__cargo-type">{cargo.cargoType}</h4>}
             {type === 'animals' && (
                 <h4 className="feed-card__cargo-type">
-                    {t(`animalType.${cargo.animalType}`)} · {cargo.animalCount}
+                    <CatalogLabel kind="ANIMAL_TYPE" code={cargo.animalType ?? ''} /> · {cargo.animalCount}
                 </h4>
             )}
             {type === 'parcel' && <p className="my-row__description">{parcel.description}</p>}
@@ -500,3 +500,4 @@ export default function SearchPage() {
         </div>
     );
 }
+import { CatalogLabel } from '../components/Catalog';

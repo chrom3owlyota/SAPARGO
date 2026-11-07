@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { query, request } from '../api';
 import { useSession } from '../session';
-import { useLanguage } from '../i18n';
+import { hasTranslation, useLanguage } from '../i18n';
 import type { Page } from '../types';
 import { DateTime, FormError, Guest, State } from '../components/ui';
 interface Notification {
@@ -18,6 +18,30 @@ interface Notification {
     to: string | null;
     link: string | null;
 }
+export function notificationLink(link: string | null, origin: string) {
+    if (!link) return null;
+    try {
+        const url = new URL(link, origin);
+        return url.origin === origin &&
+            ['/details.html', '/profile.html', '/complaints.html', '/user.html'].includes(url.pathname)
+            ? url.pathname + url.search + url.hash
+            : null;
+    } catch {
+        return null;
+    }
+}
+const transportEvents = [
+    'REQUEST_RECEIVED',
+    'PRICE_OFFERED',
+    'REQUEST_ACCEPTED',
+    'REQUEST_REJECTED',
+    'OFFER_RECEIVED',
+    'OFFER_ACCEPTED',
+    'OFFER_NOT_SELECTED',
+    'ORDER_CANCELLED',
+    'ORDER_COMPLETED',
+    'REQUEST_CLOSED',
+];
 export default function NotificationsPage() {
     const { account } = useSession();
     const { t } = useLanguage();
@@ -29,6 +53,7 @@ export default function NotificationsPage() {
     const results = useInfiniteQuery({
         queryKey: ['notifications', account?.id],
         enabled: !!account,
+        refetchInterval: account ? 60000 : false,
         initialPageParam: 0,
         queryFn: ({ pageParam, signal }) =>
             request<Page<Notification>>(query('/api/notifications', { page: pageParam, size: 20 }), {
@@ -48,14 +73,8 @@ export default function NotificationsPage() {
                 client.invalidateQueries({ queryKey: ['notifications'] }),
                 client.invalidateQueries({ queryKey: ['notification-count'] }),
             ]);
-            if (item.link) {
-                const url = new URL(item.link, window.location.origin);
-                if (
-                    url.origin === window.location.origin &&
-                    ['/details.html', '/profile.html', '/complaints.html'].includes(url.pathname)
-                )
-                    navigate(url.pathname + url.search);
-            }
+            const link = notificationLink(item.link, window.location.origin);
+            if (link) navigate(link);
         } catch (caught) {
             setError(caught);
         } finally {
@@ -85,13 +104,26 @@ export default function NotificationsPage() {
                                     className={`sg-card integration-card${item.read ? '' : ' notification-unread'}`}
                                     key={item.id}
                                 >
-                                    <h2>{t(`notifications.types.${item.type}`)}</h2>
+                                    <h2>
+                                        {t(
+                                            hasTranslation(`notifications.types.${item.type}`)
+                                                ? `notifications.types.${item.type}`
+                                                : 'notifications.generic',
+                                        )}
+                                    </h2>
                                     {item.from && (
                                         <p>
                                             {item.from} → {item.to}
                                         </p>
                                     )}
-                                    {item.reason && <p>{item.reason}</p>}
+                                    {item.reason && (
+                                        <p>
+                                            {transportEvents.includes(item.type) &&
+                                            hasTranslation(`notifications.reasons.${item.reason}`)
+                                                ? t(`notifications.reasons.${item.reason}`)
+                                                : item.reason}
+                                        </p>
+                                    )}
                                     {item.restrictionType && (
                                         <p>
                                             {t(`moderation.types.${item.restrictionType}`)} ·{' '}
@@ -107,10 +139,20 @@ export default function NotificationsPage() {
                                     </p>
                                     <button
                                         className="sg-btn sg-btn--outline"
-                                        disabled={!!busy}
+                                        disabled={
+                                            !!busy ||
+                                            (item.read &&
+                                                !notificationLink(item.link, window.location.origin))
+                                        }
                                         onClick={() => void open(item)}
                                     >
-                                        {t(item.link ? 'my.open' : 'notifications.read')}
+                                        {t(
+                                            notificationLink(item.link, window.location.origin)
+                                                ? 'my.open'
+                                                : item.read
+                                                  ? 'notifications.read'
+                                                  : 'notifications.markRead',
+                                        )}
                                     </button>
                                 </article>
                             ))}
