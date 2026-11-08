@@ -32,6 +32,9 @@ public class ChatMessage {
     @Column(nullable = false, length = 2000)
     private String body;
 
+    @Column(nullable = false)
+    private boolean automatic;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
