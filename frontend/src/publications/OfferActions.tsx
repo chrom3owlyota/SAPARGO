@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n';
 import type { Cargo, Offer, Parcel, Ride } from '../types';
 import { Action, bishkekDateTime, DateTime, Guest, Money, State, Status } from '../components/ui';
 import { Contacts } from '../components/Contacts';
+import { ChatLink } from '../chat/ChatLink';
 import { OrderHistory } from '../components/OrderHistory';
 import { OrderReview } from '../components/Reviews';
 import { ReturnOrders } from './RelatedOrders';
@@ -231,6 +232,21 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                                                 ? `/api/ride-requests/${item.id}/contacts`
                                                 : `/api/${type}-offers/${offer.id}/contacts`
                                         }
+                                    />
+                                )}
+                            {offer.status === 'ACCEPTED' &&
+                                ['DRIVER_SELECTED', 'COMPLETED'].includes(item.status) && (
+                                    <ChatLink
+                                        type={
+                                            type === 'ride'
+                                                ? 'RIDE'
+                                                : type === 'parcel'
+                                                  ? 'PARCEL_ORDER'
+                                                  : (item as Cargo).requestType === 'ANIMALS'
+                                                    ? 'ANIMALS'
+                                                    : 'CARGO'
+                                        }
+                                        id={item.id}
                                     />
                                 )}
                             {offer.status === 'ACCEPTED' && item.status === 'COMPLETED' && (

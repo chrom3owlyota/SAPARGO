@@ -5,6 +5,7 @@ import { useLanguage } from '../i18n';
 import type { Trip, TripRequest } from '../types';
 import { Action, Guest, Money, State, Status } from '../components/ui';
 import { Contacts } from '../components/Contacts';
+import { ChatLink } from '../chat/ChatLink';
 import { Photos } from '../components/Photos';
 import { OrderHistory } from '../components/OrderHistory';
 import { ReviewEditor } from '../components/Reviews';
@@ -142,6 +143,9 @@ export function TripActions({ trip }: { trip: Trip }) {
                         {['CONFIRMED', 'COMPLETED'].includes(entry.status) && (
                             <Contacts path={`/api/passenger-requests/${entry.id}/contacts`} />
                         )}
+                        {['CONFIRMED', 'COMPLETED'].includes(entry.status) && (
+                            <ChatLink type="PASSENGER" id={entry.id} />
+                        )}
                         {entry.status === 'COMPLETED' && (
                             <ReviewEditor
                                 type="passenger"
@@ -244,6 +248,9 @@ export function TripActions({ trip }: { trip: Trip }) {
                             )}
                             {['CONFIRMED', 'COMPLETED'].includes(entry.status) && (
                                 <Contacts path={`/api/parcel-requests/${entry.id}/contacts`} />
+                            )}
+                            {['CONFIRMED', 'COMPLETED'].includes(entry.status) && (
+                                <ChatLink type="PARCEL" id={entry.id} />
                             )}
                             {entry.status === 'COMPLETED' && (
                                 <ReviewEditor

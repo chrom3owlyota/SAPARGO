@@ -10,6 +10,7 @@ import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { Action, Avatar, DateTime, Field, FormError, Guest, State, Status, today } from '../components/ui';
 import { Contacts } from '../components/Contacts';
+import { ChatLink } from '../chat/ChatLink';
 import { RouteMap } from '../components/RouteMap';
 import { PhoneField, usePhone } from '../components/PhoneField';
 import type { FreeTransport, FreeTransportRequest } from '../types';
@@ -178,6 +179,9 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                             <Contacts
                                                 path={`/api/free-transport-requests/${entry.id}/contacts`}
                                             />
+                                        )}
+                                        {['ACCEPTED', 'COMPLETED'].includes(entry.status) && (
+                                            <ChatLink type="FREE_TRANSPORT" id={entry.id} />
                                         )}
                                     </div>
                                     {entry.status === 'COMPLETED' && (
