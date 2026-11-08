@@ -1,6 +1,8 @@
 package kg.attractor.sapargo.controller;
 
 import jakarta.validation.Valid;
+import kg.attractor.sapargo.dto.ChatAutoReplyRequest;
+import kg.attractor.sapargo.dto.ChatAutoReplyResponse;
 import kg.attractor.sapargo.dto.ChatMessagePageResponse;
 import kg.attractor.sapargo.dto.ChatMessageResponse;
 import kg.attractor.sapargo.dto.ChatMessageSendRequest;
@@ -8,8 +10,8 @@ import kg.attractor.sapargo.dto.ChatReadRequest;
 import kg.attractor.sapargo.dto.ChatReadResponse;
 import kg.attractor.sapargo.dto.ChatResponse;
 import kg.attractor.sapargo.dto.ChatSummaryResponse;
+import kg.attractor.sapargo.dto.ChatUnreadResponse;
 import kg.attractor.sapargo.dto.PageResponse;
-import kg.attractor.sapargo.dto.UnreadCountResponse;
 import kg.attractor.sapargo.models.enums.OrderType;
 import kg.attractor.sapargo.service.ChatService;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,8 +41,18 @@ public class ChatController {
     }
 
     @GetMapping("/api/chats/unread-count")
-    public UnreadCountResponse unreadCount() {
+    public ChatUnreadResponse unreadCount() {
         return chats.unreadCount();
+    }
+
+    @GetMapping("/api/chats/auto-reply")
+    public ChatAutoReplyResponse autoReply() {
+        return chats.autoReply();
+    }
+
+    @PutMapping("/api/chats/auto-reply")
+    public ChatAutoReplyResponse saveAutoReply(@Valid @RequestBody ChatAutoReplyRequest request) {
+        return chats.saveAutoReply(request);
     }
 
     @GetMapping("/api/chats/{type}/{orderId}")

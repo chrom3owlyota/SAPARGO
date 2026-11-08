@@ -1,6 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.AdminChatResponse;
+import kg.attractor.sapargo.dto.ChatAutoReplyRequest;
+import kg.attractor.sapargo.dto.ChatAutoReplyResponse;
 import kg.attractor.sapargo.dto.ChatLastMessageResponse;
 import kg.attractor.sapargo.dto.ChatMessagePageResponse;
 import kg.attractor.sapargo.dto.ChatMessageResponse;
@@ -9,8 +11,8 @@ import kg.attractor.sapargo.dto.ChatReadRequest;
 import kg.attractor.sapargo.dto.ChatReadResponse;
 import kg.attractor.sapargo.dto.ChatResponse;
 import kg.attractor.sapargo.dto.ChatSummaryResponse;
+import kg.attractor.sapargo.dto.ChatUnreadResponse;
 import kg.attractor.sapargo.dto.PageResponse;
-import kg.attractor.sapargo.dto.UnreadCountResponse;
 import kg.attractor.sapargo.dto.UserSummaryResponse;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.ChatConversation;
@@ -106,8 +108,26 @@ public class ChatServiceImpl implements ChatService {
     }
 
     @Override
-    public UnreadCountResponse unreadCount() {
-        return new UnreadCountResponse(queries.totalUnread(users.getCurrentUser().getId()));
+    public ChatUnreadResponse unreadCount() {
+        UUID userId = users.getCurrentUser().getId();
+        return new ChatUnreadResponse(queries.totalUnread(userId), queries.unreadDialogs(userId));
+    }
+
+    @Override
+    public ChatAutoReplyResponse autoReply() {
+        ChatQueryRepository.AutoReply value = queries.findAutoReply(users.getCurrentUser().getId());
+        return new ChatAutoReplyResponse(value.enabled(), value.text());
+    }
+
+    @Override
+    @Transactional
+    public ChatAutoReplyResponse saveAutoReply(ChatAutoReplyRequest request) {
+        String text = request.text() == null ? "" : request.text().strip();
+        if (request.enabled() && text.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("text", "required"));
+        }
+        queries.saveAutoReply(users.getCurrentUser().getId(), request.enabled(), text);
+        return new ChatAutoReplyResponse(request.enabled(), text);
     }
 
     @Override
@@ -159,6 +179,8 @@ public class ChatServiceImpl implements ChatService {
         message.setBody(text);
         message = messages.saveAndFlush(message);
         queries.markRead(conversation.getId(), user.getId(), message.getId());
+        UUID recipientId = user.getId().equals(customerId) ? order.driver().getId() : customerId;
+        queries.autoReply(conversation.getId(), recipientId);
         return new SendResult(toResponse(message, customerId, user.getId()), true);
     }
 
@@ -287,7 +309,8 @@ public class ChatServiceImpl implements ChatService {
         boolean mine = message.getSenderId().equals(viewerId);
         return new ChatMessageResponse(message.getId(), message.getSenderId(),
                 message.getSenderId().equals(customerId) ? CUSTOMER : DRIVER, mine, message.getBody(),
-                toBishkek(message.getCreatedAt()), mine ? message.getClientMessageId() : null);
+                toBishkek(message.getCreatedAt()), mine ? message.getClientMessageId() : null,
+                message.isAutomatic());
     }
 
     private static ChatSummaryResponse summary(ChatQueryRepository.DialogRow row, UUID userId) {
@@ -297,9 +320,10 @@ public class ChatServiceImpl implements ChatService {
                 : new UserSummaryResponse(row.customerId(), row.customerName());
         ChatLastMessageResponse last = row.lastMessageId() == null ? null : new ChatLastMessageResponse(
                 row.lastMessageId(), preview(row.lastMessageText()), userId.equals(row.lastMessageSenderId()),
-                toBishkek(row.lastMessageAt()));
+                row.lastMessageAutomatic(), toBishkek(row.lastMessageAt()));
         return new ChatSummaryResponse(row.type(), row.id(), row.status(), row.active(), customer ? CUSTOMER : DRIVER,
-                interlocutor, row.from(), row.to(), toBishkek(row.departureAt()), row.date(), last, row.unreadCount());
+                interlocutor, row.from(), row.to(), toBishkek(row.departureAt()), row.date(), last, row.unreadCount(),
+                toBishkek(row.lastActivityAt()));
     }
 
     private static String preview(String text) {

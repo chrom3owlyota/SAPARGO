@@ -86,7 +86,7 @@ public class ChatQueryRepository {
             from (%s) o
             left join chat_conversations c on c.order_type = o.type and c.order_id = o.id
             left join lateral (
-                select m.id, m.body, m.sender_id, m.created_at from chat_messages m
+                select m.id, m.body, m.sender_id, m.automatic, m.created_at from chat_messages m
                 where m.conversation_id = c.id order by m.id desc limit 1) lm on true
             left join chat_read_states r on r.conversation_id = c.id and r.user_id = :userId
             left join lateral (
@@ -102,8 +102,9 @@ public class ChatQueryRepository {
             rs.getObject("driver_id", UUID.class), rs.getString("driver_name"), rs.getString("from_name"),
             rs.getString("to_name"), rs.getObject("departure_at", OffsetDateTime.class),
             rs.getObject("travel_date", LocalDate.class), (Long) rs.getObject("last_id"), rs.getString("last_body"),
-            rs.getObject("last_sender_id", UUID.class), rs.getObject("last_at", OffsetDateTime.class),
-            rs.getLong("unread"));
+            rs.getObject("last_sender_id", UUID.class), rs.getBoolean("last_automatic"),
+            rs.getObject("last_at", OffsetDateTime.class), rs.getLong("unread"),
+            rs.getObject("last_activity_at", OffsetDateTime.class));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -114,8 +115,9 @@ public class ChatQueryRepository {
     public List<DialogRow> findDialogs(UUID userId, int limit, long offset) {
         String sql = "select o.type, o.id, o.status, " + ACTIVE + " as active, o.customer_id, o.customer_name,"
                 + " o.driver_id, o.driver_name, o.from_name, o.to_name, o.departure_at, o.travel_date,"
-                + " lm.id as last_id, lm.body as last_body, lm.sender_id as last_sender_id, lm.created_at as last_at,"
-                + " u.unread " + DIALOGS
+                + " lm.id as last_id, lm.body as last_body, lm.sender_id as last_sender_id,"
+                + " coalesce(lm.automatic, false) as last_automatic, lm.created_at as last_at,"
+                + " coalesce(lm.created_at, o.updated_at) as last_activity_at, u.unread " + DIALOGS
                 + " order by coalesce(lm.created_at, o.updated_at) desc, o.type, o.id limit :limit offset :offset";
         return jdbc.query(sql, new MapSqlParameterSource("userId", userId)
                 .addValue("limit", limit).addValue("offset", offset), DIALOG);
@@ -130,6 +132,17 @@ public class ChatQueryRepository {
     public long totalUnread(UUID userId) {
         Long total = jdbc.queryForObject("""
                 select count(*) from chat_messages m
+                join chat_conversations c on c.id = m.conversation_id
+                left join chat_read_states r on r.conversation_id = c.id and r.user_id = :userId
+                where (c.customer_id = :userId or c.driver_id = :userId)
+                  and m.sender_id <> :userId and m.id > coalesce(r.last_read_message_id, 0)
+                """, new MapSqlParameterSource("userId", userId), Long.class);
+        return total == null ? 0 : total;
+    }
+
+    public long unreadDialogs(UUID userId) {
+        Long total = jdbc.queryForObject("""
+                select count(distinct m.conversation_id) from chat_messages m
                 join chat_conversations c on c.id = m.conversation_id
                 left join chat_read_states r on r.conversation_id = c.id and r.user_id = :userId
                 where (c.customer_id = :userId or c.driver_id = :userId)
@@ -176,9 +189,41 @@ public class ChatQueryRepository {
                 .addValue("customerId", customerId).addValue("driverId", driverId));
     }
 
+    public boolean autoReply(UUID conversationId, UUID authorId) {
+        return jdbc.update("""
+                insert into chat_messages (conversation_id, sender_id, client_message_id, body, automatic)
+                select :conversationId, a.user_id, gen_random_uuid(), btrim(a.body), true
+                from chat_auto_replies a
+                where a.user_id = :authorId and a.enabled
+                  and not exists (select 1 from chat_messages m
+                                  where m.conversation_id = :conversationId and m.sender_id = :authorId)
+                on conflict (conversation_id, sender_id) where automatic do nothing
+                """, new MapSqlParameterSource("conversationId", conversationId).addValue("authorId", authorId)) > 0;
+    }
+
+    public AutoReply findAutoReply(UUID userId) {
+        return jdbc.query("select enabled, body from chat_auto_replies where user_id = :userId",
+                        new MapSqlParameterSource("userId", userId),
+                        (rs, index) -> new AutoReply(rs.getBoolean("enabled"), rs.getString("body")))
+                .stream().findFirst().orElse(new AutoReply(false, ""));
+    }
+
+    public void saveAutoReply(UUID userId, boolean enabled, String text) {
+        jdbc.update("""
+                insert into chat_auto_replies (user_id, enabled, body, updated_at)
+                values (:userId, :enabled, :body, now())
+                on conflict (user_id) do update
+                set enabled = excluded.enabled, body = excluded.body, updated_at = now()
+                """, new MapSqlParameterSource("userId", userId).addValue("enabled", enabled).addValue("body", text));
+    }
+
+    public record AutoReply(boolean enabled, String text) {
+    }
+
     public record DialogRow(OrderType type, UUID id, String status, boolean active, UUID customerId,
                             String customerName, UUID driverId, String driverName, String from, String to,
                             OffsetDateTime departureAt, LocalDate date, Long lastMessageId, String lastMessageText,
-                            UUID lastMessageSenderId, OffsetDateTime lastMessageAt, long unreadCount) {
+                            UUID lastMessageSenderId, boolean lastMessageAutomatic, OffsetDateTime lastMessageAt,
+                            long unreadCount, OffsetDateTime lastActivityAt) {
     }
 }
