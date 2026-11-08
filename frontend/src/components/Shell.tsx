@@ -6,6 +6,7 @@ import { useLayout } from '../layout';
 import { useSession } from '../session';
 import { Action, Avatar, DateTime, Icon, Modal } from './ui';
 import { NotificationCount } from './NotificationCount';
+import { ChatCount } from '../chat/ChatCount';
 import { PageScrolling } from './PageScrolling';
 
 const links = [
@@ -130,6 +131,12 @@ export function Shell({ children }: { children: ReactNode }) {
                             {t('nav.my')}
                         </Link>
                     </li>
+                    <li>
+                        <Link to="/messages.html">
+                            <Icon name="message" />
+                            {t('chat.title')}
+                        </Link>
+                    </li>
                     {!account.vehicle && (
                         <li>
                             <Link to="/profile.html#vehicle">
@@ -175,6 +182,16 @@ export function Shell({ children }: { children: ReactNode }) {
                     </nav>
                     <div className="sg-header__actions">
                         <LanguageSwitch className="sg-header__lang" />
+                        {account && (
+                            <Link
+                                className="sg-icon-btn sg-header__bell sg-header__chat"
+                                to="/messages.html"
+                                aria-label={t('chat.title')}
+                            >
+                                <Icon name="message" />
+                                <ChatCount />
+                            </Link>
+                        )}
                         <Link
                             className="sg-icon-btn sg-header__bell"
                             to="/notifications.html"
