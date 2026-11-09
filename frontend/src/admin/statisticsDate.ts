@@ -1,10 +1,7 @@
-import { locales } from '../i18n';
-import type { Language } from '../types';
-
-export function statisticsDate(value: string, language: Language, full = false) {
-    return new Intl.DateTimeFormat(locales[language], {
+export function statisticsDate(value: string, full = false) {
+    return new Intl.DateTimeFormat('ru-RU', {
         day: '2-digit',
-        month: full ? 'long' : '2-digit',
+        month: '2-digit',
         ...(full ? { year: 'numeric' } : {}),
         timeZone: 'Asia/Bishkek',
     }).format(new Date(value));

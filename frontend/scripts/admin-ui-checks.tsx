@@ -61,18 +61,13 @@ export function run() {
         checked++;
         return html;
     }
+    assert.equal(statisticsDate('2026-11-06T18:00:00.000Z'), '07.11');
+    assert.equal(statisticsDate('2026-11-07'), '07.11');
+    assert.equal(statisticsDate('2026-12-31T18:00:00.000Z'), '01.01');
+    assert.equal(statisticsDate('2026-12-31T17:59:59.000Z'), '31.12');
+    assert.equal(statisticsDate('2026-12-31T18:00:00.000Z', true), '01.01.2027');
+    assert.equal(statisticsDate('2026-11-07', true), '07.11.2026');
     for (language of ['ru', 'ky']) {
-        const chartLanguage = language === 'ru' ? 'ru' : 'ky';
-        const separator = language === 'ru' ? '.' : '-';
-        assert.equal(statisticsDate('2026-11-06T18:00:00.000Z', chartLanguage), `07${separator}11`);
-        assert.equal(statisticsDate('2026-11-07', chartLanguage), `07${separator}11`);
-        assert.equal(statisticsDate('2026-12-31T18:00:00.000Z', chartLanguage), `01${separator}01`);
-        assert.equal(statisticsDate('2026-12-31T17:59:59.000Z', chartLanguage), `31${separator}12`);
-        assert.match(statisticsDate('2026-12-31T18:00:00.000Z', chartLanguage, true), /2027/);
-        assert.match(
-            statisticsDate('2026-11-07', chartLanguage, true),
-            language === 'ru' ? /ноября/ : /ноябрь/,
-        );
         const statistics = render('/admin.html?tab=statistics', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
                 currency: 'KGS',

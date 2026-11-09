@@ -131,13 +131,11 @@ export function Statistics() {
                                             <XAxis
                                                 dataKey="day"
                                                 minTickGap={24}
-                                                tickFormatter={(day) => statisticsDate(day, language)}
+                                                tickFormatter={(day) => statisticsDate(day)}
                                             />
                                             <YAxis allowDecimals={false} width={48} />
                                             <Tooltip
-                                                labelFormatter={(day) =>
-                                                    statisticsDate(String(day), language, true)
-                                                }
+                                                labelFormatter={(day) => statisticsDate(String(day), true)}
                                             />
                                             <Line
                                                 dataKey="created"
@@ -199,13 +197,11 @@ export function Statistics() {
                                             <XAxis
                                                 dataKey="day"
                                                 minTickGap={24}
-                                                tickFormatter={(day) => statisticsDate(day, language)}
+                                                tickFormatter={(day) => statisticsDate(day)}
                                             />
                                             <YAxis width={48} />
                                             <Tooltip
-                                                labelFormatter={(day) =>
-                                                    statisticsDate(String(day), language, true)
-                                                }
+                                                labelFormatter={(day) => statisticsDate(String(day), true)}
                                             />
                                             <Bar
                                                 dataKey="commission"
