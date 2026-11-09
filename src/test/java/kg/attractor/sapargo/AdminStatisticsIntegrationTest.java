@@ -115,6 +115,12 @@ class AdminStatisticsIntegrationTest {
         BigDecimal fee=jdbc.queryForObject("select -amount from balance_operations where type='COMMISSION' and order_type='FREE_TRANSPORT' and order_id=?::uuid",BigDecimal.class,id);
         assertEquals(0,total.compareTo(amount(b,"turnover").subtract(amount(beforeB,"turnover"))));
         assertEquals(0,fee.compareTo(amount(a,"commissions").subtract(amount(beforeA,"commissions"))));
+        mvc.perform(get("/api/admin/statistics").param("period","custom")
+                        .param("start","2026-11-01").param("end","2026-11-02")
+                        .with(user("client2@demo.test").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.daily[0].day").value("2026-11-01"))
+                .andExpect(jsonPath("$.daily[1].day").value("2026-11-02"));
     }
 
     @Test void emptyPeriodHasZerosAndDailyCountsMatchTotals() {

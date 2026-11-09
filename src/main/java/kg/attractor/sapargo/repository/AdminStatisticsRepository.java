@@ -88,7 +88,7 @@ public class AdminStatisticsRepository {
             select generate_series(case when :allTime then coalesce((select min(day) from events),(cast(:to as timestamptz) at time zone 'Asia/Bishkek')::date)
               else (cast(:from as timestamptz) at time zone 'Asia/Bishkek')::date end,
               (cast(:to as timestamptz) at time zone 'Asia/Bishkek')::date-1,interval '1 day')::date as day
-          ) select d.day,sum(coalesce(e.created,0)) as created,sum(coalesce(e.completed,0)) as completed,
+          ) select to_char(d.day, 'YYYY-MM-DD') as day,sum(coalesce(e.created,0)) as created,sum(coalesce(e.completed,0)) as completed,
               sum(coalesce(e.commission,0)) as commission from days d left join events e on e.day=d.day
               where exists(select 1 from events) group by d.day order by d.day
           """,p));

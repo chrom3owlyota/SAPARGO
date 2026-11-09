@@ -10,6 +10,7 @@ import { CatalogLabel, CatalogSelect } from '../src/components/Catalog';
 import { DateTime } from '../src/components/ui';
 import { collectPublication, newDraft } from '../src/publications/draft';
 import type { Account } from '../src/types';
+import { statisticsDate } from '../src/admin/statisticsDate';
 
 export function run() {
     let checked = 0;
@@ -61,6 +62,17 @@ export function run() {
         return html;
     }
     for (language of ['ru', 'ky']) {
+        const chartLanguage = language === 'ru' ? 'ru' : 'ky';
+        const separator = language === 'ru' ? '.' : '-';
+        assert.equal(statisticsDate('2026-11-06T18:00:00.000Z', chartLanguage), `07${separator}11`);
+        assert.equal(statisticsDate('2026-11-07', chartLanguage), `07${separator}11`);
+        assert.equal(statisticsDate('2026-12-31T18:00:00.000Z', chartLanguage), `01${separator}01`);
+        assert.equal(statisticsDate('2026-12-31T17:59:59.000Z', chartLanguage), `31${separator}12`);
+        assert.match(statisticsDate('2026-12-31T18:00:00.000Z', chartLanguage, true), /2027/);
+        assert.match(
+            statisticsDate('2026-11-07', chartLanguage, true),
+            language === 'ru' ? /ноября/ : /ноябрь/,
+        );
         const statistics = render('/admin.html?tab=statistics', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
                 currency: 'KGS',
@@ -81,6 +93,7 @@ export function run() {
         assert.match(statistics, language === 'ru' ? /Начисленные комиссии/ : /Эсептелген комиссиялар/);
         assert.match(statistics, language === 'ru' ? /Динамика заказов/ : /Буйрутмалардын динамикасы/);
         assert.doesNotMatch(statistics, /statistics\.[a-zA-Z]+/);
+        assert.equal((statistics.match(/class="statistics-legend"/g) || []).length, 3);
         const emptyStatistics = render('/admin.html?tab=statistics', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
                 currency: 'KGS',

@@ -28,3 +28,25 @@
 .statistics-charts section {
     min-width: 0;
 }
+.statistics-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.875rem;
+}
+.statistics-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.statistics-legend li span {
+    flex: 0 0 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+}

@@ -11,9 +11,9 @@ import {
     XAxis,
     YAxis,
     Tooltip,
-    Legend,
 } from 'recharts';
 import { locales, useLanguage } from '../i18n';
+import { statisticsDate } from './statisticsDate';
 import { Results, useAdmin } from './common';
 import { State } from '../components/ui';
 import './statistics.css';
@@ -26,6 +26,20 @@ type Data = {
     types: { type: string; count: number }[];
 };
 const colors = ['#176b54', '#3366cc', '#be681b'];
+
+function StatisticsLegend({ items }: { items: { name: string; color: string }[] }) {
+    return (
+        <ul className="statistics-legend">
+            {items.map((item) => (
+                <li key={item.name}>
+                    <span aria-hidden="true" style={{ backgroundColor: item.color }} />
+                    {item.name}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 export function Statistics() {
     const { t, language } = useLanguage();
     const [period, setPeriod] = useState('30d');
@@ -110,25 +124,41 @@ export function Statistics() {
                                 <section className="sg-card integration-card">
                                     <h2>{t('statistics.dynamics')}</h2>
                                     <ResponsiveContainer width="100%" height={300}>
-                                        <LineChart data={data.daily}>
-                                            <XAxis dataKey="day" minTickGap={35} />
-                                            <YAxis allowDecimals={false} />
-                                            <Tooltip />
-                                            <Legend />
+                                        <LineChart
+                                            data={data.daily}
+                                            margin={{ top: 12, right: 24, bottom: 8, left: 0 }}
+                                        >
+                                            <XAxis
+                                                dataKey="day"
+                                                minTickGap={24}
+                                                tickFormatter={(day) => statisticsDate(day, language)}
+                                            />
+                                            <YAxis allowDecimals={false} width={48} />
+                                            <Tooltip
+                                                labelFormatter={(day) =>
+                                                    statisticsDate(String(day), language, true)
+                                                }
+                                            />
                                             <Line
                                                 dataKey="created"
                                                 name={t('statistics.created')}
                                                 stroke={colors[0]}
-                                                dot={false}
+                                                dot={data.daily.length === 1}
                                             />
                                             <Line
                                                 dataKey="completed"
                                                 name={t('statistics.completed')}
                                                 stroke={colors[1]}
-                                                dot={false}
+                                                dot={data.daily.length === 1}
                                             />
                                         </LineChart>
                                     </ResponsiveContainer>
+                                    <StatisticsLegend
+                                        items={[
+                                            { name: t('statistics.created'), color: colors[0] },
+                                            { name: t('statistics.completed'), color: colors[1] },
+                                        ]}
+                                    />
                                 </section>
                                 <section className="sg-card integration-card">
                                     <h2>{t('statistics.distribution')}</h2>
@@ -150,18 +180,33 @@ export function Statistics() {
                                                 ))}
                                             </Pie>
                                             <Tooltip />
-                                            <Legend />
                                         </PieChart>
                                     </ResponsiveContainer>
+                                    <StatisticsLegend
+                                        items={data.types.map((row, index) => ({
+                                            name: t(`statistics.types.${row.type}`),
+                                            color: colors[index % colors.length],
+                                        }))}
+                                    />
                                 </section>
                                 <section className="sg-card integration-card">
                                     <h2>{t('statistics.fees')}</h2>
                                     <ResponsiveContainer width="100%" height={300}>
-                                        <BarChart data={data.daily}>
-                                            <XAxis dataKey="day" minTickGap={35} />
-                                            <YAxis />
-                                            <Tooltip />
-                                            <Legend />
+                                        <BarChart
+                                            data={data.daily}
+                                            margin={{ top: 12, right: 24, bottom: 8, left: 0 }}
+                                        >
+                                            <XAxis
+                                                dataKey="day"
+                                                minTickGap={24}
+                                                tickFormatter={(day) => statisticsDate(day, language)}
+                                            />
+                                            <YAxis width={48} />
+                                            <Tooltip
+                                                labelFormatter={(day) =>
+                                                    statisticsDate(String(day), language, true)
+                                                }
+                                            />
                                             <Bar
                                                 dataKey="commission"
                                                 name={t('statistics.commissions')}
@@ -169,6 +214,9 @@ export function Statistics() {
                                             />
                                         </BarChart>
                                     </ResponsiveContainer>
+                                    <StatisticsLegend
+                                        items={[{ name: t('statistics.commissions'), color: colors[0] }]}
+                                    />
                                 </section>
                             </div>
                         )}
