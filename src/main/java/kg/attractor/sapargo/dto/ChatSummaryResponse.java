@@ -18,6 +18,7 @@ public record ChatSummaryResponse(
         OffsetDateTime departureAt,
         LocalDate date,
         ChatLastMessageResponse lastMessage,
-        long unreadCount
+        long unreadCount,
+        OffsetDateTime lastActivityAt
 ) {
 }

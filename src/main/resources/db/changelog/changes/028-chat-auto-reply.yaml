@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 028-chat-auto-reply
+      author: Argen
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE chat_messages ADD COLUMN automatic boolean NOT NULL DEFAULT false;
+              CREATE UNIQUE INDEX uq_chat_messages_automatic ON chat_messages (conversation_id, sender_id) WHERE automatic;
+
+              CREATE TABLE chat_auto_replies (
+                user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                enabled boolean NOT NULL DEFAULT false,
+                body varchar(500) NOT NULL DEFAULT '',
+                updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_chat_auto_replies_body CHECK (NOT enabled OR length(btrim(body)) > 0)
+              );

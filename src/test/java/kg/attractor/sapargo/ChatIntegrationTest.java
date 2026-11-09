@@ -40,6 +40,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -65,6 +66,7 @@ class ChatIntegrationTest {
         for (UUID id : testUsers) {
             jdbc.update("delete from chat_conversations where customer_id = ? or driver_id = ?", id, id);
             jdbc.update("delete from complaints where author_id = ? or subject_id = ?", id, id);
+            jdbc.update("delete from chat_auto_replies where user_id = ?", id);
             jdbc.update("delete from notifications where recipient_id = ?", id);
             jdbc.update("delete from admin_actions where admin_id = ?", id);
             jdbc.update("delete from user_restrictions where user_id = ? or created_by_id = ? or lifted_by_id = ?", id, id, id);
@@ -349,6 +351,73 @@ class ChatIntegrationTest {
                 .andExpect(status().isOk());
         send(passenger, "RIDE", rideId, UUID.randomUUID(), "Спасибо")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("chat_closed"));
+    }
+
+    @Test
+    void autoReplyIsSentOnceAndMarkedAsAutomatic() throws Exception {
+        User driver = driver("Водитель", VehicleType.CAR);
+        User first = account("Первый", RoleName.CLIENT);
+        User second = account("Второй", RoleName.CLIENT);
+        Trip trip = trip(driver);
+        String firstRequest = confirmed(trip, driver, first);
+        String secondRequest = confirmed(trip, driver, second);
+
+        mvc.perform(get("/api/chats/auto-reply").with(as(driver)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.text").value(""));
+        autoReply(driver, "{\"enabled\":true,\"text\":\"   \"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.text").value("required"));
+        autoReply(driver, "{\"enabled\":true,\"text\":\"%s\"}".formatted("я".repeat(501)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.text").value("invalid_length"));
+        autoReply(driver, "{\"enabled\":true,\"text\":\"  Я в дороге, отвечу позже  \"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.text").value("Я в дороге, отвечу позже"));
+        mvc.perform(get("/api/chats/auto-reply").with(as(driver)))
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.text").value("Я в дороге, отвечу позже"));
+
+        send(first, "PASSENGER", firstRequest, UUID.randomUUID(), "Здравствуйте").andExpect(status().isCreated());
+        send(first, "PASSENGER", firstRequest, UUID.randomUUID(), "Вы на связи?").andExpect(status().isCreated());
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", firstRequest).with(as(first)))
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[0].automatic").value(false))
+                .andExpect(jsonPath("$.items[1].text").value("Я в дороге, отвечу позже"))
+                .andExpect(jsonPath("$.items[1].automatic").value(true))
+                .andExpect(jsonPath("$.items[1].senderRole").value("DRIVER"))
+                .andExpect(jsonPath("$.items[1].mine").value(false))
+                .andExpect(jsonPath("$.items[2].text").value("Вы на связи?"));
+        assertEquals(1L, jdbc.queryForObject("""
+                select count(*) from chat_messages m join chat_conversations c on c.id = m.conversation_id
+                where c.order_id = ?::uuid and m.automatic
+                """, Long.class, firstRequest));
+
+        mvc.perform(get("/api/chats/unread-count").with(as(driver)))
+                .andExpect(jsonPath("$.count").value(2)).andExpect(jsonPath("$.dialogs").value(1));
+        mvc.perform(get("/api/chats").with(as(first)))
+                .andExpect(jsonPath("$.items[0].lastMessage.automatic").value(false))
+                .andExpect(jsonPath("$.items[0].lastActivityAt").isNotEmpty())
+                .andExpect(jsonPath("$.items[0].unreadCount").value(0));
+
+        send(driver, "PASSENGER", secondRequest, UUID.randomUUID(), "Выезжаю в 9").andExpect(status().isCreated());
+        send(second, "PASSENGER", secondRequest, UUID.randomUUID(), "Хорошо").andExpect(status().isCreated());
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", secondRequest).with(as(second)))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[1].automatic").value(false));
+        mvc.perform(get("/api/chats/unread-count").with(as(driver)))
+                .andExpect(jsonPath("$.count").value(3)).andExpect(jsonPath("$.dialogs").value(2));
+
+        autoReply(driver, "{\"enabled\":false,\"text\":\"\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
+        autoReply(first, "{\"enabled\":true,\"text\":\"Скоро отвечу\"}").andExpect(status().isOk());
+        send(driver, "PASSENGER", firstRequest, UUID.randomUUID(), "Уже еду").andExpect(status().isCreated());
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", firstRequest).with(as(driver)))
+                .andExpect(jsonPath("$.items.length()").value(4))
+                .andExpect(jsonPath("$.items[3].automatic").value(false));
+    }
+
+    private ResultActions autoReply(User user, String body) throws Exception {
+        return mvc.perform(put("/api/chats/auto-reply").with(csrf()).with(as(user))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private ResultActions send(User user, String type, String orderId, UUID clientId, String text) throws Exception {

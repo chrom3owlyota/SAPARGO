@@ -10,6 +10,7 @@ public record ChatMessageResponse(
         boolean mine,
         String text,
         OffsetDateTime createdAt,
-        UUID clientMessageId
+        UUID clientMessageId,
+        boolean automatic
 ) {
 }
