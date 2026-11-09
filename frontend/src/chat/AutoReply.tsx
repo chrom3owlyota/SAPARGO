@@ -116,7 +116,7 @@ export function AutoReply() {
                 ) : settings.isError ? (
                     <State state="error" retry={() => void settings.refetch()} />
                 ) : (
-                    <AutoReplyForm key={`${settings.dataUpdatedAt}`} value={settings.data} />
+                    <AutoReplyForm key={account?.id} value={settings.data} />
                 ))}
         </details>
     );

@@ -51,9 +51,9 @@ export function Conversation({ type, id }: { type: string; id: string }) {
         const list = listRef.current;
         return !list || list.scrollHeight - list.scrollTop - list.clientHeight < 80;
     };
-    const add = useCallback((incoming: ChatMessage[], follow = false) => {
+    const add = useCallback((incoming: ChatMessage[], follow = false, advance = true) => {
         if (!incoming.length) return;
-        lastId.current = Math.max(lastId.current, ...incoming.map((message) => message.id));
+        if (advance) lastId.current = Math.max(lastId.current, ...incoming.map((message) => message.id));
         lastIncoming.current = Math.max(
             lastIncoming.current,
             ...incoming.filter((message) => !message.mine).map((message) => message.id),
@@ -74,7 +74,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     }, []);
     const markRead = useCallback(() => {
         if (document.visibilityState !== 'visible' || lastIncoming.current <= readSent.current) return;
-        const target = lastId.current;
+        const target = lastIncoming.current;
         readSent.current = target;
         void request(`${path}/read`, { method: 'POST', body: { lastMessageId: target } })
             .then(() =>
@@ -136,6 +136,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                     );
                     if (stopped) return;
                     add(page.items);
+                    markRead();
                     more = page.hasMore;
                     failures = 0;
                     setOffline(false);
@@ -253,7 +254,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                 method: 'POST',
                 body: { clientMessageId, text: value },
             });
-            add([message], true);
+            add([message], true, false);
             pollNow.current();
             void client.invalidateQueries({ queryKey: ['chats'] });
         } catch (error) {
