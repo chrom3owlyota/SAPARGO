@@ -6,6 +6,7 @@ import kg.attractor.sapargo.models.*;
 import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.BalanceOperationRepository;
 import kg.attractor.sapargo.repository.DriverBalanceRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static kg.attractor.sapargo.service.impl.OfferMapper.*;
@@ -92,6 +95,45 @@ public class DriverBalanceService {
         operation.setCommissionEnabled(calculation.enabled());
         operation.setCommissionScope(calculation.appliedScope());
         operations.saveAndFlush(operation);
+    }
+
+    @Transactional
+    public AdminOperationResult adminOperation(User driver, User admin, BalanceOperationType type, BigDecimal amount,
+                                               String reason, UUID requestId, UUID correctsOperationId) {
+        requireDriver(driver);
+        BigDecimal before = lock(driver.getId());
+        Optional<BalanceOperation> existing = operations.findByRequestId(requestId);
+        if (existing.isPresent()) {
+            BalanceOperation found = existing.get();
+            if (!found.getDriverId().equals(driver.getId()) || found.getType() != type
+                    || found.getAmount().compareTo(amount) != 0) {
+                throw new ApiException(HttpStatus.CONFLICT, "request_id_reused");
+            }
+            return new AdminOperationResult(found, false);
+        }
+        if (correctsOperationId != null && operations.findByIdAndDriverId(correctsOperationId, driver.getId()).isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("correctsOperationId", "invalid"));
+        }
+        BigDecimal after = before.add(amount);
+        jdbc.update("update driver_balances set amount = ? where driver_id = ?", after, driver.getId());
+        BalanceOperation operation = new BalanceOperation();
+        operation.setDriverId(driver.getId());
+        operation.setType(type);
+        operation.setAmount(amount);
+        operation.setBalanceAfter(after);
+        operation.setReason(reason);
+        operation.setCreatedBy(admin);
+        operation.setRequestId(requestId);
+        operation.setCorrectsOperationId(correctsOperationId);
+        try {
+            operations.saveAndFlush(operation);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ApiException(HttpStatus.CONFLICT, "request_id_reused");
+        }
+        return new AdminOperationResult(operation, true);
+    }
+
+    public record AdminOperationResult(BalanceOperation operation, boolean created) {
     }
 
     public VehicleType vehicleType(VehicleSnapshot snapshot, Vehicle vehicle) {
