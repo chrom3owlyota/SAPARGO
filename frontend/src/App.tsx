@@ -28,6 +28,7 @@ const Balance = lazy(() => import('./pages/BalancePage'));
 const Favorites = lazy(() => import('./pages/FavoritesPage'));
 const Admin = lazy(() => import('./pages/AdminPage'));
 const Password = lazy(() => import('./pages/PasswordPage'));
+const Messages = lazy(() => import('./pages/MessagesPage'));
 
 function Animals() {
     const [params] = useSearchParams();
@@ -111,7 +112,7 @@ function NavigationEffects() {
     }, [location.key]);
     useEffect(() => {
         if (adminPage) return;
-        document.title = `${t(location.pathname.includes('profile') ? 'nav.profile' : new URLSearchParams(location.search).get('view') === 'search' ? 'nav.search' : 'nav.home')} · SaparGo`;
+        document.title = `${t(location.pathname.includes('messages') ? 'chat.title' : location.pathname.includes('profile') ? 'nav.profile' : new URLSearchParams(location.search).get('view') === 'search' ? 'nav.search' : 'nav.home')} · SaparGo`;
     });
     return null;
 }
@@ -169,6 +170,14 @@ export default function App() {
                             }
                         />
                         <Route path="/user.html" element={<PublicProfile />} />
+                        <Route
+                            path="/messages.html"
+                            element={
+                                <SessionGate required>
+                                    <Messages />
+                                </SessionGate>
+                            }
+                        />
                         <Route
                             path="/profile.html"
                             element={

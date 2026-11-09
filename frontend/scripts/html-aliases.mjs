@@ -10,6 +10,7 @@ const pages = [
     'create',
     'details',
     'notifications',
+    'messages',
     'complaints',
     'balance',
     'favorites',
