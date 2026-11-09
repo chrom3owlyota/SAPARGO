@@ -1,4 +1,5 @@
 import { AdminPromotions } from '../promotions/PromotionPanels';
+import { Statistics } from '../admin/Statistics';
 import { Commissions } from '../admin/Commissions';
 import { Catalogs } from '../admin/Catalogs';
 import { AdminReviews } from '../admin/Reviews';
@@ -19,6 +20,7 @@ import { ActionRows } from '../admin/ActionRows';
 const listingTypes = ['TRIP', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE_REQUEST', 'FREE_TRANSPORT'];
 const orderTypes = ['PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'];
 const tabs = [
+    'statistics',
     'users',
     'listings',
     'orders',
@@ -83,7 +85,9 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                     </Link>
                 ))}
             </nav>
-            {tab === 'promotions' ? (
+            {tab === 'statistics' ? (
+                <Statistics />
+            ) : tab === 'promotions' ? (
                 <AdminPromotions />
             ) : tab === 'commissions' ? (
                 <Commissions />

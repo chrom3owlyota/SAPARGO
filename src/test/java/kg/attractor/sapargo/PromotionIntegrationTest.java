@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@Sql({"/db/mentor/demo-data.sql", "/db/mentor/free-transport-demo.sql"})
+@Sql({"/db/reusable-demo-data.sql", "/db/mentor/free-transport-demo.sql"})
 class PromotionIntegrationTest {
     private static final String OWNER = "driver1@demo.test";
     private static final String OTHER = "driver2@demo.test";

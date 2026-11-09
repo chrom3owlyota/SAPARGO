@@ -1,0 +1,52 @@
+.statistics-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: end;
+}
+.statistics-filters label {
+    display: grid;
+    gap: 0.4rem;
+}
+.statistics-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin: 1rem 0;
+}
+.statistics-metrics h2 {
+    font-size: 1rem;
+}
+.statistics-metrics strong {
+    font-size: 1.6rem;
+}
+.statistics-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 1rem;
+}
+.statistics-charts section {
+    min-width: 0;
+}
+.statistics-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.875rem;
+}
+.statistics-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.statistics-legend li span {
+    flex: 0 0 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+}

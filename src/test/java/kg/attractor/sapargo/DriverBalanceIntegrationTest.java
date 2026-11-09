@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@Sql({"/db/mentor/demo-data.sql", "/db/mentor/free-transport-demo.sql", "/db/complaints-accepted-orders.sql"})
+@Sql({"/db/reusable-demo-data.sql", "/db/mentor/free-transport-demo.sql", "/db/complaints-accepted-orders.sql"})
 class DriverBalanceIntegrationTest {
     private static final String DRIVER = "driver2@demo.test";
     private static final UUID DRIVER_ID = UUID.fromString("ff257abe-945f-59c9-ad46-a689176ba186");

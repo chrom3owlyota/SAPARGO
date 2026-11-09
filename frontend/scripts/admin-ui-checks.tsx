@@ -10,6 +10,7 @@ import { CatalogLabel, CatalogSelect } from '../src/components/Catalog';
 import { DateTime } from '../src/components/ui';
 import { collectPublication, newDraft } from '../src/publications/draft';
 import type { Account } from '../src/types';
+import { statisticsDate } from '../src/admin/statisticsDate';
 
 export function run() {
     let checked = 0;
@@ -60,7 +61,49 @@ export function run() {
         checked++;
         return html;
     }
+    assert.equal(statisticsDate('2026-11-06T18:00:00.000Z'), '07.11');
+    assert.equal(statisticsDate('2026-11-07'), '07.11');
+    assert.equal(statisticsDate('2026-12-31T18:00:00.000Z'), '01.01');
+    assert.equal(statisticsDate('2026-12-31T17:59:59.000Z'), '31.12');
+    assert.equal(statisticsDate('2026-12-31T18:00:00.000Z', true), '01.01.2027');
+    assert.equal(statisticsDate('2026-11-07', true), '07.11.2026');
     for (language of ['ru', 'ky']) {
+        const statistics = render('/admin.html?tab=statistics', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
+                currency: 'KGS',
+                metrics: {
+                    users: 2,
+                    drivers: 1,
+                    vehicles: 1,
+                    created: 3,
+                    completed: 1,
+                    cancelled: 0,
+                    turnover: 1500,
+                    commissions: 150,
+                },
+                types: [{ type: 'PASSENGER', count: 3 }],
+                daily: [{ day: '2026-11-07', created: 3, completed: 1, commission: 150 }],
+            }),
+        );
+        assert.match(statistics, language === 'ru' ? /Начисленные комиссии/ : /Эсептелген комиссиялар/);
+        assert.match(statistics, language === 'ru' ? /Динамика заказов/ : /Буйрутмалардын динамикасы/);
+        assert.doesNotMatch(statistics, /statistics\.[a-zA-Z]+/);
+        assert.equal((statistics.match(/class="statistics-legend"/g) || []).length, 3);
+        const emptyStatistics = render('/admin.html?tab=statistics', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
+                currency: 'KGS',
+                metrics: { created: 0, completed: 0, turnover: 0, commissions: 0 },
+                types: [],
+                daily: [],
+            }),
+        );
+        assert.doesNotMatch(emptyStatistics, /statistics\.[a-zA-Z]+/);
+        const deniedStatistics = render(
+            '/admin.html?tab=statistics',
+            { ...admin, roles: ['CLIENT'] },
+            () => {},
+        );
+        assert.doesNotMatch(deniedStatistics, /statistics-filters/);
         const oldDate = render('/', admin, () => {}, <DateTime value="2020-01-01T09:00:00+06:00" />);
         assert.match(oldDate, language === 'ru' ? /ср/ : /шарш\./);
         const commission = render('/admin.html?tab=commissions', admin, (client) =>
