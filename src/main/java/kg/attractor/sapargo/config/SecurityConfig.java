@@ -31,6 +31,21 @@ import java.util.Optional;
 @Configuration
 public class SecurityConfig {
     private static final String[] ADMIN_PAGES = {"/admin.html", "/admin-user.html"};
+    static final String[] PUBLIC_API_GET_PATHS = {
+            "/api/csrf", "/api/trips", "/api/trips/{id}",
+            "/api/cargo-requests", "/api/cargo-requests/{id}",
+            "/api/animal-requests", "/api/animal-requests/{id}",
+            "/api/parcel-orders", "/api/parcel-orders/{id}",
+            "/api/ride-requests", "/api/ride-requests/{id}",
+            "/api/free-transports", "/api/free-transports/{id}", "/api/maps/**",
+            "/api/users/{id}", "/api/users/{id}/reviews", "/api/users/{id}/free-transports",
+            "/api/reviews/ratings", "/api/photos", "/api/photos/**",
+            "/api/directions/popular", "/api/catalog", "/api/promotions/active", "/api/promotions/tariffs"
+    };
+    static final String[] PUBLIC_API_POST_PATHS = {
+            "/api/auth/register", "/api/auth/login", "/api/auth/password-reset",
+            "/api/auth/password-reset/check", "/api/auth/password-reset/confirm"
+    };
 
     private static boolean isAdminPage(HttpServletRequest request) {
         return Arrays.asList(ADMIN_PAGES).contains(request.getRequestURI());
@@ -61,6 +76,8 @@ public class SecurityConfig {
         UserRepository users = userRepository.getIfAvailable();
         RestrictionService restrictions = restrictionService.getIfAvailable();
         http.authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**",
+                        "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**").permitAll()
                 .requestMatchers(HttpMethod.GET, ADMIN_PAGES).hasRole("ADMIN")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/auth.html", "/reset-password.html", "/create.html",
@@ -69,19 +86,8 @@ public class SecurityConfig {
                         "/notifications.html", "/complaints.html", "/balance.html", "/favorites.html", "/animals.html","/messages.html",
                         "/assets/react/js/**", "/favicon.ico").permitAll()
                 .requestMatchers(HttpMethod.GET, "/admin.html").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/csrf", "/api/trips", "/api/trips/{id}",
-                        "/api/cargo-requests", "/api/cargo-requests/{id}",
-                        "/api/animal-requests", "/api/animal-requests/{id}",
-                        "/api/parcel-orders", "/api/parcel-orders/{id}",
-                        "/api/ride-requests", "/api/ride-requests/{id}",
-                        "/api/free-transports", "/api/free-transports/{id}",
-                        "/api/maps/**",
-                        "/api/users/{id}", "/api/users/{id}/reviews", "/api/users/{id}/free-transports",
-                        "/api/reviews/ratings", "/api/photos", "/api/photos/**",
-                        "/api/directions/popular", "/api/catalog", "/api/promotions/active", "/api/promotions/tariffs").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
-                        "/api/auth/password-reset", "/api/auth/password-reset/check",
-                        "/api/auth/password-reset/confirm").permitAll()
+                .requestMatchers(HttpMethod.GET, PUBLIC_API_GET_PATHS).permitAll()
+                .requestMatchers(HttpMethod.POST, PUBLIC_API_POST_PATHS).permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll());
 
