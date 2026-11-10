@@ -1,0 +1,2170 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:ns1="http://www.w3.org/1999/xlink" width="1600" role="img" aria-labelledby="title desc" height="5963" viewBox="0 0 1600 5962.6"><title id="title">SaparGO: схема базы данных</title><desc id="desc">Все таблицы и внешние ключи восстановленного снимка базы от 10 ноября 2026 года. Состав полей сокращён до ключей и основных атрибутов; полный DDL находится в schema.sql.</desc><rect width="1600" height="5962.6" fill="#f4f6fa" /><text x="40" y="50" font-family="DejaVu Sans, sans-serif" font-size="32" fill="#25364b" font-weight="bold">SaparGO · схема базы данных</text><text x="40" y="83" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#25364b" font-weight="normal">Снимок 10.11.2026 · код d1dc5f9d · PostgreSQL 18</text><text x="40" y="114" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#25364b" font-weight="normal">PK: первичный ключ; FK: внешний ключ. Стрелка ведёт от FK к связанной таблице.</text><text x="40" y="141" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#25364b" font-weight="normal">Серые блоки повторяют таблицы из других разделов. Показаны ключи и основные поля; полный состав: schema.sql.</text><rect x="24" y="177" width="1552" height="810.3" rx="12" fill="#ffffff" stroke="#dbe2eb" /><text x="44" y="211" font-family="DejaVu Sans, sans-serif" font-size="22" fill="#176b70" font-weight="bold">01  Аккаунты, транспорт и файлы</text><svg x="432.6" y="230" width="734.8" height="731.3" viewBox="0.00 0.00 734.80 731.30"><g id="p1-graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 716.9)">
+<title>schema</title>
+<polygon fill="white" stroke="transparent" points="-14.4,14.4 -14.4,-716.9 720.4,-716.9 720.4,14.4 -14.4,14.4" />
+
+<g id="p1-node1" class="node">
+<title>users</title>
+<polygon fill="#176b70" stroke="transparent" points="523,-581.5 523,-608.5 697,-608.5 697,-581.5 523,-581.5" />
+<polygon fill="none" stroke="#c4ceda" points="523,-581.5 523,-608.5 697,-608.5 697,-581.5 523,-581.5" />
+<text text-anchor="start" x="591" y="-592.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">users</text>
+<polygon fill="none" stroke="#c4ceda" points="523,-554.5 523,-581.5 553,-581.5 553,-554.5 523,-554.5" />
+<text text-anchor="start" x="530" y="-564.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="553,-554.5 553,-581.5 605,-581.5 605,-554.5 553,-554.5" />
+<text text-anchor="start" x="560" y="-564.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="605,-554.5 605,-581.5 697,-581.5 697,-554.5 605,-554.5" />
+<text text-anchor="start" x="612" y="-564.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="523,-527.5 523,-554.5 553,-554.5 553,-527.5 523,-527.5" />
+<text text-anchor="start" x="530" y="-537.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="553,-527.5 553,-554.5 605,-554.5 605,-527.5 553,-527.5" />
+<text text-anchor="start" x="560" y="-537.9" font-family="DejaVu Sans" font-size="12.00">name</text>
+<polygon fill="none" stroke="#c4ceda" points="605,-527.5 605,-554.5 697,-554.5 697,-527.5 605,-527.5" />
+<text text-anchor="start" x="612" y="-537.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(100)</text>
+<polygon fill="none" stroke="#c4ceda" points="523,-500.5 523,-527.5 553,-527.5 553,-500.5 523,-500.5" />
+<text text-anchor="start" x="530" y="-510.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="553,-500.5 553,-527.5 605,-527.5 605,-500.5 553,-500.5" />
+<text text-anchor="start" x="560" y="-510.9" font-family="DejaVu Sans" font-size="12.00">email</text>
+<polygon fill="none" stroke="#c4ceda" points="605,-500.5 605,-527.5 697,-527.5 697,-500.5 605,-500.5" />
+<text text-anchor="start" x="612" y="-510.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(254)</text>
+<polygon fill="none" stroke="#c4ceda" points="523,-473.5 523,-500.5 553,-500.5 553,-473.5 523,-473.5" />
+<text text-anchor="start" x="530" y="-483.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="553,-473.5 553,-500.5 605,-500.5 605,-473.5 553,-473.5" />
+<text text-anchor="start" x="560" y="-483.9" font-family="DejaVu Sans" font-size="12.00">phone</text>
+<polygon fill="none" stroke="#c4ceda" points="605,-473.5 605,-500.5 697,-500.5 697,-473.5 605,-473.5" />
+<text text-anchor="start" x="612" y="-483.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+</g>
+
+<g id="p1-node2" class="node">
+<title>roles</title>
+<polygon fill="#176b70" stroke="transparent" points="514,-53.5 514,-80.5 706,-80.5 706,-53.5 514,-53.5" />
+<polygon fill="none" stroke="#c4ceda" points="514,-53.5 514,-80.5 706,-80.5 706,-53.5 514,-53.5" />
+<text text-anchor="start" x="593" y="-64.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">roles</text>
+<polygon fill="none" stroke="#c4ceda" points="514,-26.5 514,-53.5 544,-53.5 544,-26.5 514,-26.5" />
+<text text-anchor="start" x="521" y="-36.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="544,-26.5 544,-53.5 622,-53.5 622,-26.5 544,-26.5" />
+<text text-anchor="start" x="551" y="-36.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="622,-26.5 622,-53.5 706,-53.5 706,-26.5 622,-26.5" />
+<text text-anchor="start" x="629" y="-36.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="514,0.5 514,-26.5 544,-26.5 544,0.5 514,0.5" />
+<text text-anchor="start" x="521" y="-9.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="544,0.5 544,-26.5 622,-26.5 622,0.5 544,0.5" />
+<text text-anchor="start" x="551" y="-9.9" font-family="DejaVu Sans" font-size="12.00">role_name</text>
+<polygon fill="none" stroke="#c4ceda" points="622,0.5 622,-26.5 706,-26.5 706,0.5 622,0.5" />
+<text text-anchor="start" x="629" y="-9.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(50)</text>
+</g>
+
+<g id="p1-node3" class="node">
+<title>user_roles</title>
+<polygon fill="#176b70" stroke="transparent" points="288,-107.5 288,-134.5 418,-134.5 418,-107.5 288,-107.5" />
+<polygon fill="none" stroke="#c4ceda" points="288,-107.5 288,-134.5 418,-134.5 418,-107.5 288,-107.5" />
+<text text-anchor="start" x="318" y="-118.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">user_roles</text>
+<polygon fill="none" stroke="#c4ceda" points="288,-80.5 288,-107.5 321,-107.5 321,-80.5 288,-80.5" />
+<text text-anchor="start" x="295" y="-90.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="321,-80.5 321,-107.5 378,-107.5 378,-80.5 321,-80.5" />
+<text text-anchor="start" x="328" y="-90.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="378,-80.5 378,-107.5 418,-107.5 418,-80.5 378,-80.5" />
+<text text-anchor="start" x="385" y="-90.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="288,-53.5 288,-80.5 321,-80.5 321,-53.5 288,-53.5" />
+<text text-anchor="start" x="295" y="-63.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="321,-53.5 321,-80.5 378,-80.5 378,-53.5 321,-53.5" />
+<text text-anchor="start" x="328" y="-63.9" font-family="DejaVu Sans" font-size="12.00">user_id</text>
+<polygon fill="none" stroke="#c4ceda" points="378,-53.5 378,-80.5 418,-80.5 418,-53.5 378,-53.5" />
+<text text-anchor="start" x="385" y="-63.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="288,-26.5 288,-53.5 321,-53.5 321,-26.5 288,-26.5" />
+<text text-anchor="start" x="295" y="-36.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="321,-26.5 321,-53.5 378,-53.5 378,-26.5 321,-26.5" />
+<text text-anchor="start" x="328" y="-36.9" font-family="DejaVu Sans" font-size="12.00">role_id</text>
+<polygon fill="none" stroke="#c4ceda" points="378,-26.5 378,-53.5 418,-53.5 418,-26.5 378,-26.5" />
+<text text-anchor="start" x="385" y="-36.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p1-edge9" class="edge">
+<title>user_roles:e-&gt;users:w</title>
+<g id="p1-a_edge9"><a ns1:title="user_roles.user_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M419,-66.5C419,-66.5 456,-146.5 456,-146.5 456,-146.5 512.57,-508.18 520.96,-561.87" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="518.75,-562.43 522,-568.5 523.24,-561.73 518.75,-562.43" />
+</a>
+</g>
+</g>
+
+<g id="p1-edge8" class="edge">
+<title>user_roles:e-&gt;roles:w</title>
+<g id="p1-a_edge8"><a ns1:title="user_roles.role_id → roles.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M419,-39.5C419,-39.5 486.01,-39.5 507.47,-39.5" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="507.5,-41.78 514,-39.5 507.5,-37.23 507.5,-41.78" />
+</a>
+</g>
+</g>
+
+<g id="p1-node4" class="node">
+<title>vehicles</title>
+<polygon fill="#176b70" stroke="transparent" points="250,-556.5 250,-583.5 456,-583.5 456,-556.5 250,-556.5" />
+<polygon fill="none" stroke="#c4ceda" points="250,-556.5 250,-583.5 456,-583.5 456,-556.5 250,-556.5" />
+<text text-anchor="start" x="325.5" y="-567.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">vehicles</text>
+<polygon fill="none" stroke="#c4ceda" points="250,-529.5 250,-556.5 283,-556.5 283,-529.5 250,-529.5" />
+<text text-anchor="start" x="257" y="-539.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="283,-529.5 283,-556.5 372,-556.5 372,-529.5 283,-529.5" />
+<text text-anchor="start" x="290" y="-539.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="372,-529.5 372,-556.5 456,-556.5 456,-529.5 372,-529.5" />
+<text text-anchor="start" x="379" y="-539.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="250,-502.5 250,-529.5 283,-529.5 283,-502.5 250,-502.5" />
+<text text-anchor="start" x="257" y="-512.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="283,-502.5 283,-529.5 372,-529.5 372,-502.5 283,-502.5" />
+<text text-anchor="start" x="290" y="-512.9" font-family="DejaVu Sans" font-size="12.00">owner_id</text>
+<polygon fill="none" stroke="#c4ceda" points="372,-502.5 372,-529.5 456,-529.5 456,-502.5 372,-502.5" />
+<text text-anchor="start" x="379" y="-512.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="250,-475.5 250,-502.5 283,-502.5 283,-475.5 250,-475.5" />
+<text text-anchor="start" x="257" y="-485.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="283,-475.5 283,-502.5 372,-502.5 372,-475.5 283,-475.5" />
+<text text-anchor="start" x="290" y="-485.9" font-family="DejaVu Sans" font-size="12.00">vehicle_type</text>
+<polygon fill="none" stroke="#c4ceda" points="372,-475.5 372,-502.5 456,-502.5 456,-475.5 372,-475.5" />
+<text text-anchor="start" x="379" y="-485.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+</g>
+
+<g id="p1-edge10" class="edge">
+<title>vehicles:e-&gt;users:w</title>
+<g id="p1-a_edge10"><a ns1:title="vehicles.owner_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M456,-515.5C456,-515.5 501.26,-551.85 516.82,-564.34" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="515.51,-566.2 522,-568.5 518.36,-562.66 515.51,-566.2" />
+</a>
+</g>
+</g>
+
+<g id="p1-node5" class="node">
+<title>password_reset_tokens</title>
+<polygon fill="#176b70" stroke="transparent" points="266,-662.5 266,-689.5 440,-689.5 440,-662.5 266,-662.5" />
+<polygon fill="none" stroke="#c4ceda" points="266,-662.5 266,-689.5 440,-689.5 440,-662.5 266,-662.5" />
+<text text-anchor="start" x="273" y="-673.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">password_reset_tokens</text>
+<polygon fill="none" stroke="#c4ceda" points="266,-635.5 266,-662.5 321,-662.5 321,-635.5 266,-635.5" />
+<text text-anchor="start" x="273" y="-645.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="321,-635.5 321,-662.5 389,-662.5 389,-635.5 321,-635.5" />
+<text text-anchor="start" x="328" y="-645.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="389,-635.5 389,-662.5 440,-662.5 440,-635.5 389,-635.5" />
+<text text-anchor="start" x="396" y="-645.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="266,-608.5 266,-635.5 321,-635.5 321,-608.5 266,-608.5" />
+<text text-anchor="start" x="273" y="-618.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="321,-608.5 321,-635.5 389,-635.5 389,-608.5 321,-608.5" />
+<text text-anchor="start" x="328" y="-618.9" font-family="DejaVu Sans" font-size="12.00">user_id</text>
+<polygon fill="none" stroke="#c4ceda" points="389,-608.5 389,-635.5 440,-635.5 440,-608.5 389,-608.5" />
+<text text-anchor="start" x="396" y="-618.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p1-edge1" class="edge">
+<title>password_reset_tokens:e-&gt;users:w</title>
+<g id="p1-a_edge1"><a ns1:title="password_reset_tokens.user_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M441,-621.5C441,-621.5 498.13,-584.12 516.43,-572.14" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="517.81,-573.96 522,-568.5 515.32,-570.16 517.81,-573.96" />
+</a>
+</g>
+</g>
+
+<g id="p1-node6" class="node">
+<title>photos</title>
+<polygon fill="#176b70" stroke="transparent" points="0,-478.5 0,-505.5 192,-505.5 192,-478.5 0,-478.5" />
+<polygon fill="none" stroke="#c4ceda" points="0,-478.5 0,-505.5 192,-505.5 192,-478.5 0,-478.5" />
+<text text-anchor="start" x="72.5" y="-489.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">photos</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-451.5 0,-478.5 33,-478.5 33,-451.5 0,-451.5" />
+<text text-anchor="start" x="7" y="-461.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-451.5 33,-478.5 152,-478.5 152,-451.5 33,-451.5" />
+<text text-anchor="start" x="40" y="-461.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="152,-451.5 152,-478.5 192,-478.5 192,-451.5 152,-451.5" />
+<text text-anchor="start" x="159" y="-461.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-424.5 0,-451.5 33,-451.5 33,-424.5 0,-424.5" />
+<text text-anchor="start" x="7" y="-434.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-424.5 33,-451.5 152,-451.5 152,-424.5 33,-424.5" />
+<text text-anchor="start" x="40" y="-434.9" font-family="DejaVu Sans" font-size="12.00">profile_owner_id</text>
+<polygon fill="none" stroke="#c4ceda" points="152,-424.5 152,-451.5 192,-451.5 192,-424.5 152,-424.5" />
+<text text-anchor="start" x="159" y="-434.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-397.5 0,-424.5 33,-424.5 33,-397.5 0,-397.5" />
+<text text-anchor="start" x="7" y="-407.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-397.5 33,-424.5 152,-424.5 152,-397.5 33,-397.5" />
+<text text-anchor="start" x="40" y="-407.9" font-family="DejaVu Sans" font-size="12.00">vehicle_id</text>
+<polygon fill="none" stroke="#c4ceda" points="152,-397.5 152,-424.5 192,-424.5 192,-397.5 152,-397.5" />
+<text text-anchor="start" x="159" y="-407.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-370.5 0,-397.5 33,-397.5 33,-370.5 0,-370.5" />
+<text text-anchor="start" x="7" y="-380.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-370.5 33,-397.5 152,-397.5 152,-370.5 33,-370.5" />
+<text text-anchor="start" x="40" y="-380.9" font-family="DejaVu Sans" font-size="12.00">cargo_request_id</text>
+<polygon fill="none" stroke="#c4ceda" points="152,-370.5 152,-397.5 192,-397.5 192,-370.5 152,-370.5" />
+<text text-anchor="start" x="159" y="-380.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-343.5 0,-370.5 33,-370.5 33,-343.5 0,-343.5" />
+<text text-anchor="start" x="7" y="-353.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-343.5 33,-370.5 152,-370.5 152,-343.5 33,-343.5" />
+<text text-anchor="start" x="40" y="-353.9" font-family="DejaVu Sans" font-size="12.00">parcel_order_id</text>
+<polygon fill="none" stroke="#c4ceda" points="152,-343.5 152,-370.5 192,-370.5 192,-343.5 152,-343.5" />
+<text text-anchor="start" x="159" y="-353.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-316.5 0,-343.5 33,-343.5 33,-316.5 0,-316.5" />
+<text text-anchor="start" x="7" y="-326.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-316.5 33,-343.5 152,-343.5 152,-316.5 33,-316.5" />
+<text text-anchor="start" x="40" y="-326.9" font-family="DejaVu Sans" font-size="12.00">parcel_request_id</text>
+<polygon fill="none" stroke="#c4ceda" points="152,-316.5 152,-343.5 192,-343.5 192,-316.5 152,-316.5" />
+<text text-anchor="start" x="159" y="-326.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-289.5 0,-316.5 33,-316.5 33,-289.5 0,-289.5" />
+<text text-anchor="start" x="7" y="-299.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-289.5 33,-316.5 152,-316.5 152,-289.5 33,-289.5" />
+<text text-anchor="start" x="40" y="-299.9" font-family="DejaVu Sans" font-size="12.00">complaint_id</text>
+<polygon fill="none" stroke="#c4ceda" points="152,-289.5 152,-316.5 192,-316.5 192,-289.5 152,-289.5" />
+<text text-anchor="start" x="159" y="-299.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p1-edge6" class="edge">
+<title>photos:e-&gt;users:w</title>
+<g id="p1-a_edge6"><a ns1:title="photos.profile_owner_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M192,-438.5C192,-438.5 250,-702.5 250,-702.5 250,-702.5 456,-702.5 456,-702.5 456,-702.5 506.08,-600.82 518.99,-574.61" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="521.17,-575.34 522,-568.5 517.09,-573.33 521.17,-575.34" />
+</a>
+</g>
+</g>
+
+<g id="p1-edge7" class="edge">
+<title>photos:e-&gt;vehicles:w</title>
+<g id="p1-a_edge7"><a ns1:title="photos.vehicle_id → vehicles.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M192,-411.5C192,-411.5 236.01,-511.66 247.36,-537.49" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="245.3,-538.46 250,-543.5 249.47,-536.63 245.3,-538.46" />
+</a>
+</g>
+</g>
+
+<g id="p1-node7" class="node">
+<title>cargo_requests</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="263,-423.5 263,-450.5 444,-450.5 444,-423.5 263,-423.5" />
+<polygon fill="none" stroke="#c4ceda" points="263,-423.5 263,-450.5 444,-450.5 444,-423.5 263,-423.5" />
+<text text-anchor="start" x="270" y="-434.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">cargo_requests · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="263,-396.5 263,-423.5 336,-423.5 336,-396.5 263,-396.5" />
+<text text-anchor="start" x="270" y="-406.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="336,-396.5 336,-423.5 382,-423.5 382,-396.5 336,-396.5" />
+<text text-anchor="start" x="343" y="-406.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="382,-396.5 382,-423.5 444,-423.5 444,-396.5 382,-396.5" />
+<text text-anchor="start" x="389" y="-406.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p1-edge2" class="edge">
+<title>photos:e-&gt;cargo_requests:w</title>
+<g id="p1-a_edge2"><a ns1:title="photos.cargo_request_id → cargo_requests.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M192,-383.5C192,-383.5 238.21,-400.66 255.54,-407.1" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="255.11,-409.37 262,-409.5 256.7,-405.1 255.11,-409.37" />
+</a>
+</g>
+</g>
+
+<g id="p1-node8" class="node">
+<title>complaints</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="278,-186.5 278,-213.5 429,-213.5 429,-186.5 278,-186.5" />
+<polygon fill="none" stroke="#c4ceda" points="278,-186.5 278,-213.5 429,-213.5 429,-186.5 278,-186.5" />
+<text text-anchor="start" x="285" y="-197.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">complaints · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="278,-159.5 278,-186.5 336,-186.5 336,-159.5 278,-159.5" />
+<text text-anchor="start" x="285" y="-169.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="336,-159.5 336,-186.5 375,-186.5 375,-159.5 336,-159.5" />
+<text text-anchor="start" x="343" y="-169.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="375,-159.5 375,-186.5 429,-186.5 429,-159.5 375,-159.5" />
+<text text-anchor="start" x="382" y="-169.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p1-edge3" class="edge">
+<title>photos:e-&gt;complaints:w</title>
+<g id="p1-a_edge3"><a ns1:title="photos.complaint_id → complaints.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M192,-302.5C192,-302.5 257.08,-202.97 273.35,-178.09" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="275.35,-179.19 277,-172.5 271.54,-176.7 275.35,-179.19" />
+</a>
+</g>
+</g>
+
+<g id="p1-node9" class="node">
+<title>parcel_orders</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="269,-344.5 269,-371.5 438,-371.5 438,-344.5 269,-344.5" />
+<polygon fill="none" stroke="#c4ceda" points="269,-344.5 269,-371.5 438,-371.5 438,-344.5 269,-344.5" />
+<text text-anchor="start" x="276" y="-355.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">parcel_orders · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="269,-317.5 269,-344.5 336,-344.5 336,-317.5 269,-317.5" />
+<text text-anchor="start" x="276" y="-327.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="336,-317.5 336,-344.5 379,-344.5 379,-317.5 336,-317.5" />
+<text text-anchor="start" x="343" y="-327.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="379,-317.5 379,-344.5 438,-344.5 438,-317.5 379,-317.5" />
+<text text-anchor="start" x="386" y="-327.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p1-edge4" class="edge">
+<title>photos:e-&gt;parcel_orders:w</title>
+<g id="p1-a_edge4"><a ns1:title="photos.parcel_order_id → parcel_orders.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M192,-356.5C192,-356.5 243.63,-338.84 261.78,-332.63" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="262.59,-334.76 268,-330.5 261.11,-330.45 262.59,-334.76" />
+</a>
+</g>
+</g>
+
+<g id="p1-node10" class="node">
+<title>parcel_requests</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="261,-265.5 261,-292.5 446,-292.5 446,-265.5 261,-265.5" />
+<polygon fill="none" stroke="#c4ceda" points="261,-265.5 261,-292.5 446,-292.5 446,-265.5 261,-265.5" />
+<text text-anchor="start" x="268" y="-276.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">parcel_requests · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="261,-238.5 261,-265.5 336,-265.5 336,-238.5 261,-238.5" />
+<text text-anchor="start" x="268" y="-248.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="336,-238.5 336,-265.5 383,-265.5 383,-238.5 336,-238.5" />
+<text text-anchor="start" x="343" y="-248.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="383,-238.5 383,-265.5 446,-265.5 446,-238.5 383,-238.5" />
+<text text-anchor="start" x="390" y="-248.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p1-edge5" class="edge">
+<title>photos:e-&gt;parcel_requests:w</title>
+<g id="p1-a_edge5"><a ns1:title="photos.parcel_request_id → parcel_requests.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M192,-329.5C192,-329.5 240.41,-273.97 255.54,-256.62" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="257.44,-257.89 260,-251.5 254.01,-254.9 257.44,-257.89" />
+</a>
+</g>
+</g>
+</g>
+</svg><rect x="24" y="1010.3" width="1552" height="843.8" rx="12" fill="#ffffff" stroke="#dbe2eb" /><text x="44" y="1044.3" font-family="DejaVu Sans, sans-serif" font-size="22" fill="#3868a3" font-weight="bold">02  Поездки и посылки</text><svg x="422.6" y="1063.3" width="754.8" height="764.8" viewBox="0.00 0.00 754.80 764.80"><g id="p2-graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 750.4)">
+<title>schema</title>
+<polygon fill="white" stroke="transparent" points="-14.4,14.4 -14.4,-750.4 740.4,-750.4 740.4,14.4 -14.4,14.4" />
+
+<g id="p2-node1" class="node">
+<title>trips</title>
+<polygon fill="#3868a3" stroke="transparent" points="294,-417 294,-444 484,-444 484,-417 294,-417" />
+<polygon fill="none" stroke="#c4ceda" points="294,-417 294,-444 484,-444 484,-417 294,-417" />
+<text text-anchor="start" x="373" y="-428.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">trips</text>
+<polygon fill="none" stroke="#c4ceda" points="294,-390 294,-417 327,-417 327,-390 294,-390" />
+<text text-anchor="start" x="301" y="-400.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="327,-390 327,-417 400,-417 400,-390 327,-390" />
+<text text-anchor="start" x="334" y="-400.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="400,-390 400,-417 484,-417 484,-390 400,-390" />
+<text text-anchor="start" x="407" y="-400.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="294,-363 294,-390 327,-390 327,-363 294,-363" />
+<text text-anchor="start" x="301" y="-373.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="327,-363 327,-390 400,-390 400,-363 327,-363" />
+<text text-anchor="start" x="334" y="-373.4" font-family="DejaVu Sans" font-size="12.00">driver_id</text>
+<polygon fill="none" stroke="#c4ceda" points="400,-363 400,-390 484,-390 484,-363 400,-363" />
+<text text-anchor="start" x="407" y="-373.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="294,-336 294,-363 327,-363 327,-336 294,-336" />
+<text text-anchor="start" x="301" y="-346.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="327,-336 327,-363 400,-363 400,-336 327,-336" />
+<text text-anchor="start" x="334" y="-346.4" font-family="DejaVu Sans" font-size="12.00">vehicle_id</text>
+<polygon fill="none" stroke="#c4ceda" points="400,-336 400,-363 484,-363 484,-336 400,-336" />
+<text text-anchor="start" x="407" y="-346.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="294,-309 294,-336 327,-336 327,-309 294,-309" />
+<text text-anchor="start" x="301" y="-319.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="327,-309 327,-336 400,-336 400,-309 327,-309" />
+<text text-anchor="start" x="334" y="-319.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="400,-309 400,-336 484,-336 484,-309 400,-309" />
+<text text-anchor="start" x="407" y="-319.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+</g>
+
+<g id="p2-node9" class="node">
+<title>users</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="583.5,-422 583.5,-449 698.5,-449 698.5,-422 583.5,-422" />
+<polygon fill="none" stroke="#c4ceda" points="583.5,-422 583.5,-449 698.5,-449 698.5,-422 583.5,-422" />
+<text text-anchor="start" x="590.5" y="-433.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">users · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="583.5,-395 583.5,-422 623.5,-422 623.5,-395 583.5,-395" />
+<text text-anchor="start" x="590.5" y="-405.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="623.5,-395 623.5,-422 653.5,-422 653.5,-395 623.5,-395" />
+<text text-anchor="start" x="630.5" y="-405.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="653.5,-395 653.5,-422 698.5,-422 698.5,-395 653.5,-395" />
+<text text-anchor="start" x="660.5" y="-405.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p2-edge13" class="edge">
+<title>trips:e-&gt;users:w</title>
+<g id="p2-a_edge13"><a ns1:title="trips.driver_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M485,-376C485,-376 554.41,-398.78 576.1,-405.9" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="575.61,-408.13 582.5,-408 577.03,-403.81 575.61,-408.13" />
+</a>
+</g>
+</g>
+
+<g id="p2-node10" class="node">
+<title>vehicles</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="574.5,-330 574.5,-357 706.5,-357 706.5,-330 574.5,-330" />
+<polygon fill="none" stroke="#c4ceda" points="574.5,-330 574.5,-357 706.5,-357 706.5,-330 574.5,-330" />
+<text text-anchor="start" x="581.5" y="-341.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">vehicles · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="574.5,-303 574.5,-330 622.5,-330 622.5,-303 574.5,-303" />
+<text text-anchor="start" x="581.5" y="-313.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="622.5,-303 622.5,-330 656.5,-330 656.5,-303 622.5,-303" />
+<text text-anchor="start" x="629.5" y="-313.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="656.5,-303 656.5,-330 706.5,-330 706.5,-303 656.5,-303" />
+<text text-anchor="start" x="663.5" y="-313.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p2-edge14" class="edge">
+<title>trips:e-&gt;vehicles:w</title>
+<g id="p2-a_edge14"><a ns1:title="trips.vehicle_id → vehicles.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M485,-349C485,-349 546.84,-325.94 567.14,-318.37" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="568.2,-320.4 573.5,-316 566.61,-316.14 568.2,-320.4" />
+</a>
+</g>
+</g>
+
+<g id="p2-node2" class="node">
+<title>passenger_requests</title>
+<polygon fill="#3868a3" stroke="transparent" points="6.5,-334 6.5,-361 216.5,-361 216.5,-334 6.5,-334" />
+<polygon fill="none" stroke="#c4ceda" points="6.5,-334 6.5,-361 216.5,-361 216.5,-334 6.5,-334" />
+<text text-anchor="start" x="43" y="-345.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">passenger_requests</text>
+<polygon fill="none" stroke="#c4ceda" points="6.5,-307 6.5,-334 39.5,-334 39.5,-307 6.5,-307" />
+<text text-anchor="start" x="13.5" y="-317.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="39.5,-307 39.5,-334 132.5,-334 132.5,-307 39.5,-307" />
+<text text-anchor="start" x="46.5" y="-317.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="132.5,-307 132.5,-334 216.5,-334 216.5,-307 132.5,-307" />
+<text text-anchor="start" x="139.5" y="-317.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="6.5,-280 6.5,-307 39.5,-307 39.5,-280 6.5,-280" />
+<text text-anchor="start" x="13.5" y="-290.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="39.5,-280 39.5,-307 132.5,-307 132.5,-280 39.5,-280" />
+<text text-anchor="start" x="46.5" y="-290.4" font-family="DejaVu Sans" font-size="12.00">trip_id</text>
+<polygon fill="none" stroke="#c4ceda" points="132.5,-280 132.5,-307 216.5,-307 216.5,-280 132.5,-280" />
+<text text-anchor="start" x="139.5" y="-290.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="6.5,-253 6.5,-280 39.5,-280 39.5,-253 6.5,-253" />
+<text text-anchor="start" x="13.5" y="-263.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="39.5,-253 39.5,-280 132.5,-280 132.5,-253 39.5,-253" />
+<text text-anchor="start" x="46.5" y="-263.4" font-family="DejaVu Sans" font-size="12.00">passenger_id</text>
+<polygon fill="none" stroke="#c4ceda" points="132.5,-253 132.5,-280 216.5,-280 216.5,-253 132.5,-253" />
+<text text-anchor="start" x="139.5" y="-263.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="6.5,-226 6.5,-253 39.5,-253 39.5,-226 6.5,-226" />
+<text text-anchor="start" x="13.5" y="-236.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="39.5,-226 39.5,-253 132.5,-253 132.5,-226 39.5,-226" />
+<text text-anchor="start" x="46.5" y="-236.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="132.5,-226 132.5,-253 216.5,-253 216.5,-226 132.5,-226" />
+<text text-anchor="start" x="139.5" y="-236.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+</g>
+
+<g id="p2-edge9" class="edge">
+<title>passenger_requests:e-&gt;trips:w</title>
+<g id="p2-a_edge9"><a ns1:title="passenger_requests.trip_id → trips.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M217.5,-293C217.5,-293 273.77,-375.72 289.15,-398.34" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="287.46,-399.9 293,-404 291.23,-397.35 287.46,-399.9" />
+</a>
+</g>
+</g>
+
+<g id="p2-edge8" class="edge">
+<title>passenger_requests:e-&gt;users:w</title>
+<g id="p2-a_edge8"><a ns1:title="passenger_requests.passenger_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M217.5,-266C217.5,-266 497,-297 497,-297 497,-297 561.3,-380.47 578.38,-402.65" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="576.73,-404.24 582.5,-408 580.34,-401.46 576.73,-404.24" />
+</a>
+</g>
+</g>
+
+<g id="p2-node3" class="node">
+<title>parcel_requests</title>
+<polygon fill="#3868a3" stroke="transparent" points="17.5,-522 17.5,-549 206.5,-549 206.5,-522 17.5,-522" />
+<polygon fill="none" stroke="#c4ceda" points="17.5,-522 17.5,-549 206.5,-549 206.5,-522 17.5,-522" />
+<text text-anchor="start" x="58" y="-533.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">parcel_requests</text>
+<polygon fill="none" stroke="#c4ceda" points="17.5,-495 17.5,-522 50.5,-522 50.5,-495 17.5,-495" />
+<text text-anchor="start" x="24.5" y="-505.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="50.5,-495 50.5,-522 122.5,-522 122.5,-495 50.5,-495" />
+<text text-anchor="start" x="57.5" y="-505.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="122.5,-495 122.5,-522 206.5,-522 206.5,-495 122.5,-495" />
+<text text-anchor="start" x="129.5" y="-505.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="17.5,-468 17.5,-495 50.5,-495 50.5,-468 17.5,-468" />
+<text text-anchor="start" x="24.5" y="-478.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="50.5,-468 50.5,-495 122.5,-495 122.5,-468 50.5,-468" />
+<text text-anchor="start" x="57.5" y="-478.4" font-family="DejaVu Sans" font-size="12.00">trip_id</text>
+<polygon fill="none" stroke="#c4ceda" points="122.5,-468 122.5,-495 206.5,-495 206.5,-468 122.5,-468" />
+<text text-anchor="start" x="129.5" y="-478.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="17.5,-441 17.5,-468 50.5,-468 50.5,-441 17.5,-441" />
+<text text-anchor="start" x="24.5" y="-451.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="50.5,-441 50.5,-468 122.5,-468 122.5,-441 50.5,-441" />
+<text text-anchor="start" x="57.5" y="-451.4" font-family="DejaVu Sans" font-size="12.00">sender_id</text>
+<polygon fill="none" stroke="#c4ceda" points="122.5,-441 122.5,-468 206.5,-468 206.5,-441 122.5,-441" />
+<text text-anchor="start" x="129.5" y="-451.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="17.5,-414 17.5,-441 50.5,-441 50.5,-414 17.5,-414" />
+<text text-anchor="start" x="24.5" y="-424.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="50.5,-414 50.5,-441 122.5,-441 122.5,-414 50.5,-414" />
+<text text-anchor="start" x="57.5" y="-424.4" font-family="DejaVu Sans" font-size="12.00">price</text>
+<polygon fill="none" stroke="#c4ceda" points="122.5,-414 122.5,-441 206.5,-441 206.5,-414 122.5,-414" />
+<text text-anchor="start" x="129.5" y="-424.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">numeric</text>
+<polygon fill="none" stroke="#c4ceda" points="17.5,-387 17.5,-414 50.5,-414 50.5,-387 17.5,-387" />
+<text text-anchor="start" x="24.5" y="-397.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="50.5,-387 50.5,-414 122.5,-414 122.5,-387 50.5,-387" />
+<text text-anchor="start" x="57.5" y="-397.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="122.5,-387 122.5,-414 206.5,-414 206.5,-387 122.5,-387" />
+<text text-anchor="start" x="129.5" y="-397.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+</g>
+
+<g id="p2-edge7" class="edge">
+<title>parcel_requests:e-&gt;trips:w</title>
+<g id="p2-a_edge7"><a ns1:title="parcel_requests.trip_id → trips.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M207.5,-482C207.5,-482 269.5,-425.44 287.91,-408.65" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="289.73,-410.06 293,-404 286.66,-406.7 289.73,-410.06" />
+</a>
+</g>
+</g>
+
+<g id="p2-edge6" class="edge">
+<title>parcel_requests:e-&gt;users:w</title>
+<g id="p2-a_edge6"><a ns1:title="parcel_requests.sender_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M207.5,-454C207.5,-454 281,-457 281,-457 281,-457 497,-457 497,-457 497,-457 557.31,-422.44 576.62,-411.37" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="577.99,-413.21 582.5,-408 575.73,-409.26 577.99,-413.21" />
+</a>
+</g>
+</g>
+
+<g id="p2-node4" class="node">
+<title>ride_requests</title>
+<polygon fill="#3868a3" stroke="transparent" points="284,-678 284,-705 494,-705 494,-678 284,-678" />
+<polygon fill="none" stroke="#c4ceda" points="284,-678 284,-705 494,-705 494,-678 284,-678" />
+<text text-anchor="start" x="342.5" y="-689.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">ride_requests</text>
+<polygon fill="none" stroke="#c4ceda" points="284,-651 284,-678 317,-678 317,-651 284,-651" />
+<text text-anchor="start" x="291" y="-661.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="317,-651 317,-678 410,-678 410,-651 317,-651" />
+<text text-anchor="start" x="324" y="-661.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="410,-651 410,-678 494,-678 494,-651 410,-651" />
+<text text-anchor="start" x="417" y="-661.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="284,-624 284,-651 317,-651 317,-624 284,-624" />
+<text text-anchor="start" x="291" y="-634.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="317,-624 317,-651 410,-651 410,-624 317,-624" />
+<text text-anchor="start" x="324" y="-634.4" font-family="DejaVu Sans" font-size="12.00">passenger_id</text>
+<polygon fill="none" stroke="#c4ceda" points="410,-624 410,-651 494,-651 494,-624 410,-624" />
+<text text-anchor="start" x="417" y="-634.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="284,-597 284,-624 317,-624 317,-597 284,-597" />
+<text text-anchor="start" x="291" y="-607.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="317,-597 317,-624 410,-624 410,-597 317,-597" />
+<text text-anchor="start" x="324" y="-607.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="410,-597 410,-624 494,-624 494,-597 410,-597" />
+<text text-anchor="start" x="417" y="-607.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+</g>
+
+<g id="p2-edge12" class="edge">
+<title>ride_requests:e-&gt;users:w</title>
+<g id="p2-a_edge12"><a ns1:title="ride_requests.passenger_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M495,-637C495,-637 566.24,-450.54 580.16,-414.13" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="582.31,-414.88 582.5,-408 578.05,-413.26 582.31,-414.88" />
+</a>
+</g>
+</g>
+
+<g id="p2-node5" class="node">
+<title>ride_offers</title>
+<polygon fill="#3868a3" stroke="transparent" points="0.5,-709 0.5,-736 222.5,-736 222.5,-709 0.5,-709" />
+<polygon fill="none" stroke="#c4ceda" points="0.5,-709 0.5,-736 222.5,-736 222.5,-709 0.5,-709" />
+<text text-anchor="start" x="75" y="-720.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">ride_offers</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-682 0.5,-709 33.5,-709 33.5,-682 0.5,-682" />
+<text text-anchor="start" x="7.5" y="-692.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-682 33.5,-709 138.5,-709 138.5,-682 33.5,-682" />
+<text text-anchor="start" x="40.5" y="-692.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="138.5,-682 138.5,-709 222.5,-709 222.5,-682 138.5,-682" />
+<text text-anchor="start" x="145.5" y="-692.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-655 0.5,-682 33.5,-682 33.5,-655 0.5,-655" />
+<text text-anchor="start" x="7.5" y="-665.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-655 33.5,-682 138.5,-682 138.5,-655 33.5,-655" />
+<text text-anchor="start" x="40.5" y="-665.4" font-family="DejaVu Sans" font-size="12.00">ride_request_id</text>
+<polygon fill="none" stroke="#c4ceda" points="138.5,-655 138.5,-682 222.5,-682 222.5,-655 138.5,-655" />
+<text text-anchor="start" x="145.5" y="-665.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-628 0.5,-655 33.5,-655 33.5,-628 0.5,-628" />
+<text text-anchor="start" x="7.5" y="-638.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-628 33.5,-655 138.5,-655 138.5,-628 33.5,-628" />
+<text text-anchor="start" x="40.5" y="-638.4" font-family="DejaVu Sans" font-size="12.00">driver_id</text>
+<polygon fill="none" stroke="#c4ceda" points="138.5,-628 138.5,-655 222.5,-655 222.5,-628 138.5,-628" />
+<text text-anchor="start" x="145.5" y="-638.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-601 0.5,-628 33.5,-628 33.5,-601 0.5,-601" />
+<text text-anchor="start" x="7.5" y="-611.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-601 33.5,-628 138.5,-628 138.5,-601 33.5,-601" />
+<text text-anchor="start" x="40.5" y="-611.4" font-family="DejaVu Sans" font-size="12.00">price</text>
+<polygon fill="none" stroke="#c4ceda" points="138.5,-601 138.5,-628 222.5,-628 222.5,-601 138.5,-601" />
+<text text-anchor="start" x="145.5" y="-611.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">numeric</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-574 0.5,-601 33.5,-601 33.5,-574 0.5,-574" />
+<text text-anchor="start" x="7.5" y="-584.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-574 33.5,-601 138.5,-601 138.5,-574 33.5,-574" />
+<text text-anchor="start" x="40.5" y="-584.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="138.5,-574 138.5,-601 222.5,-601 222.5,-574 138.5,-574" />
+<text text-anchor="start" x="145.5" y="-584.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+</g>
+
+<g id="p2-edge11" class="edge">
+<title>ride_offers:e-&gt;ride_requests:w</title>
+<g id="p2-a_edge11"><a ns1:title="ride_offers.ride_request_id → ride_requests.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M223,-669C223,-669 260.36,-666.51 276.12,-665.46" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="276.67,-667.7 283,-665 276.36,-663.16 276.67,-667.7" />
+</a>
+</g>
+</g>
+
+<g id="p2-edge10" class="edge">
+<title>ride_offers:e-&gt;users:w</title>
+<g id="p2-a_edge10"><a ns1:title="ride_offers.driver_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M223,-641C223,-641 281,-585 281,-585 281,-585 497,-476 497,-476 497,-476 559,-426.69 577.41,-412.05" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="578.83,-413.83 582.5,-408 576,-410.27 578.83,-413.83" />
+</a>
+</g>
+</g>
+
+<g id="p2-node6" class="node">
+<title>parcel_orders</title>
+<polygon fill="#3868a3" stroke="transparent" points="281,-206 281,-233 497,-233 497,-206 281,-206" />
+<polygon fill="none" stroke="#c4ceda" points="281,-206 281,-233 497,-233 497,-206 281,-206" />
+<text text-anchor="start" x="343" y="-217.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">parcel_orders</text>
+<polygon fill="none" stroke="#c4ceda" points="281,-179 281,-206 314,-206 314,-179 281,-179" />
+<text text-anchor="start" x="288" y="-189.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="314,-179 314,-206 413,-206 413,-179 314,-179" />
+<text text-anchor="start" x="321" y="-189.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="413,-179 413,-206 497,-206 497,-179 413,-179" />
+<text text-anchor="start" x="420" y="-189.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="281,-152 281,-179 314,-179 314,-152 281,-152" />
+<text text-anchor="start" x="288" y="-162.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="314,-152 314,-179 413,-179 413,-152 314,-152" />
+<text text-anchor="start" x="321" y="-162.4" font-family="DejaVu Sans" font-size="12.00">sender_id</text>
+<polygon fill="none" stroke="#c4ceda" points="413,-152 413,-179 497,-179 497,-152 413,-152" />
+<text text-anchor="start" x="420" y="-162.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="281,-125 281,-152 314,-152 314,-125 281,-125" />
+<text text-anchor="start" x="288" y="-135.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="314,-125 314,-152 413,-152 413,-125 314,-125" />
+<text text-anchor="start" x="321" y="-135.4" font-family="DejaVu Sans" font-size="12.00">category</text>
+<polygon fill="none" stroke="#c4ceda" points="413,-125 413,-152 497,-152 497,-125 413,-125" />
+<text text-anchor="start" x="420" y="-135.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="281,-98 281,-125 314,-125 314,-98 281,-98" />
+<text text-anchor="start" x="288" y="-108.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="314,-98 314,-125 413,-125 413,-98 314,-98" />
+<text text-anchor="start" x="321" y="-108.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="413,-98 413,-125 497,-125 497,-98 413,-98" />
+<text text-anchor="start" x="420" y="-108.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="281,-71 281,-98 314,-98 314,-71 281,-71" />
+<text text-anchor="start" x="288" y="-81.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="314,-71 314,-98 413,-98 413,-71 314,-71" />
+<text text-anchor="start" x="321" y="-81.4" font-family="DejaVu Sans" font-size="12.00">category_kind</text>
+<polygon fill="none" stroke="#c4ceda" points="413,-71 413,-98 497,-98 497,-71 413,-71" />
+<text text-anchor="start" x="420" y="-81.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+</g>
+
+<g id="p2-node8" class="node">
+<title>catalog_items</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="555.5,-166 555.5,-193 726.5,-193 726.5,-166 555.5,-166" />
+<polygon fill="none" stroke="#c4ceda" points="555.5,-166 555.5,-193 726.5,-193 726.5,-166 555.5,-166" />
+<text text-anchor="start" x="562.5" y="-177.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">catalog_items · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="555.5,-139 555.5,-166 591.5,-166 591.5,-139 555.5,-139" />
+<text text-anchor="start" x="562.5" y="-149.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="591.5,-139 591.5,-166 638.5,-166 638.5,-139 591.5,-139" />
+<text text-anchor="start" x="598.5" y="-149.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="638.5,-139 638.5,-166 726.5,-166 726.5,-139 638.5,-139" />
+<text text-anchor="start" x="645.5" y="-149.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="555.5,-112 555.5,-139 591.5,-139 591.5,-112 555.5,-112" />
+<text text-anchor="start" x="562.5" y="-122.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="591.5,-112 591.5,-139 638.5,-139 638.5,-112 591.5,-112" />
+<text text-anchor="start" x="598.5" y="-122.4" font-family="DejaVu Sans" font-size="12.00">kind</text>
+<polygon fill="none" stroke="#c4ceda" points="638.5,-112 638.5,-139 726.5,-139 726.5,-112 638.5,-112" />
+<text text-anchor="start" x="645.5" y="-122.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="555.5,-85 555.5,-112 591.5,-112 591.5,-85 555.5,-85" />
+<text text-anchor="start" x="562.5" y="-95.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="591.5,-85 591.5,-112 638.5,-112 638.5,-85 591.5,-85" />
+<text text-anchor="start" x="598.5" y="-95.4" font-family="DejaVu Sans" font-size="12.00">code</text>
+<polygon fill="none" stroke="#c4ceda" points="638.5,-85 638.5,-112 726.5,-112 726.5,-85 638.5,-85" />
+<text text-anchor="start" x="645.5" y="-95.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+</g>
+
+<g id="p2-edge3" class="edge">
+<title>parcel_orders:e-&gt;catalog_items:w</title>
+<g id="p2-a_edge3"><a ns1:title="parcel_orders.category_kind,category → catalog_items.kind,code">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M497,-84C497,-84 535.29,-111.07 549.65,-121.22" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="548.38,-123.11 555,-125 551.01,-119.39 548.38,-123.11" />
+</a>
+</g>
+</g>
+
+<g id="p2-edge4" class="edge">
+<title>parcel_orders:e-&gt;catalog_items:w</title>
+<g id="p2-a_edge4"><a ns1:title="parcel_orders.category_kind,category → catalog_items.kind,code">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M497,-138C497,-138 535.29,-111.59 549.65,-101.69" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="550.94,-103.56 555,-98 548.36,-99.82 550.94,-103.56" />
+</a>
+</g>
+</g>
+
+<g id="p2-edge5" class="edge">
+<title>parcel_orders:e-&gt;users:w</title>
+<g id="p2-a_edge5"><a ns1:title="parcel_orders.sender_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M497,-166C497,-166 555,-370 555,-370 555,-370 571.12,-392.27 578.68,-402.72" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="576.85,-404.07 582.5,-408 580.53,-401.4 576.85,-404.07" />
+</a>
+</g>
+</g>
+
+<g id="p2-node7" class="node">
+<title>parcel_offers</title>
+<polygon fill="#3868a3" stroke="transparent" points="0.5,-135 0.5,-162 223.5,-162 223.5,-135 0.5,-135" />
+<polygon fill="none" stroke="#c4ceda" points="0.5,-135 0.5,-162 223.5,-162 223.5,-135 0.5,-135" />
+<text text-anchor="start" x="68" y="-146.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">parcel_offers</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-108 0.5,-135 33.5,-135 33.5,-108 0.5,-108" />
+<text text-anchor="start" x="7.5" y="-118.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-108 33.5,-135 139.5,-135 139.5,-108 33.5,-108" />
+<text text-anchor="start" x="40.5" y="-118.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="139.5,-108 139.5,-135 223.5,-135 223.5,-108 139.5,-108" />
+<text text-anchor="start" x="146.5" y="-118.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-81 0.5,-108 33.5,-108 33.5,-81 0.5,-81" />
+<text text-anchor="start" x="7.5" y="-91.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-81 33.5,-108 139.5,-108 139.5,-81 33.5,-81" />
+<text text-anchor="start" x="40.5" y="-91.4" font-family="DejaVu Sans" font-size="12.00">parcel_order_id</text>
+<polygon fill="none" stroke="#c4ceda" points="139.5,-81 139.5,-108 223.5,-108 223.5,-81 139.5,-81" />
+<text text-anchor="start" x="146.5" y="-91.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-54 0.5,-81 33.5,-81 33.5,-54 0.5,-54" />
+<text text-anchor="start" x="7.5" y="-64.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-54 33.5,-81 139.5,-81 139.5,-54 33.5,-54" />
+<text text-anchor="start" x="40.5" y="-64.4" font-family="DejaVu Sans" font-size="12.00">vehicle_id</text>
+<polygon fill="none" stroke="#c4ceda" points="139.5,-54 139.5,-81 223.5,-81 223.5,-54 139.5,-54" />
+<text text-anchor="start" x="146.5" y="-64.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-27 0.5,-54 33.5,-54 33.5,-27 0.5,-27" />
+<text text-anchor="start" x="7.5" y="-37.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-27 33.5,-54 139.5,-54 139.5,-27 33.5,-27" />
+<text text-anchor="start" x="40.5" y="-37.4" font-family="DejaVu Sans" font-size="12.00">price</text>
+<polygon fill="none" stroke="#c4ceda" points="139.5,-27 139.5,-54 223.5,-54 223.5,-27 139.5,-27" />
+<text text-anchor="start" x="146.5" y="-37.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">numeric</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,0 0.5,-27 33.5,-27 33.5,0 0.5,0" />
+<text text-anchor="start" x="7.5" y="-10.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,0 33.5,-27 139.5,-27 139.5,0 33.5,0" />
+<text text-anchor="start" x="40.5" y="-10.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="139.5,0 139.5,-27 223.5,-27 223.5,0 139.5,0" />
+<text text-anchor="start" x="146.5" y="-10.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+</g>
+
+<g id="p2-edge1" class="edge">
+<title>parcel_offers:e-&gt;parcel_orders:w</title>
+<g id="p2-a_edge1"><a ns1:title="parcel_offers.parcel_order_id → parcel_orders.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M223,-95C223,-95 265.06,-166.07 277.55,-187.16" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="275.73,-188.56 281,-193 279.65,-186.25 275.73,-188.56" />
+</a>
+</g>
+</g>
+
+<g id="p2-edge2" class="edge">
+<title>parcel_offers:e-&gt;vehicles:w</title>
+<g id="p2-a_edge2"><a ns1:title="parcel_offers.vehicle_id → vehicles.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M223,-67C223,-67 281,-58 281,-58 281,-58 497,-58 497,-58 497,-58 559.83,-269.89 571.61,-309.62" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="569.47,-310.41 573.5,-316 573.83,-309.12 569.47,-310.41" />
+</a>
+</g>
+</g>
+</g>
+</svg><rect x="24" y="1877.1" width="1552" height="528.3" rx="12" fill="#ffffff" stroke="#dbe2eb" /><text x="44" y="1911.1" font-family="DejaVu Sans, sans-serif" font-size="22" fill="#806042" font-weight="bold">03  Грузы и свободный транспорт</text><svg x="289.6" y="1930.1" width="1020.8" height="449.3" viewBox="0.00 0.00 1020.80 449.30"><g id="p3-graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 434.9)">
+<title>schema</title>
+<polygon fill="white" stroke="transparent" points="-14.4,14.4 -14.4,-434.9 1006.4,-434.9 1006.4,14.4 -14.4,14.4" />
+
+<g id="p3-node1" class="node">
+<title>cargo_requests</title>
+<polygon fill="#806042" stroke="transparent" points="291.5,-393 291.5,-420 526.5,-420 526.5,-393 291.5,-393" />
+<polygon fill="none" stroke="#c4ceda" points="291.5,-393 291.5,-420 526.5,-420 526.5,-393 291.5,-393" />
+<text text-anchor="start" x="357" y="-404.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">cargo_requests</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-366 291.5,-393 324.5,-393 324.5,-366 291.5,-366" />
+<text text-anchor="start" x="298.5" y="-376.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-366 324.5,-393 442.5,-393 442.5,-366 324.5,-366" />
+<text text-anchor="start" x="331.5" y="-376.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="442.5,-366 442.5,-393 526.5,-393 526.5,-366 442.5,-366" />
+<text text-anchor="start" x="449.5" y="-376.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-339 291.5,-366 324.5,-366 324.5,-339 291.5,-339" />
+<text text-anchor="start" x="298.5" y="-349.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-339 324.5,-366 442.5,-366 442.5,-339 324.5,-339" />
+<text text-anchor="start" x="331.5" y="-349.4" font-family="DejaVu Sans" font-size="12.00">client_id</text>
+<polygon fill="none" stroke="#c4ceda" points="442.5,-339 442.5,-366 526.5,-366 526.5,-339 442.5,-339" />
+<text text-anchor="start" x="449.5" y="-349.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-312 291.5,-339 324.5,-339 324.5,-312 291.5,-312" />
+<text text-anchor="start" x="298.5" y="-322.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-312 324.5,-339 442.5,-339 442.5,-312 324.5,-312" />
+<text text-anchor="start" x="331.5" y="-322.4" font-family="DejaVu Sans" font-size="12.00">vehicle_type</text>
+<polygon fill="none" stroke="#c4ceda" points="442.5,-312 442.5,-339 526.5,-339 526.5,-312 442.5,-312" />
+<text text-anchor="start" x="449.5" y="-322.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-285 291.5,-312 324.5,-312 324.5,-285 291.5,-285" />
+<text text-anchor="start" x="298.5" y="-295.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-285 324.5,-312 442.5,-312 442.5,-285 324.5,-285" />
+<text text-anchor="start" x="331.5" y="-295.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="442.5,-285 442.5,-312 526.5,-312 526.5,-285 442.5,-285" />
+<text text-anchor="start" x="449.5" y="-295.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-258 291.5,-285 324.5,-285 324.5,-258 291.5,-258" />
+<text text-anchor="start" x="298.5" y="-268.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-258 324.5,-285 442.5,-285 442.5,-258 324.5,-258" />
+<text text-anchor="start" x="331.5" y="-268.4" font-family="DejaVu Sans" font-size="12.00">animal_type</text>
+<polygon fill="none" stroke="#c4ceda" points="442.5,-258 442.5,-285 526.5,-285 526.5,-258 442.5,-258" />
+<text text-anchor="start" x="449.5" y="-268.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-231 291.5,-258 324.5,-258 324.5,-231 291.5,-231" />
+<text text-anchor="start" x="298.5" y="-241.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-231 324.5,-258 442.5,-258 442.5,-231 324.5,-231" />
+<text text-anchor="start" x="331.5" y="-241.4" font-family="DejaVu Sans" font-size="12.00">animal_type_kind</text>
+<polygon fill="none" stroke="#c4ceda" points="442.5,-231 442.5,-258 526.5,-258 526.5,-231 442.5,-231" />
+<text text-anchor="start" x="449.5" y="-241.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+</g>
+
+<g id="p3-node5" class="node">
+<title>catalog_items</title>
+<polygon fill="#806042" stroke="transparent" points="584,-313 584,-340 802,-340 802,-313 584,-313" />
+<polygon fill="none" stroke="#c4ceda" points="584,-313 584,-340 802,-340 802,-313 584,-313" />
+<text text-anchor="start" x="646" y="-324.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">catalog_items</text>
+<polygon fill="none" stroke="#c4ceda" points="584,-286 584,-313 617,-313 617,-286 584,-286" />
+<text text-anchor="start" x="591" y="-296.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="617,-286 617,-313 718,-313 718,-286 617,-286" />
+<text text-anchor="start" x="624" y="-296.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="718,-286 718,-313 802,-313 802,-286 718,-286" />
+<text text-anchor="start" x="725" y="-296.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="584,-259 584,-286 617,-286 617,-259 584,-259" />
+<text text-anchor="start" x="591" y="-269.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="617,-259 617,-286 718,-286 718,-259 617,-259" />
+<text text-anchor="start" x="624" y="-269.4" font-family="DejaVu Sans" font-size="12.00">kind</text>
+<polygon fill="none" stroke="#c4ceda" points="718,-259 718,-286 802,-286 802,-259 718,-259" />
+<text text-anchor="start" x="725" y="-269.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="584,-232 584,-259 617,-259 617,-232 584,-232" />
+<text text-anchor="start" x="591" y="-242.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="617,-232 617,-259 718,-259 718,-232 617,-232" />
+<text text-anchor="start" x="624" y="-242.4" font-family="DejaVu Sans" font-size="12.00">code</text>
+<polygon fill="none" stroke="#c4ceda" points="718,-232 718,-259 802,-259 802,-232 718,-232" />
+<text text-anchor="start" x="725" y="-242.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="584,-205 584,-232 617,-232 617,-205 584,-205" />
+<text text-anchor="start" x="591" y="-215.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="617,-205 617,-232 718,-232 718,-205 617,-205" />
+<text text-anchor="start" x="624" y="-215.4" font-family="DejaVu Sans" font-size="12.00">updated_by_id</text>
+<polygon fill="none" stroke="#c4ceda" points="718,-205 718,-232 802,-232 802,-205 718,-205" />
+<text text-anchor="start" x="725" y="-215.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p3-edge3" class="edge">
+<title>cargo_requests:e-&gt;catalog_items:w</title>
+<g id="p3-a_edge3"><a ns1:title="cargo_requests.animal_type_kind,animal_type → catalog_items.kind,code">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M526,-244C526,-244 562.83,-261.78 577.79,-269" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="577.16,-271.22 584,-272 579.14,-267.13 577.16,-271.22" />
+</a>
+</g>
+</g>
+
+<g id="p3-edge4" class="edge">
+<title>cargo_requests:e-&gt;catalog_items:w</title>
+<g id="p3-a_edge4"><a ns1:title="cargo_requests.animal_type_kind,animal_type → catalog_items.kind,code">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M526,-271C526,-271 562.83,-254.49 577.79,-247.78" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="579,-249.73 584,-245 577.14,-245.58 579,-249.73" />
+</a>
+</g>
+</g>
+
+<g id="p3-node6" class="node">
+<title>users</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="869,-178 869,-205 984,-205 984,-178 869,-178" />
+<polygon fill="none" stroke="#c4ceda" points="869,-178 869,-205 984,-205 984,-178 869,-178" />
+<text text-anchor="start" x="876" y="-189.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">users · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="869,-151 869,-178 909,-178 909,-151 869,-151" />
+<text text-anchor="start" x="876" y="-161.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="909,-151 909,-178 939,-178 939,-151 909,-151" />
+<text text-anchor="start" x="916" y="-161.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="939,-151 939,-178 984,-178 984,-151 939,-151" />
+<text text-anchor="start" x="946" y="-161.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p3-edge5" class="edge">
+<title>cargo_requests:e-&gt;users:w</title>
+<g id="p3-a_edge5"><a ns1:title="cargo_requests.client_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M526,-353C526,-353 802,-353 802,-353 802,-353 854.35,-203.08 865.8,-170.29" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="868,-170.89 868,-164 863.71,-169.39 868,-170.89" />
+</a>
+</g>
+</g>
+
+<g id="p3-node2" class="node">
+<title>cargo_offers</title>
+<polygon fill="#806042" stroke="transparent" points="0.5,-208 0.5,-235 233.5,-235 233.5,-208 0.5,-208" />
+<polygon fill="none" stroke="#c4ceda" points="0.5,-208 0.5,-235 233.5,-235 233.5,-208 0.5,-208" />
+<text text-anchor="start" x="75" y="-219.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">cargo_offers</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-181 0.5,-208 33.5,-208 33.5,-181 0.5,-181" />
+<text text-anchor="start" x="7.5" y="-191.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-181 33.5,-208 149.5,-208 149.5,-181 33.5,-181" />
+<text text-anchor="start" x="40.5" y="-191.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-181 149.5,-208 233.5,-208 233.5,-181 149.5,-181" />
+<text text-anchor="start" x="156.5" y="-191.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-154 0.5,-181 33.5,-181 33.5,-154 0.5,-154" />
+<text text-anchor="start" x="7.5" y="-164.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-154 33.5,-181 149.5,-181 149.5,-154 33.5,-154" />
+<text text-anchor="start" x="40.5" y="-164.4" font-family="DejaVu Sans" font-size="12.00">cargo_request_id</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-154 149.5,-181 233.5,-181 233.5,-154 149.5,-154" />
+<text text-anchor="start" x="156.5" y="-164.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-127 0.5,-154 33.5,-154 33.5,-127 0.5,-127" />
+<text text-anchor="start" x="7.5" y="-137.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-127 33.5,-154 149.5,-154 149.5,-127 33.5,-127" />
+<text text-anchor="start" x="40.5" y="-137.4" font-family="DejaVu Sans" font-size="12.00">vehicle_id</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-127 149.5,-154 233.5,-154 233.5,-127 149.5,-127" />
+<text text-anchor="start" x="156.5" y="-137.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-100 0.5,-127 33.5,-127 33.5,-100 0.5,-100" />
+<text text-anchor="start" x="7.5" y="-110.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-100 33.5,-127 149.5,-127 149.5,-100 33.5,-100" />
+<text text-anchor="start" x="40.5" y="-110.4" font-family="DejaVu Sans" font-size="12.00">price</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-100 149.5,-127 233.5,-127 233.5,-100 149.5,-100" />
+<text text-anchor="start" x="156.5" y="-110.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">numeric</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-73 0.5,-100 33.5,-100 33.5,-73 0.5,-73" />
+<text text-anchor="start" x="7.5" y="-83.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-73 33.5,-100 149.5,-100 149.5,-73 33.5,-73" />
+<text text-anchor="start" x="40.5" y="-83.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-73 149.5,-100 233.5,-100 233.5,-73 149.5,-73" />
+<text text-anchor="start" x="156.5" y="-83.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+</g>
+
+<g id="p3-edge1" class="edge">
+<title>cargo_offers:e-&gt;cargo_requests:w</title>
+<g id="p3-a_edge1"><a ns1:title="cargo_offers.cargo_request_id → cargo_requests.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M233,-168C233,-168 279.41,-337.64 289.2,-373.42" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="287.09,-374.33 291,-380 291.48,-373.13 287.09,-374.33" />
+</a>
+</g>
+</g>
+
+<g id="p3-node7" class="node">
+<title>vehicles</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="860,-47 860,-74 992,-74 992,-47 860,-47" />
+<polygon fill="none" stroke="#c4ceda" points="860,-47 860,-74 992,-74 992,-47 860,-47" />
+<text text-anchor="start" x="867" y="-58.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">vehicles · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="860,-20 860,-47 908,-47 908,-20 860,-20" />
+<text text-anchor="start" x="867" y="-30.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="908,-20 908,-47 942,-47 942,-20 908,-20" />
+<text text-anchor="start" x="915" y="-30.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="942,-20 942,-47 992,-47 992,-20 942,-20" />
+<text text-anchor="start" x="949" y="-30.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p3-edge2" class="edge">
+<title>cargo_offers:e-&gt;vehicles:w</title>
+<g id="p3-a_edge2"><a ns1:title="cargo_offers.vehicle_id → vehicles.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M233,-140C233,-140 291,-20 291,-20 291,-20 584,0 584,0 584,0 802,0 802,0 802,0 839.56,-21.37 854.23,-29.72" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="853.23,-31.76 860,-33 855.48,-27.81 853.23,-31.76" />
+</a>
+</g>
+</g>
+
+<g id="p3-node3" class="node">
+<title>free_transports</title>
+<polygon fill="#806042" stroke="transparent" points="598,-153 598,-180 788,-180 788,-153 598,-153" />
+<polygon fill="none" stroke="#c4ceda" points="598,-153 598,-180 788,-180 788,-153 598,-153" />
+<text text-anchor="start" x="640" y="-164.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">free_transports</text>
+<polygon fill="none" stroke="#c4ceda" points="598,-126 598,-153 631,-153 631,-126 598,-126" />
+<text text-anchor="start" x="605" y="-136.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="631,-126 631,-153 704,-153 704,-126 631,-126" />
+<text text-anchor="start" x="638" y="-136.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="704,-126 704,-153 788,-153 788,-126 704,-126" />
+<text text-anchor="start" x="711" y="-136.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="598,-99 598,-126 631,-126 631,-99 598,-99" />
+<text text-anchor="start" x="605" y="-109.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="631,-99 631,-126 704,-126 704,-99 631,-99" />
+<text text-anchor="start" x="638" y="-109.4" font-family="DejaVu Sans" font-size="12.00">driver_id</text>
+<polygon fill="none" stroke="#c4ceda" points="704,-99 704,-126 788,-126 788,-99 704,-99" />
+<text text-anchor="start" x="711" y="-109.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="598,-72 598,-99 631,-99 631,-72 598,-72" />
+<text text-anchor="start" x="605" y="-82.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="631,-72 631,-99 704,-99 704,-72 631,-72" />
+<text text-anchor="start" x="638" y="-82.4" font-family="DejaVu Sans" font-size="12.00">vehicle_id</text>
+<polygon fill="none" stroke="#c4ceda" points="704,-72 704,-99 788,-99 788,-72 704,-72" />
+<text text-anchor="start" x="711" y="-82.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="598,-45 598,-72 631,-72 631,-45 598,-45" />
+<text text-anchor="start" x="605" y="-55.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="631,-45 631,-72 704,-72 704,-45 631,-45" />
+<text text-anchor="start" x="638" y="-55.4" font-family="DejaVu Sans" font-size="12.00">price</text>
+<polygon fill="none" stroke="#c4ceda" points="704,-45 704,-72 788,-72 788,-45 704,-45" />
+<text text-anchor="start" x="711" y="-55.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">numeric</text>
+<polygon fill="none" stroke="#c4ceda" points="598,-18 598,-45 631,-45 631,-18 598,-18" />
+<text text-anchor="start" x="605" y="-28.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="631,-18 631,-45 704,-45 704,-18 631,-18" />
+<text text-anchor="start" x="638" y="-28.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="704,-18 704,-45 788,-45 788,-18 704,-18" />
+<text text-anchor="start" x="711" y="-28.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+</g>
+
+<g id="p3-edge9" class="edge">
+<title>free_transports:e-&gt;users:w</title>
+<g id="p3-a_edge9"><a ns1:title="free_transports.driver_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M789,-113C789,-113 844.2,-148.64 862.32,-160.33" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="861.31,-162.39 868,-164 863.77,-158.56 861.31,-162.39" />
+</a>
+</g>
+</g>
+
+<g id="p3-edge10" class="edge">
+<title>free_transports:e-&gt;vehicles:w</title>
+<g id="p3-a_edge10"><a ns1:title="free_transports.vehicle_id → vehicles.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M789,-85C789,-85 837.69,-49.34 854.43,-37.08" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="856.1,-38.68 860,-33 853.41,-35.01 856.1,-38.68" />
+</a>
+</g>
+</g>
+
+<g id="p3-node4" class="node">
+<title>free_transport_requests</title>
+<polygon fill="#806042" stroke="transparent" points="291.5,-140 291.5,-167 525.5,-167 525.5,-140 291.5,-140" />
+<polygon fill="none" stroke="#c4ceda" points="291.5,-140 291.5,-167 525.5,-167 525.5,-140 291.5,-140" />
+<text text-anchor="start" x="326" y="-151.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">free_transport_requests</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-113 291.5,-140 324.5,-140 324.5,-113 291.5,-113" />
+<text text-anchor="start" x="298.5" y="-123.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-113 324.5,-140 441.5,-140 441.5,-113 324.5,-113" />
+<text text-anchor="start" x="331.5" y="-123.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="441.5,-113 441.5,-140 525.5,-140 525.5,-113 441.5,-113" />
+<text text-anchor="start" x="448.5" y="-123.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-86 291.5,-113 324.5,-113 324.5,-86 291.5,-86" />
+<text text-anchor="start" x="298.5" y="-96.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-86 324.5,-113 441.5,-113 441.5,-86 324.5,-86" />
+<text text-anchor="start" x="331.5" y="-96.4" font-family="DejaVu Sans" font-size="12.00">free_transport_id</text>
+<polygon fill="none" stroke="#c4ceda" points="441.5,-86 441.5,-113 525.5,-113 525.5,-86 441.5,-86" />
+<text text-anchor="start" x="448.5" y="-96.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-59 291.5,-86 324.5,-86 324.5,-59 291.5,-59" />
+<text text-anchor="start" x="298.5" y="-69.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-59 324.5,-86 441.5,-86 441.5,-59 324.5,-59" />
+<text text-anchor="start" x="331.5" y="-69.4" font-family="DejaVu Sans" font-size="12.00">client_id</text>
+<polygon fill="none" stroke="#c4ceda" points="441.5,-59 441.5,-86 525.5,-86 525.5,-59 441.5,-59" />
+<text text-anchor="start" x="448.5" y="-69.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-32 291.5,-59 324.5,-59 324.5,-32 291.5,-32" />
+<text text-anchor="start" x="298.5" y="-42.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-32 324.5,-59 441.5,-59 441.5,-32 324.5,-32" />
+<text text-anchor="start" x="331.5" y="-42.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="441.5,-32 441.5,-59 525.5,-59 525.5,-32 441.5,-32" />
+<text text-anchor="start" x="448.5" y="-42.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+</g>
+
+<g id="p3-edge8" class="edge">
+<title>free_transport_requests:e-&gt;free_transports:w</title>
+<g id="p3-a_edge8"><a ns1:title="free_transport_requests.free_transport_id → free_transports.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M526,-99C526,-99 573.78,-126.59 590.95,-136.5" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="590.23,-138.72 597,-140 592.51,-134.78 590.23,-138.72" />
+</a>
+</g>
+</g>
+
+<g id="p3-edge7" class="edge">
+<title>free_transport_requests:e-&gt;users:w</title>
+<g id="p3-a_edge7"><a ns1:title="free_transport_requests.client_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M526,-72C526,-72 584,-6 584,-6 584,-6 802,-6 802,-6 802,-6 853.44,-129.14 865.49,-158" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="863.4,-158.88 868,-164 867.59,-157.13 863.4,-158.88" />
+</a>
+</g>
+</g>
+
+<g id="p3-edge6" class="edge">
+<title>catalog_items:e-&gt;users:w</title>
+<g id="p3-a_edge6"><a ns1:title="catalog_items.updated_by_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M802,-218C802,-218 847.26,-180.97 862.82,-168.24" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="864.41,-169.88 868,-164 861.53,-166.36 864.41,-169.88" />
+</a>
+</g>
+</g>
+</g>
+</svg><rect x="24" y="2428.3999999999996" width="1552" height="507.8" rx="12" fill="#ffffff" stroke="#dbe2eb" /><text x="44" y="2462.3999999999996" font-family="DejaVu Sans, sans-serif" font-size="22" fill="#6c5aa6" font-weight="bold">04  Чаты</text><svg x="465.6" y="2481.3999999999996" width="668.8" height="428.8" viewBox="0.00 0.00 668.80 428.80"><g id="p4-graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 414.4)">
+<title>schema</title>
+<polygon fill="white" stroke="transparent" points="-14.4,14.4 -14.4,-414.4 654.4,-414.4 654.4,14.4 -14.4,14.4" />
+
+<g id="p4-node1" class="node">
+<title>chat_conversations</title>
+<polygon fill="#6c5aa6" stroke="transparent" points="262.5,-292.5 262.5,-319.5 467.5,-319.5 467.5,-292.5 262.5,-292.5" />
+<polygon fill="none" stroke="#c4ceda" points="262.5,-292.5 262.5,-319.5 467.5,-319.5 467.5,-292.5 262.5,-292.5" />
+<text text-anchor="start" x="300" y="-303.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">chat_conversations</text>
+<polygon fill="none" stroke="#c4ceda" points="262.5,-265.5 262.5,-292.5 295.5,-292.5 295.5,-265.5 262.5,-265.5" />
+<text text-anchor="start" x="269.5" y="-275.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="295.5,-265.5 295.5,-292.5 383.5,-292.5 383.5,-265.5 295.5,-265.5" />
+<text text-anchor="start" x="302.5" y="-275.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="383.5,-265.5 383.5,-292.5 467.5,-292.5 467.5,-265.5 383.5,-265.5" />
+<text text-anchor="start" x="390.5" y="-275.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="262.5,-238.5 262.5,-265.5 295.5,-265.5 295.5,-238.5 262.5,-238.5" />
+<text text-anchor="start" x="269.5" y="-248.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="295.5,-238.5 295.5,-265.5 383.5,-265.5 383.5,-238.5 295.5,-238.5" />
+<text text-anchor="start" x="302.5" y="-248.9" font-family="DejaVu Sans" font-size="12.00">order_type</text>
+<polygon fill="none" stroke="#c4ceda" points="383.5,-238.5 383.5,-265.5 467.5,-265.5 467.5,-238.5 383.5,-238.5" />
+<text text-anchor="start" x="390.5" y="-248.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+<polygon fill="none" stroke="#c4ceda" points="262.5,-211.5 262.5,-238.5 295.5,-238.5 295.5,-211.5 262.5,-211.5" />
+<text text-anchor="start" x="269.5" y="-221.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="295.5,-211.5 295.5,-238.5 383.5,-238.5 383.5,-211.5 295.5,-211.5" />
+<text text-anchor="start" x="302.5" y="-221.9" font-family="DejaVu Sans" font-size="12.00">order_id</text>
+<polygon fill="none" stroke="#c4ceda" points="383.5,-211.5 383.5,-238.5 467.5,-238.5 467.5,-211.5 383.5,-211.5" />
+<text text-anchor="start" x="390.5" y="-221.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="262.5,-184.5 262.5,-211.5 295.5,-211.5 295.5,-184.5 262.5,-184.5" />
+<text text-anchor="start" x="269.5" y="-194.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="295.5,-184.5 295.5,-211.5 383.5,-211.5 383.5,-184.5 295.5,-184.5" />
+<text text-anchor="start" x="302.5" y="-194.9" font-family="DejaVu Sans" font-size="12.00">customer_id</text>
+<polygon fill="none" stroke="#c4ceda" points="383.5,-184.5 383.5,-211.5 467.5,-211.5 467.5,-184.5 383.5,-184.5" />
+<text text-anchor="start" x="390.5" y="-194.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="262.5,-157.5 262.5,-184.5 295.5,-184.5 295.5,-157.5 262.5,-157.5" />
+<text text-anchor="start" x="269.5" y="-167.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="295.5,-157.5 295.5,-184.5 383.5,-184.5 383.5,-157.5 295.5,-157.5" />
+<text text-anchor="start" x="302.5" y="-167.9" font-family="DejaVu Sans" font-size="12.00">driver_id</text>
+<polygon fill="none" stroke="#c4ceda" points="383.5,-157.5 383.5,-184.5 467.5,-184.5 467.5,-157.5 383.5,-157.5" />
+<text text-anchor="start" x="390.5" y="-167.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p4-node5" class="node">
+<title>users</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="525.5,-184.5 525.5,-211.5 640.5,-211.5 640.5,-184.5 525.5,-184.5" />
+<polygon fill="none" stroke="#c4ceda" points="525.5,-184.5 525.5,-211.5 640.5,-211.5 640.5,-184.5 525.5,-184.5" />
+<text text-anchor="start" x="532.5" y="-195.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">users · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="525.5,-157.5 525.5,-184.5 565.5,-184.5 565.5,-157.5 525.5,-157.5" />
+<text text-anchor="start" x="532.5" y="-167.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="565.5,-157.5 565.5,-184.5 595.5,-184.5 595.5,-157.5 565.5,-157.5" />
+<text text-anchor="start" x="572.5" y="-167.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="595.5,-157.5 595.5,-184.5 640.5,-184.5 640.5,-157.5 595.5,-157.5" />
+<text text-anchor="start" x="602.5" y="-167.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p4-edge2" class="edge">
+<title>chat_conversations:e-&gt;users:w</title>
+<g id="p4-a_edge2"><a ns1:title="chat_conversations.customer_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M467,-197.5C467,-197.5 503.83,-180.35 518.79,-173.39" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="520.07,-175.31 525,-170.5 518.15,-171.18 520.07,-175.31" />
+</a>
+</g>
+</g>
+
+<g id="p4-edge3" class="edge">
+<title>chat_conversations:e-&gt;users:w</title>
+<g id="p4-a_edge3"><a ns1:title="chat_conversations.driver_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M467,-170.5C467,-170.5 503.11,-170.5 518.35,-170.5" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="518.5,-172.78 525,-170.5 518.5,-168.23 518.5,-172.78" />
+</a>
+</g>
+</g>
+
+<g id="p4-node2" class="node">
+<title>chat_messages</title>
+<polygon fill="#6c5aa6" stroke="transparent" points="0,-372.5 0,-399.5 204,-399.5 204,-372.5 0,-372.5" />
+<polygon fill="none" stroke="#c4ceda" points="0,-372.5 0,-399.5 204,-399.5 204,-372.5 0,-372.5" />
+<text text-anchor="start" x="50" y="-383.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">chat_messages</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-345.5 0,-372.5 33,-372.5 33,-345.5 0,-345.5" />
+<text text-anchor="start" x="7" y="-355.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-345.5 33,-372.5 141,-372.5 141,-345.5 33,-345.5" />
+<text text-anchor="start" x="40" y="-355.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="141,-345.5 141,-372.5 204,-372.5 204,-345.5 141,-345.5" />
+<text text-anchor="start" x="148" y="-355.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">bigint</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-318.5 0,-345.5 33,-345.5 33,-318.5 0,-318.5" />
+<text text-anchor="start" x="7" y="-328.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-318.5 33,-345.5 141,-345.5 141,-318.5 33,-318.5" />
+<text text-anchor="start" x="40" y="-328.9" font-family="DejaVu Sans" font-size="12.00">conversation_id</text>
+<polygon fill="none" stroke="#c4ceda" points="141,-318.5 141,-345.5 204,-345.5 204,-318.5 141,-318.5" />
+<text text-anchor="start" x="148" y="-328.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-291.5 0,-318.5 33,-318.5 33,-291.5 0,-291.5" />
+<text text-anchor="start" x="7" y="-301.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-291.5 33,-318.5 141,-318.5 141,-291.5 33,-291.5" />
+<text text-anchor="start" x="40" y="-301.9" font-family="DejaVu Sans" font-size="12.00">sender_id</text>
+<polygon fill="none" stroke="#c4ceda" points="141,-291.5 141,-318.5 204,-318.5 204,-291.5 141,-291.5" />
+<text text-anchor="start" x="148" y="-301.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-264.5 0,-291.5 33,-291.5 33,-264.5 0,-264.5" />
+<text text-anchor="start" x="7" y="-274.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33,-264.5 33,-291.5 141,-291.5 141,-264.5 33,-264.5" />
+<text text-anchor="start" x="40" y="-274.9" font-family="DejaVu Sans" font-size="12.00">automatic</text>
+<polygon fill="none" stroke="#c4ceda" points="141,-264.5 141,-291.5 204,-291.5 204,-264.5 141,-264.5" />
+<text text-anchor="start" x="148" y="-274.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">boolean</text>
+</g>
+
+<g id="p4-edge4" class="edge">
+<title>chat_messages:e-&gt;chat_conversations:w</title>
+<g id="p4-a_edge4"><a ns1:title="chat_messages.conversation_id → chat_conversations.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M204,-331.5C204,-331.5 243.03,-296.51 257.05,-283.93" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="258.68,-285.53 262,-279.5 255.64,-282.15 258.68,-285.53" />
+</a>
+</g>
+</g>
+
+<g id="p4-edge5" class="edge">
+<title>chat_messages:e-&gt;users:w</title>
+<g id="p4-a_edge5"><a ns1:title="chat_messages.sender_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M204,-304.5C204,-304.5 262,-332.5 262,-332.5 262,-332.5 467,-332.5 467,-332.5 467,-332.5 512.2,-206.24 522.8,-176.65" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="524.95,-177.39 525,-170.5 520.67,-175.85 524.95,-177.39" />
+</a>
+</g>
+</g>
+
+<g id="p4-node3" class="node">
+<title>chat_read_states</title>
+<polygon fill="#6c5aa6" stroke="transparent" points="4,-212.5 4,-239.5 200,-239.5 200,-212.5 4,-212.5" />
+<polygon fill="none" stroke="#c4ceda" points="4,-212.5 4,-239.5 200,-239.5 200,-212.5 4,-212.5" />
+<text text-anchor="start" x="44" y="-223.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">chat_read_states</text>
+<polygon fill="none" stroke="#c4ceda" points="4,-185.5 4,-212.5 52,-212.5 52,-185.5 4,-185.5" />
+<text text-anchor="start" x="11" y="-195.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK FK</text>
+<polygon fill="none" stroke="#c4ceda" points="52,-185.5 52,-212.5 160,-212.5 160,-185.5 52,-185.5" />
+<text text-anchor="start" x="59" y="-195.9" font-family="DejaVu Sans" font-size="12.00">conversation_id</text>
+<polygon fill="none" stroke="#c4ceda" points="160,-185.5 160,-212.5 200,-212.5 200,-185.5 160,-185.5" />
+<text text-anchor="start" x="167" y="-195.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="4,-158.5 4,-185.5 52,-185.5 52,-158.5 4,-158.5" />
+<text text-anchor="start" x="11" y="-168.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK FK</text>
+<polygon fill="none" stroke="#c4ceda" points="52,-158.5 52,-185.5 160,-185.5 160,-158.5 52,-158.5" />
+<text text-anchor="start" x="59" y="-168.9" font-family="DejaVu Sans" font-size="12.00">user_id</text>
+<polygon fill="none" stroke="#c4ceda" points="160,-158.5 160,-185.5 200,-185.5 200,-158.5 160,-158.5" />
+<text text-anchor="start" x="167" y="-168.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p4-edge6" class="edge">
+<title>chat_read_states:e-&gt;chat_conversations:w</title>
+<g id="p4-a_edge6"><a ns1:title="chat_read_states.conversation_id → chat_conversations.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M201,-198.5C201,-198.5 244.43,-256.17 258,-274.19" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="256.27,-275.68 262,-279.5 259.91,-272.94 256.27,-275.68" />
+</a>
+</g>
+</g>
+
+<g id="p4-edge7" class="edge">
+<title>chat_read_states:e-&gt;users:w</title>
+<g id="p4-a_edge7"><a ns1:title="chat_read_states.user_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M201,-171.5C201,-171.5 262,-145.5 262,-145.5 262,-145.5 467,-145.5 467,-145.5 467,-145.5 503.83,-161.38 518.79,-167.82" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="518.13,-170.02 525,-170.5 519.93,-165.84 518.13,-170.02" />
+</a>
+</g>
+</g>
+
+<g id="p4-node4" class="node">
+<title>chat_auto_replies</title>
+<polygon fill="#6c5aa6" stroke="transparent" points="277.5,-53.5 277.5,-80.5 451.5,-80.5 451.5,-53.5 277.5,-53.5" />
+<polygon fill="none" stroke="#c4ceda" points="277.5,-53.5 277.5,-80.5 451.5,-80.5 451.5,-53.5 277.5,-53.5" />
+<text text-anchor="start" x="305.5" y="-64.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">chat_auto_replies</text>
+<polygon fill="none" stroke="#c4ceda" points="277.5,-26.5 277.5,-53.5 325.5,-53.5 325.5,-26.5 277.5,-26.5" />
+<text text-anchor="start" x="284.5" y="-36.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK FK</text>
+<polygon fill="none" stroke="#c4ceda" points="325.5,-26.5 325.5,-53.5 388.5,-53.5 388.5,-26.5 325.5,-26.5" />
+<text text-anchor="start" x="332.5" y="-36.9" font-family="DejaVu Sans" font-size="12.00">user_id</text>
+<polygon fill="none" stroke="#c4ceda" points="388.5,-26.5 388.5,-53.5 451.5,-53.5 451.5,-26.5 388.5,-26.5" />
+<text text-anchor="start" x="395.5" y="-36.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="277.5,0.5 277.5,-26.5 325.5,-26.5 325.5,0.5 277.5,0.5" />
+<text text-anchor="start" x="284.5" y="-9.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="325.5,0.5 325.5,-26.5 388.5,-26.5 388.5,0.5 325.5,0.5" />
+<text text-anchor="start" x="332.5" y="-9.9" font-family="DejaVu Sans" font-size="12.00">enabled</text>
+<polygon fill="none" stroke="#c4ceda" points="388.5,0.5 388.5,-26.5 451.5,-26.5 451.5,0.5 388.5,0.5" />
+<text text-anchor="start" x="395.5" y="-9.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">boolean</text>
+</g>
+
+<g id="p4-edge1" class="edge">
+<title>chat_auto_replies:e-&gt;users:w</title>
+<g id="p4-a_edge1"><a ns1:title="chat_auto_replies.user_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M452.5,-39.5C452.5,-39.5 507.51,-138.9 521.7,-164.53" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="519.86,-165.91 525,-170.5 523.84,-163.71 519.86,-165.91" />
+</a>
+</g>
+</g>
+</g>
+</svg><rect x="24" y="2959.2" width="1552" height="1240.8" rx="12" fill="#ffffff" stroke="#dbe2eb" /><text x="44" y="2993.2" font-family="DejaVu Sans, sans-serif" font-size="22" fill="#a44854" font-weight="bold">05  Модерация и история</text><svg x="369.6" y="3012.2" width="860.8" height="1161.8" viewBox="0.00 0.00 860.80 1161.80"><g id="p5-graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 1147.4)">
+<title>schema</title>
+<polygon fill="white" stroke="transparent" points="-14.4,14.4 -14.4,-1147.4 846.4,-1147.4 846.4,14.4 -14.4,14.4" />
+
+<g id="p5-node1" class="node">
+<title>admin_actions</title>
+<polygon fill="#a44854" stroke="transparent" points="311.5,-852 311.5,-879 511.5,-879 511.5,-852 311.5,-852" />
+<polygon fill="none" stroke="#c4ceda" points="311.5,-852 311.5,-879 511.5,-879 511.5,-852 311.5,-852" />
+<text text-anchor="start" x="363" y="-863.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">admin_actions</text>
+<polygon fill="none" stroke="#c4ceda" points="311.5,-825 311.5,-852 344.5,-852 344.5,-825 311.5,-825" />
+<text text-anchor="start" x="318.5" y="-835.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="344.5,-825 344.5,-852 427.5,-852 427.5,-825 344.5,-825" />
+<text text-anchor="start" x="351.5" y="-835.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="427.5,-825 427.5,-852 511.5,-852 511.5,-825 427.5,-825" />
+<text text-anchor="start" x="434.5" y="-835.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="311.5,-798 311.5,-825 344.5,-825 344.5,-798 311.5,-798" />
+<text text-anchor="start" x="318.5" y="-808.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="344.5,-798 344.5,-825 427.5,-825 427.5,-798 344.5,-798" />
+<text text-anchor="start" x="351.5" y="-808.4" font-family="DejaVu Sans" font-size="12.00">admin_id</text>
+<polygon fill="none" stroke="#c4ceda" points="427.5,-798 427.5,-825 511.5,-825 511.5,-798 427.5,-798" />
+<text text-anchor="start" x="434.5" y="-808.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="311.5,-771 311.5,-798 344.5,-798 344.5,-771 311.5,-771" />
+<text text-anchor="start" x="318.5" y="-781.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="344.5,-771 344.5,-798 427.5,-798 427.5,-771 344.5,-771" />
+<text text-anchor="start" x="351.5" y="-781.4" font-family="DejaVu Sans" font-size="12.00">target_type</text>
+<polygon fill="none" stroke="#c4ceda" points="427.5,-771 427.5,-798 511.5,-798 511.5,-771 427.5,-771" />
+<text text-anchor="start" x="434.5" y="-781.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="311.5,-744 311.5,-771 344.5,-771 344.5,-744 311.5,-744" />
+<text text-anchor="start" x="318.5" y="-754.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="344.5,-744 344.5,-771 427.5,-771 427.5,-744 344.5,-744" />
+<text text-anchor="start" x="351.5" y="-754.4" font-family="DejaVu Sans" font-size="12.00">target_kind</text>
+<polygon fill="none" stroke="#c4ceda" points="427.5,-744 427.5,-771 511.5,-771 511.5,-744 427.5,-744" />
+<text text-anchor="start" x="434.5" y="-754.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="311.5,-717 311.5,-744 344.5,-744 344.5,-717 311.5,-717" />
+<text text-anchor="start" x="318.5" y="-727.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="344.5,-717 344.5,-744 427.5,-744 427.5,-717 344.5,-717" />
+<text text-anchor="start" x="351.5" y="-727.4" font-family="DejaVu Sans" font-size="12.00">target_id</text>
+<polygon fill="none" stroke="#c4ceda" points="427.5,-717 427.5,-744 511.5,-744 511.5,-717 427.5,-717" />
+<text text-anchor="start" x="434.5" y="-727.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-node14" class="node">
+<title>users</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="654,-639 654,-666 769,-666 769,-639 654,-639" />
+<polygon fill="none" stroke="#c4ceda" points="654,-639 654,-666 769,-666 769,-639 654,-639" />
+<text text-anchor="start" x="661" y="-650.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">users · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="654,-612 654,-639 694,-639 694,-612 654,-612" />
+<text text-anchor="start" x="661" y="-622.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="694,-612 694,-639 724,-639 724,-612 694,-612" />
+<text text-anchor="start" x="701" y="-622.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="724,-612 724,-639 769,-639 769,-612 724,-612" />
+<text text-anchor="start" x="731" y="-622.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge1" class="edge">
+<title>admin_actions:e-&gt;users:w</title>
+<g id="p5-a_edge1"><a ns1:title="admin_actions.admin_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M512.5,-812C512.5,-812 625.91,-661.06 648.95,-630.39" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="650.91,-631.56 653,-625 647.28,-628.83 650.91,-631.56" />
+</a>
+</g>
+</g>
+
+<g id="p5-node2" class="node">
+<title>complaints</title>
+<polygon fill="#a44854" stroke="transparent" points="302.5,-1093 302.5,-1120 521.5,-1120 521.5,-1093 302.5,-1093" />
+<polygon fill="none" stroke="#c4ceda" points="302.5,-1093 302.5,-1120 521.5,-1120 521.5,-1093 302.5,-1093" />
+<text text-anchor="start" x="375" y="-1104.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">complaints</text>
+<polygon fill="none" stroke="#c4ceda" points="302.5,-1066 302.5,-1093 335.5,-1093 335.5,-1066 302.5,-1066" />
+<text text-anchor="start" x="309.5" y="-1076.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="335.5,-1066 335.5,-1093 437.5,-1093 437.5,-1066 335.5,-1066" />
+<text text-anchor="start" x="342.5" y="-1076.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="437.5,-1066 437.5,-1093 521.5,-1093 521.5,-1066 437.5,-1066" />
+<text text-anchor="start" x="444.5" y="-1076.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="302.5,-1039 302.5,-1066 335.5,-1066 335.5,-1039 302.5,-1039" />
+<text text-anchor="start" x="309.5" y="-1049.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="335.5,-1039 335.5,-1066 437.5,-1066 437.5,-1039 335.5,-1039" />
+<text text-anchor="start" x="342.5" y="-1049.4" font-family="DejaVu Sans" font-size="12.00">order_type</text>
+<polygon fill="none" stroke="#c4ceda" points="437.5,-1039 437.5,-1066 521.5,-1066 521.5,-1039 437.5,-1039" />
+<text text-anchor="start" x="444.5" y="-1049.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+<polygon fill="none" stroke="#c4ceda" points="302.5,-1012 302.5,-1039 335.5,-1039 335.5,-1012 302.5,-1012" />
+<text text-anchor="start" x="309.5" y="-1022.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="335.5,-1012 335.5,-1039 437.5,-1039 437.5,-1012 335.5,-1012" />
+<text text-anchor="start" x="342.5" y="-1022.4" font-family="DejaVu Sans" font-size="12.00">order_id</text>
+<polygon fill="none" stroke="#c4ceda" points="437.5,-1012 437.5,-1039 521.5,-1039 521.5,-1012 437.5,-1012" />
+<text text-anchor="start" x="444.5" y="-1022.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="302.5,-985 302.5,-1012 335.5,-1012 335.5,-985 302.5,-985" />
+<text text-anchor="start" x="309.5" y="-995.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="335.5,-985 335.5,-1012 437.5,-1012 437.5,-985 335.5,-985" />
+<text text-anchor="start" x="342.5" y="-995.4" font-family="DejaVu Sans" font-size="12.00">author_id</text>
+<polygon fill="none" stroke="#c4ceda" points="437.5,-985 437.5,-1012 521.5,-1012 521.5,-985 437.5,-985" />
+<text text-anchor="start" x="444.5" y="-995.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="302.5,-958 302.5,-985 335.5,-985 335.5,-958 302.5,-958" />
+<text text-anchor="start" x="309.5" y="-968.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="335.5,-958 335.5,-985 437.5,-985 437.5,-958 335.5,-958" />
+<text text-anchor="start" x="342.5" y="-968.4" font-family="DejaVu Sans" font-size="12.00">subject_id</text>
+<polygon fill="none" stroke="#c4ceda" points="437.5,-958 437.5,-985 521.5,-985 521.5,-958 437.5,-958" />
+<text text-anchor="start" x="444.5" y="-968.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="302.5,-931 302.5,-958 335.5,-958 335.5,-931 302.5,-931" />
+<text text-anchor="start" x="309.5" y="-941.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="335.5,-931 335.5,-958 437.5,-958 437.5,-931 335.5,-931" />
+<text text-anchor="start" x="342.5" y="-941.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="437.5,-931 437.5,-958 521.5,-958 521.5,-931 437.5,-931" />
+<text text-anchor="start" x="444.5" y="-941.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+<polygon fill="none" stroke="#c4ceda" points="302.5,-904 302.5,-931 335.5,-931 335.5,-904 302.5,-904" />
+<text text-anchor="start" x="309.5" y="-914.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="335.5,-904 335.5,-931 437.5,-931 437.5,-904 335.5,-904" />
+<text text-anchor="start" x="342.5" y="-914.4" font-family="DejaVu Sans" font-size="12.00">resolved_by_id</text>
+<polygon fill="none" stroke="#c4ceda" points="437.5,-904 437.5,-931 521.5,-931 521.5,-904 437.5,-904" />
+<text text-anchor="start" x="444.5" y="-914.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge2" class="edge">
+<title>complaints:e-&gt;users:w</title>
+<g id="p5-a_edge2"><a ns1:title="complaints.author_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M522.5,-998C522.5,-998 633.88,-679.66 650.84,-631.16" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="653,-631.89 653,-625 648.71,-630.38 653,-631.89" />
+</a>
+</g>
+</g>
+
+<g id="p5-edge3" class="edge">
+<title>complaints:e-&gt;users:w</title>
+<g id="p5-a_edge3"><a ns1:title="complaints.resolved_by_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M522.5,-917C522.5,-917 631.53,-673.03 650.27,-631.1" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="652.42,-631.86 653,-625 648.27,-630.01 652.42,-631.86" />
+</a>
+</g>
+</g>
+
+<g id="p5-edge4" class="edge">
+<title>complaints:e-&gt;users:w</title>
+<g id="p5-a_edge4"><a ns1:title="complaints.subject_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M522.5,-971C522.5,-971 632.94,-678.2 650.62,-631.3" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="652.83,-631.88 653,-625 648.58,-630.28 652.83,-631.88" />
+</a>
+</g>
+</g>
+
+<g id="p5-node3" class="node">
+<title>user_restrictions</title>
+<polygon fill="#a44854" stroke="transparent" points="304.5,-665 304.5,-692 518.5,-692 518.5,-665 304.5,-665" />
+<polygon fill="none" stroke="#c4ceda" points="304.5,-665 304.5,-692 518.5,-692 518.5,-665 304.5,-665" />
+<text text-anchor="start" x="354" y="-676.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">user_restrictions</text>
+<polygon fill="none" stroke="#c4ceda" points="304.5,-638 304.5,-665 337.5,-665 337.5,-638 304.5,-638" />
+<text text-anchor="start" x="311.5" y="-648.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="337.5,-638 337.5,-665 434.5,-665 434.5,-638 337.5,-638" />
+<text text-anchor="start" x="344.5" y="-648.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="434.5,-638 434.5,-665 518.5,-665 518.5,-638 434.5,-638" />
+<text text-anchor="start" x="441.5" y="-648.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="304.5,-611 304.5,-638 337.5,-638 337.5,-611 304.5,-611" />
+<text text-anchor="start" x="311.5" y="-621.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="337.5,-611 337.5,-638 434.5,-638 434.5,-611 337.5,-611" />
+<text text-anchor="start" x="344.5" y="-621.4" font-family="DejaVu Sans" font-size="12.00">user_id</text>
+<polygon fill="none" stroke="#c4ceda" points="434.5,-611 434.5,-638 518.5,-638 518.5,-611 434.5,-611" />
+<text text-anchor="start" x="441.5" y="-621.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="304.5,-584 304.5,-611 337.5,-611 337.5,-584 304.5,-584" />
+<text text-anchor="start" x="311.5" y="-594.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="337.5,-584 337.5,-611 434.5,-611 434.5,-584 337.5,-584" />
+<text text-anchor="start" x="344.5" y="-594.4" font-family="DejaVu Sans" font-size="12.00">type</text>
+<polygon fill="none" stroke="#c4ceda" points="434.5,-584 434.5,-611 518.5,-611 518.5,-584 434.5,-584" />
+<text text-anchor="start" x="441.5" y="-594.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+<polygon fill="none" stroke="#c4ceda" points="304.5,-557 304.5,-584 337.5,-584 337.5,-557 304.5,-557" />
+<text text-anchor="start" x="311.5" y="-567.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="337.5,-557 337.5,-584 434.5,-584 434.5,-557 337.5,-557" />
+<text text-anchor="start" x="344.5" y="-567.4" font-family="DejaVu Sans" font-size="12.00">created_by_id</text>
+<polygon fill="none" stroke="#c4ceda" points="434.5,-557 434.5,-584 518.5,-584 518.5,-557 434.5,-557" />
+<text text-anchor="start" x="441.5" y="-567.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="304.5,-530 304.5,-557 337.5,-557 337.5,-530 304.5,-530" />
+<text text-anchor="start" x="311.5" y="-540.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="337.5,-530 337.5,-557 434.5,-557 434.5,-530 337.5,-530" />
+<text text-anchor="start" x="344.5" y="-540.4" font-family="DejaVu Sans" font-size="12.00">lifted_by_id</text>
+<polygon fill="none" stroke="#c4ceda" points="434.5,-530 434.5,-557 518.5,-557 518.5,-530 434.5,-530" />
+<text text-anchor="start" x="441.5" y="-540.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge20" class="edge">
+<title>user_restrictions:e-&gt;users:w</title>
+<g id="p5-a_edge20"><a ns1:title="user_restrictions.created_by_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M519.5,-570C519.5,-570 620.8,-611.73 646.92,-622.49" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="646.12,-624.63 653,-625 647.86,-620.42 646.12,-624.63" />
+</a>
+</g>
+</g>
+
+<g id="p5-edge21" class="edge">
+<title>user_restrictions:e-&gt;users:w</title>
+<g id="p5-a_edge21"><a ns1:title="user_restrictions.lifted_by_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M519.5,-543C519.5,-543 621.71,-605.78 647.26,-621.48" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="646.27,-623.54 653,-625 648.65,-619.66 646.27,-623.54" />
+</a>
+</g>
+</g>
+
+<g id="p5-edge22" class="edge">
+<title>user_restrictions:e-&gt;users:w</title>
+<g id="p5-a_edge22"><a ns1:title="user_restrictions.user_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M519.5,-625C519.5,-625 618.99,-625 646.2,-625" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="646.5,-627.28 653,-625 646.5,-622.73 646.5,-627.28" />
+</a>
+</g>
+</g>
+
+<g id="p5-node4" class="node">
+<title>status_history</title>
+<polygon fill="#a44854" stroke="transparent" points="2.5,-988 2.5,-1015 230.5,-1015 230.5,-988 2.5,-988" />
+<polygon fill="none" stroke="#c4ceda" points="2.5,-988 2.5,-1015 230.5,-1015 230.5,-988 2.5,-988" />
+<text text-anchor="start" x="68" y="-999.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">status_history</text>
+<polygon fill="none" stroke="#c4ceda" points="2.5,-961 2.5,-988 35.5,-988 35.5,-961 2.5,-961" />
+<text text-anchor="start" x="9.5" y="-971.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="35.5,-961 35.5,-988 146.5,-988 146.5,-961 35.5,-961" />
+<text text-anchor="start" x="42.5" y="-971.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="146.5,-961 146.5,-988 230.5,-988 230.5,-961 146.5,-961" />
+<text text-anchor="start" x="153.5" y="-971.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">bigint</text>
+<polygon fill="none" stroke="#c4ceda" points="2.5,-934 2.5,-961 35.5,-961 35.5,-934 2.5,-934" />
+<text text-anchor="start" x="9.5" y="-944.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="35.5,-934 35.5,-961 146.5,-961 146.5,-934 35.5,-934" />
+<text text-anchor="start" x="42.5" y="-944.4" font-family="DejaVu Sans" font-size="12.00">entity_type</text>
+<polygon fill="none" stroke="#c4ceda" points="146.5,-934 146.5,-961 230.5,-961 230.5,-934 146.5,-934" />
+<text text-anchor="start" x="153.5" y="-944.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(40)</text>
+<polygon fill="none" stroke="#c4ceda" points="2.5,-907 2.5,-934 35.5,-934 35.5,-907 2.5,-907" />
+<text text-anchor="start" x="9.5" y="-917.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="35.5,-907 35.5,-934 146.5,-934 146.5,-907 35.5,-907" />
+<text text-anchor="start" x="42.5" y="-917.4" font-family="DejaVu Sans" font-size="12.00">entity_id</text>
+<polygon fill="none" stroke="#c4ceda" points="146.5,-907 146.5,-934 230.5,-934 230.5,-907 146.5,-907" />
+<text text-anchor="start" x="153.5" y="-917.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="2.5,-880 2.5,-907 35.5,-907 35.5,-880 2.5,-880" />
+<text text-anchor="start" x="9.5" y="-890.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="35.5,-880 35.5,-907 146.5,-907 146.5,-880 35.5,-880" />
+<text text-anchor="start" x="42.5" y="-890.4" font-family="DejaVu Sans" font-size="12.00">status</text>
+<polygon fill="none" stroke="#c4ceda" points="146.5,-880 146.5,-907 230.5,-907 230.5,-880 146.5,-880" />
+<text text-anchor="start" x="153.5" y="-890.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="2.5,-853 2.5,-880 35.5,-880 35.5,-853 2.5,-853" />
+<text text-anchor="start" x="9.5" y="-863.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="35.5,-853 35.5,-880 146.5,-880 146.5,-853 35.5,-853" />
+<text text-anchor="start" x="42.5" y="-863.4" font-family="DejaVu Sans" font-size="12.00">admin_action_id</text>
+<polygon fill="none" stroke="#c4ceda" points="146.5,-853 146.5,-880 230.5,-880 230.5,-853 146.5,-853" />
+<text text-anchor="start" x="153.5" y="-863.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge19" class="edge">
+<title>status_history:e-&gt;admin_actions:w</title>
+<g id="p5-a_edge19"><a ns1:title="status_history.admin_action_id → admin_actions.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M231.5,-866C231.5,-866 285.68,-847.48 304.3,-841.12" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="305.09,-843.25 310.5,-839 303.61,-838.95 305.09,-843.25" />
+</a>
+</g>
+</g>
+
+<g id="p5-node5" class="node">
+<title>notifications</title>
+<polygon fill="#a44854" stroke="transparent" points="0.5,-801 0.5,-828 233.5,-828 233.5,-801 0.5,-801" />
+<polygon fill="none" stroke="#c4ceda" points="0.5,-801 0.5,-828 233.5,-828 233.5,-801 0.5,-801" />
+<text text-anchor="start" x="74.5" y="-812.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">notifications</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-774 0.5,-801 33.5,-801 33.5,-774 0.5,-774" />
+<text text-anchor="start" x="7.5" y="-784.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-774 33.5,-801 149.5,-801 149.5,-774 33.5,-774" />
+<text text-anchor="start" x="40.5" y="-784.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-774 149.5,-801 233.5,-801 233.5,-774 149.5,-774" />
+<text text-anchor="start" x="156.5" y="-784.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-747 0.5,-774 33.5,-774 33.5,-747 0.5,-747" />
+<text text-anchor="start" x="7.5" y="-757.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-747 33.5,-774 149.5,-774 149.5,-747 33.5,-747" />
+<text text-anchor="start" x="40.5" y="-757.4" font-family="DejaVu Sans" font-size="12.00">recipient_id</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-747 149.5,-774 233.5,-774 233.5,-747 149.5,-747" />
+<text text-anchor="start" x="156.5" y="-757.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-720 0.5,-747 33.5,-747 33.5,-720 0.5,-720" />
+<text text-anchor="start" x="7.5" y="-730.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-720 33.5,-747 149.5,-747 149.5,-720 33.5,-720" />
+<text text-anchor="start" x="40.5" y="-730.4" font-family="DejaVu Sans" font-size="12.00">type</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-720 149.5,-747 233.5,-747 233.5,-720 149.5,-720" />
+<text text-anchor="start" x="156.5" y="-730.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(40)</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-693 0.5,-720 33.5,-720 33.5,-693 0.5,-693" />
+<text text-anchor="start" x="7.5" y="-703.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-693 33.5,-720 149.5,-720 149.5,-693 33.5,-693" />
+<text text-anchor="start" x="40.5" y="-703.4" font-family="DejaVu Sans" font-size="12.00">cargo_request_id</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-693 149.5,-720 233.5,-720 233.5,-693 149.5,-693" />
+<text text-anchor="start" x="156.5" y="-703.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-666 0.5,-693 33.5,-693 33.5,-666 0.5,-666" />
+<text text-anchor="start" x="7.5" y="-676.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-666 33.5,-693 149.5,-693 149.5,-666 33.5,-666" />
+<text text-anchor="start" x="40.5" y="-676.4" font-family="DejaVu Sans" font-size="12.00">cargo_offer_id</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-666 149.5,-693 233.5,-693 233.5,-666 149.5,-666" />
+<text text-anchor="start" x="156.5" y="-676.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-639 0.5,-666 33.5,-666 33.5,-639 0.5,-639" />
+<text text-anchor="start" x="7.5" y="-649.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-639 33.5,-666 149.5,-666 149.5,-639 33.5,-639" />
+<text text-anchor="start" x="40.5" y="-649.4" font-family="DejaVu Sans" font-size="12.00">admin_action_id</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-639 149.5,-666 233.5,-666 233.5,-639 149.5,-639" />
+<text text-anchor="start" x="156.5" y="-649.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-612 0.5,-639 33.5,-639 33.5,-612 0.5,-612" />
+<text text-anchor="start" x="7.5" y="-622.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-612 33.5,-639 149.5,-639 149.5,-612 33.5,-612" />
+<text text-anchor="start" x="40.5" y="-622.4" font-family="DejaVu Sans" font-size="12.00">restriction_id</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-612 149.5,-639 233.5,-639 233.5,-612 149.5,-612" />
+<text text-anchor="start" x="156.5" y="-622.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-585 0.5,-612 33.5,-612 33.5,-585 0.5,-585" />
+<text text-anchor="start" x="7.5" y="-595.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-585 33.5,-612 149.5,-612 149.5,-585 33.5,-585" />
+<text text-anchor="start" x="40.5" y="-595.4" font-family="DejaVu Sans" font-size="12.00">target_type</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-585 149.5,-612 233.5,-612 233.5,-585 149.5,-585" />
+<text text-anchor="start" x="156.5" y="-595.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(40)</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-558 0.5,-585 33.5,-585 33.5,-558 0.5,-558" />
+<text text-anchor="start" x="7.5" y="-568.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33.5,-558 33.5,-585 149.5,-585 149.5,-558 33.5,-558" />
+<text text-anchor="start" x="40.5" y="-568.4" font-family="DejaVu Sans" font-size="12.00">target_id</text>
+<polygon fill="none" stroke="#c4ceda" points="149.5,-558 149.5,-585 233.5,-585 233.5,-558 149.5,-558" />
+<text text-anchor="start" x="156.5" y="-568.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge8" class="edge">
+<title>notifications:e-&gt;admin_actions:w</title>
+<g id="p5-a_edge8"><a ns1:title="notifications.admin_action_id → admin_actions.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M233,-652C233,-652 294.47,-800.33 307.92,-832.78" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="305.91,-833.87 310.5,-839 310.11,-832.12 305.91,-833.87" />
+</a>
+</g>
+</g>
+
+<g id="p5-edge9" class="edge">
+<title>notifications:e-&gt;user_restrictions:w</title>
+<g id="p5-a_edge9"><a ns1:title="notifications.restriction_id → user_restrictions.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M233,-625C233,-625 279.54,-642.82 296.99,-649.51" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="296.62,-651.8 303.5,-652 298.24,-647.55 296.62,-651.8" />
+</a>
+</g>
+</g>
+
+<g id="p5-node7" class="node">
+<title>cargo_offers</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="331.5,-427 331.5,-454 492.5,-454 492.5,-427 331.5,-427" />
+<polygon fill="none" stroke="#c4ceda" points="331.5,-427 331.5,-454 492.5,-454 492.5,-427 331.5,-427" />
+<text text-anchor="start" x="338.5" y="-438.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">cargo_offers · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="331.5,-400 331.5,-427 394.5,-427 394.5,-400 331.5,-400" />
+<text text-anchor="start" x="338.5" y="-410.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="394.5,-400 394.5,-427 435.5,-427 435.5,-400 394.5,-400" />
+<text text-anchor="start" x="401.5" y="-410.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="435.5,-400 435.5,-427 492.5,-427 492.5,-400 435.5,-400" />
+<text text-anchor="start" x="442.5" y="-410.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge5" class="edge">
+<title>notifications:e-&gt;cargo_offers:w</title>
+<g id="p5-a_edge5"><a ns1:title="notifications.cargo_offer_id → cargo_offers.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M233,-679C233,-679 291,-473 291,-473 291,-473 317.08,-433.39 326.85,-418.54" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="328.83,-419.68 330.5,-413 325.03,-417.18 328.83,-419.68" />
+</a>
+</g>
+</g>
+
+<g id="p5-node8" class="node">
+<title>cargo_requests</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="621,-464 621,-491 802,-491 802,-464 621,-464" />
+<polygon fill="none" stroke="#c4ceda" points="621,-464 621,-491 802,-491 802,-464 621,-464" />
+<text text-anchor="start" x="628" y="-475.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">cargo_requests · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="621,-437 621,-464 694,-464 694,-437 621,-437" />
+<text text-anchor="start" x="628" y="-447.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="694,-437 694,-464 740,-464 740,-437 694,-437" />
+<text text-anchor="start" x="701" y="-447.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="740,-437 740,-464 802,-464 802,-437 740,-437" />
+<text text-anchor="start" x="747" y="-447.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge6" class="edge">
+<title>notifications:e-&gt;cargo_requests:w</title>
+<g id="p5-a_edge6"><a ns1:title="notifications.cargo_request_id → cargo_requests.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M233,-707C233,-707 291,-517 291,-517 291,-517 567.06,-460.78 613.43,-451.34" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="614.08,-453.53 620,-450 613.18,-449.07 614.08,-453.53" />
+</a>
+</g>
+</g>
+
+<g id="p5-edge7" class="edge">
+<title>notifications:e-&gt;users:w</title>
+<g id="p5-a_edge7"><a ns1:title="notifications.recipient_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M233,-761C233,-761 291,-1133 291,-1133 291,-1133 532,-1133 532,-1133 532,-1133 637.46,-690.23 651.47,-631.42" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="653.71,-631.85 653,-625 649.28,-630.8 653.71,-631.85" />
+</a>
+</g>
+</g>
+
+<g id="p5-node6" class="node">
+<title>reviews</title>
+<polygon fill="#a44854" stroke="transparent" points="291.5,-347 291.5,-374 532.5,-374 532.5,-347 291.5,-347" />
+<polygon fill="none" stroke="#c4ceda" points="291.5,-347 291.5,-374 532.5,-374 532.5,-347 291.5,-347" />
+<text text-anchor="start" x="385.5" y="-358.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">reviews</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-320 291.5,-347 324.5,-347 324.5,-320 291.5,-320" />
+<text text-anchor="start" x="298.5" y="-330.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-320 324.5,-347 492.5,-347 492.5,-320 324.5,-320" />
+<text text-anchor="start" x="331.5" y="-330.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="492.5,-320 492.5,-347 532.5,-347 532.5,-320 492.5,-320" />
+<text text-anchor="start" x="499.5" y="-330.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-293 291.5,-320 324.5,-320 324.5,-293 291.5,-293" />
+<text text-anchor="start" x="298.5" y="-303.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-293 324.5,-320 492.5,-320 492.5,-293 324.5,-293" />
+<text text-anchor="start" x="331.5" y="-303.4" font-family="DejaVu Sans" font-size="12.00">author_id</text>
+<polygon fill="none" stroke="#c4ceda" points="492.5,-293 492.5,-320 532.5,-320 532.5,-293 492.5,-293" />
+<text text-anchor="start" x="499.5" y="-303.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-266 291.5,-293 324.5,-293 324.5,-266 291.5,-266" />
+<text text-anchor="start" x="298.5" y="-276.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-266 324.5,-293 492.5,-293 492.5,-266 324.5,-266" />
+<text text-anchor="start" x="331.5" y="-276.4" font-family="DejaVu Sans" font-size="12.00">recipient_id</text>
+<polygon fill="none" stroke="#c4ceda" points="492.5,-266 492.5,-293 532.5,-293 532.5,-266 492.5,-266" />
+<text text-anchor="start" x="499.5" y="-276.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-239 291.5,-266 324.5,-266 324.5,-239 291.5,-239" />
+<text text-anchor="start" x="298.5" y="-249.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-239 324.5,-266 492.5,-266 492.5,-239 324.5,-239" />
+<text text-anchor="start" x="331.5" y="-249.4" font-family="DejaVu Sans" font-size="12.00">passenger_request_id</text>
+<polygon fill="none" stroke="#c4ceda" points="492.5,-239 492.5,-266 532.5,-266 532.5,-239 492.5,-239" />
+<text text-anchor="start" x="499.5" y="-249.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-212 291.5,-239 324.5,-239 324.5,-212 291.5,-212" />
+<text text-anchor="start" x="298.5" y="-222.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-212 324.5,-239 492.5,-239 492.5,-212 324.5,-212" />
+<text text-anchor="start" x="331.5" y="-222.4" font-family="DejaVu Sans" font-size="12.00">parcel_request_id</text>
+<polygon fill="none" stroke="#c4ceda" points="492.5,-212 492.5,-239 532.5,-239 532.5,-212 492.5,-212" />
+<text text-anchor="start" x="499.5" y="-222.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-185 291.5,-212 324.5,-212 324.5,-185 291.5,-185" />
+<text text-anchor="start" x="298.5" y="-195.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-185 324.5,-212 492.5,-212 492.5,-185 324.5,-185" />
+<text text-anchor="start" x="331.5" y="-195.4" font-family="DejaVu Sans" font-size="12.00">cargo_request_id</text>
+<polygon fill="none" stroke="#c4ceda" points="492.5,-185 492.5,-212 532.5,-212 532.5,-185 492.5,-185" />
+<text text-anchor="start" x="499.5" y="-195.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-158 291.5,-185 324.5,-185 324.5,-158 291.5,-158" />
+<text text-anchor="start" x="298.5" y="-168.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-158 324.5,-185 492.5,-185 492.5,-158 324.5,-158" />
+<text text-anchor="start" x="331.5" y="-168.4" font-family="DejaVu Sans" font-size="12.00">free_transport_request_id</text>
+<polygon fill="none" stroke="#c4ceda" points="492.5,-158 492.5,-185 532.5,-185 532.5,-158 492.5,-158" />
+<text text-anchor="start" x="499.5" y="-168.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-131 291.5,-158 324.5,-158 324.5,-131 291.5,-131" />
+<text text-anchor="start" x="298.5" y="-141.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-131 324.5,-158 492.5,-158 492.5,-131 324.5,-131" />
+<text text-anchor="start" x="331.5" y="-141.4" font-family="DejaVu Sans" font-size="12.00">parcel_order_id</text>
+<polygon fill="none" stroke="#c4ceda" points="492.5,-131 492.5,-158 532.5,-158 532.5,-131 492.5,-131" />
+<text text-anchor="start" x="499.5" y="-141.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-104 291.5,-131 324.5,-131 324.5,-104 291.5,-104" />
+<text text-anchor="start" x="298.5" y="-114.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-104 324.5,-131 492.5,-131 492.5,-104 324.5,-104" />
+<text text-anchor="start" x="331.5" y="-114.4" font-family="DejaVu Sans" font-size="12.00">ride_request_id</text>
+<polygon fill="none" stroke="#c4ceda" points="492.5,-104 492.5,-131 532.5,-131 532.5,-104 492.5,-104" />
+<text text-anchor="start" x="499.5" y="-114.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-77 291.5,-104 324.5,-104 324.5,-77 291.5,-77" />
+<text text-anchor="start" x="298.5" y="-87.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="324.5,-77 324.5,-104 492.5,-104 492.5,-77 324.5,-77" />
+<text text-anchor="start" x="331.5" y="-87.4" font-family="DejaVu Sans" font-size="12.00">hidden_by_id</text>
+<polygon fill="none" stroke="#c4ceda" points="492.5,-77 492.5,-104 532.5,-104 532.5,-77 492.5,-77" />
+<text text-anchor="start" x="499.5" y="-87.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge11" class="edge">
+<title>reviews:e-&gt;cargo_requests:w</title>
+<g id="p5-a_edge11"><a ns1:title="reviews.cargo_request_id → cargo_requests.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M532,-198C532,-198 590,-382 590,-382 590,-382 609.8,-426.89 617.23,-443.72" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="615.29,-444.97 620,-450 619.46,-443.13 615.29,-444.97" />
+</a>
+</g>
+</g>
+
+<g id="p5-node9" class="node">
+<title>free_transport_requests</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="590,-185 590,-212 832,-212 832,-185 590,-185" />
+<polygon fill="none" stroke="#c4ceda" points="590,-185 590,-212 832,-212 832,-185 590,-185" />
+<text text-anchor="start" x="597" y="-196.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">free_transport_requests · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="590,-158 590,-185 693,-185 693,-158 590,-158" />
+<text text-anchor="start" x="597" y="-168.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="693,-158 693,-185 755,-185 755,-158 693,-158" />
+<text text-anchor="start" x="700" y="-168.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="755,-158 755,-185 832,-185 832,-158 755,-158" />
+<text text-anchor="start" x="762" y="-168.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge12" class="edge">
+<title>reviews:e-&gt;free_transport_requests:w</title>
+<g id="p5-a_edge12"><a ns1:title="reviews.free_transport_request_id → free_transport_requests.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M532,-171C532,-171 568.11,-171 583.35,-171" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="583.5,-173.28 590,-171 583.5,-168.73 583.5,-173.28" />
+</a>
+</g>
+</g>
+
+<g id="p5-node10" class="node">
+<title>parcel_orders</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="627,-106 627,-133 796,-133 796,-106 627,-106" />
+<polygon fill="none" stroke="#c4ceda" points="627,-106 627,-133 796,-133 796,-106 627,-106" />
+<text text-anchor="start" x="634" y="-117.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">parcel_orders · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="627,-79 627,-106 694,-106 694,-79 627,-79" />
+<text text-anchor="start" x="634" y="-89.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="694,-79 694,-106 737,-106 737,-79 694,-79" />
+<text text-anchor="start" x="701" y="-89.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="737,-79 737,-106 796,-106 796,-79 737,-79" />
+<text text-anchor="start" x="744" y="-89.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge14" class="edge">
+<title>reviews:e-&gt;parcel_orders:w</title>
+<g id="p5-a_edge14"><a ns1:title="reviews.parcel_order_id → parcel_orders.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M532,-144C532,-144 599.54,-106.64 620.12,-95.25" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="621.41,-97.14 626,-92 619.21,-93.16 621.41,-97.14" />
+</a>
+</g>
+</g>
+
+<g id="p5-node11" class="node">
+<title>parcel_requests</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="619,-264 619,-291 804,-291 804,-264 619,-264" />
+<polygon fill="none" stroke="#c4ceda" points="619,-264 619,-291 804,-291 804,-264 619,-264" />
+<text text-anchor="start" x="626" y="-275.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">parcel_requests · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="619,-237 619,-264 694,-264 694,-237 619,-237" />
+<text text-anchor="start" x="626" y="-247.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="694,-237 694,-264 741,-264 741,-237 694,-237" />
+<text text-anchor="start" x="701" y="-247.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="741,-237 741,-264 804,-264 804,-237 741,-237" />
+<text text-anchor="start" x="748" y="-247.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge15" class="edge">
+<title>reviews:e-&gt;parcel_requests:w</title>
+<g id="p5-a_edge15"><a ns1:title="reviews.parcel_request_id → parcel_requests.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M532,-225C532,-225 591.54,-242.31 611.54,-248.12" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="611.12,-250.37 618,-250 612.39,-246 611.12,-250.37" />
+</a>
+</g>
+</g>
+
+<g id="p5-node12" class="node">
+<title>passenger_requests</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="604,-343 604,-370 818,-370 818,-343 604,-343" />
+<polygon fill="none" stroke="#c4ceda" points="604,-343 604,-370 818,-370 818,-343 604,-343" />
+<text text-anchor="start" x="611" y="-354.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">passenger_requests · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="604,-316 604,-343 693,-343 693,-316 604,-316" />
+<text text-anchor="start" x="611" y="-326.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="693,-316 693,-343 748,-343 748,-316 693,-316" />
+<text text-anchor="start" x="700" y="-326.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="748,-316 748,-343 818,-343 818,-316 748,-316" />
+<text text-anchor="start" x="755" y="-326.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge16" class="edge">
+<title>reviews:e-&gt;passenger_requests:w</title>
+<g id="p5-a_edge16"><a ns1:title="reviews.passenger_request_id → passenger_requests.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M532,-253C532,-253 582.55,-307.11 598.34,-324.01" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="596.9,-325.8 603,-329 600.23,-322.7 596.9,-325.8" />
+</a>
+</g>
+</g>
+
+<g id="p5-node13" class="node">
+<title>ride_requests</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="626,-27 626,-54 796,-54 796,-27 626,-27" />
+<polygon fill="none" stroke="#c4ceda" points="626,-27 626,-54 796,-54 796,-27 626,-27" />
+<text text-anchor="start" x="633" y="-38.4" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">ride_requests · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="626,0 626,-27 693,-27 693,0 626,0" />
+<text text-anchor="start" x="633" y="-10.4" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="693,0 693,-27 737,-27 737,0 693,0" />
+<text text-anchor="start" x="700" y="-10.4" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="737,0 737,-27 796,-27 796,0 737,0" />
+<text text-anchor="start" x="744" y="-10.4" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p5-edge18" class="edge">
+<title>reviews:e-&gt;ride_requests:w</title>
+<g id="p5-a_edge18"><a ns1:title="reviews.ride_request_id → ride_requests.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M532,-117C532,-117 601.94,-38.79 620.51,-18.02" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="622.36,-19.36 625,-13 618.97,-16.33 622.36,-19.36" />
+</a>
+</g>
+</g>
+
+<g id="p5-edge10" class="edge">
+<title>reviews:e-&gt;users:w</title>
+<g id="p5-a_edge10"><a ns1:title="reviews.author_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M532,-307C532,-307 590,-503 590,-503 590,-503 637.38,-594.75 649.96,-619.12" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="648,-620.27 653,-625 652.04,-618.18 648,-620.27" />
+</a>
+</g>
+</g>
+
+<g id="p5-edge13" class="edge">
+<title>reviews:e-&gt;users:w</title>
+<g id="p5-a_edge13"><a ns1:title="reviews.hidden_by_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M532,-90C532,-90 590,-503 590,-503 590,-503 637.38,-594.75 649.96,-619.12" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="648,-620.27 653,-625 652.04,-618.18 648,-620.27" />
+</a>
+</g>
+</g>
+
+<g id="p5-edge17" class="edge">
+<title>reviews:e-&gt;users:w</title>
+<g id="p5-a_edge17"><a ns1:title="reviews.recipient_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M532,-280C532,-280 590,-503 590,-503 590,-503 637.38,-594.75 649.96,-619.12" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="648,-620.27 653,-625 652.04,-618.18 648,-620.27" />
+</a>
+</g>
+</g>
+</g>
+</svg><rect x="24" y="4223.0" width="1552" height="940.8" rx="12" fill="#ffffff" stroke="#dbe2eb" /><text x="44" y="4257.0" font-family="DejaVu Sans, sans-serif" font-size="22" fill="#387858" font-weight="bold">06  Продвижение и расчёты</text><svg x="446.6" y="4276.0" width="706.8" height="861.8" viewBox="0.00 0.00 706.80 861.80"><g id="p6-graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 847.4)">
+<title>schema</title>
+<polygon fill="white" stroke="transparent" points="-14.4,14.4 -14.4,-847.4 692.4,-847.4 692.4,14.4 -14.4,14.4" />
+
+<g id="p6-node1" class="node">
+<title>listing_promotions</title>
+<polygon fill="#387858" stroke="transparent" points="254.5,-805.5 254.5,-832.5 461.5,-832.5 461.5,-805.5 254.5,-805.5" />
+<polygon fill="none" stroke="#c4ceda" points="254.5,-805.5 254.5,-832.5 461.5,-832.5 461.5,-805.5 254.5,-805.5" />
+<text text-anchor="start" x="295.5" y="-816.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">listing_promotions</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-778.5 254.5,-805.5 287.5,-805.5 287.5,-778.5 254.5,-778.5" />
+<text text-anchor="start" x="261.5" y="-788.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-778.5 287.5,-805.5 377.5,-805.5 377.5,-778.5 287.5,-778.5" />
+<text text-anchor="start" x="294.5" y="-788.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-778.5 377.5,-805.5 461.5,-805.5 461.5,-778.5 377.5,-778.5" />
+<text text-anchor="start" x="384.5" y="-788.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-751.5 254.5,-778.5 287.5,-778.5 287.5,-751.5 254.5,-751.5" />
+<text text-anchor="start" x="261.5" y="-761.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-751.5 287.5,-778.5 377.5,-778.5 377.5,-751.5 287.5,-751.5" />
+<text text-anchor="start" x="294.5" y="-761.9" font-family="DejaVu Sans" font-size="12.00">listing_type</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-751.5 377.5,-778.5 461.5,-778.5 461.5,-751.5 377.5,-751.5" />
+<text text-anchor="start" x="384.5" y="-761.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-724.5 254.5,-751.5 287.5,-751.5 287.5,-724.5 254.5,-724.5" />
+<text text-anchor="start" x="261.5" y="-734.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-724.5 287.5,-751.5 377.5,-751.5 377.5,-724.5 287.5,-724.5" />
+<text text-anchor="start" x="294.5" y="-734.9" font-family="DejaVu Sans" font-size="12.00">listing_id</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-724.5 377.5,-751.5 461.5,-751.5 461.5,-724.5 377.5,-724.5" />
+<text text-anchor="start" x="384.5" y="-734.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-697.5 254.5,-724.5 287.5,-724.5 287.5,-697.5 254.5,-697.5" />
+<text text-anchor="start" x="261.5" y="-707.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-697.5 287.5,-724.5 377.5,-724.5 377.5,-697.5 287.5,-697.5" />
+<text text-anchor="start" x="294.5" y="-707.9" font-family="DejaVu Sans" font-size="12.00">owner_id</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-697.5 377.5,-724.5 461.5,-724.5 461.5,-697.5 377.5,-697.5" />
+<text text-anchor="start" x="384.5" y="-707.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-670.5 254.5,-697.5 287.5,-697.5 287.5,-670.5 254.5,-670.5" />
+<text text-anchor="start" x="261.5" y="-680.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-670.5 287.5,-697.5 377.5,-697.5 377.5,-670.5 287.5,-670.5" />
+<text text-anchor="start" x="294.5" y="-680.9" font-family="DejaVu Sans" font-size="12.00">kind</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-670.5 377.5,-697.5 461.5,-697.5 461.5,-670.5 377.5,-670.5" />
+<text text-anchor="start" x="384.5" y="-680.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(12)</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-643.5 254.5,-670.5 287.5,-670.5 287.5,-643.5 254.5,-643.5" />
+<text text-anchor="start" x="261.5" y="-653.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-643.5 287.5,-670.5 377.5,-670.5 377.5,-643.5 287.5,-643.5" />
+<text text-anchor="start" x="294.5" y="-653.9" font-family="DejaVu Sans" font-size="12.00">price</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-643.5 377.5,-670.5 461.5,-670.5 461.5,-643.5 377.5,-643.5" />
+<text text-anchor="start" x="384.5" y="-653.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">numeric</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-616.5 254.5,-643.5 287.5,-643.5 287.5,-616.5 254.5,-616.5" />
+<text text-anchor="start" x="261.5" y="-626.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-616.5 287.5,-643.5 377.5,-643.5 377.5,-616.5 287.5,-616.5" />
+<text text-anchor="start" x="294.5" y="-626.9" font-family="DejaVu Sans" font-size="12.00">activated_by</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-616.5 377.5,-643.5 461.5,-643.5 461.5,-616.5 377.5,-616.5" />
+<text text-anchor="start" x="384.5" y="-626.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-589.5 254.5,-616.5 287.5,-616.5 287.5,-589.5 254.5,-589.5" />
+<text text-anchor="start" x="261.5" y="-599.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-589.5 287.5,-616.5 377.5,-616.5 377.5,-589.5 287.5,-589.5" />
+<text text-anchor="start" x="294.5" y="-599.9" font-family="DejaVu Sans" font-size="12.00">disabled_by</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-589.5 377.5,-616.5 461.5,-616.5 461.5,-589.5 377.5,-589.5" />
+<text text-anchor="start" x="384.5" y="-599.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p6-node2" class="node">
+<title>promotion_tariffs</title>
+<polygon fill="#387858" stroke="transparent" points="519.5,-697.5 519.5,-724.5 678.5,-724.5 678.5,-697.5 519.5,-697.5" />
+<polygon fill="none" stroke="#c4ceda" points="519.5,-697.5 519.5,-724.5 678.5,-724.5 678.5,-697.5 519.5,-697.5" />
+<text text-anchor="start" x="540" y="-708.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">promotion_tariffs</text>
+<polygon fill="none" stroke="#c4ceda" points="519.5,-670.5 519.5,-697.5 549.5,-697.5 549.5,-670.5 519.5,-670.5" />
+<text text-anchor="start" x="526.5" y="-680.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="549.5,-670.5 549.5,-697.5 594.5,-697.5 594.5,-670.5 549.5,-670.5" />
+<text text-anchor="start" x="556.5" y="-680.9" font-family="DejaVu Sans" font-size="12.00">kind</text>
+<polygon fill="none" stroke="#c4ceda" points="594.5,-670.5 594.5,-697.5 678.5,-697.5 678.5,-670.5 594.5,-670.5" />
+<text text-anchor="start" x="601.5" y="-680.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(12)</text>
+<polygon fill="none" stroke="#c4ceda" points="519.5,-643.5 519.5,-670.5 549.5,-670.5 549.5,-643.5 519.5,-643.5" />
+<text text-anchor="start" x="526.5" y="-653.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="549.5,-643.5 549.5,-670.5 594.5,-670.5 594.5,-643.5 549.5,-643.5" />
+<text text-anchor="start" x="556.5" y="-653.9" font-family="DejaVu Sans" font-size="12.00">price</text>
+<polygon fill="none" stroke="#c4ceda" points="594.5,-643.5 594.5,-670.5 678.5,-670.5 678.5,-643.5 594.5,-643.5" />
+<text text-anchor="start" x="601.5" y="-653.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">numeric</text>
+</g>
+
+<g id="p6-edge7" class="edge">
+<title>listing_promotions:e-&gt;promotion_tariffs:w</title>
+<g id="p6-a_edge7"><a ns1:title="listing_promotions.kind → promotion_tariffs.kind">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M461,-683.5C461,-683.5 497.11,-683.5 512.35,-683.5" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="512.5,-685.78 519,-683.5 512.5,-681.23 512.5,-685.78" />
+</a>
+</g>
+</g>
+
+<g id="p6-node7" class="node">
+<title>users</title>
+<polygon fill="#e6ebf1" stroke="transparent" points="541.5,-551.5 541.5,-578.5 656.5,-578.5 656.5,-551.5 541.5,-551.5" />
+<polygon fill="none" stroke="#c4ceda" points="541.5,-551.5 541.5,-578.5 656.5,-578.5 656.5,-551.5 541.5,-551.5" />
+<text text-anchor="start" x="548.5" y="-562.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="#374557">users · ссылка</text>
+<polygon fill="none" stroke="#c4ceda" points="541.5,-524.5 541.5,-551.5 581.5,-551.5 581.5,-524.5 541.5,-524.5" />
+<text text-anchor="start" x="548.5" y="-534.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="581.5,-524.5 581.5,-551.5 611.5,-551.5 611.5,-524.5 581.5,-524.5" />
+<text text-anchor="start" x="588.5" y="-534.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="611.5,-524.5 611.5,-551.5 656.5,-551.5 656.5,-524.5 611.5,-524.5" />
+<text text-anchor="start" x="618.5" y="-534.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p6-edge5" class="edge">
+<title>listing_promotions:e-&gt;users:w</title>
+<g id="p6-a_edge5"><a ns1:title="listing_promotions.activated_by → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M461,-629.5C461,-629.5 519.71,-561.56 536.23,-542.45" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="537.97,-543.91 540.5,-537.5 534.53,-540.93 537.97,-543.91" />
+</a>
+</g>
+</g>
+
+<g id="p6-edge6" class="edge">
+<title>listing_promotions:e-&gt;users:w</title>
+<g id="p6-a_edge6"><a ns1:title="listing_promotions.disabled_by → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M461,-602.5C461,-602.5 517.6,-556.23 535.28,-541.76" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="536.91,-543.38 540.5,-537.5 534.03,-539.85 536.91,-543.38" />
+</a>
+</g>
+</g>
+
+<g id="p6-edge8" class="edge">
+<title>listing_promotions:e-&gt;users:w</title>
+<g id="p6-a_edge8"><a ns1:title="listing_promotions.owner_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M461,-710.5C461,-710.5 523.51,-574.48 537.67,-543.66" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="539.85,-544.36 540.5,-537.5 535.72,-542.46 539.85,-544.36" />
+</a>
+</g>
+</g>
+
+<g id="p6-node3" class="node">
+<title>favorites</title>
+<polygon fill="#387858" stroke="transparent" points="258.5,-537.5 258.5,-564.5 456.5,-564.5 456.5,-537.5 258.5,-537.5" />
+<polygon fill="none" stroke="#c4ceda" points="258.5,-537.5 258.5,-564.5 456.5,-564.5 456.5,-537.5 258.5,-537.5" />
+<text text-anchor="start" x="327" y="-548.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">favorites</text>
+<polygon fill="none" stroke="#c4ceda" points="258.5,-510.5 258.5,-537.5 291.5,-537.5 291.5,-510.5 258.5,-510.5" />
+<text text-anchor="start" x="265.5" y="-520.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-510.5 291.5,-537.5 372.5,-537.5 372.5,-510.5 291.5,-510.5" />
+<text text-anchor="start" x="298.5" y="-520.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="372.5,-510.5 372.5,-537.5 456.5,-537.5 456.5,-510.5 372.5,-510.5" />
+<text text-anchor="start" x="379.5" y="-520.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="258.5,-483.5 258.5,-510.5 291.5,-510.5 291.5,-483.5 258.5,-483.5" />
+<text text-anchor="start" x="265.5" y="-493.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-483.5 291.5,-510.5 372.5,-510.5 372.5,-483.5 291.5,-483.5" />
+<text text-anchor="start" x="298.5" y="-493.9" font-family="DejaVu Sans" font-size="12.00">user_id</text>
+<polygon fill="none" stroke="#c4ceda" points="372.5,-483.5 372.5,-510.5 456.5,-510.5 456.5,-483.5 372.5,-483.5" />
+<text text-anchor="start" x="379.5" y="-493.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="258.5,-456.5 258.5,-483.5 291.5,-483.5 291.5,-456.5 258.5,-456.5" />
+<text text-anchor="start" x="265.5" y="-466.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-456.5 291.5,-483.5 372.5,-483.5 372.5,-456.5 291.5,-456.5" />
+<text text-anchor="start" x="298.5" y="-466.9" font-family="DejaVu Sans" font-size="12.00">listing_type</text>
+<polygon fill="none" stroke="#c4ceda" points="372.5,-456.5 372.5,-483.5 456.5,-483.5 456.5,-456.5 372.5,-456.5" />
+<text text-anchor="start" x="379.5" y="-466.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(40)</text>
+<polygon fill="none" stroke="#c4ceda" points="258.5,-429.5 258.5,-456.5 291.5,-456.5 291.5,-429.5 258.5,-429.5" />
+<text text-anchor="start" x="265.5" y="-439.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="291.5,-429.5 291.5,-456.5 372.5,-456.5 372.5,-429.5 291.5,-429.5" />
+<text text-anchor="start" x="298.5" y="-439.9" font-family="DejaVu Sans" font-size="12.00">listing_id</text>
+<polygon fill="none" stroke="#c4ceda" points="372.5,-429.5 372.5,-456.5 456.5,-456.5 456.5,-429.5 372.5,-429.5" />
+<text text-anchor="start" x="379.5" y="-439.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p6-edge4" class="edge">
+<title>favorites:e-&gt;users:w</title>
+<g id="p6-a_edge4"><a ns1:title="favorites.user_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M457.5,-496.5C457.5,-496.5 515.5,-525.15 534.53,-534.55" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="533.66,-536.66 540.5,-537.5 535.68,-532.58 533.66,-536.66" />
+</a>
+</g>
+</g>
+
+<g id="p6-node4" class="node">
+<title>commission_settings</title>
+<polygon fill="#387858" stroke="transparent" points="254.5,-377.5 254.5,-404.5 461.5,-404.5 461.5,-377.5 254.5,-377.5" />
+<polygon fill="none" stroke="#c4ceda" points="254.5,-377.5 254.5,-404.5 461.5,-404.5 461.5,-377.5 254.5,-377.5" />
+<text text-anchor="start" x="287" y="-388.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">commission_settings</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-350.5 254.5,-377.5 287.5,-377.5 287.5,-350.5 254.5,-350.5" />
+<text text-anchor="start" x="261.5" y="-360.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-350.5 287.5,-377.5 377.5,-377.5 377.5,-350.5 287.5,-350.5" />
+<text text-anchor="start" x="294.5" y="-360.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-350.5 377.5,-377.5 461.5,-377.5 461.5,-350.5 377.5,-350.5" />
+<text text-anchor="start" x="384.5" y="-360.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-323.5 254.5,-350.5 287.5,-350.5 287.5,-323.5 254.5,-323.5" />
+<text text-anchor="start" x="261.5" y="-333.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-323.5 287.5,-350.5 377.5,-350.5 377.5,-323.5 287.5,-323.5" />
+<text text-anchor="start" x="294.5" y="-333.9" font-family="DejaVu Sans" font-size="12.00">scope</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-323.5 377.5,-350.5 461.5,-350.5 461.5,-323.5 377.5,-323.5" />
+<text text-anchor="start" x="384.5" y="-333.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-296.5 254.5,-323.5 287.5,-323.5 287.5,-296.5 254.5,-296.5" />
+<text text-anchor="start" x="261.5" y="-306.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-296.5 287.5,-323.5 377.5,-323.5 377.5,-296.5 287.5,-296.5" />
+<text text-anchor="start" x="294.5" y="-306.9" font-family="DejaVu Sans" font-size="12.00">service_type</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-296.5 377.5,-323.5 461.5,-323.5 461.5,-296.5 377.5,-296.5" />
+<text text-anchor="start" x="384.5" y="-306.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-269.5 254.5,-296.5 287.5,-296.5 287.5,-269.5 254.5,-269.5" />
+<text text-anchor="start" x="261.5" y="-279.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-269.5 287.5,-296.5 377.5,-296.5 377.5,-269.5 287.5,-269.5" />
+<text text-anchor="start" x="294.5" y="-279.9" font-family="DejaVu Sans" font-size="12.00">vehicle_type</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-269.5 377.5,-296.5 461.5,-296.5 461.5,-269.5 377.5,-269.5" />
+<text text-anchor="start" x="384.5" y="-279.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(30)</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-242.5 254.5,-269.5 287.5,-269.5 287.5,-242.5 254.5,-242.5" />
+<text text-anchor="start" x="261.5" y="-252.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-242.5 287.5,-269.5 377.5,-269.5 377.5,-242.5 287.5,-242.5" />
+<text text-anchor="start" x="294.5" y="-252.9" font-family="DejaVu Sans" font-size="12.00">enabled</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-242.5 377.5,-269.5 461.5,-269.5 461.5,-242.5 377.5,-242.5" />
+<text text-anchor="start" x="384.5" y="-252.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">boolean</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-215.5 254.5,-242.5 287.5,-242.5 287.5,-215.5 254.5,-215.5" />
+<text text-anchor="start" x="261.5" y="-225.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-215.5 287.5,-242.5 377.5,-242.5 377.5,-215.5 287.5,-215.5" />
+<text text-anchor="start" x="294.5" y="-225.9" font-family="DejaVu Sans" font-size="12.00">percent</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-215.5 377.5,-242.5 461.5,-242.5 461.5,-215.5 377.5,-215.5" />
+<text text-anchor="start" x="384.5" y="-225.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">numeric</text>
+<polygon fill="none" stroke="#c4ceda" points="254.5,-188.5 254.5,-215.5 287.5,-215.5 287.5,-188.5 254.5,-188.5" />
+<text text-anchor="start" x="261.5" y="-198.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="287.5,-188.5 287.5,-215.5 377.5,-215.5 377.5,-188.5 287.5,-188.5" />
+<text text-anchor="start" x="294.5" y="-198.9" font-family="DejaVu Sans" font-size="12.00">updated_by</text>
+<polygon fill="none" stroke="#c4ceda" points="377.5,-188.5 377.5,-215.5 461.5,-215.5 461.5,-188.5 377.5,-188.5" />
+<text text-anchor="start" x="384.5" y="-198.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p6-edge2" class="edge">
+<title>commission_settings:e-&gt;users:w</title>
+<g id="p6-a_edge2"><a ns1:title="commission_settings.updated_by → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M461,-201.5C461,-201.5 527.99,-484.64 538.98,-531.09" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="536.79,-531.7 540.5,-537.5 541.22,-530.65 536.79,-531.7" />
+</a>
+</g>
+</g>
+
+<g id="p6-node5" class="node">
+<title>driver_balances</title>
+<polygon fill="#387858" stroke="transparent" points="268.5,-135.5 268.5,-162.5 446.5,-162.5 446.5,-135.5 268.5,-135.5" />
+<polygon fill="none" stroke="#c4ceda" points="268.5,-135.5 268.5,-162.5 446.5,-162.5 446.5,-135.5 268.5,-135.5" />
+<text text-anchor="start" x="304.5" y="-146.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">driver_balances</text>
+<polygon fill="none" stroke="#c4ceda" points="268.5,-108.5 268.5,-135.5 316.5,-135.5 316.5,-108.5 268.5,-108.5" />
+<text text-anchor="start" x="275.5" y="-118.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK FK</text>
+<polygon fill="none" stroke="#c4ceda" points="316.5,-108.5 316.5,-135.5 382.5,-135.5 382.5,-108.5 316.5,-108.5" />
+<text text-anchor="start" x="323.5" y="-118.9" font-family="DejaVu Sans" font-size="12.00">driver_id</text>
+<polygon fill="none" stroke="#c4ceda" points="382.5,-108.5 382.5,-135.5 446.5,-135.5 446.5,-108.5 382.5,-108.5" />
+<text text-anchor="start" x="389.5" y="-118.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="268.5,-81.5 268.5,-108.5 316.5,-108.5 316.5,-81.5 268.5,-81.5" />
+<text text-anchor="start" x="275.5" y="-91.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="316.5,-81.5 316.5,-108.5 382.5,-108.5 382.5,-81.5 316.5,-81.5" />
+<text text-anchor="start" x="323.5" y="-91.9" font-family="DejaVu Sans" font-size="12.00">amount</text>
+<polygon fill="none" stroke="#c4ceda" points="382.5,-81.5 382.5,-108.5 446.5,-108.5 446.5,-81.5 382.5,-81.5" />
+<text text-anchor="start" x="389.5" y="-91.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">numeric</text>
+</g>
+
+<g id="p6-edge3" class="edge">
+<title>driver_balances:e-&gt;users:w</title>
+<g id="p6-a_edge3"><a ns1:title="driver_balances.driver_id → users.id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M447.5,-121.5C447.5,-121.5 461,-176.5 461,-176.5 461,-176.5 528.28,-482 539.05,-530.93" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="536.88,-531.64 540.5,-537.5 541.32,-530.66 536.88,-531.64" />
+</a>
+</g>
+</g>
+
+<g id="p6-node6" class="node">
+<title>balance_operations</title>
+<polygon fill="#387858" stroke="transparent" points="0,-161.5 0,-188.5 196,-188.5 196,-161.5 0,-161.5" />
+<polygon fill="none" stroke="#c4ceda" points="0,-161.5 0,-188.5 196,-188.5 196,-161.5 0,-161.5" />
+<text text-anchor="start" x="32.5" y="-172.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">balance_operations</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-134.5 0,-161.5 33,-161.5 33,-134.5 0,-134.5" />
+<text text-anchor="start" x="7" y="-144.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-134.5 33,-161.5 112,-161.5 112,-134.5 33,-134.5" />
+<text text-anchor="start" x="40" y="-144.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="112,-134.5 112,-161.5 196,-161.5 196,-134.5 112,-134.5" />
+<text text-anchor="start" x="119" y="-144.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-107.5 0,-134.5 33,-134.5 33,-107.5 0,-107.5" />
+<text text-anchor="start" x="7" y="-117.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> FK</text>
+<polygon fill="none" stroke="#c4ceda" points="33,-107.5 33,-134.5 112,-134.5 112,-107.5 33,-107.5" />
+<text text-anchor="start" x="40" y="-117.9" font-family="DejaVu Sans" font-size="12.00">driver_id</text>
+<polygon fill="none" stroke="#c4ceda" points="112,-107.5 112,-134.5 196,-134.5 196,-107.5 112,-107.5" />
+<text text-anchor="start" x="119" y="-117.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-80.5 0,-107.5 33,-107.5 33,-80.5 0,-80.5" />
+<text text-anchor="start" x="7" y="-90.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33,-80.5 33,-107.5 112,-107.5 112,-80.5 33,-80.5" />
+<text text-anchor="start" x="40" y="-90.9" font-family="DejaVu Sans" font-size="12.00">type</text>
+<polygon fill="none" stroke="#c4ceda" points="112,-80.5 112,-107.5 196,-107.5 196,-80.5 112,-80.5" />
+<text text-anchor="start" x="119" y="-90.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-53.5 0,-80.5 33,-80.5 33,-53.5 0,-53.5" />
+<text text-anchor="start" x="7" y="-63.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33,-53.5 33,-80.5 112,-80.5 112,-53.5 33,-53.5" />
+<text text-anchor="start" x="40" y="-63.9" font-family="DejaVu Sans" font-size="12.00">amount</text>
+<polygon fill="none" stroke="#c4ceda" points="112,-53.5 112,-80.5 196,-80.5 196,-53.5 112,-53.5" />
+<text text-anchor="start" x="119" y="-63.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">numeric</text>
+<polygon fill="none" stroke="#c4ceda" points="0,-26.5 0,-53.5 33,-53.5 33,-26.5 0,-26.5" />
+<text text-anchor="start" x="7" y="-36.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33,-26.5 33,-53.5 112,-53.5 112,-26.5 33,-26.5" />
+<text text-anchor="start" x="40" y="-36.9" font-family="DejaVu Sans" font-size="12.00">order_type</text>
+<polygon fill="none" stroke="#c4ceda" points="112,-26.5 112,-53.5 196,-53.5 196,-26.5 112,-26.5" />
+<text text-anchor="start" x="119" y="-36.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(20)</text>
+<polygon fill="none" stroke="#c4ceda" points="0,0.5 0,-26.5 33,-26.5 33,0.5 0,0.5" />
+<text text-anchor="start" x="7" y="-9.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="33,0.5 33,-26.5 112,-26.5 112,0.5 33,0.5" />
+<text text-anchor="start" x="40" y="-9.9" font-family="DejaVu Sans" font-size="12.00">order_id</text>
+<polygon fill="none" stroke="#c4ceda" points="112,0.5 112,-26.5 196,-26.5 196,0.5 112,0.5" />
+<text text-anchor="start" x="119" y="-9.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">uuid</text>
+</g>
+
+<g id="p6-edge1" class="edge">
+<title>balance_operations:e-&gt;driver_balances:w</title>
+<g id="p6-a_edge1"><a ns1:title="balance_operations.driver_id → driver_balances.driver_id">
+<path fill="none" stroke="#8896a8" stroke-width="1.1" d="M196,-121.5C196,-121.5 243.2,-121.5 260.9,-121.5" />
+<polygon fill="#8896a8" stroke="#8896a8" stroke-width="1.1" points="261,-123.78 267.5,-121.5 261,-119.23 261,-123.78" />
+</a>
+</g>
+</g>
+</g>
+</svg><rect x="24" y="5186.8" width="1552" height="348.8" rx="12" fill="#ffffff" stroke="#dbe2eb" /><text x="44" y="5220.8" font-family="DejaVu Sans, sans-serif" font-size="22" fill="#596779" font-weight="bold">07  Служебные таблицы Liquibase</text><svg x="633.1" y="5239.8" width="333.8" height="269.8" viewBox="0.00 0.00 333.80 269.80"><g id="p7-graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 255.4)">
+<title>schema</title>
+<polygon fill="white" stroke="transparent" points="-14.4,14.4 -14.4,-255.4 319.4,-255.4 319.4,14.4 -14.4,14.4" />
+
+<g id="p7-node1" class="node">
+<title>databasechangelog</title>
+<polygon fill="#596779" stroke="transparent" points="0.5,-107.5 0.5,-134.5 305.5,-134.5 305.5,-107.5 0.5,-107.5" />
+<polygon fill="none" stroke="#c4ceda" points="0.5,-107.5 0.5,-134.5 305.5,-134.5 305.5,-107.5 0.5,-107.5" />
+<text text-anchor="start" x="87" y="-118.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">databasechangelog</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-80.5 0.5,-107.5 18.5,-107.5 18.5,-80.5 0.5,-80.5" />
+<text text-anchor="start" x="7.5" y="-90.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="18.5,-80.5 18.5,-107.5 115.5,-107.5 115.5,-80.5 18.5,-80.5" />
+<text text-anchor="start" x="25.5" y="-90.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="115.5,-80.5 115.5,-107.5 305.5,-107.5 305.5,-80.5 115.5,-80.5" />
+<text text-anchor="start" x="122.5" y="-90.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(255)</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-53.5 0.5,-80.5 18.5,-80.5 18.5,-53.5 0.5,-53.5" />
+<text text-anchor="start" x="7.5" y="-63.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="18.5,-53.5 18.5,-80.5 115.5,-80.5 115.5,-53.5 18.5,-53.5" />
+<text text-anchor="start" x="25.5" y="-63.9" font-family="DejaVu Sans" font-size="12.00">filename</text>
+<polygon fill="none" stroke="#c4ceda" points="115.5,-53.5 115.5,-80.5 305.5,-80.5 305.5,-53.5 115.5,-53.5" />
+<text text-anchor="start" x="122.5" y="-63.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(255)</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,-26.5 0.5,-53.5 18.5,-53.5 18.5,-26.5 0.5,-26.5" />
+<text text-anchor="start" x="7.5" y="-36.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="18.5,-26.5 18.5,-53.5 115.5,-53.5 115.5,-26.5 18.5,-26.5" />
+<text text-anchor="start" x="25.5" y="-36.9" font-family="DejaVu Sans" font-size="12.00">dateexecuted</text>
+<polygon fill="none" stroke="#c4ceda" points="115.5,-26.5 115.5,-53.5 305.5,-53.5 305.5,-26.5 115.5,-26.5" />
+<text text-anchor="start" x="122.5" y="-36.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">timestamp without time zone</text>
+<polygon fill="none" stroke="#c4ceda" points="0.5,0.5 0.5,-26.5 18.5,-26.5 18.5,0.5 0.5,0.5" />
+<text text-anchor="start" x="7.5" y="-9.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="18.5,0.5 18.5,-26.5 115.5,-26.5 115.5,0.5 18.5,0.5" />
+<text text-anchor="start" x="25.5" y="-9.9" font-family="DejaVu Sans" font-size="12.00">md5sum</text>
+<polygon fill="none" stroke="#c4ceda" points="115.5,0.5 115.5,-26.5 305.5,-26.5 305.5,0.5 115.5,0.5" />
+<text text-anchor="start" x="122.5" y="-9.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">varchar(35)</text>
+</g>
+
+<g id="p7-node2" class="node">
+<title>databasechangeloglock</title>
+<polygon fill="#596779" stroke="transparent" points="66.5,-213.5 66.5,-240.5 239.5,-240.5 239.5,-213.5 66.5,-213.5" />
+<polygon fill="none" stroke="#c4ceda" points="66.5,-213.5 66.5,-240.5 239.5,-240.5 239.5,-213.5 66.5,-213.5" />
+<text text-anchor="start" x="73.5" y="-224.9" font-family="DejaVu Sans" font-weight="bold" font-size="12.00" fill="white">databasechangeloglock</text>
+<polygon fill="none" stroke="#c4ceda" points="66.5,-186.5 66.5,-213.5 109.5,-213.5 109.5,-186.5 66.5,-186.5" />
+<text text-anchor="start" x="73.5" y="-196.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277">PK</text>
+<polygon fill="none" stroke="#c4ceda" points="109.5,-186.5 109.5,-213.5 169.5,-213.5 169.5,-186.5 109.5,-186.5" />
+<text text-anchor="start" x="116.5" y="-196.9" font-family="DejaVu Sans" font-size="12.00">id</text>
+<polygon fill="none" stroke="#c4ceda" points="169.5,-186.5 169.5,-213.5 239.5,-213.5 239.5,-186.5 169.5,-186.5" />
+<text text-anchor="start" x="176.5" y="-196.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">integer</text>
+<polygon fill="none" stroke="#c4ceda" points="66.5,-159.5 66.5,-186.5 109.5,-186.5 109.5,-159.5 66.5,-159.5" />
+<text text-anchor="start" x="73.5" y="-169.9" font-family="DejaVu Sans" font-size="12.00" fill="#546277"> </text>
+<polygon fill="none" stroke="#c4ceda" points="109.5,-159.5 109.5,-186.5 169.5,-186.5 169.5,-159.5 109.5,-159.5" />
+<text text-anchor="start" x="116.5" y="-169.9" font-family="DejaVu Sans" font-size="12.00">locked</text>
+<polygon fill="none" stroke="#c4ceda" points="169.5,-159.5 169.5,-186.5 239.5,-186.5 239.5,-159.5 169.5,-159.5" />
+<text text-anchor="start" x="176.5" y="-169.9" font-family="DejaVu Sans" font-size="12.00" fill="#6c7787">boolean</text>
+</g>
+</g>
+</svg><text x="40" y="5586.6" font-family="DejaVu Sans, sans-serif" font-size="23" fill="#25364b" font-weight="bold">Связи через тип и ID</text><text x="40" y="5625.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">Эти поля не являются FK: таблицу назначения выбирает код приложения.</text><text x="40" y="5652.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">order_type + order_id: PASSENGER → passenger_requests; PARCEL → parcel_requests; CARGO / ANIMALS → cargo_requests;</text><text x="40" y="5679.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">PARCEL_ORDER → parcel_orders; RIDE → ride_requests; FREE_TRANSPORT → free_transport_requests.</text><text x="40" y="5706.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">Эта пара используется в chat_conversations, complaints и balance_operations.</text><text x="40" y="5733.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">listing_promotions: TRIP → trips; CARGO / ANIMALS → cargo_requests; PARCEL_ORDER → parcel_orders;</text><text x="40" y="5760.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">RIDE_REQUEST → ride_requests; FREE_TRANSPORT → free_transports.</text><text x="40" y="5787.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">favorites: TRIP → trips; CARGO_REQUEST → cargo_requests; PARCEL_ORDER → parcel_orders; PARCEL_REQUEST → parcel_requests;</text><text x="40" y="5814.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">RIDE_REQUEST → ride_requests; FREE_TRANSPORT → free_transports.</text><text x="40" y="5841.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">status_history и notifications: entity_type / target_type выбирает таблицу заявки, предложения или публикации.</text><text x="40" y="5868.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">admin_actions: target_type и target_kind выбирают запись модерации; user_id также задаёт пользователя без FK.</text><text x="40" y="5895.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">promotion_history: представление над listing_promotions. listing_is_boosted() проверяет активное продвижение.</text><text x="40" y="5922.6" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#25364b" font-weight="normal">record_status_change() и триггеры сохраняют переходы статусов в status_history.</text></svg>

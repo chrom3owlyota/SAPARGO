@@ -332,6 +332,7 @@ ON CONFLICT DO NOTHING;
 - [Подключение новых разделов к React](docs/frontend-connections.md)
 - [API](docs/api.md) и [примеры регистрации](docs/account-auth.md)
 - [Swagger UI: вход и выполнение запросов](docs/swagger.md)
+- [Материалы для QA: SQL-схема, диаграмма и демо-дамп](qa/README.md)
 - [Посылки и грузовые предложения](docs/offers.md)
 - [Структура проекта](docs/structure.md) и [модель БД](docs/database-model.md)
 - [Карта, поиск адресов и настройки сервисов](docs/maps.md)
