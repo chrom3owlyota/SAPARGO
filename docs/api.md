@@ -1644,7 +1644,7 @@ Push-канала нет, интерфейс опрашивает сервер:
 
 ### Для #108
 
-Миграция `027-driver-balance` создаёт `driver_balances` и `balance_operations`. При административном пополнении или корректировке нужно в одной транзакции заблокировать строку баланса, изменить сумму и сохранить операцию с основанием и `balanceAfter`. Для операций администратора использовать существующий журнал действий. Не изменять и не удалять старые списания; возврат оформлять новой операцией.
+Миграция `027-driver-balance` создаёт `driver_balances` и `balance_operations`. Административные пополнения и корректировки описаны в разделе 31.
 
 ## Статистика администратора (#106)
 
@@ -1719,4 +1719,83 @@ Push-канала нет, интерфейс опрашивает сервер:
 Интерфейс: `/admin.html?tab=statistics`, Recharts, RU/KY, карточки, три диаграммы,
 предустановленные и произвольный периоды, загрузка/ошибка с повтором/пустое состояние.
 
-Миграция `027-driver-balance` создаёт `driver_balances` и `balance_operations`. При административном пополнении или корректировке нужно в одной транзакции заблокировать строку баланса, изменить сумму и сохранить операцию с основанием и `balanceAfter`. Для операций администратора использовать существующий журнал действий. Не изменять и не удалять старые списания; возврат оформлять новой операцией.
+## 31. Балансы водителей в админ-панели (#108)
+
+Раздел «Балансы водителей» в админ-панели (`/admin.html?tab=balances`) позволяет найти водителя, посмотреть баланс и историю операций, вручную пополнить баланс или скорректировать его. Отдельной таблицы баланса и отдельного журнала нет: используются `driver_balances`, `balance_operations` и общий сервис баланса из раздела 30, а действия администратора дополнительно пишутся в журнал действий (раздел 23).
+
+Все адреса доступны только роли ADMIN: гость получает `401 authentication_required`, пользователь и водитель — `403 forbidden`. Изменяющие запросы требуют CSRF.
+
+| Метод и адрес | Запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/admin/balances` | q, sign, sort, page, size | 200 AdminDriverBalancePage | 400 invalid_request |
+| GET `/api/admin/balances/{driverId}` | — | 200 AdminDriverBalanceResponse | 404 not_found |
+| GET `/api/admin/balances/{driverId}/operations` | type, from, to, page, size | 200 страница AdminBalanceOperationResponse | 400 invalid_request; 404 not_found |
+| GET `/api/admin/balances/{driverId}/operations/{operationId}` | — | 200 `{"operation": AdminBalanceOperationResponse, "adminActions": [...]}` | 404 not_found |
+| POST `/api/admin/balances/{driverId}/top-ups` | BalanceTopUpRequest | 201 AdminBalanceOperationResult; повтор — 200 | 400 validation_failed; 404 not_found; 409 request_id_reused |
+| POST `/api/admin/balances/{driverId}/adjustments` | BalanceAdjustmentRequest | 201 AdminBalanceOperationResult; повтор — 200 | 400 validation_failed; 404 not_found; 409 request_id_reused |
+
+`{driverId}` — ID пользователя с ролью DRIVER; для пользователя без этой роли — 404.
+
+### Список
+
+Параметры необязательны и действуют вместе:
+
+- `q` — до 100 символов; подстрока имени или email без учёта регистра, цифры телефона или точный ID водителя;
+- `sign` — `NEGATIVE`, `ZERO` или `POSITIVE`;
+- `sort` — `amount,asc` (по умолчанию) или `amount,desc`; при равной сумме — по имени и ID;
+- `page`, `size` — по разделу 1, размер 1..50.
+
+AdminDriverBalancePage: `items`, `page`, `size`, `totalElements`, `negativeCount` — сколько всего водителей с отрицательным балансом (без учёта фильтров). Элемент: `driver` (`id`, `name`, `email`, `phone`), `amount` (строка с 2 знаками), `negative`, `lastChangedAt` (время последней операции или null). Водитель без строки баланса показывается с `0.00`.
+
+### Карточка водителя
+
+AdminDriverBalanceResponse: `driver`, `amount`, `currency` (`KGS`), `negative`, `canTakeNewOrders` (баланс не отрицательный и нет действующих ограничений), `lastChangedAt`, `operationsCount`, `activeRestrictions` (AdminRestrictionResponse из раздела 23). Данные профиля открываются в существующем разделе пользователей.
+
+### История операций
+
+Сортировка `createdAt DESC, id DESC`. Фильтры: `type` — `TOP_UP`, `ADJUSTMENT`, `COMMISSION`, `REFUND`; `from`, `to` — даты `YYYY-MM-DD` по времени Бишкека включительно; `from` позже `to` — `400 invalid_request`.
+
+AdminBalanceOperationResponse: `id`, `driverId`, `type`, `amount` (со знаком), `balanceBefore`, `balanceAfter`, `reason`, `orderType`, `orderId`, `orderLink`, `orderAmount`, `commissionPercent`, `commissionEnabled`, `commissionScope` — для комиссий по заказам, `createdBy` (id/name администратора; null для автоматических операций), `correctsOperationId`, `createdAt`. Суммы — строки с 2 знаками.
+
+### Пополнение и корректировка
+
+BalanceTopUpRequest:
+
+| Поле | Правило |
+| --- | --- |
+| `amount` | Обязательно; 0.01–1000000000.00, не более 2 знаков после точки |
+| `reason` | Обязательно, основание пополнения, 1–1000 символов после обрезки пробелов |
+| `requestId` | Обязательно; UUID, который интерфейс создаёт один раз при открытии формы |
+
+BalanceAdjustmentRequest: `amount` — со знаком, от −1000000000.00 до 1000000000.00, не 0 (`amount: invalid`); `reason` — причина корректировки; `requestId`; `correctsOperationId` — необязательно, ID исправляемой операции того же водителя (иначе `correctsOperationId: invalid`).
+
+Пример: `{"amount":"500.00","reason":"Наличные в офисе, квитанция 15","requestId":"0b8f8f2e-5d0c-4b8b-9f3a-2a1d6c7e9f10"}`.
+
+AdminBalanceOperationResult: `operation` (AdminBalanceOperationResponse), `balance` (AdminDriverBalanceResponse после операции), `repeated` (true, если запрос с этим `requestId` уже был проведён).
+
+Правила:
+
+- операция выполняется через общий сервис баланса в одной транзакции: строка баланса блокируется `FOR UPDATE`, сумма меняется, операция сохраняется с `balanceAfter`, автором и основанием, в журнал пишется `BALANCE_TOPPED_UP` или `BALANCE_ADJUSTED`;
+- итоговый баланс передать нельзя: меняется только на сумму операции;
+- повторный запрос с тем же `requestId` и теми же данными возвращает уже проведённую операцию (200, `repeated=true`) и ничего не меняет; тот же `requestId` с другой суммой, типом или водителем — `409 request_id_reused`. Уникальный индекс в базе исключает дубль и при одновременных запросах;
+- одновременные операции по одному водителю выполняются по очереди, ни одно изменение не теряется;
+- проведённые операции не изменяются: обновление строки в `balance_operations` запрещено триггером. Ошибку исправляет новая корректировка с `correctsOperationId`;
+- корректировка может увести баланс в минус;
+- ручное пополнение — это запись администратора, а не подтверждённая банковская оплата.
+
+### Ограничения водителя
+
+Отдельной логики блокировок в разделе нет. Запрет новых действий при отрицательном балансе (раздел 30) проверяется по текущей сумме при каждом действии водителя. Поэтому после пополнения до `0.00` и выше водитель сразу снова может публиковать поездки, отправлять предложения и принимать заказы, а `/api/balance` водителя показывает новую сумму и `restricted=false`. Ограничения модерации (раздел 23) пополнение не снимает.
+
+### Журнал
+
+| action | targetType / targetKind / targetId | userId | changes |
+| --- | --- | --- | --- |
+| `BALANCE_TOPPED_UP` | BALANCE_OPERATION / TOP_UP / ID операции | водитель | `amount`, `balance: {from, to}` |
+| `BALANCE_ADJUSTED` | BALANCE_OPERATION / ADJUSTMENT / ID операции | водитель | `amount`, `balance: {from, to}`, `correctsOperationId` |
+
+### Хранение и проверка
+
+Миграция `028-admin-driver-balances` добавляет в `balance_operations` колонки `created_by_id`, `request_id` (уникальный), `corrects_operation_id`, проверки знака суммы и триггер, запрещающий изменение операций, а также новые действия журнала. Все данные сохраняются после перезапуска.
+
+Проверки: `AdminDriverBalanceIntegrationTest` — доступ, поиск, фильтры, сортировка, пагинация, пополнение, отклонение некорректных сумм, обязательность основания, автор, повторный запрос, корректировка в обе стороны, история с фильтрами, неизменяемость операций, восстановление действий водителя после пополнения; `AdminDriverBalanceConcurrencyTest` — одновременные повторы одного пополнения и одновременные разные операции.

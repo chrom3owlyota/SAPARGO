@@ -6,5 +6,6 @@ public enum AdminTargetType {
     ORDER,
     CATALOG_ITEM,
     REVIEW,
-    COMPLAINT
+    COMPLAINT,
+    BALANCE_OPERATION
 }

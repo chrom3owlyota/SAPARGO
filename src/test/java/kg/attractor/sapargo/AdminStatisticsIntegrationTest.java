@@ -78,7 +78,10 @@ class AdminStatisticsIntegrationTest {
         // Other orders and their historical events must remain part of the baseline.
         jdbc.update("update free_transport_requests set created_at='2026-10-01T00:00:00Z', updated_at='2026-10-01T00:00:00Z' where id=?::uuid",id);
         jdbc.update("update status_history set changed_at='2026-10-01T00:00:00Z' where entity_type='FREE_TRANSPORT_REQUEST' and entity_id=?::uuid and status='COMPLETED'",id);
-        jdbc.update("update balance_operations set created_at='2026-10-01T00:00:00Z' where order_type='FREE_TRANSPORT' and order_id=?::uuid and type='COMMISSION'",id);
+        // Preserve the generated snapshot and recreate this test fixture at its target time.
+        // Production operations remain immutable; the trigger stays enabled throughout the test.
+        var operation = jdbc.queryForMap("select * from balance_operations where order_type='FREE_TRANSPORT' and order_id=?::uuid and type='COMMISSION'", id);
+        jdbc.update("delete from balance_operations where id=?", operation.get("id"));
         jdbc.update("update free_transport_requests set status='CANCELLED', updated_at='2026-10-01T00:00:00Z' where id=?",cancelled);
         jdbc.update("update status_history set changed_at='2026-10-01T00:00:00Z' where entity_type='FREE_TRANSPORT_REQUEST' and entity_id=? and status='CANCELLED'",cancelled);
 
@@ -98,7 +101,15 @@ class AdminStatisticsIntegrationTest {
 
         jdbc.update("update free_transport_requests set created_at='2026-10-31T18:00:00Z', updated_at='2026-11-05T00:00:00Z' where id=?::uuid",id);
         jdbc.update("update status_history set changed_at='2026-11-01T18:00:00Z' where entity_type='FREE_TRANSPORT_REQUEST' and entity_id=?::uuid and status='COMPLETED'",id);
-        jdbc.update("update balance_operations set created_at='2026-11-01T17:59:59Z' where order_type='FREE_TRANSPORT' and order_id=?::uuid and type='COMMISSION'",id);
+        jdbc.update("""
+                insert into balance_operations(id,driver_id,type,amount,balance_after,reason,
+                    order_type,order_id,order_link,order_amount,commission_percent,commission_enabled,commission_scope,created_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '2026-11-01T17:59:59Z')
+                """, operation.get("id"), operation.get("driver_id"), operation.get("type"),
+                operation.get("amount"), operation.get("balance_after"), operation.get("reason"),
+                operation.get("order_type"), operation.get("order_id"), operation.get("order_link"),
+                operation.get("order_amount"), operation.get("commission_percent"),
+                operation.get("commission_enabled"), operation.get("commission_scope"));
         jdbc.update("update free_transport_requests set updated_at='2026-11-05T00:00:00Z' where id=?",cancelled);
         jdbc.update("update status_history set changed_at='2026-11-01T17:59:59Z' where entity_type='FREE_TRANSPORT_REQUEST' and entity_id=? and status='CANCELLED'",cancelled);
         var a=metrics(statistics.read(dayOne));
