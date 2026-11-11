@@ -217,7 +217,7 @@ function BalanceDetails({ id }: { id: string }) {
     const { t } = useLanguage();
     const result = useAdmin<DriverBalance>(`balances/${id}`);
     const [mode, setMode] = useState<Mode | null>(null);
-    const [notice, setNotice] = useState('');
+    const [notice, setNotice] = useState<{ amount: string; balance: string } | null>(null);
     return (
         <Results result={result}>
             {(balance) => (
@@ -274,7 +274,7 @@ function BalanceDetails({ id }: { id: string }) {
                         </div>
                         {notice && (
                             <p className="sg-alert sg-alert--success" role="status">
-                                {notice}
+                                {t('adminBalances.done', notice)}
                             </p>
                         )}
                     </article>
@@ -289,12 +289,7 @@ function BalanceDetails({ id }: { id: string }) {
                             balance={balance}
                             onClose={() => setMode(null)}
                             onDone={(operation) => {
-                                setNotice(
-                                    t('adminBalances.done', {
-                                        amount: operation.amount,
-                                        balance: operation.balanceAfter,
-                                    }),
-                                );
+                                setNotice({ amount: operation.amount, balance: operation.balanceAfter });
                                 setMode(null);
                             }}
                         />

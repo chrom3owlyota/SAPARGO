@@ -133,6 +133,23 @@ class AdminDriverBalanceIntegrationTest {
     }
 
     @Test
+    void textSearchDoesNotMatchDigitsInUnrelatedPhoneNumbers() throws Exception {
+        jdbc.update("update users set name = ?, email = ?, phone = ? where id = ?",
+                "Водитель 9", "driver9@demo.test", "+996700000001", driverId);
+        jdbc.update("update users set phone = ? where id = ?", "+996700000002", id(otherEmail));
+
+        for (String query : List.of("driver9@demo.test", "Водитель 9", "+996 (700) 000-001")) {
+            admin(get("/api/admin/balances").param("q", query))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalElements").value(1))
+                    .andExpect(jsonPath("$.items[0].driver.id").value(driverId.toString()));
+        }
+        admin(get("/api/admin/balances").param("q", "missing9@demo.test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
     void topUpRestoresDriverActionsOnceAndKeepsAuthor() throws Exception {
         jdbc.update("update driver_balances set amount = -150 where driver_id = ?", driverId);
         quote().andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("driver_balance_negative"));

@@ -96,7 +96,7 @@ public class AdminBalanceServiceImpl implements AdminBalanceService {
         if (text == null) {
             filter = new AdminBalanceQueryRepository.Filter(null, null, "", signFilter);
         } else {
-            String digits = text.replaceAll("[^0-9]", "");
+            String digits = text.matches("[+()\\s0-9-]+") ? text.replaceAll("[^0-9]", "") : "";
             filter = new AdminBalanceQueryRepository.Filter("%" + escape(text.toLowerCase(Locale.ROOT)) + "%",
                     uuid(text), digits.isEmpty() ? "" : "%" + digits + "%", signFilter);
         }
