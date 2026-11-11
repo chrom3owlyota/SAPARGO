@@ -4,6 +4,14 @@ import { readFile } from 'node:fs/promises';
 
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
 try {
+    const { toCents, fromCents, amountCents } = await server.ssrLoadModule('/src/admin/balanceMoney.ts');
+    assert.equal(fromCents(amountCents('10000000000.01') + toCents('0.01')), '10000000000.02');
+    assert.equal(fromCents(amountCents('99999999999999999.99') - toCents('0.01')), '99999999999999999.98');
+    assert.equal(fromCents(amountCents('-10000000000.01') + toCents('0,01')), '-10000000000.00');
+    assert.equal(fromCents(amountCents('-0.01') + toCents('0.01')), '0.00');
+    assert.equal(toCents('1.001'), null);
+    assert.equal(toCents('10000000000'), null);
+    assert.throws(() => amountCents('invalid'));
     const checks = await server.ssrLoadModule('/scripts/admin-ui-checks.tsx');
     const result = checks.run();
     const ru = JSON.parse(await readFile(new URL('../src/i18n/ru.json', import.meta.url)));
