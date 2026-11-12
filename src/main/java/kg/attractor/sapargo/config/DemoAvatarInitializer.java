@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Locale;
 
 @Component
-@Profile("demo")
+@Profile({"demo", "mentor"})
 public class DemoAvatarInitializer implements ApplicationRunner {
     private static final List<String> AVATARS = List.of("admin", "driver1", "driver2", "client1", "client2");
     private final JdbcTemplate jdbc;
