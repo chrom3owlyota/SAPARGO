@@ -389,7 +389,7 @@
     gap: 10px;
     min-width: 0;
 }
-.route-matches__group .feed-card {
+.details-panel .route-matches__group .feed-card {
     padding: 12px;
 }
 .route-matches__group .publication-tools .favorite-button {
