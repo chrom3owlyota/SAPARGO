@@ -511,7 +511,6 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             )}
                         {photoOwner && (
                             <div className="create-photo-fields">
-                                <h3>{t('photos.title')}</h3>
                                 <PhotoPicker onChange={setFiles} disabled={busy} />
                             </div>
                         )}
