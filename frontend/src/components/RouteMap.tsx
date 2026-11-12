@@ -1,9 +1,13 @@
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { query, request } from '../api';
-import { useLanguage } from '../i18n';
+import { ApiError, query, request } from '../api';
+import { hasTranslation, useLanguage } from '../i18n';
 import type { Place } from '../types';
+import { Icon } from './ui';
+
+const located = (point?: Place | null): point is Place =>
+    !!point && point.latitude != null && point.longitude != null;
 
 export function RouteMap({
     from,
@@ -17,16 +21,24 @@ export function RouteMap({
     const ref = useRef<HTMLDivElement>(null);
     const { language, t } = useLanguage();
     const [message, setMessage] = useState('');
+    const [routing, setRouting] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const [info, setInfo] = useState<{ distance: number; duration: number } | null>(null);
+    const points = area ? [area].filter(located) : [from, to].filter(located);
+    const routable = !area && located(from) && located(to);
     const signature = JSON.stringify([from, to, area]);
     useEffect(() => {
         setInfo(null);
         setMessage('');
-        if (!ref.current) return;
-        const points = area ? [area] : [from, to].filter((point): point is Place => !!point);
-        if (!points.length || points.some((point) => point.latitude == null || point.longitude == null))
+        setRouting(false);
+        if (!ref.current || !points.length) return;
+        let map: L.Map;
+        try {
+            map = L.map(ref.current, { zoomAnimation: false }).setView([41.6, 74.7], 6);
+        } catch {
+            setMessage('mapWidget.map_load_failed');
             return;
-        const map = L.map(ref.current, { zoomAnimation: false }).setView([41.6, 74.7], 6);
+        }
         const controller = new AbortController();
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
@@ -50,15 +62,16 @@ export function RouteMap({
         });
         map.fitBounds(L.latLngBounds(markers.map((marker) => marker.getLatLng())), {
             padding: [30, 30],
-            maxZoom: area ? 12 : 15,
+            maxZoom: area ? 12 : points.length === 1 ? 11 : 15,
         });
-        if (!area && from && to) {
+        if (routable) {
+            setRouting(true);
             void request<{ geometry: GeoJSON.Geometry; distanceMeters: number; durationSeconds: number }>(
                 query('/api/maps/route', {
-                    fromLatitude: from.latitude,
-                    fromLongitude: from.longitude,
-                    toLatitude: to.latitude,
-                    toLongitude: to.longitude,
+                    fromLatitude: from!.latitude,
+                    fromLongitude: from!.longitude,
+                    toLatitude: to!.latitude,
+                    toLongitude: to!.longitude,
                 }),
                 { signal: controller.signal },
             )
@@ -73,23 +86,46 @@ export function RouteMap({
                         duration: Math.max(1, Math.round(route.durationSeconds / 60)),
                     });
                 })
-                .catch(() => {
-                    if (!controller.signal.aborted) setMessage('mapWidget.routeUnavailable');
+                .catch((error) => {
+                    if (controller.signal.aborted) return;
+                    const code = error instanceof ApiError ? `mapWidget.${error.code}` : '';
+                    setMessage(code && hasTranslation(code) ? code : 'mapWidget.routeUnavailable');
+                })
+                .finally(() => {
+                    if (!controller.signal.aborted) setRouting(false);
                 });
         }
         const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
         observer.observe(ref.current);
+        const frame = requestAnimationFrame(() => map.invalidateSize({ animate: false }));
         return () => {
             controller.abort();
+            cancelAnimationFrame(frame);
             observer.disconnect();
             map.remove();
         };
-    }, [signature, language]);
+    }, [signature, language, attempt, points.length]);
+    const title = area?.label || [from?.label, to?.label].filter(Boolean).join(' → ');
     return (
         <div className="map-details">
             <h3 className="map-details__title">{t(area ? 'freeTransport.area' : 'mapWidget.routeTitle')}</h3>
-            <p className="map-points">{area?.label || `${from?.label || ''} → ${to?.label || ''}`}</p>
-            <div className="map-canvas" ref={ref} />
+            {title && <p className="map-points">{title}</p>}
+            {points.length ? (
+                <div className="map-canvas" ref={ref} />
+            ) : (
+                <div className="map-empty" role="status">
+                    <Icon name="map" size={22} />
+                    <p>{t(area ? 'mapWidget.chooseArea' : 'mapWidget.choosePoints')}</p>
+                </div>
+            )}
+            {routing && (
+                <p className="map-info" role="status">
+                    {t('mapWidget.routeLoading')}
+                </p>
+            )}
+            {!area && points.length === 1 && (
+                <p className="map-info sg-muted">{t('mapWidget.chooseSecond')}</p>
+            )}
             {info && (
                 <p className="map-info">
                     {t('mapWidget.distance')}: {info.distance} {t('mapWidget.km')} · {t('mapWidget.duration')}
@@ -103,9 +139,16 @@ export function RouteMap({
                 </p>
             )}
             {message && (
-                <p className="map-message" role="status">
-                    {t(message)}
-                </p>
+                <div className="map-message" role="status">
+                    <span>{t(message)}</span>
+                    <button
+                        type="button"
+                        className="sg-link-btn"
+                        onClick={() => setAttempt((value) => value + 1)}
+                    >
+                        {t('states.retry')}
+                    </button>
+                </div>
             )}
         </div>
     );

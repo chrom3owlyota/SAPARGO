@@ -2,6 +2,9 @@ import { useRef, useState } from 'react';
 import { calendarMonth, calendarWeekday, useLanguage } from '../i18n';
 import { Icon, Modal, today } from './ui';
 
+const QUICK_TIMES = ['06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
+const QUICK_DAYS = 5;
+
 export function validDate(value: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const date = new Date(`${value}T12:00:00Z`);
@@ -10,6 +13,16 @@ export function validDate(value: string) {
 
 export function displayDate(value: string) {
     return validDate(value) ? value.split('-').reverse().join('.') : value;
+}
+
+export function bishkekNow() {
+    return new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(11, 16);
+}
+
+function addDays(value: string, offset: number) {
+    const day = new Date(`${value}T12:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + offset);
+    return day.toISOString().slice(0, 10);
 }
 
 function readDate(value: string) {
@@ -22,12 +35,78 @@ function readDate(value: string) {
     return validDate(iso) ? iso : trimmed;
 }
 
+export function TimeInput({
+    id,
+    value,
+    onChange,
+    date,
+    notPast = false,
+    label,
+    error,
+}: {
+    id: string;
+    value: string;
+    onChange: (value: string) => void;
+    date: string;
+    label?: string;
+    notPast?: boolean;
+    error?: string;
+}) {
+    const { t } = useLanguage();
+    const ready = validDate(date);
+    const allowed = (next: string) =>
+        !notPast || (ready && (date > today() || (date === today() && next > bishkekNow())));
+    const past = !!value && ready && !allowed(value);
+    return (
+        <div className="sg-time">
+            <div className="sg-date__clock">
+                <input
+                    id={id}
+                    className="sg-input sg-date__time"
+                    type="time"
+                    step={300}
+                    disabled={notPast && !ready}
+                    aria-label={label}
+                    aria-invalid={!!error || past}
+                    aria-describedby={past ? `${id}-past` : error ? `${id}-error` : undefined}
+                    value={value}
+                    onChange={(event) => onChange(event.target.value)}
+                />
+            </div>
+            {past && (
+                <p id={`${id}-past`} className="sg-field-error">
+                    {t('calendar.pastTime')}
+                </p>
+            )}
+            <div
+                className="sg-date__shortcuts sg-date__times"
+                role="group"
+                aria-label={t('calendar.quickTimes')}
+            >
+                {QUICK_TIMES.map((time) => (
+                    <button
+                        key={time}
+                        type="button"
+                        disabled={(notPast && !ready) || !allowed(time)}
+                        aria-pressed={value === time}
+                        onClick={() => onChange(time)}
+                    >
+                        {time}
+                    </button>
+                ))}
+            </div>
+            {notPast && !ready && <p className="sg-hint">{t('calendar.dateFirst')}</p>}
+        </div>
+    );
+}
+
 export function DateInput({
     id,
     value,
     onChange,
     withTime = false,
     shortcuts = true,
+    notPast = false,
     min,
     max,
     error,
@@ -37,6 +116,7 @@ export function DateInput({
     onChange: (value: string) => void;
     withTime?: boolean;
     shortcuts?: boolean;
+    notPast?: boolean;
     min?: string;
     max?: string;
     error?: string;
@@ -47,8 +127,11 @@ export function DateInput({
     const button = useRef<HTMLButtonElement>(null);
     const [date, time = ''] = withTime ? value.split('T') : [value, ''];
     const invalid = !!date && !validDate(date);
+    const lowest = notPast ? [min || '', today()].sort().at(-1)! : min;
+    const allowed = (day: string) => (!lowest || day >= lowest) && (!max || day <= max);
+    const outOfRange = !!date && validDate(date) && !allowed(date);
     const selectDate = (next: string) => onChange(withTime ? `${next}T${time}` : next);
-    const allowed = (day: string) => (!min || day >= min) && (!max || day <= max);
+    const selectTime = (next: string) => onChange(`${date}T${next}`);
     function close() {
         setOpen(false);
         button.current?.focus();
@@ -58,10 +141,16 @@ export function DateInput({
         current.setUTCMonth(current.getUTCMonth() + offset);
         setMonth(current.toISOString().slice(0, 10));
     }
+    function dayLabel(day: string, offset: number) {
+        if (offset === 0) return t('date.today');
+        if (offset === 1) return t('date.tomorrow');
+        const parsed = new Date(`${day}T12:00:00Z`);
+        return `${calendarWeekday((parsed.getUTCDay() + 6) % 7, language)}, ${parsed.getUTCDate()}`;
+    }
     const first = new Date(`${month}T12:00:00Z`);
     const padding = (first.getUTCDay() + 6) % 7;
     const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-    const dateLabel = t('calendar.choose');
+    const messageId = invalid || outOfRange ? `${id}-format-error` : error ? `${id}-error` : undefined;
     return (
         <div className="sg-date">
             <div className="sg-date__fields">
@@ -74,60 +163,63 @@ export function DateInput({
                         placeholder={t('calendar.format')}
                         autoComplete="off"
                         value={displayDate(date)}
-                        aria-invalid={!!error || invalid}
-                        aria-describedby={invalid ? `${id}-format-error` : error ? `${id}-error` : undefined}
+                        aria-invalid={!!error || invalid || outOfRange}
+                        aria-describedby={messageId}
                         onChange={(event) => selectDate(readDate(event.target.value))}
                     />
                     <button
                         ref={button}
                         type="button"
                         className="sg-icon-btn"
-                        aria-label={dateLabel}
+                        aria-label={t('calendar.choose')}
                         aria-haspopup="dialog"
                         aria-expanded={open}
                         onClick={() => {
-                            setMonth(`${(validDate(date) ? date : min || today()).slice(0, 7)}-01`);
+                            setMonth(`${(validDate(date) ? date : lowest || today()).slice(0, 7)}-01`);
                             setOpen(true);
                         }}
                     >
                         <Icon name="calendar" size={20} />
                     </button>
                 </div>
-                {withTime && (
-                    <input
-                        id={`${id}-time`}
-                        className="sg-input sg-date__time"
-                        type="time"
-                        aria-label={t('fields.time')}
-                        value={time}
-                        onChange={(event) => onChange(`${date}T${event.target.value}`)}
-                    />
-                )}
             </div>
             {invalid && (
                 <p id={`${id}-format-error`} className="sg-field-error">
                     {t('calendar.invalid')}
                 </p>
             )}
+            {!invalid && outOfRange && (
+                <p id={`${id}-format-error`} className="sg-field-error">
+                    {t(notPast && date < today() ? 'calendar.pastDate' : 'calendar.outOfRange')}
+                </p>
+            )}
             {shortcuts && (
-                <div className="sg-date__shortcuts">
-                    {[0, 1].map((offset) => {
-                        const day = new Date(`${today()}T12:00:00Z`);
-                        day.setUTCDate(day.getUTCDate() + offset);
-                        const next = day.toISOString().slice(0, 10);
+                <div className="sg-date__shortcuts" role="group" aria-label={t('calendar.quickDays')}>
+                    {Array.from({ length: QUICK_DAYS }, (_, offset) => {
+                        const next = addDays(today(), offset);
                         return (
                             <button
-                                key={offset}
+                                key={next}
                                 type="button"
                                 disabled={!allowed(next)}
                                 aria-pressed={date === next}
                                 onClick={() => selectDate(next)}
                             >
-                                {t(offset ? 'date.tomorrow' : 'date.today')}
+                                {dayLabel(next, offset)}
                             </button>
                         );
                     })}
                 </div>
+            )}
+            {withTime && (
+                <TimeInput
+                    id={`${id}-time`}
+                    value={time}
+                    date={date}
+                    notPast={notPast}
+                    label={t('fields.time')}
+                    onChange={selectTime}
+                />
             )}
             {open && (
                 <Modal title="calendar.choose" onClose={close}>
