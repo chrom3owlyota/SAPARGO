@@ -33,7 +33,7 @@ public class ParcelModerationService {
         Map<String, UUID> entities = new LinkedHashMap<>();
         entities.put("PARCEL_ORDER", id);
         entities.put("PARCEL_OFFER", offer.getId());
-        return new ModeratedOrder(OrderType.PARCEL_ORDER, id, order.getStatus().name(), order.getCreatedAt(),
+        return new ModeratedOrder(OrderType.PARCEL_ORDER, id, order.getPublicId(), order.getStatus().name(), order.getCreatedAt(),
                 order.getUpdatedAt(), order.getSender(), offer.getVehicle().getOwner(), conditions, entities,
                 order.getStatus() == ParcelOrderStatus.DRIVER_SELECTED,
                 link(ListingType.PARCEL_ORDER, id),

@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -43,7 +44,12 @@ export function ComplaintForm() {
         setBusy(true);
         setError(undefined);
         try {
-            const item = { orderType: selected.type, orderId: selected.id, reason, description: description.trim() };
+            const item = {
+                orderType: selected.type,
+                orderId: selected.id,
+                reason,
+                description: description.trim(),
+            };
             const form = new FormData();
             form.append('complaint', new Blob([JSON.stringify(item)], { type: 'application/json' }));
             files.forEach((file) => form.append('files', file));
@@ -84,6 +90,7 @@ export function ComplaintForm() {
                         return (
                             <option key={key} value={key}>
                                 {[
+                                    `#${o.publicId}`,
                                     t('admin.kinds.' + o.type),
                                     [o.from, o.to].filter(Boolean).join(' → '),
                                     person.name,
@@ -94,6 +101,7 @@ export function ComplaintForm() {
                     })}
                 </select>
             </Field>
+            {selected && <PublicId value={selected.publicId} />}
             <Field id="complaint-reason" label="complaints.reason">
                 <select
                     id="complaint-reason"

@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public record AdminOrderResponse(
         OrderType type,
-        UUID id,
+        UUID id, String publicId,
         String status,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,

@@ -32,7 +32,7 @@ public class FreeTransportModerationService {
                 location(transport.getTo()), location(transport.getArea()), null, request.getDate(),
                 price(transport.getPrice()), transport.getPriceUnit().name(), null, request.getDescription(),
                 request.getComment(), toPublicVehicle(transport.getVehicle(), transport.getVehicleSnapshot()));
-        return new ModeratedOrder(OrderType.FREE_TRANSPORT, id, request.getStatus().name(), request.getCreatedAt(),
+        return new ModeratedOrder(OrderType.FREE_TRANSPORT, id, request.getPublicId(), request.getStatus().name(), request.getCreatedAt(),
                 request.getUpdatedAt(), request.getClient(), transport.getDriver(), conditions,
                 Map.of("FREE_TRANSPORT_REQUEST", id), request.getStatus() == FreeTransportRequestStatus.ACCEPTED,
                 link(ListingType.FREE_TRANSPORT, transport.getId()),

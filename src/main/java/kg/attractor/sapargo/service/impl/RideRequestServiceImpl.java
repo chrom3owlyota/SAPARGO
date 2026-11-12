@@ -246,7 +246,7 @@ public class RideRequestServiceImpl implements RideRequestService {
 
 
     private RideRequestResponse response(RideRequest ride) {
-        return new RideRequestResponse(ride.getId(), toSummary(ride.getPassenger()), location(ride.getFrom()),
+        return new RideRequestResponse(ride.getId(), ride.getPublicId(), toSummary(ride.getPassenger()), location(ride.getFrom()),
                 location(ride.getTo()), toBishkek(ride.getDepartureAt()), ride.getPassengers(), ride.isBaggage(),
                 ride.getDesiredPrice() == null ? null : money(ride.getDesiredPrice()), ride.getComment(),
                 ride.getContactMethod(), ride.getStatus(), isActive(ride),

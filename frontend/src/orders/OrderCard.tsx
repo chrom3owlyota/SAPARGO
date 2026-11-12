@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { Link } from 'react-router';
 import type { Person, Place, Vehicle } from '../types';
 import { useLanguage } from '../i18n';
@@ -8,6 +9,7 @@ import { VehicleArt } from '../components/VehicleArt';
 
 export interface OrderRecord {
     id: string;
+    publicId: string;
     type: string;
     group: string;
     statusKey: string;
@@ -50,6 +52,7 @@ export function OrderCard({ record }: { record: OrderRecord }) {
                 </span>
                 <span className="order-card__type sg-muted">{t(`orders.types.${record.type}`)}</span>
             </div>
+            <PublicId value={record.publicId} />
             <div className="order-card__heading">
                 <h3 className="order-card__route">
                     {record.route.mode === 'AREA' ? (

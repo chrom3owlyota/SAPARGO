@@ -9,7 +9,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record RideRequestResponse(
-        UUID id,
+        UUID id, String publicId,
         UserSummaryResponse passenger,
         LocationResponse from,
         LocationResponse to,

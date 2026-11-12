@@ -104,8 +104,10 @@ public class AdminListingServiceImpl implements AdminListingService {
                 || statusFilter != null && statusFilter.length() > 30) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
+        String normalized = PublicIdRepository.normalize(text);
+        String publicId = normalized != null && normalized.matches("SGO[A-Z0-9]{8}") ? normalized : null;
         var filter = new AdminListingQueryRepository.Filter(type, null, authorId, statusFilter, removed,
-                text == null ? null : "%" + escape(text.toLowerCase(Locale.ROOT)) + "%");
+                text == null || publicId != null ? null : "%" + escape(text.toLowerCase(Locale.ROOT)) + "%", publicId);
         OffsetDateTime now = OffsetDateTime.now();
         LocalDate today = LocalDate.now(BISHKEK);
         List<AdminListingQueryRepository.Row> rows = listings.find(filter, now, today, size, (long) page * size);
@@ -179,7 +181,7 @@ public class AdminListingServiceImpl implements AdminListingService {
     }
 
     private AdminListingResponse single(ListingType type, UUID id) {
-        var filter = new AdminListingQueryRepository.Filter(type, id, null, null, null, null);
+        var filter = new AdminListingQueryRepository.Filter(type, id, null, null, null, null, null);
         List<AdminListingQueryRepository.Row> rows = listings.find(filter, OffsetDateTime.now(), LocalDate.now(BISHKEK), 1, 0);
         if (rows.isEmpty()) throw OfferMapper.notFound();
         return responses(rows).get(0);
@@ -190,7 +192,7 @@ public class AdminListingServiceImpl implements AdminListingService {
         return rows.stream().map(row -> {
             boolean authorRestricted = restricted.contains(row.authorId());
             boolean removed = row.removedAt() != null;
-            return new AdminListingResponse(row.type(), row.id(), new UserSummaryResponse(row.authorId(), row.authorName()),
+            return new AdminListingResponse(row.type(), row.id(), row.publicId(), new UserSummaryResponse(row.authorId(), row.authorName()),
                     row.status(), row.from(), row.to(), toBishkek(row.departureAt()), row.date(),
                     toBishkek(row.createdAt()), row.active(), removed, toBishkek(row.removedAt()), row.removalReason(),
                     authorRestricted, row.active() && !removed && !authorRestricted, link(row.type(), row.id()));

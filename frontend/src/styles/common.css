@@ -1241,3 +1241,38 @@ body:not(.is-ready) main {
         transition-duration: 0.01ms !important;
     }
 }
+
+.public-id {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-block: 6px;
+    color: var(--sg-muted);
+    font-size: 0.85rem;
+}
+.public-id__value {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.025em;
+    white-space: nowrap;
+    user-select: all;
+}
+.public-id__copy {
+    min-height: 44px;
+    padding: 4px 8px;
+    color: inherit;
+    font: inherit;
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.public-id__copy:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+.public-id__error {
+    flex-basis: 100%;
+}

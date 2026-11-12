@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { CompleteTransport } from '../balance/CompleteTransport';
 import { ListingBadges } from '../promotions/PromotionCard';
 import { OwnerPromotions } from '../promotions/PromotionPanels';
@@ -48,6 +49,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
         <div className="details-layout">
             <div className="details-main">
                 <article className="sg-card details-card">
+                    <PublicId value={item.publicId} />
                     <div className="details-head">
                         <div className="details-head__chips">
                             <span className="sg-chip">{t('freeTransport.title')}</span>
@@ -138,6 +140,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                         <DateTime value={entry.date} dateOnly />
                                     </p>
                                     <p className="details-comment">{entry.description}</p>
+                                    <PublicId value={entry.publicId} />
                                     <OrderHistory type="FREE_TRANSPORT" id={entry.id} />
                                     {entry.comment && (
                                         <p className="details-comment sg-muted">{entry.comment}</p>

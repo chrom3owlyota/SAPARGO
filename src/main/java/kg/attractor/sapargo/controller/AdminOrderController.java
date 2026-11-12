@@ -29,9 +29,10 @@ public class AdminOrderController {
             @RequestParam(required = false) OrderType type,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) UUID participantId,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return orders.search(type, status, participantId, page, size);
+        return orders.search(type, status, participantId, q, page, size);
     }
 
     @GetMapping("/api/admin/orders/{type}/{id}")

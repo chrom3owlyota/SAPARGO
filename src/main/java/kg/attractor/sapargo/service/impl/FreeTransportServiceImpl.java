@@ -295,7 +295,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     }
 
     private static FreeTransportResponse response(FreeTransport transport, OffsetDateTime now) {
-        return new FreeTransportResponse(transport.getId(), toSummary(transport.getDriver()),
+        return new FreeTransportResponse(transport.getId(), transport.getPublicId(), toSummary(transport.getDriver()),
                 toPublicVehicle(transport.getVehicle(), transport.getVehicleSnapshot()), transport.getMode(), location(transport.getFrom()),
                 location(transport.getTo()), location(transport.getArea()), toBishkek(transport.getAvailableFrom()),
                 toBishkek(transport.getAvailableUntil()), transport.getConditions(), transport.getPriceUnit(),

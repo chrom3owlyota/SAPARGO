@@ -10,7 +10,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record FreeTransportResponse(
-        UUID id,
+        UUID id, String publicId,
         UserSummaryResponse driver,
         PublicVehicleResponse vehicle,
         FreeTransportMode mode,

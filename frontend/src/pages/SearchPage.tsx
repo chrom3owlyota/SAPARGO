@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { PromotionCard } from '../promotions/PromotionCard';
 import { activeEffects, listingTypes, nextExpiry, type Effect } from '../promotions/api';
 import { DateInput, validDate } from '../components/DateInput';
@@ -102,6 +103,7 @@ export function PublicationCard({
                 : parcel.budget;
     return (
         <PromotionCard type={listingTypes[type]} id={item.id} effects={effects}>
+            <PublicId value={item.publicId} />
             <div className="feed-card__top">
                 <span className="sg-chip">{t(`orders.types.${type}`)}</span>
                 <FavoriteButton type={type} id={item.id} />

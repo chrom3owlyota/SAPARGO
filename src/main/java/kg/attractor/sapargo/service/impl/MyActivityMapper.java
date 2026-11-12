@@ -77,7 +77,9 @@ final class MyActivityMapper {
             UUID reviewId = kind.equals("passenger") || kind.equals("parcel-request") || free ? row.id() : uuid(parent, "id");
             review = new MyActivityResponse.ReviewTarget(reviewType, reviewId, person);
         }
-        return new MyActivityResponse(kind + ":" + row.id(), type, group, status, statusType,
+        String publicId = text(kind.equals("passenger") || kind.equals("parcel-request") || kind.equals("free-request")
+                ? entry : parent, "public_id");
+        return new MyActivityResponse(kind + ":" + row.id(), publicId, type, group, status, statusType,
                 row.publication(), row.hasOrder(), new MyActivityResponse.Route(text(parent, "mode"),
                 place(parent, "from"), place(parent, "to"), place(parent, "area")),
                 price, priceKind, text(parent, "price_unit"), description, text(parent, "weight_kg"),

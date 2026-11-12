@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { listingTypes } from '../promotions/api';
 import { ListingBadges } from '../promotions/PromotionCard';
 import { OwnerPromotions } from '../promotions/PromotionPanels';
@@ -105,6 +106,7 @@ export default function DetailsPage() {
                 <div className="details-layout">
                     <div className="details-main">
                         <article className="sg-card details-card">
+                            <PublicId value={item.publicId} />
                             <div className="details-head">
                                 <div className="details-head__chips">
                                     <span className="sg-chip">{t(`orders.types.${type}`)}</span>

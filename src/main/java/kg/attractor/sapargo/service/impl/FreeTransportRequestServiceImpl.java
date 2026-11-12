@@ -323,7 +323,7 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
     }
 
     private static FreeTransportRequestResponse response(FreeTransportRequest request, OffsetDateTime now) {
-        return new FreeTransportRequestResponse(request.getId(), request.getFreeTransport().getId(),
+        return new FreeTransportRequestResponse(request.getId(), request.getPublicId(), request.getFreeTransport().getId(),
                 toSummary(request.getClient()), request.getDate(), request.getDescription(), request.getComment(),
                 effectiveStatus(request, now), toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()));
     }
