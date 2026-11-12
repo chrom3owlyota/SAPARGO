@@ -12,6 +12,7 @@ import { Action, Avatar, DateTime, Field, FormError, Guest, State, Status, today
 import { Contacts } from '../components/Contacts';
 import { ChatLink } from '../chat/ChatLink';
 import { RouteMap } from '../components/RouteMap';
+import { MapBoundary } from '../components/MapBoundary';
 import { PhoneField, usePhone } from '../components/PhoneField';
 import type { FreeTransport, FreeTransportRequest } from '../types';
 import { LocationTitle, Period, Price, TransportStatus, VehicleLabel } from './components';
@@ -63,7 +64,9 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                         <Period item={item} />
                     </div>
                     <div className="details-map">
-                        <RouteMap from={item.from} to={item.to} area={item.area} />
+                                                <MapBoundary>
+                                                    <RouteMap from={item.from} to={item.to} area={item.area} />
+                                                </MapBoundary>
                     </div>
                     <Photos ownerType="VEHICLE" ownerId={item.vehicle.id} />
                     <dl className="details-info">

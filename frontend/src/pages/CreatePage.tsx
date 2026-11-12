@@ -17,7 +17,7 @@ import { FormProgress } from '../components/FormProgress';
 import { TripCapabilities } from '../components/TripCapabilities';
 import { PhotoPicker } from '../components/PhotoPicker';
 import { Photos, uploadPhotos, type PhotoOwner } from '../components/Photos';
-
+import { MapBoundary } from '../components/MapBoundary';
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
 );
@@ -377,15 +377,17 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             onToggle={(event) => setMapOpen(event.currentTarget.open)}
                         >
                             <summary>{t('map.title')}</summary>
-                            {mapOpen && (
-                                <Suspense fallback={<State />}>
-                                    <RouteMap
-                                        from={area ? null : draft.from.place}
-                                        to={area ? null : draft.to.place}
-                                        area={area ? draft.area.place : null}
-                                    />
-                                </Suspense>
-                            )}
+                                                       {mapOpen && (
+                                                           <MapBoundary>
+                                                               <Suspense fallback={<State />}>
+                                                                   <RouteMap
+                                                                       from={area ? null : draft.from.place}
+                                                                       to={area ? null : draft.to.place}
+                                                                       area={area ? draft.area.place : null}
+                                                                   />
+                                                               </Suspense>
+                                                           </MapBoundary>
+                                                       )}
                         </details>
                     </>,
                 )}
