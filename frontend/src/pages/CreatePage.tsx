@@ -1,4 +1,4 @@
-import { DateInput } from '../components/DateInput';
+import { DateInput, TimeInput } from '../components/DateInput';
 import { CatalogLabel, CatalogSelect, useCatalog } from '../components/Catalog';
 import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -174,12 +174,22 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         aria-invalid={!!errors[name]}
                         onChange={(event) => update(name, event.target.value)}
                     />
+                                    ) : inputType === 'time' ? (
+                                        <TimeInput
+                                            id={id}
+                                            value={String(draft[name])}
+                                            date={String(draft.date)}
+                                            error={errors[name]}
+                                            notPast
+                                            onChange={(value) => update(name, value)}
+                                        />
                 ) : inputType === 'date' || inputType === 'datetime-local' ? (
                     <DateInput
                         id={id}
                         value={String(draft[name])}
                         error={errors[name]}
                         withTime={inputType === 'datetime-local'}
+                                                notPast
                         onChange={(value) => update(name, value)}
                     />
                 ) : (

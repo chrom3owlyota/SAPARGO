@@ -138,6 +138,7 @@ export function ActionForm({
                             value={values[field.name]}
                             error={errors[field.name]}
                             withTime
+                                                        notPast
                             onChange={(value) => setValues({ ...values, [field.name]: value })}
                         />
                     ) : (
