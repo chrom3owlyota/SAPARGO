@@ -63,4 +63,14 @@ public class BalanceOperation {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_id", updatable = false)
+    private User createdBy;
+
+    @Column(name = "request_id", updatable = false)
+    private UUID requestId;
+
+    @Column(name = "corrects_operation_id", updatable = false)
+    private UUID correctsOperationId;
 }

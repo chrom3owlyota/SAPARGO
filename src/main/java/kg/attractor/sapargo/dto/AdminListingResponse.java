@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public record AdminListingResponse(
         ListingType type,
-        UUID id,
+        UUID id, String publicId,
         UserSummaryResponse author,
         String status,
         String from,

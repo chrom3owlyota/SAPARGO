@@ -54,7 +54,8 @@ export function TimeInput({
 }) {
     const { t } = useLanguage();
     const ready = validDate(date);
-    const allowed = (next: string) => !notPast || date !== today() || next > bishkekNow();
+    const allowed = (next: string) =>
+        !notPast || (ready && (date > today() || (date === today() && next > bishkekNow())));
     const past = !!value && ready && !allowed(value);
     return (
         <div className="sg-time">
@@ -64,6 +65,7 @@ export function TimeInput({
                     className="sg-input sg-date__time"
                     type="time"
                     step={300}
+                    disabled={notPast && !ready}
                     aria-label={label}
                     aria-invalid={!!error || past}
                     aria-describedby={past ? `${id}-past` : error ? `${id}-error` : undefined}
@@ -127,7 +129,7 @@ export function DateInput({
     const invalid = !!date && !validDate(date);
     const lowest = notPast ? [min || '', today()].sort().at(-1)! : min;
     const allowed = (day: string) => (!lowest || day >= lowest) && (!max || day <= max);
-    const pastDate = !!date && validDate(date) && !!lowest && date < lowest;
+    const outOfRange = !!date && validDate(date) && !allowed(date);
     const selectDate = (next: string) => onChange(withTime ? `${next}T${time}` : next);
     const selectTime = (next: string) => onChange(`${date}T${next}`);
     function close() {
@@ -148,7 +150,7 @@ export function DateInput({
     const first = new Date(`${month}T12:00:00Z`);
     const padding = (first.getUTCDay() + 6) % 7;
     const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-    const messageId = invalid || pastDate ? `${id}-format-error` : error ? `${id}-error` : undefined;
+    const messageId = invalid || outOfRange ? `${id}-format-error` : error ? `${id}-error` : undefined;
     return (
         <div className="sg-date">
             <div className="sg-date__fields">
@@ -161,7 +163,7 @@ export function DateInput({
                         placeholder={t('calendar.format')}
                         autoComplete="off"
                         value={displayDate(date)}
-                        aria-invalid={!!error || invalid || pastDate}
+                        aria-invalid={!!error || invalid || outOfRange}
                         aria-describedby={messageId}
                         onChange={(event) => selectDate(readDate(event.target.value))}
                     />
@@ -186,9 +188,9 @@ export function DateInput({
                     {t('calendar.invalid')}
                 </p>
             )}
-            {!invalid && pastDate && (
+            {!invalid && outOfRange && (
                 <p id={`${id}-format-error`} className="sg-field-error">
-                    {t('calendar.pastDate')}
+                    {t(notPast && date < today() ? 'calendar.pastDate' : 'calendar.outOfRange')}
                 </p>
             )}
             {shortcuts && (

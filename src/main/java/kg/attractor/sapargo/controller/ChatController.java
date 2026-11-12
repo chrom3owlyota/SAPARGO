@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.ChatAutoReplyRequest;
 import kg.attractor.sapargo.dto.ChatAutoReplyResponse;
@@ -69,6 +70,8 @@ public class ChatController {
     }
 
     @PostMapping("/api/chats/{type}/{orderId}/messages")
+    @ApiResponse(responseCode = "201", description = "Сообщение отправлено", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "Повтор с тем же clientMessageId", useReturnTypeSchema = true)
     public ResponseEntity<ChatMessageResponse> send(@PathVariable OrderType type, @PathVariable UUID orderId,
                                                     @Valid @RequestBody ChatMessageSendRequest request) {
         ChatService.SendResult result = chats.send(type, orderId, request);

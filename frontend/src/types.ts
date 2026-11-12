@@ -48,6 +48,7 @@ export interface Page<T> {
 }
 export interface FreeTransport {
     id: string;
+    publicId: string;
     driver: Person;
     vehicle: Vehicle;
     mode: 'ROUTE' | 'AREA';
@@ -66,6 +67,7 @@ export interface FreeTransport {
 }
 export interface FreeTransportRequest {
     id: string;
+    publicId: string;
     freeTransportId: string;
     client: Person;
     date: string;
@@ -96,6 +98,7 @@ export interface PublicProfile extends Person {
 }
 export interface TimedRoute {
     id: string;
+    publicId: string;
     from: Place;
     to: Place;
     departureAt: string;
@@ -133,6 +136,7 @@ export interface Cargo extends TimedRoute {
 }
 export interface Parcel {
     id: string;
+    publicId: string;
     sender: Person;
     from: Place;
     to: Place;
@@ -176,6 +180,7 @@ export interface Offer {
 }
 export interface TripRequest {
     id: string;
+    publicId: string;
     tripId: string;
     passenger?: Person;
     sender?: Person;

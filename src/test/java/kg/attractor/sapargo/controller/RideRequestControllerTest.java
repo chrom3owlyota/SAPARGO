@@ -181,7 +181,7 @@ class RideRequestControllerTest {
         LocationResponse from = new LocationResponse("Бишкек", new BigDecimal("42.87"), new BigDecimal("74.59"), "kg:bishkek", "Бишкек");
         LocationResponse to = new LocationResponse("Нарын", new BigDecimal("41.42"), new BigDecimal("75.99"), "kg:naryn", "Нарын");
         OffsetDateTime time = OffsetDateTime.of(2026, 10, 20, 11, 0, 0, 0, ZoneOffset.ofHours(6));
-        return new RideRequestResponse(id, new UserSummaryResponse(UUID.randomUUID(), "Пассажир"), from, to, time,
+        return new RideRequestResponse(id, "SGO00000001", new UserSummaryResponse(UUID.randomUUID(), "Пассажир"), from, to, time,
                 2, true, new BigDecimal("700.00"), null, ContactMethod.WHATSAPP, RideRequestStatus.OPEN, true, time, time);
     }
 }

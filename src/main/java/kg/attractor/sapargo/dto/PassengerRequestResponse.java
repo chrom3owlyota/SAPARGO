@@ -6,7 +6,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record PassengerRequestResponse(
-        UUID id,
+        UUID id, String publicId,
         UUID tripId,
         UserSummaryResponse passenger,
         PassengerRequestStatus status,

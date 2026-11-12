@@ -107,12 +107,12 @@ class TripMatchControllerTest {
         LocationResponse to = new LocationResponse("Нарын", new BigDecimal("41.42"), new BigDecimal("75.99"), "kg:naryn", "Нарын");
         OffsetDateTime time = OffsetDateTime.of(2026, 10, 27, 11, 0, 0, 0, ZoneOffset.ofHours(6));
         UserSummaryResponse author = new UserSummaryResponse(UUID.randomUUID(), "Клиент");
-        RideRequestResponse ride = new RideRequestResponse(UUID.randomUUID(), author, from, to, time, 2, true,
+        RideRequestResponse ride = new RideRequestResponse(UUID.randomUUID(), "SGO00000001", author, from, to, time, 2, true,
                 new BigDecimal("700.00"), null, ContactMethod.WHATSAPP, RideRequestStatus.OPEN, true, time, time);
-        ParcelOrderResponse parcel = new ParcelOrderResponse(UUID.randomUUID(), author, from, to, "BOX",
+        ParcelOrderResponse parcel = new ParcelOrderResponse(UUID.randomUUID(), "SGO00000001", author, from, to, "BOX",
                 "Коробка", new BigDecimal("2.000"), null, LocalDate.of(2026, 10, 27), new BigDecimal("300.00"),
                 ParcelOrderStatus.OPEN, true, time, time);
-        CargoRequestResponse cargo = new CargoRequestResponse(UUID.randomUUID(), author, from, to, time,
+        CargoRequestResponse cargo = new CargoRequestResponse(UUID.randomUUID(), "SGO00000001", author, from, to, time,
                 VehicleType.PORTER, "Мебель", new BigDecimal("150.000"), "Диван", new BigDecimal("2000.00"),
                 null, 0, CargoRequestStatus.OPEN, true, time, time);
         return new TripMatchesResponse(tripId, LocalDate.of(2026, 10, 26), LocalDate.of(2026, 10, 28), 3,

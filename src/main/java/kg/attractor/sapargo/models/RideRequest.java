@@ -2,6 +2,8 @@ package kg.attractor.sapargo.models;
 
 import org.hibernate.annotations.Formula;
 import jakarta.persistence.*;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
 import lombok.Getter;
@@ -26,6 +28,10 @@ public class RideRequest {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Generated(event = EventType.INSERT)
+    @Column(name = "public_id", nullable = false, insertable = false, updatable = false, length = 11)
+    private String publicId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "passenger_id", nullable = false)

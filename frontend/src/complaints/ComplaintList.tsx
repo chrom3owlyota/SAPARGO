@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '../i18n';
@@ -111,6 +112,14 @@ export function ComplaintList({ admin = false }: { admin?: boolean }) {
                                     {t('admin.kinds.' + c.orderType)} ·{' '}
                                     {admin ? c.author.name : c.subject.name}
                                 </p>
+                                <PublicId
+                                    value={c.orderPublicId}
+                                    href={
+                                        admin
+                                            ? `/admin.html?tab=orders&type=${c.orderType}&id=${c.orderId}`
+                                            : undefined
+                                    }
+                                />
                                 <DateTime value={c.createdAt} />
                             </article>
                         ))

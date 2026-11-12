@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { useQuery } from '@tanstack/react-query';
 import { allPages } from '../api';
 import { useSession } from '../session';
@@ -112,7 +113,8 @@ export function TripActions({ trip }: { trip: Trip }) {
             )}
             <Panel title={owner ? 'details.manage.passengersTitle' : 'details.passenger.title'}>
                 {requests.data.passengers.map((entry) => (
-                    <article className="details-item" key={entry.id}>
+                    <article className="details-item" key={entry.id} id={`request-${entry.id}`}>
+                        <PublicId value={entry.publicId} />
                         <div className="details-item__head">
                             {owner && entry.passenger && <PersonLink person={entry.passenger} />}
                             <Status kind="passenger" status={entry.status} />
@@ -192,7 +194,8 @@ export function TripActions({ trip }: { trip: Trip }) {
             {(trip.allowsParcels || requests.data.parcels.length > 0) && (
                 <Panel title={owner ? 'details.manage.parcelsTitle' : 'details.parcel.title'}>
                     {requests.data.parcels.map((entry) => (
-                        <article className="details-item" key={entry.id}>
+                        <article className="details-item" key={entry.id} id={`request-${entry.id}`}>
+                            <PublicId value={entry.publicId} />
                             <div className="details-item__head">
                                 {owner && entry.sender && <PersonLink person={entry.sender} />}
                                 <Status kind="parcel" status={entry.status} />

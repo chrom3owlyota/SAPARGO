@@ -7,7 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record FreeTransportRequestResponse(
-        UUID id,
+        UUID id, String publicId,
         UUID freeTransportId,
         UserSummaryResponse client,
         LocalDate date,

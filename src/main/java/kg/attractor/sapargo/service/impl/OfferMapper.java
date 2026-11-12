@@ -34,7 +34,7 @@ public final class OfferMapper {
 
     static ParcelRequestResponse toResponse(ParcelRequest parcel, ReviewStateResponse review) {
         return new ParcelRequestResponse(
-                parcel.getId(),
+                parcel.getId(), parcel.getPublicId(),
                 parcel.getTrip().getId(),
                 toSummary(parcel.getSender()),
                 parcel.getDescription(),
