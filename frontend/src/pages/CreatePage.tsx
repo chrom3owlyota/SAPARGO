@@ -174,22 +174,22 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         aria-invalid={!!errors[name]}
                         onChange={(event) => update(name, event.target.value)}
                     />
-                                    ) : inputType === 'time' ? (
-                                        <TimeInput
-                                            id={id}
-                                            value={String(draft[name])}
-                                            date={String(draft.date)}
-                                            error={errors[name]}
-                                            notPast
-                                            onChange={(value) => update(name, value)}
-                                        />
+                ) : inputType === 'time' ? (
+                    <TimeInput
+                        id={id}
+                        value={String(draft[name])}
+                        date={String(draft.date)}
+                        error={errors[name]}
+                        notPast
+                        onChange={(value) => update(name, value)}
+                    />
                 ) : inputType === 'date' || inputType === 'datetime-local' ? (
                     <DateInput
                         id={id}
                         value={String(draft[name])}
                         error={errors[name]}
                         withTime={inputType === 'datetime-local'}
-                                                notPast
+                        notPast={name !== 'availableFrom'}
                         onChange={(value) => update(name, value)}
                     />
                 ) : (
@@ -387,17 +387,17 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             onToggle={(event) => setMapOpen(event.currentTarget.open)}
                         >
                             <summary>{t('map.title')}</summary>
-                                                       {mapOpen && (
-                                                           <MapBoundary>
-                                                               <Suspense fallback={<State />}>
-                                                                   <RouteMap
-                                                                       from={area ? null : draft.from.place}
-                                                                       to={area ? null : draft.to.place}
-                                                                       area={area ? draft.area.place : null}
-                                                                   />
-                                                               </Suspense>
-                                                           </MapBoundary>
-                                                       )}
+                            {mapOpen && (
+                                <MapBoundary>
+                                    <Suspense fallback={<State />}>
+                                        <RouteMap
+                                            from={area ? null : draft.from.place}
+                                            to={area ? null : draft.to.place}
+                                            area={area ? draft.area.place : null}
+                                        />
+                                    </Suspense>
+                                </MapBoundary>
+                            )}
                         </details>
                     </>,
                 )}

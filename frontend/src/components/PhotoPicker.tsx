@@ -139,6 +139,40 @@ export function PhotoTile({
     );
 }
 
+export function PhotoReplaceButton({
+    disabled,
+    onFile,
+}: {
+    disabled: boolean;
+    onFile: (file: File) => void;
+}) {
+    const id = useId();
+    const { t } = useLanguage();
+    return (
+        <>
+            <input
+                id={id}
+                type="file"
+                className="sg-visually-hidden"
+                accept={PHOTO_TYPES.join(',')}
+                disabled={disabled}
+                onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (file) onFile(file);
+                }}
+            />
+            <label
+                htmlFor={id}
+                className={`photo-tile__action${disabled ? ' is-disabled' : ''}`}
+                title={t('photos.replace')}
+            >
+                <Icon name="refresh" size={18} />
+                <span className="sg-visually-hidden">{t('photos.replace')}</span>
+            </label>
+        </>
+    );
+}
 export function PhotoPicker({
     limit = 6,
     onChange,
@@ -163,6 +197,7 @@ export function PhotoPicker({
         [],
     );
     function add(selected: File[]) {
+        if (disabled) return;
         const result = checkPhotos(
             selected,
             files.length,
@@ -181,6 +216,20 @@ export function PhotoPicker({
         setProblems(result.problems);
         onChange?.(next.map((entry) => entry.file));
     }
+    function replace(entry: { file: File; url: string }, selected: File) {
+        if (disabled) return;
+        const result = checkPhotos([selected], 0, 1);
+        setProblems(result.problems);
+        const file = result.accepted[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        urls.current.add(url);
+        const next = files.map((value) => (value === entry ? { file, url } : value));
+        URL.revokeObjectURL(entry.url);
+        urls.current.delete(entry.url);
+        setFiles(next);
+        onChange?.(next.map((value) => value.file));
+    }
     function remove(entry: { file: File; url: string }) {
         URL.revokeObjectURL(entry.url);
         urls.current.delete(entry.url);
@@ -195,6 +244,7 @@ export function PhotoPicker({
             <div className={`photo-grid photo-grid--${shape}`}>
                 {files.map((entry) => (
                     <PhotoTile key={entry.url} src={entry.url} alt={entry.file.name} shape={shape}>
+                        <PhotoReplaceButton disabled={disabled} onFile={(file) => replace(entry, file)} />
                         <button
                             type="button"
                             disabled={disabled}

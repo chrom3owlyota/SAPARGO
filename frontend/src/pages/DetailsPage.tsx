@@ -153,11 +153,11 @@ export default function DetailsPage() {
                                 </p>
                             </div>
                             <div className="details-map">
-                                                                <MapBoundary>
-                                                                    <Suspense fallback={<State />}>
-                                                                        <RouteMap from={item.from} to={item.to} />
-                                                                    </Suspense>
-                                                                </MapBoundary>
+                                <MapBoundary>
+                                    <Suspense fallback={<State />}>
+                                        <RouteMap from={item.from} to={item.to} />
+                                    </Suspense>
+                                </MapBoundary>
                             </div>
                             <dl className="details-info">
                                 {row('search.from', item.from.label)}

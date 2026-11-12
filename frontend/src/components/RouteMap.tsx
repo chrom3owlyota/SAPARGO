@@ -141,15 +141,13 @@ export function RouteMap({
             {message && (
                 <div className="map-message" role="status">
                     <span>{t(message)}</span>
-                    {message !== 'mapWidget.tiles_failed' && (
-                        <button
-                            type="button"
-                            className="sg-link-btn"
-                            onClick={() => setAttempt((value) => value + 1)}
-                        >
-                            {t('states.retry')}
-                        </button>
-                    )}
+                    <button
+                        type="button"
+                        className="sg-link-btn"
+                        onClick={() => setAttempt((value) => value + 1)}
+                    >
+                        {t('states.retry')}
+                    </button>
                 </div>
             )}
         </div>

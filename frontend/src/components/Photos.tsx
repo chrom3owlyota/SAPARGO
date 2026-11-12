@@ -9,7 +9,7 @@ import {
     PhotoAddTile,
     PhotoErrors,
     PhotoTile,
-    PHOTO_TYPES,
+    PhotoReplaceButton,
     type PhotoShape,
 } from './PhotoPicker';
 
@@ -46,34 +46,6 @@ export function PhotoPreview({ ownerType, ownerId }: { ownerType: PhotoOwner; ow
             loading="lazy"
         />
     ) : null;
-}
-function ReplaceButton({ disabled, onFile }: { disabled: boolean; onFile: (file: File) => void }) {
-    const id = useId();
-    const { t } = useLanguage();
-    return (
-        <>
-            <input
-                id={id}
-                type="file"
-                className="sg-visually-hidden"
-                accept={PHOTO_TYPES.join(',')}
-                disabled={disabled}
-                onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    if (file) onFile(file);
-                }}
-            />
-            <label
-                htmlFor={id}
-                className={`photo-tile__action${disabled ? ' is-disabled' : ''}`}
-                title={t('photos.replace')}
-            >
-                <Icon name="refresh" size={18} />
-                <span className="sg-visually-hidden">{t('photos.replace')}</span>
-            </label>
-        </>
-    );
 }
 export function Photos({
     ownerType,
@@ -119,6 +91,7 @@ export function Photos({
     if (photos.isError) return <State state="error" retry={() => void photos.refetch()} />;
     if (!editable && !photos.data.length) return null;
     function add(files: File[]) {
+        if (lock.current) return;
         const result = checkPhotos(files, photos.data!.length, limit);
         setProblems(result.problems);
         if (!result.accepted.length) return;
@@ -153,7 +126,10 @@ export function Photos({
                     >
                         {editable && (
                             <>
-                                <ReplaceButton disabled={blocked} onFile={(file) => replace(photo, file)} />
+                                <PhotoReplaceButton
+                                    disabled={blocked}
+                                    onFile={(file) => replace(photo, file)}
+                                />
                                 <button
                                     type="button"
                                     className="photo-tile__action"

@@ -68,9 +68,9 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                         <Period item={item} />
                     </div>
                     <div className="details-map">
-                                                <MapBoundary>
-                                                    <RouteMap from={item.from} to={item.to} area={item.area} />
-                                                </MapBoundary>
+                        <MapBoundary>
+                            <RouteMap from={item.from} to={item.to} area={item.area} />
+                        </MapBoundary>
                     </div>
                     <Photos ownerType="VEHICLE" ownerId={item.vehicle.id} />
                     <dl className="details-info">
