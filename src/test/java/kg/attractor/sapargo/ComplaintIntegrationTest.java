@@ -17,6 +17,8 @@ import tools.jackson.databind.ObjectMapper;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import java.util.Set;
 import java.util.HashSet;
@@ -82,6 +84,47 @@ class ComplaintIntegrationTest {
             }
         }
         assertEquals(Set.of("PASSENGER", "PARCEL", "CARGO", "ANIMALS", "PARCEL_ORDER", "RIDE", "FREE_TRANSPORT"), seen);
+    }
+
+    @Test
+    void jsonAndMultipartComplaintsReportTheSameFieldErrors() throws Exception {
+        String invalid = """
+                {"orderType":"FREE_TRANSPORT","orderId":"%s","description":"   "}
+                """.formatted(ACCEPTED);
+        var part = new MockMultipartFile("complaint", "complaint.json", "application/json",
+                invalid.getBytes(StandardCharsets.UTF_8));
+        int before = jdbc.queryForObject("select count(*) from complaints", Integer.class);
+        for (var request : List.of(
+                post("/api/complaints").contentType(MediaType.APPLICATION_JSON).content(invalid),
+                multipart("/api/complaints").file(part))) {
+            mvc.perform(request.with(user(CLIENT)).with(csrf()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.code").value("validation_failed"))
+                    .andExpect(jsonPath("$.fieldErrors.description").value("required"))
+                    .andExpect(jsonPath("$.fieldErrors.reason").value("required"));
+        }
+        entities.flush();
+        assertEquals(before, jdbc.queryForObject("select count(*) from complaints", Integer.class));
+    }
+
+    @Test
+    void participantCannotPutTheirOwnComplaintUnderReview() throws Exception {
+        String complaintId = id(submit(CLIENT, "FREE_TRANSPORT", ACCEPTED).andExpect(status().isCreated()));
+        String review = "/api/admin/complaints/{id}/review";
+        mvc.perform(post(review, complaintId).with(csrf()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("authentication_required"));
+        mvc.perform(post(review, complaintId).with(user(CLIENT)).with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("forbidden"));
+        mvc.perform(post(review, complaintId).with(user(ADMIN).roles("ADMIN")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("csrf_invalid"));
+        mvc.perform(get("/api/complaints/{id}", complaintId).with(user(CLIENT)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("NEW"));
     }
 
     @Test

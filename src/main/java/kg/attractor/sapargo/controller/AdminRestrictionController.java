@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.AdminRestrictionResponse;
 import kg.attractor.sapargo.dto.AdminUserRestrictionsResponse;
@@ -30,6 +31,7 @@ public class AdminRestrictionController {
     }
 
     @PostMapping("/api/admin/users/{id}/restrictions")
+    @ApiResponse(responseCode = "201", description = "Ограничение создано", useReturnTypeSchema = true)
     public ResponseEntity<AdminRestrictionResponse> restrict(@PathVariable UUID id,
                                                              @Valid @RequestBody RestrictionCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(restrictions.restrict(id, request));

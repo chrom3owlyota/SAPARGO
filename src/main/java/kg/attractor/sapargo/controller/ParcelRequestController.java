@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
@@ -30,6 +31,7 @@ public class ParcelRequestController {
     }
 
     @PostMapping("/trips/{tripId}/parcel-requests")
+    @ApiResponse(responseCode = "201", description = "Запрос на отправку посылки создан", useReturnTypeSchema = true)
     public ResponseEntity<ParcelRequestResponse> create(@PathVariable UUID tripId,
                                                         @Valid @RequestBody ParcelCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(parcelRequestService.create(tripId, request));
