@@ -1,4 +1,4 @@
-import { DateInput } from '../components/DateInput';
+import { DateInput, TimeInput } from '../components/DateInput';
 import { CatalogLabel, CatalogSelect, useCatalog } from '../components/Catalog';
 import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -17,7 +17,7 @@ import { FormProgress } from '../components/FormProgress';
 import { TripCapabilities } from '../components/TripCapabilities';
 import { PhotoPicker } from '../components/PhotoPicker';
 import { Photos, uploadPhotos, type PhotoOwner } from '../components/Photos';
-
+import { MapBoundary } from '../components/MapBoundary';
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
 );
@@ -174,12 +174,22 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         aria-invalid={!!errors[name]}
                         onChange={(event) => update(name, event.target.value)}
                     />
+                ) : inputType === 'time' ? (
+                    <TimeInput
+                        id={id}
+                        value={String(draft[name])}
+                        date={String(draft.date)}
+                        error={errors[name]}
+                        notPast
+                        onChange={(value) => update(name, value)}
+                    />
                 ) : inputType === 'date' || inputType === 'datetime-local' ? (
                     <DateInput
                         id={id}
                         value={String(draft[name])}
                         error={errors[name]}
                         withTime={inputType === 'datetime-local'}
+                        notPast={name !== 'availableFrom'}
                         onChange={(value) => update(name, value)}
                     />
                 ) : (
@@ -378,13 +388,15 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         >
                             <summary>{t('map.title')}</summary>
                             {mapOpen && (
-                                <Suspense fallback={<State />}>
-                                    <RouteMap
-                                        from={area ? null : draft.from.place}
-                                        to={area ? null : draft.to.place}
-                                        area={area ? draft.area.place : null}
-                                    />
-                                </Suspense>
+                                <MapBoundary>
+                                    <Suspense fallback={<State />}>
+                                        <RouteMap
+                                            from={area ? null : draft.from.place}
+                                            to={area ? null : draft.to.place}
+                                            area={area ? draft.area.place : null}
+                                        />
+                                    </Suspense>
+                                </MapBoundary>
                             )}
                         </details>
                     </>,
@@ -511,7 +523,6 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             )}
                         {photoOwner && (
                             <div className="create-photo-fields">
-                                <h3>{t('photos.title')}</h3>
                                 <PhotoPicker onChange={setFiles} disabled={busy} />
                             </div>
                         )}

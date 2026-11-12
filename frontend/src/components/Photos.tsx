@@ -1,12 +1,20 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { query, request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { FormError, Icon, State } from './ui';
-import { PhotoPicker } from './PhotoPicker';
+import {
+    checkPhotos,
+    PhotoAddTile,
+    PhotoErrors,
+    PhotoTile,
+    PhotoReplaceButton,
+    type PhotoShape,
+} from './PhotoPicker';
 
-export type PhotoOwner = 'PROFILE' | 'VEHICLE' | 'CARGO_REQUEST' | 'PARCEL_ORDER' | 'PARCEL_REQUEST' | 'COMPLAINT';
+export type PhotoOwner =
+    'PROFILE' | 'VEHICLE' | 'CARGO_REQUEST' | 'PARCEL_ORDER' | 'PARCEL_REQUEST' | 'COMPLAINT';
 export interface Photo {
     id: string;
     url: string;
@@ -51,106 +59,123 @@ export function Photos({
     const photos = usePhotos(ownerType, ownerId);
     const client = useQueryClient();
     const { t } = useLanguage();
-    const id = useId();
-    const [files, setFiles] = useState<File[]>([]);
-    const [generation, setGeneration] = useState(0);
-    const [busy, setBusy] = useState(false);
+    const hint = useId();
+    const [busy, setBusy] = useState('');
+    const [uploading, setUploading] = useState<{ file: File; url: string }[]>([]);
+    const [problems, setProblems] = useState<string[]>([]);
     const [error, setError] = useState<unknown>();
+    const [notice, setNotice] = useState('');
     const lock = useRef(false);
-    async function change(action: () => Promise<unknown>) {
+    const shape: PhotoShape = ownerType === 'PROFILE' ? 'round' : 'wide';
+    const limit = ownerType === 'PROFILE' ? 1 : 6;
+    useEffect(() => () => uploading.forEach((entry) => URL.revokeObjectURL(entry.url)), [uploading]);
+    async function change(target: string, action: () => Promise<unknown>, done: string) {
         if (lock.current) return;
         lock.current = true;
-        setBusy(true);
+        setBusy(target);
         setError(undefined);
+        setNotice('');
         try {
             await action();
-            setFiles([]);
-            setGeneration((value) => value + 1);
             await client.invalidateQueries({ queryKey: ['photos'] });
+            setNotice(done);
         } catch (caught) {
             setError(caught);
         } finally {
             lock.current = false;
-            setBusy(false);
+            setBusy('');
+            setUploading([]);
         }
     }
     if (photos.isPending) return <State />;
     if (photos.isError) return <State state="error" retry={() => void photos.refetch()} />;
-    const limit = ownerType === 'PROFILE' ? 1 : 6;
+    if (!editable && !photos.data.length) return null;
+    function add(files: File[]) {
+        if (lock.current) return;
+        const result = checkPhotos(files, photos.data!.length, limit);
+        setProblems(result.problems);
+        if (!result.accepted.length) return;
+        setUploading(result.accepted.map((file) => ({ file, url: URL.createObjectURL(file) })));
+        void change('upload', () => uploadPhotos(ownerType, ownerId, result.accepted), 'photos.uploaded');
+    }
+    function replace(photo: Photo, file: File) {
+        const result = checkPhotos([file], 0, 1);
+        setProblems(result.problems);
+        if (!result.accepted.length) return;
+        const body = new FormData();
+        body.append('file', file);
+        void change(
+            photo.id,
+            () => request(`/api/photos/${photo.id}`, { method: 'PUT', body }),
+            'photos.uploaded',
+        );
+    }
+    const blocked = !!busy;
+    const free = limit - photos.data.length - uploading.length;
     return (
-        <section className="photos" aria-label={t('photos.title')}>
-            <div className="photo-picker__list">
+        <section className="photos" aria-label={t('photos.title')} aria-busy={blocked}>
+            <div className={`photo-grid photo-grid--${shape}`}>
                 {photos.data.map((photo) => (
-                    <figure className="photo-picker__item" key={photo.id}>
-                        <a href={photo.url} target="_blank" rel="noreferrer">
-                            <img
-                                className="photo-picker__image"
-                                src={`${photo.url}?v=${photos.dataUpdatedAt}`}
-                                alt={t('photos.image')}
-                                loading="lazy"
-                            />
-                        </a>
+                    <PhotoTile
+                        key={photo.id}
+                        src={`${photo.url}?v=${photos.dataUpdatedAt}`}
+                        alt={t('photos.image')}
+                        shape={shape}
+                        href={photo.url}
+                        busy={busy === photo.id}
+                    >
                         {editable && (
-                            <div className="photo-controls">
-                                <label className="sg-inline-action" htmlFor={`${id}-${photo.id}`}>
-                                    {t('photos.replace')}
-                                </label>
-                                <input
-                                    id={`${id}-${photo.id}`}
-                                    type="file"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    disabled={busy}
-                                    className="photo-picker__input"
-                                    onChange={(event) => {
-                                        const file = event.target.files?.[0];
-                                        event.target.value = '';
-                                        if (!file) return;
-                                        const body = new FormData();
-                                        body.append('file', file);
-                                        void change(() =>
-                                            request(`/api/photos/${photo.id}`, { method: 'PUT', body }),
-                                        );
-                                    }}
+                            <>
+                                <PhotoReplaceButton
+                                    disabled={blocked}
+                                    onFile={(file) => replace(photo, file)}
                                 />
                                 <button
                                     type="button"
-                                    className="sg-icon-btn"
-                                    disabled={busy}
+                                    className="photo-tile__action"
+                                    disabled={blocked}
                                     aria-label={t('photos.delete')}
+                                    title={t('photos.delete')}
                                     onClick={() =>
-                                        void change(() =>
-                                            request(`/api/photos/${photo.id}`, { method: 'DELETE' }),
+                                        void change(
+                                            photo.id,
+                                            () => request(`/api/photos/${photo.id}`, { method: 'DELETE' }),
+                                            'photos.deleted',
                                         )
                                     }
                                 >
                                     <Icon name="close" size={18} />
                                 </button>
-                            </div>
+                            </>
                         )}
-                    </figure>
+                    </PhotoTile>
                 ))}
-            </div>
-            {editable && photos.data.length < limit && (
-                <>
-                    <PhotoPicker
-                        key={generation}
-                        limit={limit - photos.data.length}
-                        onChange={setFiles}
-                        disabled={busy}
+                {uploading.map((entry) => (
+                    <PhotoTile key={entry.url} src={entry.url} alt={entry.file.name} shape={shape} busy />
+                ))}
+                {editable && free > 0 && (
+                    <PhotoAddTile
+                        shape={shape}
+                        multiple={free > 1}
+                        disabled={blocked}
+                        label={t(shape === 'round' ? 'photos.addAvatar' : 'photos.add')}
+                        describedBy={hint}
+                        onFiles={add}
                     />
-                    {files.length > 0 && (
-                        <button
-                            type="button"
-                            className="sg-btn sg-btn--outline"
-                            disabled={busy}
-                            onClick={() => void change(() => uploadPhotos(ownerType, ownerId, files))}
-                        >
-                            {t('photos.upload')}
-                        </button>
-                    )}
-                </>
+                )}
+            </div>
+            {editable && (
+                <p className="account-form__help" id={hint}>
+                    {limit === 1 ? t('photos.hintOne') : t('future.photos.hint', { count: limit })}
+                </p>
             )}
+            <PhotoErrors problems={problems} limit={limit} />
             <FormError error={error} />
+            {notice && (
+                <p className="photo-notice" role="status">
+                    {t(notice)}
+                </p>
+            )}
         </section>
     );
 }

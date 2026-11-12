@@ -10,6 +10,7 @@ import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { Cargo, FreeTransport, Parcel, Publication, PublicationType, Ride, Trip } from '../types';
 import { DateTime, Icon, Money, RouteTitle, State, Status } from '../components/ui';
+import { MapBoundary } from '../components/MapBoundary';
 import { Panel, PersonLink } from '../publications/actions';
 import { TripActions } from '../publications/TripActions';
 import { OfferActions } from '../publications/OfferActions';
@@ -152,9 +153,11 @@ export default function DetailsPage() {
                                 </p>
                             </div>
                             <div className="details-map">
-                                <Suspense fallback={<State />}>
-                                    <RouteMap from={item.from} to={item.to} />
-                                </Suspense>
+                                <MapBoundary>
+                                    <Suspense fallback={<State />}>
+                                        <RouteMap from={item.from} to={item.to} />
+                                    </Suspense>
+                                </MapBoundary>
                             </div>
                             <dl className="details-info">
                                 {row('search.from', item.from.label)}
