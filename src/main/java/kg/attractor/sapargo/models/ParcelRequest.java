@@ -1,6 +1,8 @@
 package kg.attractor.sapargo.models;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -24,6 +26,10 @@ public class ParcelRequest {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Generated(event = EventType.INSERT)
+    @Column(name = "public_id", nullable = false, insertable = false, updatable = false, length = 11)
+    private String publicId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "trip_id", nullable = false)

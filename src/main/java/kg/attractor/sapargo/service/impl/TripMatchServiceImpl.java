@@ -118,7 +118,7 @@ public class TripMatchServiceImpl implements TripMatchService {
     }
 
     private RideRequestResponse rideResponse(RideRequest ride) {
-        return new RideRequestResponse(ride.getId(), toSummary(ride.getPassenger()), location(ride.getFrom()),
+        return new RideRequestResponse(ride.getId(), ride.getPublicId(), toSummary(ride.getPassenger()), location(ride.getFrom()),
                 location(ride.getTo()), toBishkek(ride.getDepartureAt()), ride.getPassengers(), ride.isBaggage(),
                 ride.getDesiredPrice() == null ? null : money(ride.getDesiredPrice()), ride.getComment(),
                 ride.getContactMethod(), ride.getStatus(), true,
@@ -126,7 +126,7 @@ public class TripMatchServiceImpl implements TripMatchService {
     }
 
     private static ParcelOrderResponse parcelResponse(ParcelOrder order) {
-        return new ParcelOrderResponse(order.getId(), toSummary(order.getSender()),
+        return new ParcelOrderResponse(order.getId(), order.getPublicId(), toSummary(order.getSender()),
                 location(order.getFrom()), location(order.getTo()), order.getCategory(),
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
                 order.getDeliveryDate(), money(order.getBudget()), order.getStatus(), true,
@@ -134,7 +134,7 @@ public class TripMatchServiceImpl implements TripMatchService {
     }
 
     private static CargoRequestResponse cargoResponse(CargoRequest request) {
-        return new CargoRequestResponse(request.getId(), toSummary(request.getClient()),
+        return new CargoRequestResponse(request.getId(), request.getPublicId(), toSummary(request.getClient()),
                 location(request.getFrom()), location(request.getTo()), toBishkek(request.getDepartureAt()),
                 request.getVehicleType(), request.getCargoType(),
                 request.getWeightKg() == null ? null : request.getWeightKg().setScale(3),

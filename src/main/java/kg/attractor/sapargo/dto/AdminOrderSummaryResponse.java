@@ -10,7 +10,7 @@ import java.util.UUID;
 
 public record AdminOrderSummaryResponse(
         OrderType type,
-        UUID id,
+        UUID id, String publicId,
         String status,
         UserSummaryResponse customer,
         UserSummaryResponse driver,

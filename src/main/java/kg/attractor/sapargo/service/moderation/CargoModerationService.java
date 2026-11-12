@@ -37,7 +37,7 @@ public class CargoModerationService {
         Map<String, UUID> entities = new LinkedHashMap<>();
         entities.put("CARGO_REQUEST", id);
         entities.put("CARGO_OFFER", offer.getId());
-        return new ModeratedOrder(type, id, request.getStatus().name(), request.getCreatedAt(), request.getUpdatedAt(),
+        return new ModeratedOrder(type, id, request.getPublicId(), request.getStatus().name(), request.getCreatedAt(), request.getUpdatedAt(),
                 request.getClient(), offer.getVehicle().getOwner(), conditions, entities,
                 request.getStatus() == CargoRequestStatus.DRIVER_SELECTED,
                 link(type == OrderType.ANIMALS ? ListingType.ANIMALS : ListingType.CARGO, id),

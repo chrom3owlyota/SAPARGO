@@ -81,22 +81,26 @@ export function Shell({ children }: { children: ReactNode }) {
     const location = useLocation();
     const navigate = useNavigate();
     const [menu, setMenu] = useState(false);
-    const [accountMenu, setAccountMenu] = useState(false);
+    const isAdmin = account?.roles.includes('ADMIN');
     const params = new URLSearchParams(location.search);
-    const active = location.pathname.includes('create')
-        ? 'create'
-        : /profile|login|register|auth/.test(location.pathname)
-          ? 'profile'
-          : location.pathname === '/'
-            ? params.get('view') || 'home'
-            : '';
+    const active =
+        location.pathname === '/admin.html'
+            ? 'admin'
+            : location.pathname.includes('create')
+              ? 'create'
+              : /profile|login|register|auth/.test(location.pathname)
+                ? 'profile'
+                : location.pathname === '/'
+                  ? params.get('view') || 'home'
+                  : '';
     useEffect(() => {
         setMenu(false);
-        setAccountMenu(false);
         document.documentElement.dataset.view = active;
     }, [location.key]);
-    const navigation = (className: string) =>
-        links.map((link) => (
+    const topLinks = links.filter((link) => link.key !== 'profile');
+    if (isAdmin) topLinks.push({ key: 'admin', to: '/admin.html', icon: 'shield' });
+    const navigation = (className: string, items = links) =>
+        items.map((link) => (
             <Link
                 key={link.key}
                 data-nav={link.key}
@@ -118,12 +122,6 @@ export function Shell({ children }: { children: ReactNode }) {
                         <span className="sg-muted">
                             {t('fields.email')}: {account.email}
                         </span>
-                    </li>
-                    <li>
-                        <Link to="/profile.html">
-                            <Icon name="user" />
-                            {t('nav.profile')}
-                        </Link>
                     </li>
                     <li>
                         <Link to="/?view=my">
@@ -178,7 +176,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         <span className="sg-logo__text">SaparGo</span>
                     </Link>
                     <nav className="sg-nav" aria-label={t('nav.main')}>
-                        {navigation('sg-nav__link')}
+                        {navigation('sg-nav__link', topLinks)}
                     </nav>
                     <div className="sg-header__actions">
                         <LanguageSwitch className="sg-header__lang" />
@@ -200,22 +198,19 @@ export function Shell({ children }: { children: ReactNode }) {
                             <Icon name="bell" />
                             <NotificationCount />
                         </Link>
-                        <div className="sg-account" id="sg-account">
+                        <div
+                            className={`sg-account${account ? ' sg-account--authenticated' : ''}`}
+                            id="sg-account"
+                        >
                             {account ? (
-                                <>
-                                    <button
-                                        type="button"
-                                        className="sg-account__toggle"
-                                        aria-label={t('nav.accountMenu')}
-                                        aria-expanded={accountMenu}
-                                        onClick={() => setAccountMenu(!accountMenu)}
-                                    >
-                                        <Avatar name={account.name} userId={account.id} />
-                                    </button>
-                                    {accountMenu && (
-                                        <div className="sg-dropdown sg-dropdown--react">{accountLinks}</div>
-                                    )}
-                                </>
+                                <Link
+                                    to="/profile.html"
+                                    className="sg-account__profile"
+                                    aria-label={t('nav.profile')}
+                                    title={t('nav.profile')}
+                                >
+                                    <Avatar name={account.name} userId={account.id} />
+                                </Link>
                             ) : (
                                 !pending &&
                                 !error && (
@@ -236,6 +231,18 @@ export function Shell({ children }: { children: ReactNode }) {
                         </button>
                     </div>
                 </div>
+                {isAdmin && (
+                    <div className="sg-container sg-header__admin-mobile">
+                        <Link
+                            className="sg-nav__link"
+                            to="/admin.html"
+                            aria-current={active === 'admin' ? 'page' : undefined}
+                        >
+                            <Icon name="shield" />
+                            {t('nav.admin')}
+                        </Link>
+                    </div>
+                )}
                 {account?.vehicle && active !== 'my' && (
                     <div className="sg-container sg-header__role">
                         <div className="sg-role" id="sg-role">

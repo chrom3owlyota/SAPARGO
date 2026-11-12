@@ -9,7 +9,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record ParcelOrderResponse(
-        UUID id,
+        UUID id, String publicId,
         UserSummaryResponse sender,
         LocationResponse from,
         LocationResponse to,

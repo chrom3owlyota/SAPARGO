@@ -160,7 +160,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
     }
 
     private static ParcelOrderResponse toResponse(ParcelOrder order, LocalDate today) {
-        return new ParcelOrderResponse(order.getId(), OfferMapper.toSummary(order.getSender()),
+        return new ParcelOrderResponse(order.getId(), order.getPublicId(), OfferMapper.toSummary(order.getSender()),
                 toLocationResponse(order.getFrom()), toLocationResponse(order.getTo()), order.getCategory(),
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
                 order.getDeliveryDate(), OfferMapper.money(order.getBudget()), order.getStatus(),

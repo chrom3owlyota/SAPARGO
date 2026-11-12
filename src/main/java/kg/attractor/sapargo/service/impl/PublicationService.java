@@ -274,7 +274,7 @@ public class PublicationService {
     }
 
     private TripResponse tripResponse(Trip trip, long reserved) {
-        return new TripResponse(trip.getId(), toSummary(trip.getDriver()), toPublicVehicle(trip.getVehicle(), trip.getVehicleSnapshot()),
+        return new TripResponse(trip.getId(), trip.getPublicId(), toSummary(trip.getDriver()), toPublicVehicle(trip.getVehicle(), trip.getVehicleSnapshot()),
                 location(trip.getFrom()), location(trip.getTo()), toBishkek(trip.getDepartureAt()),
                 trip.getOfferedSeats(), Math.max(0, trip.getOfferedSeats() - (int) reserved),
                 trip.getPricePerPassenger() == null ? null : money(trip.getPricePerPassenger()),
@@ -286,7 +286,7 @@ public class PublicationService {
                 toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()));
     }
     private CargoRequestResponse cargoResponse(CargoRequest request) {
-        return new CargoRequestResponse(request.getId(), toSummary(request.getClient()),
+        return new CargoRequestResponse(request.getId(), request.getPublicId(), toSummary(request.getClient()),
                 location(request.getFrom()), location(request.getTo()), toBishkek(request.getDepartureAt()),
                 request.getVehicleType(), request.getCargoType(),
                 request.getWeightKg() == null ? null : request.getWeightKg().setScale(3),

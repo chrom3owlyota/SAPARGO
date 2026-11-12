@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { Link } from 'react-router';
 import { useLanguage } from '../i18n';
 import { DateTime, Money } from '../components/ui';
@@ -29,6 +30,7 @@ export function OrderDetails({ type, id }: { type: string; id: string }) {
                 <div className="integration-list">
                     <section className="sg-card integration-card">
                         <h2>{t(`admin.kinds.${order.type}`)}</h2>
+                        <PublicId value={order.publicId} />
                         <AdminStatus value={order.status} />
                         <p>
                             {order.conditions.from?.label || order.conditions.area?.label}{' '}

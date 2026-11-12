@@ -248,7 +248,7 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
     }
 
     private PassengerRequestResponse response(PassengerRequest request, ReviewStateResponse review) {
-        return new PassengerRequestResponse(request.getId(), request.getTrip().getId(), toSummary(request.getPassenger()),
+        return new PassengerRequestResponse(request.getId(), request.getPublicId(), request.getTrip().getId(), toSummary(request.getPassenger()),
                 request.getStatus(), request.getAgreedPrice() == null ? null : request.getAgreedPrice().toPlainString(),
                 toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()), review.canReview(), review.myReview());
     }

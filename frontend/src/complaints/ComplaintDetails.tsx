@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { useState, useRef, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ export interface Complaint {
     id: string;
     orderType: string;
     orderId: string;
+    orderPublicId: string;
     author: Person;
     subject: Person;
     reason: string;
@@ -37,6 +39,10 @@ export function ComplaintDetails({ id, admin = false }: { id: string; admin?: bo
     return (
         <article className="sg-card integration-card complaint-card">
             <h2>{t('complaints.reasons.' + c.reason)}</h2>
+            <PublicId
+                value={c.orderPublicId}
+                href={admin ? `/admin.html?tab=orders&type=${c.orderType}&id=${c.orderId}` : undefined}
+            />
             <span className="sg-chip">{t('complaints.status.' + c.status)}</span>
             <p>
                 <DateTime value={c.createdAt} />

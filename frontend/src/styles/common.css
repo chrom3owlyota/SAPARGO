@@ -313,7 +313,10 @@ a {
     display: flex;
     align-items: center;
 }
-.sg-account__toggle {
+.sg-account__profile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 2px;
     min-width: 44px;
     min-height: 44px;
@@ -321,6 +324,9 @@ a {
     border-radius: 50%;
     background: transparent;
     cursor: pointer;
+}
+.sg-header__admin-mobile {
+    display: none;
 }
 .sg-account__login {
     white-space: nowrap;
@@ -1240,4 +1246,73 @@ body:not(.is-ready) main {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
+}
+
+.publication-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.publication-tools > .public-id {
+    margin-block: 0;
+}
+.publication-tools > .favorite-control {
+    display: contents;
+}
+.publication-tools .favorite-button {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+}
+.publication-tools > .favorite-control > .sg-alert {
+    grid-column: 1 / -1;
+    max-width: none;
+}
+.public-id {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-block: 4px;
+    color: var(--sg-muted);
+    font-size: 0.85rem;
+}
+.public-id__value {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.025em;
+    white-space: nowrap;
+    user-select: all;
+}
+.public-id__copy {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+.public-id__copy:hover {
+    background: rgba(0, 0, 0, 0.04);
+    color: var(--sg-ink);
+}
+.public-id__copy.is-copied {
+    color: var(--sg-success);
+}
+.public-id__copy:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+.public-id__error {
+    flex-basis: 100%;
 }

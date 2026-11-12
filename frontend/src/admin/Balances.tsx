@@ -58,7 +58,6 @@ interface Operation {
 }
 type Mode = { kind: 'TOP_UP' } | { kind: 'ADJUSTMENT'; corrects?: Operation };
 
-
 export function AdminBalances() {
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
@@ -88,7 +87,7 @@ export function AdminBalances() {
     return (
         <section className="admin-settings">
             <form
-                className="sg-card integration-card admin-review-filters"
+                className="sg-card integration-card admin-review-filters admin-balance-filters"
                 onSubmit={(event) => {
                     event.preventDefault();
                     update('q', String(new FormData(event.currentTarget).get('q') || '').trim());
@@ -104,7 +103,6 @@ export function AdminBalances() {
                         maxLength={100}
                         defaultValue={params.get('q') || ''}
                     />
-                    <button className="sg-btn sg-btn--outline">{t('search.submit')}</button>
                 </Field>
                 <Field id="balance-sign" label="adminBalances.sign">
                     <select
@@ -132,13 +130,18 @@ export function AdminBalances() {
                         <option value="amount,desc">{t('adminBalances.sortDesc')}</option>
                     </select>
                 </Field>
-                <button
-                    type="button"
-                    className="sg-btn sg-btn--outline"
-                    onClick={() => setParams({ tab: 'balances' })}
-                >
-                    {t('adminSettings.reset')}
-                </button>
+                <div className="admin-balance-filters__actions">
+                    <button type="submit" className="sg-btn sg-btn--outline">
+                        {t('search.submit')}
+                    </button>
+                    <button
+                        type="button"
+                        className="sg-btn sg-btn--outline"
+                        onClick={() => setParams({ tab: 'balances' })}
+                    >
+                        {t('adminSettings.reset')}
+                    </button>
+                </div>
             </form>
             <BalanceList filters={{ q: params.get('q') || '', sign, sort }} page={page} />
         </section>
@@ -284,7 +287,7 @@ function BalanceDetails({ id }: { id: string }) {
                     />
                     {mode && (
                         <BalanceForm
-                            key={`${mode.kind}:${mode.kind === 'ADJUSTMENT' ? mode.corrects?.id ?? '' : ''}`}
+                            key={`${mode.kind}:${mode.kind === 'ADJUSTMENT' ? (mode.corrects?.id ?? '') : ''}`}
                             mode={mode}
                             balance={balance}
                             onClose={() => setMode(null)}
