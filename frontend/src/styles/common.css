@@ -1248,8 +1248,8 @@ body:not(.is-ready) main {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 10px;
-    margin-block: 6px;
+    gap: 4px;
+    margin-block: 4px;
     color: var(--sg-muted);
     font-size: 0.85rem;
 }
@@ -1260,14 +1260,25 @@ body:not(.is-ready) main {
     user-select: all;
 }
 .public-id__copy {
-    min-height: 44px;
-    padding: 4px 8px;
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
     color: inherit;
     font: inherit;
     background: transparent;
-    border: 1px solid currentColor;
-    border-radius: 8px;
+    border: 0;
+    border-radius: 6px;
     cursor: pointer;
+}
+.public-id__copy:hover {
+    background: rgba(0, 0, 0, 0.04);
+    color: var(--sg-ink);
+}
+.public-id__copy.is-copied {
+    color: var(--sg-success);
 }
 .public-id__copy:focus-visible {
     outline: 2px solid currentColor;

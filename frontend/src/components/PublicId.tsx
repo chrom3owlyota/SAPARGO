@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useLanguage } from '../i18n';
+import { Icon } from './ui';
 
 export function PublicId({ value, href }: { value?: string | null; href?: string }) {
     const { t } = useLanguage();
@@ -55,11 +56,12 @@ export function PublicId({ value, href }: { value?: string | null; href?: string
             )}
             <button
                 type="button"
-                className="public-id__copy"
+                className={`public-id__copy${state === 'copied' ? ' is-copied' : ''}`}
                 onClick={() => void copy()}
                 aria-label={`${t('publicId.copy')} ${text}`}
+                title={t(state === 'copied' ? 'publicId.copied' : 'publicId.copy')}
             >
-                {t(state === 'copied' ? 'publicId.copied' : 'publicId.copy')}
+                <Icon name={state === 'copied' ? 'check' : 'copy'} size={16} />
             </button>
             <span className={state === 'failed' ? 'public-id__error' : 'sg-visually-hidden'} role="status">
                 {state === 'failed' ? t('publicId.failed') : state === 'copied' ? t('publicId.copied') : ''}
