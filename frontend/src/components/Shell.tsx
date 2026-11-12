@@ -1,5 +1,5 @@
 import { BalanceNotice } from '../balance/BalanceNotice';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useLanguage } from '../i18n';
 import { useLayout } from '../layout';
@@ -82,6 +82,9 @@ export function Shell({ children }: { children: ReactNode }) {
     const navigate = useNavigate();
     const [menu, setMenu] = useState(false);
     const [accountMenu, setAccountMenu] = useState(false);
+    const accountRef = useRef<HTMLDivElement>(null);
+    const accountToggle = useRef<HTMLButtonElement>(null);
+    const keyboardOpen = useRef(false);
     const params = new URLSearchParams(location.search);
     const active = location.pathname.includes('create')
         ? 'create'
@@ -95,6 +98,32 @@ export function Shell({ children }: { children: ReactNode }) {
         setAccountMenu(false);
         document.documentElement.dataset.view = active;
     }, [location.key]);
+    useEffect(() => {
+        if (!accountMenu) return;
+        const container = accountRef.current;
+        if (keyboardOpen.current)
+            container?.querySelector<HTMLElement>('.sg-dropdown a, .sg-dropdown button')?.focus();
+        const outside = (event: PointerEvent) => {
+            if (container && !container.contains(event.target as Node)) setAccountMenu(false);
+        };
+        const key = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            setAccountMenu(false);
+            accountToggle.current?.focus();
+        };
+        const focus = (event: FocusEvent) => {
+            if (container && event.target instanceof Node && !container.contains(event.target))
+                setAccountMenu(false);
+        };
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('keydown', key);
+        document.addEventListener('focusin', focus);
+        return () => {
+            document.removeEventListener('pointerdown', outside);
+            document.removeEventListener('keydown', key);
+            document.removeEventListener('focusin', focus);
+        };
+    }, [accountMenu]);
     const navigation = (className: string) =>
         links.map((link) => (
             <Link
@@ -200,20 +229,28 @@ export function Shell({ children }: { children: ReactNode }) {
                             <Icon name="bell" />
                             <NotificationCount />
                         </Link>
-                        <div className="sg-account" id="sg-account">
+                        <div className="sg-account" id="sg-account" ref={accountRef}>
                             {account ? (
                                 <>
                                     <button
+                                        ref={accountToggle}
                                         type="button"
                                         className="sg-account__toggle"
                                         aria-label={t('nav.accountMenu')}
                                         aria-expanded={accountMenu}
-                                        onClick={() => setAccountMenu(!accountMenu)}
+                                        aria-controls="sg-account-menu"
+                                        aria-haspopup="true"
+                                        onClick={(event) => {
+                                            keyboardOpen.current = event.detail === 0;
+                                            setAccountMenu(!accountMenu);
+                                        }}
                                     >
                                         <Avatar name={account.name} userId={account.id} />
                                     </button>
                                     {accountMenu && (
-                                        <div className="sg-dropdown sg-dropdown--react">{accountLinks}</div>
+                                        <div className="sg-dropdown sg-dropdown--react" id="sg-account-menu">
+                                            {accountLinks}
+                                        </div>
                                     )}
                                 </>
                             ) : (
