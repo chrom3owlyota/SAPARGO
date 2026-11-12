@@ -5,7 +5,7 @@ import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { Action, DateTime, Field, FormError, Modal, State } from '../components/ui';
 import type { Person } from '../types';
-import { Results, useAdmin } from './common';
+import { Results, useAdmin, useAdminNotice } from './common';
 
 const kinds = ['PARCEL_CATEGORY', 'ANIMAL_TYPE', 'SERVICE_TYPE', 'VEHICLE_TYPE', 'BODY_TYPE'];
 interface Item {
@@ -32,11 +32,13 @@ export function Catalogs() {
     const result = useAdmin<Item[]>('catalog', { kind });
     const [editing, setEditing] = useState<Item | 'new' | null>(null);
     const editable = kind === 'PARCEL_CATEGORY' || kind === 'ANIMAL_TYPE';
+    const notice = useAdminNotice();
     async function refresh() {
         await Promise.all([
             client.invalidateQueries({ queryKey: ['admin'] }),
             client.invalidateQueries({ queryKey: ['catalog'] }),
         ]);
+        notice();
     }
     return (
         <section className="admin-settings">

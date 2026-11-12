@@ -5,7 +5,7 @@ import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { Action, DateTime, FormError, Money, State } from '../components/ui';
-import { Pager, Results, useAdmin } from '../admin/common';
+import { ListEmpty, Pager, Results, useAdmin, useAdminNotice, useListParams } from '../admin/common';
 import type { Page } from '../types';
 import {
     listingTypes,
@@ -28,6 +28,7 @@ function PromotionRow({
 }) {
     const { t } = useLanguage();
     const change = usePromotionAction();
+    const notice = useAdminNotice();
     const type = Object.keys(listingTypes).find((key) => listingTypes[key] === item.listingType);
     const canDisable = ['AWAITING_PAYMENT', 'AWAITING_ACTIVATION', 'ACTIVE'].includes(item.status);
     return (
@@ -76,14 +77,20 @@ function PromotionRow({
                     <Action
                         label="promotion.activate"
                         variant="primary"
-                        action={() => change('/api/admin/promotions/' + item.id + '/activate')}
+                        action={async () => {
+                            await change('/api/admin/promotions/' + item.id + '/activate');
+                            notice();
+                        }}
                     />
                 )}
                 {admin && canDisable && (
                     <Action
                         label="promotion.disable"
                         confirm="promotion.confirmDisable"
-                        action={() => change('/api/admin/promotions/' + item.id + '/disable')}
+                        action={async () => {
+                            await change('/api/admin/promotions/' + item.id + '/disable');
+                            notice();
+                        }}
                     />
                 )}
             </div>
@@ -172,12 +179,14 @@ function TariffField({ tariff }: { tariff: Tariff }) {
     const [error, setError] = useState<unknown>();
     const [saving, setSaving] = useState(false);
     const change = usePromotionAction();
+    const notice = useAdminNotice();
     async function save(event: FormEvent) {
         event.preventDefault();
         setSaving(true);
         setError(undefined);
         try {
             await change('/api/admin/promotions/tariffs/' + tariff.kind, { price: Number(draft) }, 'PUT');
+            notice();
         } catch (caught) {
             setError(caught);
         } finally {
@@ -213,9 +222,9 @@ function TariffField({ tariff }: { tariff: Tariff }) {
 
 export function AdminPromotions() {
     const { t } = useLanguage();
-    const [page, setPage] = useState(0);
+    const { page, size, setPage, setSize } = useListParams();
     const tariffs = useTariffs();
-    const list = useAdmin<Page<Promotion>>('promotions', { page, size: 10 }, (data) =>
+    const list = useAdmin<Page<Promotion>>('promotions', { page, size }, (data) =>
         nextActiveExpiry(data.items),
     );
     return (
@@ -237,11 +246,11 @@ export function AdminPromotions() {
                         data.items.length ? (
                             data.items.map((item) => <PromotionRow item={item} admin key={item.id} />)
                         ) : (
-                            <State state="empty" />
+                            <ListEmpty data={data} filtered={false} onFirstPage={() => setPage(0)} />
                         )
                     }
                 </Results>
-                <Pager page={page} data={list.data} setPage={setPage} />
+                <Pager page={page} data={list.data} setPage={setPage} setSize={setSize} />
             </section>
         </div>
     );

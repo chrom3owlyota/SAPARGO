@@ -7,11 +7,12 @@ import { DateTime, Field, FormError, Modal } from '../components/ui';
 import { Photos } from '../components/Photos';
 
 import type { UserRow, RestrictionRow } from './types';
-import { AdminStatus, useAdmin, Results, ReasonAction } from './common';
+import { AdminStatus, useAdmin, useAdminNotice, Results, ReasonAction } from './common';
 
 function RestrictionForm({ user }: { user: UserRow }) {
     const { t } = useLanguage();
     const client = useQueryClient();
+    const notice = useAdminNotice();
     const [open, setOpen] = useState(false);
     const [type, setType] = useState('ACTIONS');
     const [permanent, setPermanent] = useState(false);
@@ -43,6 +44,7 @@ function RestrictionForm({ user }: { user: UserRow }) {
             await client.invalidateQueries({ queryKey: ['admin'] });
             setOpen(false);
             setReason('');
+            notice();
         } catch (caught) {
             setError(caught);
         } finally {
