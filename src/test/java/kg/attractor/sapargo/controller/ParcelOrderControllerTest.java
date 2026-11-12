@@ -211,7 +211,7 @@ class ParcelOrderControllerTest {
         var location = new LocationResponse("Бишкек", new BigDecimal("42.8746"),
                 new BigDecimal("74.5698"), "kg:bishkek", "Бишкек");
         var now = OffsetDateTime.now(ZoneOffset.ofHours(6));
-        return new ParcelOrderResponse(UUID.randomUUID(), new UserSummaryResponse(UUID.randomUUID(), "Sender"),
+        return new ParcelOrderResponse(UUID.randomUUID(), "SGO00000001", new UserSummaryResponse(UUID.randomUUID(), "Sender"),
                 location, location, "CLOTHES", "Одежда", new BigDecimal("3.000"), null,
                 LocalDate.of(2030, 1, 3), new BigDecimal("300.00"), ParcelOrderStatus.OPEN, true, now, now);
     }

@@ -9,7 +9,7 @@ import kg.attractor.sapargo.models.enums.OrderType;
 import java.util.UUID;
 
 public interface AdminOrderService {
-    PageResponse<AdminOrderSummaryResponse> search(OrderType type, String status, UUID participantId, int page, int size);
+    PageResponse<AdminOrderSummaryResponse> search(OrderType type, String status, UUID participantId, String q, int page, int size);
 
     AdminOrderResponse findById(OrderType type, UUID id);
 

@@ -15,30 +15,30 @@ import java.util.UUID;
 @Repository
 public class AdminListingQueryRepository {
     private static final String LISTINGS = """
-            select 'TRIP' as type, t.id, t.driver_id as author_id, u.name as author_name, t.status,
+            select 'TRIP' as type, t.id, t.public_id, t.driver_id as author_id, u.name as author_name, t.status,
                    coalesce(t.from_locality_name, t.from_label) as from_name,
                    coalesce(t.to_locality_name, t.to_label) as to_name,
                    t.departure_at, cast(null as date) as travel_date, t.created_at, t.removed_at, t.removal_reason,
                    (t.status = 'PUBLISHED' and t.departure_at > :now) as active
             from trips t join users u on u.id = t.driver_id
             union all
-            select case when c.request_type = 'ANIMALS' then 'ANIMALS' else 'CARGO' end, c.id, c.client_id, u.name,
+            select case when c.request_type = 'ANIMALS' then 'ANIMALS' else 'CARGO' end, c.id, c.public_id, c.client_id, u.name,
                    c.status, coalesce(c.from_locality_name, c.from_label), coalesce(c.to_locality_name, c.to_label),
                    c.departure_at, cast(null as date), c.created_at, c.removed_at, c.removal_reason,
                    (c.status = 'OPEN' and c.departure_at > :now)
             from cargo_requests c join users u on u.id = c.client_id
             union all
-            select 'PARCEL_ORDER', p.id, p.sender_id, u.name, p.status, p.from_locality_name, p.to_locality_name,
+            select 'PARCEL_ORDER', p.id, p.public_id, p.sender_id, u.name, p.status, p.from_locality_name, p.to_locality_name,
                    cast(null as timestamptz), p.delivery_date, p.created_at, p.removed_at, p.removal_reason,
                    (p.status = 'OPEN' and p.delivery_date >= :today)
             from parcel_orders p join users u on u.id = p.sender_id
             union all
-            select 'RIDE_REQUEST', r.id, r.passenger_id, u.name, r.status, r.from_locality_name, r.to_locality_name,
+            select 'RIDE_REQUEST', r.id, r.public_id, r.passenger_id, u.name, r.status, r.from_locality_name, r.to_locality_name,
                    r.departure_at, cast(null as date), r.created_at, r.removed_at, r.removal_reason,
                    (r.status = 'OPEN' and r.departure_at > :now)
             from ride_requests r join users u on u.id = r.passenger_id
             union all
-            select 'FREE_TRANSPORT', f.id, f.driver_id, u.name, f.status,
+            select 'FREE_TRANSPORT', f.id, f.public_id, f.driver_id, u.name, f.status,
                    coalesce(f.from_locality_name, f.area_locality_name), f.to_locality_name,
                    f.available_from, cast(null as date), f.created_at, f.removed_at, f.removal_reason,
                    (f.status = 'OPEN' and f.available_until > :now)
@@ -46,7 +46,8 @@ public class AdminListingQueryRepository {
             """;
 
     private static final String FILTER = """
-            where (cast(:type as varchar) is null or l.type = cast(:type as varchar))
+            where (cast(:publicId as varchar) is null or l.public_id = :publicId)
+              and (cast(:type as varchar) is null or l.type = cast(:type as varchar))
               and (cast(:id as uuid) is null or l.id = cast(:id as uuid))
               and (cast(:authorId as uuid) is null or l.author_id = cast(:authorId as uuid))
               and (cast(:status as varchar) is null or l.status = cast(:status as varchar))
@@ -58,7 +59,7 @@ public class AdminListingQueryRepository {
             """;
 
     private static final RowMapper<Row> ROW = (rs, index) -> new Row(ListingType.valueOf(rs.getString("type")),
-            rs.getObject("id", UUID.class), rs.getObject("author_id", UUID.class), rs.getString("author_name"),
+            rs.getObject("id", UUID.class), rs.getString("public_id"), rs.getObject("author_id", UUID.class), rs.getString("author_name"),
             rs.getString("status"), rs.getString("from_name"), rs.getString("to_name"),
             rs.getObject("departure_at", OffsetDateTime.class), rs.getObject("travel_date", LocalDate.class),
             rs.getObject("created_at", OffsetDateTime.class), rs.getObject("removed_at", OffsetDateTime.class),
@@ -109,13 +110,14 @@ public class AdminListingQueryRepository {
                 .addValue("authorId", filter.authorId())
                 .addValue("status", filter.status())
                 .addValue("removed", filter.removed())
-                .addValue("text", filter.text());
+                .addValue("text", filter.text())
+                .addValue("publicId", filter.publicId());
     }
 
-    public record Filter(ListingType type, UUID id, UUID authorId, String status, Boolean removed, String text) {
+    public record Filter(ListingType type, UUID id, UUID authorId, String status, Boolean removed, String text, String publicId) {
     }
 
-    public record Row(ListingType type, UUID id, UUID authorId, String authorName, String status, String from,
+    public record Row(ListingType type, UUID id, String publicId, UUID authorId, String authorName, String status, String from,
                       String to, OffsetDateTime departureAt, LocalDate date, OffsetDateTime createdAt,
                       OffsetDateTime removedAt, String removalReason, boolean active) {
     }

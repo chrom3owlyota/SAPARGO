@@ -8,7 +8,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record ParcelRequestResponse(
-        UUID id,
+        UUID id, String publicId,
         UUID tripId,
         UserSummaryResponse sender,
         String description,

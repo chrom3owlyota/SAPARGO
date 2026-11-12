@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public record OrderHistoryResponse(
         OrderType type,
-        UUID id,
+        UUID id, String publicId,
         String status,
         boolean canComplain,
         boolean cancelledByAdmin,

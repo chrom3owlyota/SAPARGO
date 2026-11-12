@@ -47,6 +47,8 @@ export function Statistics() {
     const [end, setEnd] = useState('');
     const [custom, setCustom] = useState({ start: '', end: '' });
     const result = useAdmin<Data>('statistics', { period, ...(period === 'custom' ? custom : {}) });
+    const types =
+        result.data?.types.filter((row) => Number.isFinite(Number(row.count)) && Number(row.count) > 0) ?? [];
     return (
         <>
             <form
@@ -114,7 +116,7 @@ export function Statistics() {
                                 </article>
                             ))}
                         </div>
-                        {!data.types.length &&
+                        {!types.length &&
                         !data.daily.some(
                             (row) => Number(row.created) || Number(row.completed) || Number(row.commission),
                         ) ? (
@@ -160,32 +162,41 @@ export function Statistics() {
                                 </section>
                                 <section className="sg-card integration-card">
                                     <h2>{t('statistics.distribution')}</h2>
-                                    <ResponsiveContainer width="100%" height={300}>
-                                        <PieChart>
-                                            <Pie
-                                                data={data.types.map((row) => ({
+                                    <p className="sg-hint">{t('statistics.distributionHint')}</p>
+                                    {types.length ? (
+                                        <>
+                                            <ResponsiveContainer width="100%" height={300}>
+                                                <PieChart>
+                                                    <Pie
+                                                        data={types.map((row) => ({
+                                                            name: t(`statistics.types.${row.type}`),
+                                                            count: Number(row.count),
+                                                        }))}
+                                                        dataKey="count"
+                                                        nameKey="name"
+                                                    >
+                                                        {types.map((row, index) => (
+                                                            <Cell
+                                                                key={row.type}
+                                                                fill={colors[index % colors.length]}
+                                                            />
+                                                        ))}
+                                                    </Pie>
+                                                    <Tooltip />
+                                                </PieChart>
+                                            </ResponsiveContainer>
+                                            <StatisticsLegend
+                                                items={types.map((row, index) => ({
                                                     name: t(`statistics.types.${row.type}`),
-                                                    count: Number(row.count),
+                                                    color: colors[index % colors.length],
                                                 }))}
-                                                dataKey="count"
-                                                nameKey="name"
-                                            >
-                                                {data.types.map((row, index) => (
-                                                    <Cell
-                                                        key={row.type}
-                                                        fill={colors[index % colors.length]}
-                                                    />
-                                                ))}
-                                            </Pie>
-                                            <Tooltip />
-                                        </PieChart>
-                                    </ResponsiveContainer>
-                                    <StatisticsLegend
-                                        items={data.types.map((row, index) => ({
-                                            name: t(`statistics.types.${row.type}`),
-                                            color: colors[index % colors.length],
-                                        }))}
-                                    />
+                                            />
+                                        </>
+                                    ) : (
+                                        <div className="statistics-chart-empty" role="status">
+                                            <p>{t('statistics.noCreatedOrders')}</p>
+                                        </div>
+                                    )}
                                 </section>
                                 <section className="sg-card integration-card">
                                     <h2>{t('statistics.fees')}</h2>

@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { PromotionCard } from '../promotions/PromotionCard';
 import type { Effect } from '../promotions/api';
 import { FavoriteButton } from '../components/Favorites';
@@ -55,9 +56,12 @@ export function FreeTransportCard({ item, effects }: { item: FreeTransport; effe
     const location = useLocation();
     return (
         <PromotionCard id={item.id} type="FREE_TRANSPORT" effects={effects}>
+            <div className="publication-tools">
+                <PublicId value={item.publicId} />
+                <FavoriteButton type="free-transport" id={item.id} />
+            </div>
             <div className="feed-card__top">
                 <span className="sg-chip">{t('freeTransport.title')}</span>
-                <FavoriteButton type="free-transport" id={item.id} />
                 <span className="sg-muted">{t(`freeTransport.modes.${item.mode}`)}</span>
             </div>
             <PhotoPreview ownerType="VEHICLE" ownerId={item.vehicle.id} />
