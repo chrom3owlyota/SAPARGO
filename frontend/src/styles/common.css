@@ -1243,21 +1243,27 @@ body:not(.is-ready) main {
 }
 
 .publication-tools {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
     min-width: 0;
 }
 .publication-tools > .public-id {
     margin-block: 0;
 }
-.publication-tools > .favorite-control,
-.publication-tools > .favorite-button {
-    flex-shrink: 0;
-    margin-left: auto;
-    max-width: 100%;
+.publication-tools > .favorite-control {
+    display: contents;
+}
+.publication-tools .favorite-button {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+}
+.publication-tools > .favorite-control > .sg-alert {
+    grid-column: 1 / -1;
+    max-width: none;
 }
 .public-id {
     position: relative;

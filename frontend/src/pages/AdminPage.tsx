@@ -126,7 +126,13 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                         {(tab === 'users' || tab === 'listings' || tab === 'orders') && (
                             <Field
                                 id="admin-search"
-                                label={tab === 'orders' ? 'publicId.search' : 'admin.search'}
+                                label={
+                                    tab === 'orders'
+                                        ? 'publicId.search'
+                                        : tab === 'listings'
+                                          ? 'publicId.listingSearch'
+                                          : 'admin.search'
+                                }
                             >
                                 <input
                                     key={`${tab}:${params.get('q')}`}
