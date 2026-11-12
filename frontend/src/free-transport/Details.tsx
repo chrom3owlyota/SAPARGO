@@ -230,7 +230,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                 <section className="sg-card details-panel">
                     <h2 className="details-panel__title">{t('freeTransport.driver')}</h2>
                     <div className="details-person">
-                        <Avatar name={item.driver.name} />
+                        <Avatar name={item.driver.name} userId={item.driver.id} />
                         <Link className="sg-person-link" to={`/user.html?id=${item.driver.id}`}>
                             {item.driver.name}
                         </Link>

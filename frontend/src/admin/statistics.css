@@ -50,3 +50,11 @@
     height: 0.75rem;
     border-radius: 50%;
 }
+
+.statistics-chart-empty {
+    display: grid;
+    place-items: center;
+    min-height: 300px;
+    color: var(--sg-muted);
+    text-align: center;
+}

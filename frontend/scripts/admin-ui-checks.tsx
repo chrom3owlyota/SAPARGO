@@ -11,6 +11,7 @@ import { DateTime } from '../src/components/ui';
 import { collectPublication, newDraft } from '../src/publications/draft';
 import type { Account } from '../src/types';
 import { statisticsDate } from '../src/admin/statisticsDate';
+import { Shell } from '../src/components/Shell';
 
 export function run() {
     let checked = 0;
@@ -98,6 +99,38 @@ export function run() {
             }),
         );
         assert.doesNotMatch(emptyStatistics, /statistics\.[a-zA-Z]+/);
+        for (const types of [[], [{ type: 'PASSENGER', count: 0 }]]) {
+            const completedOnly = render('/admin.html?tab=statistics', admin, (client) =>
+                client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
+                    currency: 'KGS',
+                    metrics: { created: 0, completed: 1, turnover: 650, commissions: 65 },
+                    types,
+                    daily: [{ day: '2026-11-12', created: 0, completed: 1, commission: 65 }],
+                }),
+            );
+            assert.match(
+                completedOnly,
+                language === 'ru' ? /За этот период новых заказов нет/ : /Бул мезгилде жаңы буйрутмалар жок/,
+            );
+            assert.match(completedOnly, /650/);
+            assert.equal((completedOnly.match(/class="statistics-legend"/g) || []).length, 2);
+        }
+        for (const roles of [['ADMIN'], ['DRIVER'], ['CLIENT']]) {
+            const shell = render(
+                '/',
+                { ...admin, roles },
+                () => {},
+                <Shell>
+                    <p>Page</p>
+                </Shell>,
+            );
+            assert.equal(shell.includes('data-nav="admin"'), roles.includes('ADMIN'));
+            assert.match(
+                shell,
+                /href="\/profile.html" class="sg-account__profile"|class="sg-account__profile"[^>]*href="\/profile.html"/,
+            );
+            assert.doesNotMatch(shell, /sg-account__toggle|sg-dropdown|nav\.[a-zA-Z]+/);
+        }
         const deniedStatistics = render(
             '/admin.html?tab=statistics',
             { ...admin, roles: ['CLIENT'] },

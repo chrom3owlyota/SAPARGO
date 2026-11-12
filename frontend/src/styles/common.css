@@ -313,7 +313,10 @@ a {
     display: flex;
     align-items: center;
 }
-.sg-account__toggle {
+.sg-account__profile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 2px;
     min-width: 44px;
     min-height: 44px;
@@ -321,6 +324,9 @@ a {
     border-radius: 50%;
     background: transparent;
     cursor: pointer;
+}
+.sg-header__admin-mobile {
+    display: none;
 }
 .sg-account__login {
     white-space: nowrap;

@@ -99,7 +99,7 @@ export function OrderCard({ record }: { record: OrderRecord }) {
             )}
             {(record.person || record.vehicle) && (
                 <div className="order-card__person">
-                    {record.person && <Avatar name={record.person.name} />}
+                    {record.person && <Avatar name={record.person.name} userId={record.person.id} />}
                     <div className="order-card__person-text">
                         {record.person && <span>{record.person.name}</span>}
                         {record.vehicle && (

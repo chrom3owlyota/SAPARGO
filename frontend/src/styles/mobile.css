@@ -84,14 +84,31 @@
 }
 [data-layout='mobile'] .sg-nav,
 [data-layout='mobile'] .sg-header__lang,
-[data-layout='mobile'] .sg-header__actions > .sg-account {
+[data-layout='mobile'] .sg-header__actions > .sg-account:not(.sg-account--authenticated) {
     display: none;
 }
 [data-layout='mobile'] .sg-header__actions {
-    gap: 8px;
+    gap: 2px;
 }
 [data-layout='mobile'] .sg-header__actions .sg-icon-btn {
     border-color: #ffffffaa;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+}
+[data-layout='mobile'] .sg-account__profile {
+    min-width: 40px;
+    min-height: 40px;
+}
+[data-layout='mobile'] .sg-account__profile .sg-avatar {
+    width: 36px;
+    height: 36px;
+}
+[data-layout='mobile'] .sg-header__admin-mobile {
+    display: flex;
+    justify-content: flex-end;
+    padding-bottom: 6px;
 }
 [data-layout='mobile'] .sg-header__role {
     justify-content: center;
@@ -227,6 +244,16 @@
 [data-layout='desktop'][data-layout-choice='desktop'] .sg-nav {
     order: 0;
     width: auto;
+}
+
+@media (max-width: 1100px) {
+    [data-layout='desktop'][data-layout-choice='desktop'] .sg-header__inner {
+        flex-wrap: wrap;
+    }
+    [data-layout='desktop'][data-layout-choice='desktop'] .sg-nav {
+        order: 3;
+        width: 100%;
+    }
 }
 
 @media (min-width: 768px) {
