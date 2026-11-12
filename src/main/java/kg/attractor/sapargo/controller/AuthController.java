@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -23,6 +24,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @ApiResponse(responseCode = "201", description = "Аккаунт создан, сессия открыта", useReturnTypeSchema = true)
     public ResponseEntity<AccountResponse> register(
             @Valid @RequestBody RegisterRequest request,
             HttpServletRequest httpRequest,

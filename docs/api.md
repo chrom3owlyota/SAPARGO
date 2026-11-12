@@ -1,18 +1,18 @@
-# API первого прототипа
+# API SAPARGO
 
 [Функции прототипа](prototype.md) · [Структура кода](structure.md)
 
-Адреса, поля и правила запросов к серверу SaparGO.
+[Swagger UI и живая схема OpenAPI](swagger.md) · [Запуск и примеры запросов для QA](../qa/api-contracts.md).
 
 ## 1. Общие правила
 
-- Базовый путь `/api`; JSON в UTF-8. Вход - единственное исключение: форма `application/x-www-form-urlencoded`.
-- ID - UUID в строковом формате; отсутствие объекта - 404 `not_found`.
+- Базовый путь `/api`. Тела обычно в JSON. Вход принимает форму `application/x-www-form-urlencoded`. Для загрузки фотографий и жалоб с вложениями используется `multipart/form-data`. Содержимое фотографии возвращается как изображение.
+- Внутренние `id` заказов, предложений, пользователей и финансовых операций - UUID. У публикаций и самостоятельных заявок также есть постоянный `publicId` для отображения и поиска (раздел 32); в адресах API сохраняется UUID. У сообщения чата числовой `id`, а `clientMessageId` задаёт отправитель. Для отсутствующего объекта обычно возвращается 404.
 - Автор, водитель, владелец автомобиля определяются по сессии. Клиент не передаёт их ID в создающих запросах. Право на конкретный объект проверяется сервисом, а не только SecurityConfig.
 - Неизвестные/недопустимые значения и неправильный JSON - 400. Конфликт с текущим состоянием - 409. Нет входа - 401. Нет права - 403. Для приватной записи постороннему возвращается 404 без её данных.
-- Успешное создание - 201 с объектом; чтение и изменение - 200 с объектом; вход/выход - 204 без тела. В этом прототипе нет физического удаления записей через API.
-- Все списки имеют форму `{"items":[],"page":0,"size":20,"totalElements":0}`. `page` от 0, `size` от 1 до 50, по умолчанию 20. Списки одного типа в «Моих» - `createdAt DESC, id DESC`; поиск - `departureAt ASC, id ASC`. Стабильная сортировка обязательна.
-- Деньги - строки десятичного числа, например `"700.00"`; на сервере `BigDecimal`, в БД `numeric(12,2)`. Валюта KGS. Диапазон 0.00-9999999999.99, не более двух знаков; бесплатная перевозка допустима. Бюджет 0 означает указанный нулевой бюджет, а не отсутствие значения. Цена не округляется молча.
+- Коды успеха зависят от операции. Создание обычно возвращает 201, чтение и изменение — 200. Фото и запись избранного можно удалить с ответом 204 без тела. У повторов финансовых операций и отправки сообщений собственные правила (разделы 29 и 31).
+- Страницы `PageResponse` содержат `items`, `page`, `size`, `totalElements`. Обычно `page=0`, `size=20`, допустимы размеры 1–50. Избранное, фотографии и настройки комиссий возвращают массивы. Для истории чата используются курсоры `before` или `after`.
+- Цены в ответах перевозок — строки десятичного числа, например `"700.00"`; на сервере `BigDecimal`, в БД `numeric(12,2)`. Валюта KGS. Диапазон 0.00-9999999999.99, не более двух знаков; бесплатная перевозка допустима. Бюджет 0 означает указанный нулевой бюджет, а не отсутствие значения. Цена не округляется молча.
 - Вес и грузоподъёмность - десятичные строки в кг, `numeric(12,3)`, больше 0, максимум 999999999.999. Координаты - JSON-числа, конечные: широта −90..90, долгота −180..180.
 - `departureAt` - ISO 8601 с UTC+6: `2026-10-08T11:00:00+06:00`, в Java `OffsetDateTime`, в БД `timestamptz`. Принимать только смещение +06:00 и время в будущем при создании. Сервер выдаёт даты в зоне `Asia/Bishkek`. Фильтр `date=2026-10-08` означает сутки Бишкека. `createdAt`, `updatedAt` - такой же формат; задаёт сервер.
 - Строки, кроме пароля, обрезаются по краям. Обязательные строки не могут состоять из пробелов. Пользовательский текст выводится через `textContent`, без исполнения HTML.
@@ -20,9 +20,9 @@
 
 ## 2. Сессия, CSRF, язык
 
-Авторизация сессионная; браузер отправляет cookie своего сервера. JWT и хранение токенов в localStorage не используются. Перед первым POST/PATCH получить `GET /api/csrf`, затем передавать полученный `token` в заголовке с именем `headerName`. CSRF нужен также для входа, регистрации и выхода.
+Авторизация сессионная; браузер отправляет cookie своего сервера. JWT и хранение токенов в localStorage не используются. Перед первым POST, PUT, PATCH или DELETE получить `GET /api/csrf`, затем передавать полученный `token` в заголовке с именем `headerName`. CSRF нужен также для входа, регистрации и выхода.
 
-После успешного входа, регистрации с автоматическим входом или выхода получить новый токен перед следующей записью. Общий `api.js` делает это сам. При `csrf_invalid` он сбрасывает кеш, но не повторяет действие за пользователя. Истёкшая сессия требует нового входа; введённые несекретные поля формы сохраняются.
+После успешного входа, регистрации с автоматическим входом или выхода получить новый токен перед следующей записью. Клиент `frontend/src/api.ts` делает это сам. При `csrf_invalid` он сбрасывает кеш, но не повторяет действие за пользователя. Истёкшая сессия требует нового входа; введённые несекретные поля формы сохраняются.
 
 Пользователей из БД загружает `DatabaseUserDetailsService`. Регистрация создаёт аккаунт и автомобиль в одной транзакции, открывает сессию и обновляет её идентификатор.
 
@@ -58,7 +58,7 @@
 
 | DTO | Поля |
 | --- | --- |
-| `AccountResponse` | `id`, `name`, `email`, `phone` (null допустим), `roles` (массив CLIENT/DRIVER), `language`, `vehicle` (VehicleResponse или null), `restriction` (действующее ограничение аккаунта или null, раздел 23) |
+| `AccountResponse` | `id`, `name`, `email`, `phone` (null допустим), `roles` (массив CLIENT/DRIVER/ADMIN), `language`, `vehicle` (VehicleResponse или null), `restriction` (действующее ограничение аккаунта или null, раздел 23) |
 | `TripResponse` | `id`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `from`, `to`, `departureAt`, `offeredSeats`, `availableSeats`, `pricePerPassenger`, `allowsParcels`, `allowsBaggage`, `allowsAnimals`, `comment`, `status`, `acceptingRequests` (boolean), `createdAt`, `updatedAt` |
 | `CargoRequestResponse` | `id`, `client` (UserSummaryResponse), `from`, `to`, `departureAt`, `vehicleType`, `cargoType`, `weightKg`, `dimensions`, `budget`, `comment`, `status`, `acceptingOffers` (boolean), `createdAt`, `updatedAt`, `requestType` (CARGO/ANIMALS), `animalType`, `animalCount`. Для ANIMALS поля `cargoType`, `weightKg`, `dimensions` равны null |
 | `PassengerRequestResponse` | `id`, `tripId`, `passenger` (UserSummaryResponse), `status`, `agreedPrice` (null до подтверждения), `createdAt`, `updatedAt` |
@@ -87,7 +87,7 @@
 | --- | --- | --- | --- |
 | GET `/api/csrf` | Все; без полей | 200 `{"headerName":"X-CSRF-TOKEN","token":"..."}` | - |
 | POST `/api/auth/register` | Гость; RegisterRequest | 201 AccountResponse, сразу авторизован | 409 email_taken; 400 validation_failed/password_mismatch |
-| POST `/api/auth/login` | Гость; поля формы email/password | 204 | 401 invalid_credentials |
+| POST `/api/auth/login` | Гость; поля формы email/password | 204 | 401 invalid_credentials; 403 account_blocked/csrf_invalid |
 | POST `/api/auth/logout` | Текущая сессия, без полей | 204 | 403 csrf_invalid |
 | GET `/api/account` | Вошедший; без полей | 200 AccountResponse | 401 authentication_required |
 | PATCH `/api/account/phone` | Вошедший; PhoneUpdateRequest | 200 AccountResponse | 400 validation_failed |
@@ -98,7 +98,7 @@
 | PUT `/api/account/vehicle` | Вошедший владелец автомобиля; VehicleRequest | 200 VehicleResponse | 409 vehicle_required/vehicle_in_use; 400 validation_failed |
 | GET `/api/users/{id}` | Все; ID пользователя | 200 PublicUserResponse | 404 not_found |
 
-Email и пароль через API не меняются. Телефон для подтверждённой перевозки берётся из текущего аккаунта; смена телефона обновляет контакт, но не маршрут или цену. Правила изменения автомобиля и публичного профиля - в разделе 12.
+Адрес email аккаунта изменить нельзя. Пароль сбрасывается через одноразовую ссылку (раздел 19). Телефон для подтверждённой перевозки берётся из текущего аккаунта; смена телефона обновляет контакт, но не маршрут или цену. Правила изменения автомобиля и публичного профиля - в разделе 12.
 
 Пример регистрации: `{"name":"Клиент","email":"client@example.com","password":"example123","passwordConfirmation":"example123","language":"ru","phone":null,"vehicle":null}`. Успех: `{"id":"4e7a2c91-6b53-4d80-a1f9-3c5e7b2d9046","name":"Клиент","email":"client@example.com","phone":null,"roles":["CLIENT"],"language":"ru","vehicle":null}`. Эти данные только пример, а не создаваемый аккаунт.
 
@@ -258,7 +258,7 @@ Email и пароль через API не меняются. Телефон дл�
 | GET `/api/maps/places` | Все; `q`: 2-200 символов, `language`: ru/ky (по умолчанию ru) | 200 `{"items":[LocationResponse]}`, максимум 10; пустой список, если нет совпадений | 400 invalid_request; 503 map_unavailable; 429 map_rate_limited |
 | GET `/api/maps/route` | Все; `fromLatitude`, `fromLongitude`, `toLatitude`, `toLongitude`: координаты | 200 `{"geometry":{"type":"LineString","coordinates":[[74.5698,42.8746],[75.9911,41.4287]]},"distanceMeters":310000,"durationSeconds":18000}` | 422 route_not_found; 503 map_unavailable; 429 map_rate_limited |
 
-Пример geometry показывает только формат: реальный ответ содержит все точки автомобильного маршрута поставщика, а не две точки прямой линии. В GeoJSON сначала долгота, затем широта. Distance/duration - неотрицательные числа. Карту отображает `map.js`. Лимиты запросов, таймауты и кеш описаны в [maps.md](maps.md). Произвольные URL поставщика из браузера сервер не принимает.
+Пример geometry показывает только формат: реальный ответ содержит все точки автомобильного маршрута поставщика, а не две точки прямой линии. В GeoJSON сначала долгота, затем широта. Distance/duration - неотрицательные числа. Карту отображает `frontend/src/components/RouteMap.tsx`. Лимиты запросов, таймауты и кеш описаны в [maps.md](maps.md). Произвольные URL поставщика из браузера сервер не принимает.
 
 При сохранении публикации достаточно обеих LocationRequest; геометрию хранить не требуется. При сбое карты в подробностях остаются названия и координаты сохранённых точек, а маршрут помечается как недоступный.
 
@@ -274,6 +274,12 @@ Email и пароль через API не меняются. Телефон дл�
 | `GET /api/passenger-requests/{id}/review` | Пассажир или водитель | Возможность оставить отзыв и свой отзыв |
 | `GET /api/parcel-requests/{id}/review` | Отправитель или водитель | Возможность оставить отзыв и свой отзыв |
 | `GET /api/cargo-requests/{id}/review` | Клиент или выбранный водитель | Возможность оставить отзыв и свой отзыв |
+| `POST /api/parcel-orders/{id}/reviews` | Отправитель или выбранный водитель, после завершения | 201 ReviewResponse |
+| `GET /api/parcel-orders/{id}/review` | Отправитель или выбранный водитель | 200 ReviewStateResponse |
+| `POST /api/ride-requests/{id}/reviews` | Пассажир или выбранный водитель, после завершения | 201 ReviewResponse |
+| `GET /api/ride-requests/{id}/review` | Пассажир или выбранный водитель | 200 ReviewStateResponse |
+| `POST /api/free-transport-requests/{id}/reviews` | Клиент или водитель, после завершения | 201 ReviewResponse |
+| `GET /api/free-transport-requests/{id}/review` | Клиент или водитель | 200 ReviewStateResponse |
 | `GET /api/users/{id}/reviews?page=0&size=20` | Все | Отзывы о пользователе и рейтинг |
 | `GET /api/reviews/ratings?userIds={uuid},{uuid}` | Все | Рейтинги пользователей, до 50 ID |
 
@@ -303,7 +309,7 @@ Email и пароль через API не меняются. Телефон дл�
 
 CSRF обязателен для POST. Новые адреса отзывов возвращают 403 для чужой существующей перевозки; прежние приватные адреса сохраняют своё правило 404.
 
-**Подключение к страницам.** В `js/reviews.js` есть `ratingBadge(user)` и `loadRatings(root)` для рейтинга, `reviewList(userId)` для списка, `reviewWidget(type, id, state, recipient)` и `mountReviews(root)` для формы. `state` - объект заявки с `canReview` и `myReview`, `recipient` - второй участник с полями `id` и `name`. Тип: `passenger`, `parcel` или `cargo`; ID - соответствующая заявка. Нужен `css/reviews.css`.
+Компоненты рейтинга и отзывов находятся в `frontend/src/components/Reviews.tsx`.
 
 Рейтинг виден в ленте, подробностях и публичном профиле. Профиль показывает список отзывов с переключением страниц. В «Моих → Завершённые» участник оставляет отзыв или видит свою оценку. У автора публикации раздел «Отзывы участникам» загружает пассажиров и отправителей посылок либо выбранного водителя груза. Отменённые и незавершённые перевозки оценить нельзя.
 
@@ -385,7 +391,19 @@ Email, телефон, госномер, язык и роли в публичн�
 
 Опубликованная поездка с прошедшим временем отправления остаётся активной, пока водитель не отметит её завершённой или отменённой. Перед фильтрацией выполняется та же проверка времени, что и при чтении: ожидающие заявки прошедших поездок получают CLOSED и попадают в history.
 
-## 13. Самостоятельные заявки на посылку, этап 1 (#32)
+### Избранное
+
+Для всех трёх операций требуется сессия. При изменениях передавайте CSRF.
+
+| Метод и URL | Запрос | Ответ | Ошибки |
+| --- | --- | --- | --- |
+| POST `/api/favorites` | JSON с обязательными `listingType` и `listingId` (UUID объявления) | 200 FavoriteResponse. Повтор возвращает ту же запись | 400 `validation_failed`, 404 `listing_not_found` |
+| GET `/api/favorites` | Без параметров | 200 массив своих FavoriteResponse, новые первыми | 401 `authentication_required` |
+| DELETE `/api/favorites/{id}` | UUID записи избранного | 204 без тела | 404 `favorite_not_found` для чужой или уже удалённой записи |
+
+Типы — `TRIP`, `CARGO_REQUEST`, `PARCEL_ORDER`, `PARCEL_REQUEST`, `RIDE_REQUEST`, `FREE_TRANSPORT`. Ответ содержит `id`, `listingType`, `listingId`, `addedAt`, `available`, `title`, `status`, `from`, `to`, `price`.
+
+## 13. Самостоятельные заявки на посылку
 
 Описание самостоятельных заявок на посылку и порядок проверки: [parcel-orders.md](parcel-orders.md).
 
@@ -397,7 +415,7 @@ Email, телефон, госномер, язык и роли в публичн�
 | GET `/api/parcel-orders` | Все; fromLocalityKey, toLocalityKey, date, page, size | 200 страница ParcelOrderResponse | 400 invalid_request |
 | GET `/api/parcel-orders/{id}` | Все | 200 ParcelOrderResponse | 404 not_found |
 | GET `/api/my/parcel-orders` | Вошедший; page, size | 200 страница своих ParcelOrderResponse | 401 authentication_required; 400 invalid_request |
-| POST `/api/parcel-orders/{id}/cancel` | Только автор; без тела | 200 ParcelOrderResponse, CANCELLED | 403 forbidden; 404 not_found; 409 publication_closed |
+| POST `/api/parcel-orders/{id}/cancel` | Автор или выбранный водитель; без тела | 200 ParcelOrderResponse, CANCELLED | 403 forbidden; 404 not_found; 409 publication_closed |
 
 Для изменяющих запросов требуется CSRF. Автомобиль и роль водителя для создания не нужны. Автор определяется по сессии. Ответ содержит только ID и имя отправителя, без телефона и email, включая ответы автору. Свой телефон автор получает через существующий `GET /api/account`.
 
@@ -430,17 +448,32 @@ ParcelOrderCreateRequest:
 
 ParcelOrderResponse содержит `id`, `sender: {id, name}`, `from`, `to`, `category`, `description`, `weightKg`, `dimensions`, `date`, `budget`, `status`, `active`, `createdAt`, `updatedAt`. Числа денег и веса выдаются строками с 2 и 3 знаками соответственно. Дата остаётся YYYY-MM-DD; createdAt/updatedAt имеют смещение +06:00.
 
-В БД категория хранится кодом; интерфейс переводит её на RU/KY. Статусы этапа 1: `OPEN` («Ищет водителя»), `CANCELLED` («Отменена»). Статус хранится строкой, без PostgreSQL enum, чтобы расширить его на этапе 2. `active=true` только для OPEN с date не раньше сегодняшней даты Бишкека. Прошедшая OPEN остаётся в истории со своим статусом и active=false; новый статус для истечения срока не вводится.
+Статусы посылки — `OPEN`, `DRIVER_SELECTED`, `COMPLETED` и `CANCELLED`. Открытая посылка принимает предложения до конца указанной даты по Бишкеку.
 
 Поиск возвращает только active=true. Все фильтры необязательны и применяются совместно; date означает точное совпадение даты. Пустые localityKey считаются отсутствием фильтра, длина ключа ограничена 100 символами. Сортировка: date ASC, id ASC. «Мои» возвращает все состояния только автора, createdAt DESC, id DESC. Пагинация и формат страницы соответствуют разделу 1.
 
-Отменить действующую OPEN может только автор. Повторная отмена CANCELLED возвращает её без изменения updatedAt, в том числе после даты заявки. У прошедшей OPEN действия запрещены: отмена возвращает 409 publication_closed. Проверка авторства выполняется до проверки статуса, поэтому чужая заявка всегда даёт 403 forbidden. Запись и ранее созданные перевозки физически не удаляются.
+Открытую заявку до истечения срока отменяет автор, согласованную — любой из двух участников. Повтор отмены уполномоченным участником возвращает 200. Отмена просроченной открытой заявки даёт 409 `publication_closed`, завершённой участником — 409 `invalid_state` при наличии у него доступа к операции.
 
 Ошибки полей соответствуют разделу 9. Прошедшая дата: `{"status":400,"code":"validation_failed","fieldErrors":{"date":"invalid"}}`; пустая категория: `category: required`. Неизвестный код категории, неверный формат даты/UUID или числа в JSON дают 400 invalid_request. Введённые значения формы должны сохраняться при ошибке; точная дата из сервера учитывается по Бишкеку.
 
-Фото, предложения водителей, выбор исполнителя, раскрытие контактов, завершение, отзывы по ParcelOrder, подбор поездок, уведомления и чат в этап 1 не входят. Результаты будущих обсуждений заказчика не считаются утверждёнными требованиями этого этапа.
+### Предложения по самостоятельной посылке
 
-## 14. Заявки «Мне нужно ехать», этап 1 (#34)
+Для всех методов нужна сессия. В POST тело требуется только при создании предложения. `price` — полная цена доставки, от 0 до 9999999999.99, до двух знаков после точки. `comment` необязателен, до 1000 символов. `pickupAt` — обязательное время забора в будущем. Дата забора по Бишкеку должна быть не позже даты доставки.
+
+| Метод и URL | Кто и что передаёт | Успех | Ошибки сценария |
+| --- | --- | --- | --- |
+| POST `/api/parcel-orders/{parcelOrderId}/offers` | Водитель с телефоном и авто, JSON `{price, pickupAt, comment?}` | 201 ParcelOfferResponse, `PENDING` | 400 `validation_failed`, 403 `self_request`, 409 `duplicate_offer` или `publication_closed` |
+| GET `/api/parcel-orders/{parcelOrderId}/offers` | Автор публикации, `page` и `size` | 200 страница ParcelOfferResponse | 403 для другого пользователя |
+| GET `/api/my/parcel-offers` | Свои предложения, `scope=active/history` или без фильтра, `page` и `size` | 200 страница ParcelOfferResponse | 400 `invalid_request` |
+| GET `/api/parcel-offers/{id}` | Водитель предложения или отправитель | 200 ParcelOfferResponse | 404 для постороннего |
+| POST `/api/parcel-offers/{id}/accept` | Автор публикации выбирает водителя | 200 ParcelOfferResponse, `ACCEPTED` | 403 для другого пользователя, 409 при выборе другого водителя или закрытии |
+| POST `/api/parcel-offers/{id}/withdraw` | Водитель отзывает своё ожидающее предложение | 200 ParcelOfferResponse, `WITHDRAWN` | 403 для другого водителя, 409 при недопустимом переходе |
+| GET `/api/parcel-offers/{id}/contacts` | Два участника после выбора и после завершения | 200 TransportContactsResponse | 409 `contacts_unavailable` до согласования; 404 для постороннего при действующем соглашении |
+| POST `/api/parcel-orders/{parcelOrderId}/complete` | Выбранный водитель завершает перевозку | 200 ParcelOfferResponse выбранного предложения | 403 при отсутствии права, 404 для неизвестного ID |
+
+`ParcelOfferResponse` содержит `id` предложения, `parcelOrderId` публикации, `driver`, `vehicle`, `price`, `comment`, `status`, `createdAt` и `updatedAt`, а также `pickupAt`. После выбора водителя публикация переходит в `DRIVER_SELECTED`, остальные ожидающие предложения — в `NOT_SELECTED`. Правила отзывов, уведомлений и чата приведены в разделах 11, 26 и 29.
+
+## 14. Заявки «Мне нужно ехать»
 
 `RideRequest` - публикация пассажира, для которой поездка и водитель ещё не выбраны. Она не связана с `PassengerRequest` к существующей поездке; адреса `/api/trips/{tripId}/passenger-requests` не меняются. Подход согласован с заявками на посылку (#32): та же форма ответа, поле `active`, статус строкой и одинаковые правила отмены.
 
@@ -450,7 +483,7 @@ ParcelOrderResponse содержит `id`, `sender: {id, name}`, `from`, `to`, `
 | GET `/api/ride-requests` | Все; fromLocalityKey, toLocalityKey, date, page, size | 200 страница RideRequestResponse | 400 invalid_request |
 | GET `/api/ride-requests/{id}` | Все | 200 RideRequestResponse | 404 not_found |
 | GET `/api/my/ride-requests` | Вошедший; page, size | 200 страница своих RideRequestResponse | 401 authentication_required; 400 invalid_request |
-| POST `/api/ride-requests/{id}/cancel` | Только автор; без тела | 200 RideRequestResponse, CANCELLED | 401 authentication_required; 403 forbidden; 404 not_found; 409 publication_closed |
+| POST `/api/ride-requests/{id}/cancel` | Пассажир или выбранный водитель; без тела | 200 RideRequestResponse, CANCELLED | 401 authentication_required; 403 forbidden; 404 not_found; 409 publication_closed |
 
 Для изменяющих запросов требуется CSRF. Автомобиль и роль водителя не нужны. Автор определяется по сессии; ID пассажира в запросе не принимается.
 
@@ -483,15 +516,30 @@ RideRequestCreateRequest:
 
 RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`, `departureAt`, `passengers`, `baggage`, `desiredPrice` (строка с 2 знаками или null), `comment`, `contactMethod`, `status`, `active`, `createdAt`, `updatedAt`. Даты выдаются со смещением +06:00. Телефон и email автора в ответ не входят ни для кого, в том числе для самого автора; свой телефон автор получает через `GET /api/account`. Способ связи показывается как предпочтение, без номера.
 
-Статусы этапа 1: `OPEN` («Ищет водителя»), `CANCELLED` («Отменена»). Статус хранится строкой длиной до 30 символов, без PostgreSQL enum, чтобы на этапе 2 добавить `DRIVER_SELECTED` («Водитель выбран») без переделки таблицы. `active=true` только для OPEN с departureAt позже текущего времени. Прошедшая OPEN остаётся в «Моих» со своим статусом и active=false; отдельный статус для истечения срока не вводится.
+Статусы пассажирской заявки — `OPEN`, `DRIVER_SELECTED`, `COMPLETED` и `CANCELLED`. После отправления открытая заявка сохраняет `OPEN` и получает `active=false`.
 
 Поиск возвращает только active=true. Все фильтры необязательны и применяются совместно; `date=YYYY-MM-DD` означает сутки Бишкека по departureAt. Пустые ключи считаются отсутствием фильтра. Сортировка: departureAt ASC, id ASC - ближайшие по времени сначала. «Мои» возвращает все состояния только автора, createdAt DESC, id DESC. Пагинация и формат страницы - по разделу 1.
 
-Отменить действующую OPEN может только автор. Проверка авторства выполняется до проверки статуса, поэтому чужая заявка всегда даёт 403 forbidden и не меняется. Повторная отмена CANCELLED возвращает её без изменений, в том числе после времени отправления. Отмена прошедшей OPEN - 409 publication_closed; в подробностях такая заявка показывается без действий. Записи физически не удаляются. Эти правила описывают этап 1.
+Открытую заявку до истечения срока отменяет автор, согласованную — любой из двух участников. Повтор отмены уполномоченным участником возвращает 200. Отмена просроченной открытой заявки даёт 409 `publication_closed`, завершённой участником — 409 `invalid_state` при наличии у него доступа к операции.
 
 Ошибки полей - по разделу 9: пустое обязательное поле - `required`; passengers вне 1-8 - `out_of_range`; прошедшее время - `departureAt: must_be_future`; отрицательная цена - `desiredPrice: out_of_range`, больше двух знаков после точки - `desiredPrice: invalid_precision`; время не в смещении +06:00 - `departureAt: invalid`; комментарий длиннее 1000 - `comment: invalid_length`. Неизвестный contactMethod, неверный формат даты, UUID или числа в JSON - 400 invalid_request.
 
-Предложения водителей, выбор водителя, раскрытие контактов, завершение, подбор поездок, уведомления и чат в этап 1 не входят.
+### Предложения по заявке пассажира
+
+Для всех методов нужна сессия. В POST тело требуется только при создании предложения. `price` — цена за одного пассажира, от 0 до 9999999999.99, до двух знаков после точки. `comment` необязателен, до 1000 символов. В автомобиле водителя должно хватать мест для всей группы.
+
+| Метод и URL | Кто и что передаёт | Успех | Ошибки сценария |
+| --- | --- | --- | --- |
+| POST `/api/ride-requests/{rideRequestId}/offers` | Водитель с телефоном и авто, JSON `{price, comment?}` | 201 RideOfferResponse, `PENDING` | 400 `validation_failed`, 403 `self_request`, 409 `duplicate_offer` или `publication_closed` |
+| GET `/api/ride-requests/{rideRequestId}/offers` | Автор публикации, `page` и `size` | 200 страница RideOfferResponse | 403 для другого пользователя |
+| GET `/api/my/ride-offers` | Свои предложения, `scope=active/history` или без фильтра, `page` и `size` | 200 страница RideOfferResponse | 400 `invalid_request` |
+| GET `/api/ride-offers/{id}` | Водитель предложения или пассажир | 200 RideOfferResponse | 404 для постороннего |
+| POST `/api/ride-offers/{id}/accept` | Автор публикации выбирает водителя | 200 RideOfferResponse, `ACCEPTED` | 403 для другого пользователя, 409 при выборе другого водителя или закрытии |
+| POST `/api/ride-offers/{id}/withdraw` | Водитель отзывает своё ожидающее предложение | 200 RideOfferResponse, `WITHDRAWN` | 403 для другого водителя, 409 при недопустимом переходе |
+| GET `/api/ride-requests/{rideRequestId}/contacts` | Два участника после выбора и после завершения | 200 TransportContactsResponse | 409 `contacts_unavailable` до согласования; 403 для постороннего при действующем соглашении |
+| POST `/api/ride-requests/{id}/complete` | Выбранный водитель завершает перевозку | 200 RideRequestResponse со статусом COMPLETED | 403 при отсутствии права, 404 для неизвестного ID |
+
+`RideOfferResponse` содержит `id` предложения, `rideRequestId` публикации, `driver`, `vehicle`, `price`, `comment`, `status`, `createdAt` и `updatedAt`. После выбора водителя публикация переходит в `DRIVER_SELECTED`, остальные ожидающие предложения — в `NOT_SELECTED`. Правила отзывов, уведомлений и чата приведены в разделах 11, 26 и 29.
 
 ## 15. Дополнительные поля поездки и грузовой заявки (#48)
 
@@ -534,11 +582,11 @@ RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`
 
 В `GET /api/trips` фильтр `allowsAnimals=true|false` доступен только в режиме `passenger` и может использоваться вместе с маршрутом, датой, минимальным количеством мест, максимальной ценой и типом автомобиля. Если параметр не передан, выдача не ограничивается этим условием; при `mode=parcel` передача фильтра возвращает `400 invalid_request`. Карточка поездки и подробности показывают «Животные разрешены/запрещены» (RU/KY). Это не заменяет отдельные заявки на перевозку животных по разделу 11 ТЗ: там водитель должен иметь автомобиль, помеченный как подходящий для перевозки животных.
 
-Пример запроса публикации: `{"allowsAnimals": true}`.
+Поле тела создания поездки: `"allowsAnimals": true`. Остальные обязательные поля указаны в разделе 3.
 
 ## 16. Заказы на обратный путь (#58)
 
-ТЗ, раздел 32: «Выполнил заказ - найди заказ на обратный путь». Новых адресов, таблиц и миграций нет; блок работает на фронте (`js/return-trip.js`) и использует только существующие публичные адреса поиска.
+ТЗ, раздел 32: «Выполнил заказ - найди заказ на обратный путь». Новых адресов, таблиц и миграций нет; блок работает на фронте (`frontend/src/publications/RelatedOrders.tsx`) и использует только существующие публичные адреса поиска.
 
 Где показывается: в подробностях поездки со статусом COMPLETED - только её водителю; в подробностях грузовой заявки со статусом COMPLETED - только выбранному водителю (его предложение по этой заявке в статусе ACCEPTED). Пассажиры, клиенты и гости блок не видят.
 
@@ -659,7 +707,7 @@ API для [задачи #47](https://github.com/chrom3owlyota/SAPARGO/issues/47
 
 Ошибки полей возвращаются как 400 validation_failed с `fieldErrors`: обязательное поле - required; несовместимые поля режима, смещение времени или price при NEGOTIABLE - invalid; слишком длинный conditions - invalid_length; отрицательная/слишком большая цена - out_of_range; больше двух знаков - invalid_precision; availableUntil не позже availableFrom - invalid; availableUntil не позже текущего времени - must_be_future. Неверные форматы JSON, UUID, даты, числа и неизвестные enum - 400 invalid_request. Для параметров поиска, несовместимых фильтров и пагинации используется 400 invalid_request.
 
-Форма доступна на `/create.html?type=free-transport`, подробности - на `/details.html?type=free-transport&id={id}`. После входа пользователь возвращается к созданию публикации. Логика находится в `js/free-transport.js` и использует общие страницы, API-клиент, карту и i18n. Реализованы кнопка публикации, режим поиска, тексты RU/KY и сохранение введённых значений при ошибке и смене языка. Для ошибки `conditions: invalid_length` форма показывает ограничение в 1000 символов. Клиент может отправить запрос из подробностей. После принятия участники могут открыть контакты.
+Форма доступна на `/create.html?type=free-transport`, подробности - на `/details.html?type=free-transport&id={id}`. После входа пользователь возвращается к созданию публикации. Реализованы кнопка публикации, режим поиска, тексты RU/KY и сохранение введённых значений при ошибке и смене языка. Для ошибки `conditions: invalid_length` форма показывает ограничение в 1000 символов. Клиент может отправить запрос из подробностей. После принятия участники могут открыть контакты.
 
 ### Проверки
 
@@ -1156,7 +1204,7 @@ NotificationResponse дополнен полями `reason`, `restrictionType`, 
 | POST `/api/free-transport-requests/{id}/accept` | Водитель; принять | FreeTransportRequestResponse |
 | POST `/api/free-transport-requests/{id}/reject` | Водитель; отклонить ожидающий запрос | FreeTransportRequestResponse |
 | POST `/api/free-transport-requests/{id}/cancel` | Любая сторона; отменить ожидающий или принятый запрос | FreeTransportRequestResponse |
-| POST `/api/free-transport-requests/{id}/complete` | Водитель; завершить принятый заказ | FreeTransportRequestResponse |
+| POST `/api/free-transport-requests/{id}/complete` | Водитель; для почасовой или договорной цены передать `totalPrice` (раздел 30) | 200 FreeTransportRequestResponse |
 | GET `/api/free-transport-requests/{id}/contacts` | Участники принятого или завершённого заказа | TransportContactsResponse |
 
 `FreeTransportRequestResponse`: `id`, `freeTransportId`, `client` (id/name), `date`, `description`, `comment`, `status`, `createdAt`, `updatedAt`. Списки сортируются по createdAt DESC, id DESC. Отдельного GET для запроса по ID нет; контакты загружаются своим адресом.
@@ -1614,7 +1662,7 @@ Push-канала нет, интерфейс опрашивает сервер:
 
 Операция содержит `id`, `type`, знаковую `amount`, `balanceAfter`, `reason`, `createdAt`, `orderType`, `orderId`, `orderLink`, `orderAmount`, `commissionPercent`, `commissionEnabled`, `commissionScope`. Списание имеет отрицательную сумму. Типы: `TOP_UP`, `COMMISSION`, `ADJUSTMENT`, `REFUND`. Даты возвращаются в часовом поясе Бишкека. История упорядочена по `createdAt DESC, id DESC`.
 
-Пользовательского API изменения суммы нет. Пополнение и корректировки через админку относятся к #108; экран баланса не предлагает онлайн-оплату.
+Пользовательского API изменения суммы нет. Административные пополнения и корректировки описаны в разделе 31; экран баланса не предлагает онлайн-оплату.
 
 ### Списание
 
@@ -1777,7 +1825,7 @@ AdminBalanceOperationResult: `operation` (AdminBalanceOperationResponse), `balan
 
 - операция выполняется через общий сервис баланса в одной транзакции: строка баланса блокируется `FOR UPDATE`, сумма меняется, операция сохраняется с `balanceAfter`, автором и основанием, в журнал пишется `BALANCE_TOPPED_UP` или `BALANCE_ADJUSTED`;
 - итоговый баланс передать нельзя: меняется только на сумму операции;
-- повторный запрос с тем же `requestId` и теми же данными возвращает уже проведённую операцию (200, `repeated=true`) и ничего не меняет; тот же `requestId` с другой суммой, типом или водителем — `409 request_id_reused`. Уникальный индекс в базе исключает дубль и при одновременных запросах;
+- при повторе сервер сравнивает водителя, тип операции и числовую сумму. Если они совпадают, возвращает первоначальную операцию и текущий баланс водителя (200, `repeated=true`) и ничего не меняет; тот же `requestId` с другой суммой, типом или водителем — `409 request_id_reused`. Новое основание или `correctsOperationId` при таком повторе не изменяют первоначальную запись. Уникальный индекс в базе исключает дубль и при одновременных запросах;
 - одновременные операции по одному водителю выполняются по очереди, ни одно изменение не теряется;
 - проведённые операции не изменяются: обновление строки в `balance_operations` запрещено триггером. Ошибку исправляет новая корректировка с `correctsOperationId`;
 - корректировка может увести баланс в минус;

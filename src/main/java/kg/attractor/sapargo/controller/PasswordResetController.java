@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.PasswordResetCheckRequest;
 import kg.attractor.sapargo.dto.PasswordResetConfirmRequest;
@@ -21,18 +22,21 @@ public class PasswordResetController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "204", description = "Запрос обработан")
     public ResponseEntity<Void> request(@Valid @RequestBody PasswordResetRequest request) {
         passwordResetService.requestReset(request.email());
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/check")
+    @ApiResponse(responseCode = "204", description = "Токен действителен")
     public ResponseEntity<Void> check(@Valid @RequestBody PasswordResetCheckRequest request) {
         passwordResetService.checkToken(request.token());
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/confirm")
+    @ApiResponse(responseCode = "204", description = "Пароль изменён")
     public ResponseEntity<Void> confirm(@Valid @RequestBody PasswordResetConfirmRequest request) {
         passwordResetService.resetPassword(request);
         return ResponseEntity.noContent().build();

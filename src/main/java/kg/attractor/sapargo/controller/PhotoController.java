@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import kg.attractor.sapargo.dto.PhotoResponse;
 import kg.attractor.sapargo.models.enums.PhotoOwnerType;
 import kg.attractor.sapargo.service.PhotoService;
@@ -30,6 +31,7 @@ public class PhotoController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ApiResponse(responseCode = "201", description = "Фотографии загружены", useReturnTypeSchema = true)
     public ResponseEntity<List<PhotoResponse>> upload(
             @RequestParam PhotoOwnerType ownerType,
             @RequestParam(required = false) UUID ownerId,
@@ -43,6 +45,7 @@ public class PhotoController {
     }
 
     @DeleteMapping("/{photoId}")
+    @ApiResponse(responseCode = "204", description = "Фотография удалена")
     public ResponseEntity<Void> delete(@PathVariable UUID photoId) {
         photos.delete(photoId);
         return ResponseEntity.noContent().build();

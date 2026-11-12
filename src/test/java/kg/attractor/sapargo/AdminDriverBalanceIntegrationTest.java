@@ -196,6 +196,32 @@ class AdminDriverBalanceIntegrationTest {
     }
 
     @Test
+    void reusingAPaymentIdForAnotherDriverOrOperationCannotMoveMoney() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        String body = """
+                {"amount":"100.00","reason":"Пополнение","requestId":"%s"}
+                """.formatted(requestId);
+        String operationId = json.readTree(topUp(requestId, "100.00", "Пополнение")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsByteArray())
+                .get("operation").get("id").asText();
+        UUID otherDriver = id(otherEmail);
+        for (String path : List.of("/api/admin/balances/" + otherDriver + "/top-ups",
+                "/api/admin/balances/" + driverId + "/adjustments")) {
+            admin(post(path).with(csrf()).contentType("application/json").content(body))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("request_id_reused"));
+        }
+        admin(get("/api/admin/balances/" + otherDriver))
+                .andExpect(jsonPath("$.amount").value("0.00"))
+                .andExpect(jsonPath("$.operationsCount").value(0));
+        admin(get("/api/admin/balances/" + driverId))
+                .andExpect(jsonPath("$.amount").value("100.00"))
+                .andExpect(jsonPath("$.operationsCount").value(1));
+        admin(get("/api/admin/balances/" + driverId + "/operations/" + operationId))
+                .andExpect(jsonPath("$.adminActions.length()").value(1));
+    }
+
+    @Test
     void rejectsInvalidTopUpsWithoutCreatingOperations() throws Exception {
         for (String amount : List.of("0", "-5", "1.001", "1000000000.01")) {
             topUp(UUID.randomUUID(), amount, "Наличные").andExpect(status().isBadRequest())
