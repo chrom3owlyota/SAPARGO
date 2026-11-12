@@ -169,3 +169,35 @@
 .feed-card.promo-highlight { box-shadow: inset 0 0 0 2px #da783b; background: #fff6e8; }
 .promo-badges .promo-urgent { background: #ffe2de; color: #82291e; }
 .promo-badges .promo-boost { background: #e1f2e7; color: #244f35; }
+
+.admin-notice:empty {
+    display: none;
+}
+.admin-notice .sg-alert {
+    margin-block: 16px 0;
+}
+.admin-pager {
+    margin-block: 16px;
+}
+.admin-pager__pages,
+.admin-pager__size {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.admin-pager__size .sg-select {
+    width: auto;
+    min-width: 80px;
+}
+@media (max-width: 600px) {
+    .admin-pager {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .admin-pager__pages {
+        justify-content: space-between;
+    }
+    .admin-pager__size {
+        justify-content: space-between;
+    }
+}
