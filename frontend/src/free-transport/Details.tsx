@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { CompleteTransport } from '../balance/CompleteTransport';
 import { ListingBadges } from '../promotions/PromotionCard';
 import { OwnerPromotions } from '../promotions/PromotionPanels';
@@ -49,12 +50,15 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
         <div className="details-layout">
             <div className="details-main">
                 <article className="sg-card details-card">
+                    <div className="publication-tools">
+                        <PublicId value={item.publicId} />
+                        <FavoriteButton type="free-transport" id={item.id} />
+                    </div>
                     <div className="details-head">
                         <div className="details-head__chips">
                             <span className="sg-chip">{t('freeTransport.title')}</span>
                             <TransportStatus item={item} />
                             <ListingBadges type="FREE_TRANSPORT" id={item.id} />
-                            <FavoriteButton type="free-transport" id={item.id} />
                             {author && <span className="sg-chip">{t('details.yours')}</span>}
                         </div>
                         <h1 className="sg-route details-head__route">
@@ -141,6 +145,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                         <DateTime value={entry.date} dateOnly />
                                     </p>
                                     <p className="details-comment">{entry.description}</p>
+                                    <PublicId value={entry.publicId} />
                                     <OrderHistory type="FREE_TRANSPORT" id={entry.id} />
                                     {entry.comment && (
                                         <p className="details-comment sg-muted">{entry.comment}</p>
@@ -228,7 +233,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                 <section className="sg-card details-panel">
                     <h2 className="details-panel__title">{t('freeTransport.driver')}</h2>
                     <div className="details-person">
-                        <Avatar name={item.driver.name} />
+                        <Avatar name={item.driver.name} userId={item.driver.id} />
                         <Link className="sg-person-link" to={`/user.html?id=${item.driver.id}`}>
                             {item.driver.name}
                         </Link>

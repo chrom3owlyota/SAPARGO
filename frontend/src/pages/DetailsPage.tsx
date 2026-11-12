@@ -1,3 +1,4 @@
+import { PublicId } from '../components/PublicId';
 import { listingTypes } from '../promotions/api';
 import { ListingBadges } from '../promotions/PromotionCard';
 import { OwnerPromotions } from '../promotions/PromotionPanels';
@@ -106,6 +107,10 @@ export default function DetailsPage() {
                 <div className="details-layout">
                     <div className="details-main">
                         <article className="sg-card details-card">
+                            <div className="publication-tools">
+                                <PublicId value={item.publicId} />
+                                <FavoriteButton type={type} id={item.id} />
+                            </div>
                             <div className="details-head">
                                 <div className="details-head__chips">
                                     <span className="sg-chip">{t(`orders.types.${type}`)}</span>
@@ -121,7 +126,6 @@ export default function DetailsPage() {
                                     />
                                     {owner && <span className="sg-chip">{t('details.yours')}</span>}
                                     <ListingBadges type={listingTypes[type]} id={item.id} />
-                                    <FavoriteButton type={type} id={item.id} />
                                 </div>
                                 {'cargoType' in item && (
                                     <h1 className="details-head__title">

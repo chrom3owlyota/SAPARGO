@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.AdminCatalogItemResponse;
 import kg.attractor.sapargo.dto.CatalogItemCreateRequest;
@@ -34,6 +35,7 @@ public class AdminCatalogController {
     }
 
     @PostMapping("/api/admin/catalog")
+    @ApiResponse(responseCode = "201", description = "Элемент справочника создан", useReturnTypeSchema = true)
     public ResponseEntity<AdminCatalogItemResponse> create(@Valid @RequestBody CatalogItemCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(catalog.create(request));
     }
@@ -44,6 +46,7 @@ public class AdminCatalogController {
     }
 
     @DeleteMapping("/api/admin/catalog/{id}")
+    @ApiResponse(responseCode = "204", description = "Элемент удалён")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         catalog.delete(id);
         return ResponseEntity.noContent().build();

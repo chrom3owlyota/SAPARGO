@@ -18,6 +18,7 @@ export interface RestrictionRow extends Restriction {
 }
 export interface Listing {
     id: string;
+    publicId: string;
     type: string;
     status: string;
     author: Person;
@@ -31,6 +32,7 @@ export interface Listing {
 }
 export interface OrderRow {
     id: string;
+    publicId: string;
     type: string;
     status: string;
     customer: Person;
@@ -59,6 +61,7 @@ export interface AdminAction {
 }
 export interface OrderDetail {
     id: string;
+    publicId: string;
     type: string;
     status: string;
     cancellable: boolean;

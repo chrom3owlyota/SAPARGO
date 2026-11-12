@@ -1,6 +1,7 @@
 
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
@@ -31,6 +32,7 @@ public class RideOfferController {
     }
 
     @PostMapping("/ride-requests/{rideRequestId}/offers")
+    @ApiResponse(responseCode = "201", description = "Предложение по заявке пассажира создано", useReturnTypeSchema = true)
     public ResponseEntity<RideOfferResponse> create(
             @PathVariable UUID rideRequestId,
             @Valid @RequestBody RideOfferCreateRequest request

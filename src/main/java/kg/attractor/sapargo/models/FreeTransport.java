@@ -2,6 +2,8 @@ package kg.attractor.sapargo.models;
 
 import org.hibernate.annotations.Formula;
 import jakarta.persistence.*;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
 import kg.attractor.sapargo.models.enums.FreeTransportStatus;
@@ -27,6 +29,10 @@ public class FreeTransport {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Generated(event = EventType.INSERT)
+    @Column(name = "public_id", nullable = false, insertable = false, updatable = false, length = 11)
+    private String publicId;
 
     @Embedded
     private VehicleSnapshot vehicleSnapshot;

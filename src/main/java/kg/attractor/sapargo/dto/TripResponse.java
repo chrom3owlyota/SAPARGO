@@ -4,7 +4,7 @@ import kg.attractor.sapargo.models.enums.TripStatus;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
-public record TripResponse(UUID id, UserSummaryResponse driver, PublicVehicleResponse vehicle,
+public record TripResponse(UUID id, String publicId, UserSummaryResponse driver, PublicVehicleResponse vehicle,
                            LocationResponse from, LocationResponse to, OffsetDateTime departureAt,
                            int offeredSeats, int availableSeats,
                            @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal pricePerPassenger,

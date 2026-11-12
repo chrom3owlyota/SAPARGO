@@ -7,6 +7,7 @@ import kg.attractor.sapargo.models.Complaint;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.ComplaintRepository;
+import kg.attractor.sapargo.repository.PublicIdRepository;
 import kg.attractor.sapargo.service.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,14 +23,16 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 @Transactional(readOnly = true)
 public class ComplaintService {
     private final ComplaintRepository complaints;
+    private final PublicIdRepository publicIds;
     private final UserService users;
     private final OrderHistoryService orders;
     private final AdminActionService actions;
     private final NotificationService notifications;
 
-    public ComplaintService(ComplaintRepository complaints, UserService users, OrderHistoryService orders,
+    public ComplaintService(ComplaintRepository complaints, PublicIdRepository publicIds, UserService users, OrderHistoryService orders,
                             AdminActionService actions, NotificationService notifications) {
         this.complaints = complaints;
+        this.publicIds = publicIds;
         this.users = users;
         this.orders = orders;
         this.actions = actions;
@@ -59,7 +62,7 @@ public class ComplaintService {
 
     public PageResponse<ComplaintResponse> mine(int page, int size) {
         return toPage(complaints.findByAuthor_Id(users.getCurrentUser().getId(), pageRequest(page, size)),
-                ComplaintService::response);
+                this::response);
     }
 
     public ComplaintResponse mine(UUID id) {
@@ -71,7 +74,7 @@ public class ComplaintService {
                                                  int page, int size) {
         OffsetDateTime since = date == null ? null : date.atStartOfDay(BISHKEK).toOffsetDateTime();
         OffsetDateTime until = date == null ? null : date.plusDays(1).atStartOfDay(BISHKEK).toOffsetDateTime();
-        return toPage(complaints.queue(status, reason, since, until, pageRequest(page, size)), ComplaintService::response);
+        return toPage(complaints.queue(status, reason, since, until, pageRequest(page, size)), this::response);
     }
 
     public ComplaintResponse details(UUID id) {
@@ -138,8 +141,8 @@ public class ComplaintService {
         return complaint;
     }
 
-    private static ComplaintResponse response(Complaint c) {
-        return new ComplaintResponse(c.getId(), c.getOrderType(), c.getOrderId(), toSummary(c.getAuthor()),
+    private ComplaintResponse response(Complaint c) {
+        return new ComplaintResponse(c.getId(), c.getOrderType(), c.getOrderId(), publicIds.forOrder(c.getOrderType(), c.getOrderId()), toSummary(c.getAuthor()),
                 toSummary(c.getSubject()), c.getReason(), c.getDescription(), c.getStatus(), c.getResult(),
                 c.getExplanation(), toBishkek(c.getCreatedAt()), toBishkek(c.getResolvedAt()));
     }

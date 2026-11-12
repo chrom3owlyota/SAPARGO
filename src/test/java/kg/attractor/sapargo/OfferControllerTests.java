@@ -110,7 +110,7 @@ class OfferControllerTests {
 
     private static ParcelRequestResponse parcel(String price, ParcelRequestStatus status) {
         OffsetDateTime now = OffsetDateTime.parse("2026-10-08T12:00:00+06:00");
-        return new ParcelRequestResponse(UUID.randomUUID(), UUID.randomUUID(),
+        return new ParcelRequestResponse(UUID.randomUUID(), "SGO00000001", UUID.randomUUID(),
                 new UserSummaryResponse(UUID.randomUUID(), "Клиент"),
                 "Коробка с одеждой, 3 кг", new BigDecimal(price), status, now, now, false, null);
     }

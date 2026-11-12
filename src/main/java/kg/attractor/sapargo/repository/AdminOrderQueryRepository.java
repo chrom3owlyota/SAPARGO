@@ -15,7 +15,7 @@ import java.util.UUID;
 @Repository
 public class AdminOrderQueryRepository {
     private static final String ORDERS = """
-            select 'PASSENGER' as type, pr.id, pr.status, pr.created_at, pr.updated_at,
+            select 'PASSENGER' as type, pr.id, pr.public_id, pr.status, pr.created_at, pr.updated_at,
                    pr.passenger_id as customer_id, cu.name as customer_name, t.driver_id, du.name as driver_name,
                    coalesce(t.from_locality_name, t.from_label) as from_name,
                    coalesce(t.to_locality_name, t.to_label) as to_name,
@@ -26,7 +26,7 @@ public class AdminOrderQueryRepository {
             join users cu on cu.id = pr.passenger_id
             join users du on du.id = t.driver_id
             union all
-            select 'PARCEL', p.id, p.status, p.created_at, p.updated_at, p.sender_id, cu.name, t.driver_id, du.name,
+            select 'PARCEL', p.id, p.public_id, p.status, p.created_at, p.updated_at, p.sender_id, cu.name, t.driver_id, du.name,
                    coalesce(t.from_locality_name, t.from_label), coalesce(t.to_locality_name, t.to_label),
                    t.departure_at, cast(null as date), p.price
             from parcel_requests p
@@ -34,7 +34,7 @@ public class AdminOrderQueryRepository {
             join users cu on cu.id = p.sender_id
             join users du on du.id = t.driver_id
             union all
-            select case when c.request_type = 'ANIMALS' then 'ANIMALS' else 'CARGO' end, c.id, c.status,
+            select case when c.request_type = 'ANIMALS' then 'ANIMALS' else 'CARGO' end, c.id, c.public_id, c.status,
                    c.created_at, c.updated_at, c.client_id, cu.name, v.owner_id, du.name,
                    coalesce(c.from_locality_name, c.from_label), coalesce(c.to_locality_name, c.to_label),
                    c.departure_at, cast(null as date), o.price
@@ -44,7 +44,7 @@ public class AdminOrderQueryRepository {
             join users cu on cu.id = c.client_id
             join users du on du.id = v.owner_id
             union all
-            select 'PARCEL_ORDER', po.id, po.status, po.created_at, po.updated_at, po.sender_id, cu.name,
+            select 'PARCEL_ORDER', po.id, po.public_id, po.status, po.created_at, po.updated_at, po.sender_id, cu.name,
                    v.owner_id, du.name, po.from_locality_name, po.to_locality_name, o.pickup_at, po.delivery_date,
                    o.price
             from parcel_orders po
@@ -53,14 +53,14 @@ public class AdminOrderQueryRepository {
             join users cu on cu.id = po.sender_id
             join users du on du.id = v.owner_id
             union all
-            select 'RIDE', r.id, r.status, r.created_at, r.updated_at, r.passenger_id, cu.name, o.driver_id, du.name,
+            select 'RIDE', r.id, r.public_id, r.status, r.created_at, r.updated_at, r.passenger_id, cu.name, o.driver_id, du.name,
                    r.from_locality_name, r.to_locality_name, r.departure_at, cast(null as date), o.price
             from ride_requests r
             join ride_offers o on o.ride_request_id = r.id and o.status in ('ACCEPTED', 'CANCELLED')
             join users cu on cu.id = r.passenger_id
             join users du on du.id = o.driver_id
             union all
-            select 'FREE_TRANSPORT', fr.id, fr.status, fr.created_at, fr.updated_at, fr.client_id, cu.name,
+            select 'FREE_TRANSPORT', fr.id, fr.public_id, fr.status, fr.created_at, fr.updated_at, fr.client_id, cu.name,
                    f.driver_id, du.name, coalesce(f.from_locality_name, f.area_locality_name), f.to_locality_name,
                    cast(null as timestamptz), fr.requested_date, f.price
             from free_transport_requests fr
@@ -70,7 +70,8 @@ public class AdminOrderQueryRepository {
             """;
 
     private static final String FILTER = """
-            where (cast(:type as varchar) is null or o.type = cast(:type as varchar))
+            where (cast(:publicId as varchar) is null or o.public_id = :publicId)
+              and (cast(:type as varchar) is null or o.type = cast(:type as varchar))
               and (cast(:status as varchar) is null or o.status = cast(:status as varchar))
               and (cast(:participantId as uuid) is null
                 or o.customer_id = cast(:participantId as uuid) or o.driver_id = cast(:participantId as uuid))
@@ -88,7 +89,7 @@ public class AdminOrderQueryRepository {
             """;
 
     private static final RowMapper<Row> ROW = (rs, index) -> new Row(OrderType.valueOf(rs.getString("type")),
-            rs.getObject("id", UUID.class), rs.getString("status"), rs.getObject("created_at", OffsetDateTime.class),
+            rs.getObject("id", UUID.class), rs.getString("public_id"), rs.getString("status"), rs.getObject("created_at", OffsetDateTime.class),
             rs.getObject("updated_at", OffsetDateTime.class), rs.getObject("customer_id", UUID.class),
             rs.getString("customer_name"), rs.getObject("driver_id", UUID.class), rs.getString("driver_name"),
             rs.getString("from_name"), rs.getString("to_name"), rs.getObject("departure_at", OffsetDateTime.class),
@@ -100,16 +101,16 @@ public class AdminOrderQueryRepository {
         this.jdbc = jdbc;
     }
 
-    public List<Row> find(OrderType type, String status, UUID participantId, int limit, long offset) {
-        MapSqlParameterSource params = params(type, status, participantId)
+    public List<Row> find(OrderType type, String status, UUID participantId, String publicId, int limit, long offset) {
+        MapSqlParameterSource params = params(type, status, participantId, publicId)
                 .addValue("limit", limit).addValue("offset", offset);
         return jdbc.query("select * from (" + ORDERS + ") o " + FILTER
                 + " order by o.created_at desc, o.id desc limit :limit offset :offset", params, ROW);
     }
 
-    public long count(OrderType type, String status, UUID participantId) {
+    public long count(OrderType type, String status, UUID participantId, String publicId) {
         Long total = jdbc.queryForObject("select count(*) from (" + ORDERS + ") o " + FILTER,
-                params(type, status, participantId), Long.class);
+                params(type, status, participantId, publicId), Long.class);
         return total == null ? 0 : total;
     }
 
@@ -132,14 +133,15 @@ public class AdminOrderQueryRepository {
                 + " and o.type = :type and o.id = :id", params, ROW).stream().findFirst();
     }
 
-    private static MapSqlParameterSource params(OrderType type, String status, UUID participantId) {
+    private static MapSqlParameterSource params(OrderType type, String status, UUID participantId, String publicId) {
         return new MapSqlParameterSource()
                 .addValue("type", type == null ? null : type.name())
                 .addValue("status", status)
-                .addValue("participantId", participantId);
+                .addValue("participantId", participantId)
+                .addValue("publicId", publicId);
     }
 
-    public record Row(OrderType type, UUID id, String status, OffsetDateTime createdAt, OffsetDateTime updatedAt,
+    public record Row(OrderType type, UUID id, String publicId, String status, OffsetDateTime createdAt, OffsetDateTime updatedAt,
                       UUID customerId, String customerName, UUID driverId, String driverName, String from, String to,
                       OffsetDateTime departureAt, LocalDate date, BigDecimal price) {
     }

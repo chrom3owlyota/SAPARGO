@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.CargoOfferCreateRequest;
 import kg.attractor.sapargo.dto.CargoOfferResponse;
@@ -29,6 +30,7 @@ public class CargoOfferController {
     }
 
     @PostMapping("/cargo-requests/{cargoRequestId}/offers")
+    @ApiResponse(responseCode = "201", description = "Предложение по грузу создано", useReturnTypeSchema = true)
     public ResponseEntity<CargoOfferResponse> create(@PathVariable UUID cargoRequestId,
                                                      @Valid @RequestBody CargoOfferCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(cargoOfferService.create(cargoRequestId, request));

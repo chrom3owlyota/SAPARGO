@@ -17,6 +17,7 @@ import kg.attractor.sapargo.models.enums.AdminActionType;
 import kg.attractor.sapargo.models.enums.AdminTargetType;
 import kg.attractor.sapargo.models.enums.OrderType;
 import kg.attractor.sapargo.repository.AdminOrderQueryRepository;
+import kg.attractor.sapargo.repository.PublicIdRepository;
 import kg.attractor.sapargo.service.AdminActionService;
 import kg.attractor.sapargo.service.AdminOrderService;
 import kg.attractor.sapargo.service.AdminRestrictionService;
@@ -89,16 +90,18 @@ public class OrderModerationServiceImpl implements AdminOrderService, OrderHisto
     }
 
     @Override
-    public PageResponse<AdminOrderSummaryResponse> search(OrderType type, String status, UUID participantId,
+    public PageResponse<AdminOrderSummaryResponse> search(OrderType type, String status, UUID participantId, String q,
                                                           int page, int size) {
         pageRequest(page, size);
         String statusFilter = trimToNull(status);
+        String publicId = PublicIdRepository.normalize(q);
+        if (publicId != null && publicId.length() > 100) throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         if (statusFilter != null && statusFilter.length() > 30) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
-        List<AdminOrderSummaryResponse> items = orders.find(type, statusFilter, participantId, size, (long) page * size)
+        List<AdminOrderSummaryResponse> items = orders.find(type, statusFilter, participantId, publicId, size, (long) page * size)
                 .stream().map(OrderModerationServiceImpl::summary).toList();
-        return new PageResponse<>(items, page, size, orders.count(type, statusFilter, participantId));
+        return new PageResponse<>(items, page, size, orders.count(type, statusFilter, participantId, publicId));
     }
 
     @Override
@@ -136,7 +139,7 @@ public class OrderModerationServiceImpl implements AdminOrderService, OrderHisto
             throw OfferMapper.notFound();
         }
         Optional<AdminAction> cancellation = adminCancellation(order);
-        return new OrderHistoryResponse(type, id, order.status(),
+        return new OrderHistoryResponse(type, id, order.publicId(), order.status(),
                 orders.complaintOrder(user.getId(), type, id).isPresent(), cancellation.isPresent(),
                 cancellation.map(AdminAction::getReason).orElse(null), statusHistory(order));
     }
@@ -161,7 +164,7 @@ public class OrderModerationServiceImpl implements AdminOrderService, OrderHisto
                 participant(CUSTOMER, order.customer(), now), participant(DRIVER, order.driver(), now));
         List<AdminActionResponse> adminActions = actions.forTarget(AdminTargetType.ORDER, order.type().name(), order.id());
         boolean cancellable = order.agreed() && adminCancellation(order).isEmpty() && blockedParticipant(order).isPresent();
-        return new AdminOrderResponse(order.type(), order.id(), order.status(), toBishkek(order.createdAt()),
+        return new AdminOrderResponse(order.type(), order.id(), order.publicId(), order.status(), toBishkek(order.createdAt()),
                 toBishkek(order.updatedAt()), order.conditions(), participants, statusHistory(order), adminActions,
                 cancellable, order.link());
     }
@@ -198,7 +201,7 @@ public class OrderModerationServiceImpl implements AdminOrderService, OrderHisto
     }
 
     private static AdminOrderSummaryResponse summary(AdminOrderQueryRepository.Row row) {
-        return new AdminOrderSummaryResponse(row.type(), row.id(), row.status(),
+        return new AdminOrderSummaryResponse(row.type(), row.id(), row.publicId(), row.status(),
                 new UserSummaryResponse(row.customerId(), row.customerName()),
                 new UserSummaryResponse(row.driverId(), row.driverName()), row.from(), row.to(),
                 toBishkek(row.departureAt()), row.date(), price(row.price()), toBishkek(row.createdAt()),

@@ -33,7 +33,7 @@ public class TripModerationService {
         OrderConditionsResponse conditions = new OrderConditionsResponse(location(trip.getFrom()), location(trip.getTo()),
                 null, toBishkek(trip.getDepartureAt()), null, price(price), null, 1, null, trip.getComment(),
                 toPublicVehicle(trip.getVehicle(), trip.getVehicleSnapshot()));
-        return new ModeratedOrder(OrderType.PASSENGER, id, request.getStatus().name(), request.getCreatedAt(),
+        return new ModeratedOrder(OrderType.PASSENGER, id, request.getPublicId(), request.getStatus().name(), request.getCreatedAt(),
                 request.getUpdatedAt(), request.getPassenger(), trip.getDriver(), conditions,
                 Map.of("PASSENGER_REQUEST", id), request.getStatus() == PassengerRequestStatus.CONFIRMED,
                 link(ListingType.TRIP, trip.getId()),
@@ -50,7 +50,7 @@ public class TripModerationService {
         OrderConditionsResponse conditions = new OrderConditionsResponse(location(trip.getFrom()), location(trip.getTo()),
                 null, toBishkek(trip.getDepartureAt()), null, price(request.getPrice()), null, null,
                 request.getDescription(), trip.getComment(), toPublicVehicle(trip.getVehicle(), trip.getVehicleSnapshot()));
-        return new ModeratedOrder(OrderType.PARCEL, id, request.getStatus().name(), request.getCreatedAt(),
+        return new ModeratedOrder(OrderType.PARCEL, id, request.getPublicId(), request.getStatus().name(), request.getCreatedAt(),
                 request.getUpdatedAt(), request.getSender(), trip.getDriver(), conditions,
                 Map.of("PARCEL_REQUEST", id), request.getStatus() == ParcelRequestStatus.CONFIRMED,
                 link(ListingType.TRIP, trip.getId()),

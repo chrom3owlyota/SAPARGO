@@ -7,6 +7,7 @@ import kg.attractor.sapargo.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockHttpSession;
@@ -15,9 +16,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
@@ -95,6 +101,43 @@ class OpenApiIntegrationTest {
         assertTrue(trip.path("required").toString().contains("departureAt"));
         JsonNode upload = paths.path("/api/photos").path("post").path("requestBody").path("content");
         assertTrue(upload.has("multipart/form-data"));
+    }
+
+    @Test
+    void schemaListsEveryApiMappingIncludingSecurityFilterEndpoints(
+            @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings)
+            throws Exception {
+        Set<String> expected = new HashSet<>(List.of("POST /api/auth/login", "POST /api/auth/logout"));
+        mappings.getHandlerMethods().keySet().forEach(mapping -> {
+            for (String path : mapping.getPatternValues()) {
+                if (path.startsWith("/api/")) {
+                    mapping.getMethodsCondition().getMethods().forEach(method -> expected.add(method + " " + path));
+                }
+            }
+        });
+        JsonNode paths = mapper.readTree(mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).path("paths");
+        Set<String> documented = new HashSet<>();
+        paths.properties().forEach(path -> path.getValue().propertyNames().stream()
+                .filter(List.of("get", "post", "put", "patch", "delete", "head", "options", "trace")::contains)
+                .forEach(method -> documented.add(method.toUpperCase(Locale.ROOT) + " " + path.getKey())));
+        assertEquals(expected, documented);
+    }
+
+    @Test
+    void schemaDescribesBothFirstAndRepeatedWrites() throws Exception {
+        JsonNode paths = mapper.readTree(mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).path("paths");
+        for (String path : List.of("/api/admin/balances/{driverId}/top-ups",
+                "/api/admin/balances/{driverId}/adjustments", "/api/chats/{type}/{orderId}/messages")) {
+            JsonNode responses = paths.path(path).path("post").path("responses");
+            for (String code : List.of("200", "201")) {
+                assertTrue(responses.path(code).path("content").size() > 0, path + " " + code);
+            }
+        }
+        JsonNode formats = paths.path("/api/complaints").path("post").path("requestBody").path("content");
+        assertTrue(formats.has("application/json"));
+        assertTrue(formats.has("multipart/form-data"));
     }
 
     @Test

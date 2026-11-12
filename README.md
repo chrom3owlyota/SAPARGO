@@ -270,6 +270,8 @@ npm.cmd run dev --prefix frontend
 
 ## Сборка и тесты
 
+Пошаговый запуск на macOS/Linux, создание чистой PostgreSQL для Maven и примеры запросов по ролям — в [инструкции для QA](qa/api-contracts.md).
+
 Сначала собрать интерфейс по инструкции выше. Java-тесты запускать на отдельной базе PostgreSQL:
 
 ```powershell
@@ -289,6 +291,7 @@ JAR находится в `target/`, отчёты Java-тестов - в `target
 
 ```powershell
 npm.cmd run test:admin-ui --prefix frontend
+npm.cmd run test:chat-ui --prefix frontend
 ```
 
 Сценарии работы и внешний вид проверяем в браузере на телефоне и компьютере.

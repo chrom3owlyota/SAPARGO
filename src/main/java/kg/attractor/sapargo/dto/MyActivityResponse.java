@@ -5,7 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record MyActivityResponse(
-        String id, String type, String group, String status, String statusType,
+        String id, String publicId, String type, String group, String status, String statusType,
         boolean publication, boolean hasOrder, Route route,
         String price, String priceKind, String priceUnit, String description, String weightKg,
         LocalDate date, OffsetDateTime departureAt, Period period,

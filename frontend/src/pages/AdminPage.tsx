@@ -1,6 +1,8 @@
+import { PublicId } from '../components/PublicId';
 import { AdminPromotions } from '../promotions/PromotionPanels';
 import { Statistics } from '../admin/Statistics';
 import { Commissions } from '../admin/Commissions';
+import { AdminBalances } from '../admin/Balances';
 import { Catalogs } from '../admin/Catalogs';
 import { AdminReviews } from '../admin/Reviews';
 import { useEffect } from 'react';
@@ -27,6 +29,7 @@ const tabs = [
     'complaints',
     'promotions',
     'commissions',
+    'balances',
     'catalog',
     'reviews',
     'actions',
@@ -91,6 +94,8 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                 <AdminPromotions />
             ) : tab === 'commissions' ? (
                 <Commissions />
+            ) : tab === 'balances' ? (
+                <AdminBalances />
             ) : tab === 'catalog' ? (
                 <Catalogs />
             ) : tab === 'reviews' ? (
@@ -118,8 +123,17 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                             update('q', String(data.get('q') || '').trim());
                         }}
                     >
-                        {(tab === 'users' || tab === 'listings') && (
-                            <Field id="admin-search" label="admin.search">
+                        {(tab === 'users' || tab === 'listings' || tab === 'orders') && (
+                            <Field
+                                id="admin-search"
+                                label={
+                                    tab === 'orders'
+                                        ? 'publicId.search'
+                                        : tab === 'listings'
+                                          ? 'publicId.listingSearch'
+                                          : 'admin.search'
+                                }
+                            >
                                 <input
                                     key={`${tab}:${params.get('q')}`}
                                     id="admin-search"
@@ -200,6 +214,8 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                                         'REVIEW_HIDDEN',
                                         'COMPLAINT_REVIEWED',
                                         'COMPLAINT_CLOSED',
+                                        'BALANCE_TOPPED_UP',
+                                        'BALANCE_ADJUSTED',
                                     ].map((value) => (
                                         <option key={value} value={value}>
                                             {t(`admin.actions.${value}`)}
@@ -268,6 +284,7 @@ function AdminList({
                                             key={`${item.type}:${item.id}`}
                                         >
                                             <h2>{t(`admin.kinds.${item.type}`)}</h2>
+                                            <PublicId value={item.publicId} href={item.link} />
                                             <p>
                                                 {item.from} → {item.to}
                                             </p>
@@ -315,6 +332,10 @@ function AdminList({
                                             <p>
                                                 {order.from} → {order.to}
                                             </p>
+                                            <PublicId
+                                                value={order.publicId}
+                                                href={`/admin.html?tab=orders&type=${order.type}&id=${order.id}`}
+                                            />
                                             <AdminStatus value={order.status} />
                                             <p>
                                                 {order.customer.name} · {order.driver.name}

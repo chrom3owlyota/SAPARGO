@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -49,6 +50,7 @@ public class AccountController {
     }
 
     @PostMapping("/vehicle")
+    @ApiResponse(responseCode = "201", description = "Автомобиль добавлен", useReturnTypeSchema = true)
     public ResponseEntity<VehicleResponse> addVehicle(
             @Valid @RequestBody VehicleRequest request,
             HttpServletRequest httpRequest,

@@ -36,7 +36,7 @@ public class RideModerationService {
         Map<String, UUID> entities = new LinkedHashMap<>();
         entities.put("RIDE_REQUEST", id);
         entities.put("RIDE_OFFER", offer.getId());
-        return new ModeratedOrder(OrderType.RIDE, id, ride.getStatus().name(), ride.getCreatedAt(), ride.getUpdatedAt(),
+        return new ModeratedOrder(OrderType.RIDE, id, ride.getPublicId(), ride.getStatus().name(), ride.getCreatedAt(), ride.getUpdatedAt(),
                 ride.getPassenger(), offer.getDriver(), conditions, entities,
                 ride.getStatus() == RideRequestStatus.DRIVER_SELECTED,
                 link(ListingType.RIDE_REQUEST, id),
