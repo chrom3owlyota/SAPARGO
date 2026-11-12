@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { Action, DateTime, Field, FormError, Modal } from '../components/ui';
-import { Results, useAdmin } from './common';
+import { Results, useAdmin, useAdminNotice } from './common';
 
 const scopes = ['GENERAL', 'SERVICE', 'VEHICLE'] as const;
 const services = ['PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'];
@@ -24,8 +24,10 @@ export function Commissions() {
     const client = useQueryClient();
     const result = useAdmin<Setting[]>('commissions');
     const [editing, setEditing] = useState<Setting | 'new' | null>(null);
+    const notice = useAdminNotice();
     async function refresh() {
         await client.invalidateQueries({ queryKey: ['admin'] });
+        notice();
     }
     return (
         <section className="admin-settings">

@@ -255,6 +255,46 @@ export function run() {
             details,
             language === 'ru' ? />Снять отзыв с публикации</ : />Пикирди жарыялоодон алуу</,
         );
+        const user = {
+            id: 'u',
+            name: 'Пользователь',
+            email: 'u@example.test',
+            phone: null,
+            roles: ['CLIENT'],
+            createdAt: date,
+        };
+        const users = render('/admin.html?tab=users&q=abc', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'users', { q: 'abc', page: 0, size: 20 }], {
+                items: [user],
+                page: 0,
+                size: 20,
+                totalElements: 25,
+            }),
+        );
+        assert.match(users, language === 'ru' ? /Всего записей: 25/ : /Бардык жазуулар: 25/);
+        assert.match(users, /1 \/ 2/);
+        assert.match(users, /<option value="50">50<\/option>/);
+        assert.match(users, /href="\/admin.html\?tab=users&amp;q=abc&amp;id=u"/);
+        const nothing = render('/admin.html?tab=users&q=zzz&size=10', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'users', { q: 'zzz', page: 0, size: 10 }], {
+                items: [],
+                page: 0,
+                size: 10,
+                totalElements: 0,
+            }),
+        );
+        assert.match(nothing, language === 'ru' ? /Ничего не найдено/ : /Эч нерсе табылган жок/);
+        const beyond = render('/admin.html?tab=listings&page=9', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'listings', { page: 9, size: 20 }], {
+                items: [],
+                page: 9,
+                size: 20,
+                totalElements: 3,
+            }),
+        );
+        assert.match(beyond, language === 'ru' ? /К первой странице/ : /Биринчи бетке/);
+        const back = render('/admin.html?tab=users&q=abc&page=1&size=50&id=u', admin, () => {});
+        assert.match(back, /href="\/admin.html\?tab=users&amp;q=abc&amp;page=1&amp;size=50"/);
         const clientAccount = { ...admin, roles: ['CLIENT'] };
         const denied = render('/admin.html?tab=commissions', clientAccount, () => {});
         assert.doesNotMatch(denied, language === 'ru' ? />Добавить настройку</ : />Жөндөө кошуу</);

@@ -1,10 +1,97 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useRef,
+    useState,
+    type FormEvent,
+    type ReactNode,
+} from 'react';
+import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { query, request } from '../api';
+import { ApiError, query, request } from '../api';
 import { useSession } from '../session';
 import { useLanguage, hasTranslation } from '../i18n';
 import type { Page } from '../types';
 import { Field, FormError, Modal, State } from '../components/ui';
+
+export const PAGE_SIZES = [10, 20, 50];
+export const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE = 100000;
+
+export function readPaging(params: URLSearchParams, prefix = '') {
+    const requestedPage = Number(params.get(`${prefix}page`));
+    const requestedSize = Number(params.get(`${prefix}size`));
+    return {
+        page:
+            Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, MAX_PAGE) : 0,
+        size: PAGE_SIZES.includes(requestedSize) ? requestedSize : DEFAULT_PAGE_SIZE,
+    };
+}
+
+export function useListParams(prefix = '', reset: string[] = []) {
+    const [params, setParams] = useSearchParams();
+    const { page, size } = readPaging(params, prefix);
+    function change(apply: (next: URLSearchParams) => void) {
+        const next = new URLSearchParams(params);
+        apply(next);
+        setParams(next);
+    }
+    return {
+        params,
+        page,
+        size,
+        setPage: (value: number) =>
+            change((next) =>
+                value ? next.set(`${prefix}page`, String(value)) : next.delete(`${prefix}page`),
+            ),
+        setSize: (value: number) =>
+            change((next) => {
+                next.delete(`${prefix}page`);
+                value === DEFAULT_PAGE_SIZE
+                    ? next.delete(`${prefix}size`)
+                    : next.set(`${prefix}size`, String(value));
+            }),
+        update: (name: string, value: string) =>
+            change((next) => {
+                next.delete(`${prefix}page`);
+                reset.forEach((key) => next.delete(key));
+                value ? next.set(name, value) : next.delete(name);
+            }),
+    };
+}
+
+export function withoutKeys(params: URLSearchParams, keys: string[]) {
+    const next = new URLSearchParams(params);
+    keys.forEach((key) => next.delete(key));
+    return next;
+}
+
+const NoticeContext = createContext<(message: string) => void>(() => {});
+
+export function AdminNoticeProvider({ children }: { children: ReactNode }) {
+    const [message, setMessage] = useState('');
+    useEffect(() => {
+        if (!message) return;
+        const timer = window.setTimeout(() => setMessage(''), 6000);
+        return () => window.clearTimeout(timer);
+    }, [message]);
+    return (
+        <NoticeContext.Provider value={setMessage}>
+            <div className="admin-notice" role="status" aria-live="polite">
+                {message && <p className="sg-alert sg-alert--success">{message}</p>}
+            </div>
+            {children}
+        </NoticeContext.Provider>
+    );
+}
+
+export function useAdminNotice() {
+    const { t } = useLanguage();
+    const show = useContext(NoticeContext);
+    return useCallback((message?: string) => show(message || t('admin.actionDone')), [show, t]);
+}
 
 export function AdminStatus({ value }: { value: string }) {
     const { t } = useLanguage();
@@ -42,38 +129,108 @@ export function Results<T>({
     return result.isPending ? (
         <State />
     ) : result.isError ? (
-        <State state="error" retry={() => void result.refetch()} />
+        <ErrorState error={result.error} retry={() => void result.refetch()} />
     ) : (
         children(result.data)
+    );
+}
+export function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
+    if (error instanceof ApiError && error.status === 403) {
+        return <State state="error" title="admin.forbiddenTitle" text="admin.forbiddenText" />;
+    }
+    if (error instanceof ApiError && error.status === 401) {
+        return <State state="error" title="admin.sessionTitle" text="admin.sessionText" />;
+    }
+    return <State state="error" retry={retry} />;
+}
+export function ListEmpty({
+    data,
+    filtered,
+    title = 'admin.emptyTitle',
+    onFirstPage,
+}: {
+    data: Page<unknown>;
+    filtered: boolean;
+    title?: string;
+    onFirstPage: () => void;
+}) {
+    const { t } = useLanguage();
+    if (data.totalElements > 0) {
+        return (
+            <State state="empty" title="admin.pageEmptyTitle" text="admin.pageEmptyText">
+                <button type="button" className="sg-btn sg-btn--outline" onClick={onFirstPage}>
+                    {t('admin.firstPage')}
+                </button>
+            </State>
+        );
+    }
+    return filtered ? (
+        <State state="empty" title="admin.noResultsTitle" text="admin.noResultsText" />
+    ) : (
+        <State state="empty" title={title} />
     );
 }
 export function Pager({
     page,
     data,
     setPage,
+    setSize,
+    id = 'page-size',
 }: {
     page: number;
     data?: Page<unknown>;
     setPage: (page: number) => void;
+    setSize?: (size: number) => void;
+    id?: string;
 }) {
     const { t } = useLanguage();
-    return data && data.totalElements > data.size ? (
-        <div className="integration-row">
-            <button className="sg-btn sg-btn--outline" disabled={!page} onClick={() => setPage(page - 1)}>
-                {t('common.back')}
-            </button>
-            <span>
-                {page + 1} / {Math.ceil(data.totalElements / data.size)}
-            </span>
-            <button
-                className="sg-btn sg-btn--outline"
-                disabled={(page + 1) * data.size >= data.totalElements}
-                onClick={() => setPage(page + 1)}
-            >
-                {t('admin.next')}
-            </button>
+    if (!data || !data.totalElements || (!setSize && data.totalElements <= data.size)) return null;
+    const pages = Math.max(1, Math.ceil(data.totalElements / data.size));
+    return (
+        <div className="integration-row admin-pager">
+            <span className="sg-muted">{t('admin.total', { count: data.totalElements })}</span>
+            {data.totalElements > data.size && (
+                <div className="admin-pager__pages">
+                    <button
+                        type="button"
+                        className="sg-btn sg-btn--outline"
+                        disabled={!page}
+                        onClick={() => setPage(page - 1)}
+                    >
+                        {t('common.back')}
+                    </button>
+                    <span>
+                        {Math.min(page + 1, pages)} / {pages}
+                    </span>
+                    <button
+                        type="button"
+                        className="sg-btn sg-btn--outline"
+                        disabled={(page + 1) * data.size >= data.totalElements}
+                        onClick={() => setPage(page + 1)}
+                    >
+                        {t('admin.next')}
+                    </button>
+                </div>
+            )}
+            {setSize && (
+                <label className="admin-pager__size" htmlFor={id}>
+                    <span>{t('admin.pageSize')}</span>
+                    <select
+                        id={id}
+                        className="sg-select"
+                        value={data.size}
+                        onChange={(event) => setSize(Number(event.target.value))}
+                    >
+                        {PAGE_SIZES.map((value) => (
+                            <option key={value} value={value}>
+                                {value}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            )}
         </div>
-    ) : null;
+    );
 }
 export function ReasonAction({
     label,
@@ -90,6 +247,7 @@ export function ReasonAction({
 }) {
     const { t } = useLanguage();
     const client = useQueryClient();
+    const notice = useAdminNotice();
     const [open, setOpen] = useState(false);
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
@@ -107,6 +265,7 @@ export function ReasonAction({
             await onSuccess?.();
             setOpen(false);
             setReason('');
+            notice();
         } catch (caught) {
             setError(caught);
         } finally {

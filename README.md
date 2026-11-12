@@ -339,6 +339,7 @@ ON CONFLICT DO NOTHING;
 - [Посылки и грузовые предложения](docs/offers.md)
 - [Структура проекта](docs/structure.md) и [модель БД](docs/database-model.md)
 - [Карта, поиск адресов и настройки сервисов](docs/maps.md)
+- [Административные разделы](docs/admin-ui.md)
 - [Порядок работы с задачами](docs/team-workflow.md)
 - [GitHub Issues](https://github.com/chrom3owlyota/SAPARGO/issues)
 

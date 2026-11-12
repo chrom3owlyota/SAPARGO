@@ -3,11 +3,11 @@ import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
-import { DateTime, Field, FormError, Modal, Money, State } from '../components/ui';
+import { DateTime, Field, FormError, Modal, Money } from '../components/ui';
 import type { Page } from '../types';
 import type { AdminAction, RestrictionRow } from './types';
 import { ActionRows } from './ActionRows';
-import { Pager, Results, useAdmin } from './common';
+import { ListEmpty, Pager, Results, useAdmin, useListParams, withoutKeys } from './common';
 import { toCents, fromCents, amountCents } from './balanceMoney';
 
 const signs = ['NEGATIVE', 'ZERO', 'POSITIVE'];
@@ -60,21 +60,12 @@ type Mode = { kind: 'TOP_UP' } | { kind: 'ADJUSTMENT'; corrects?: Operation };
 
 export function AdminBalances() {
     const { t } = useLanguage();
-    const [params, setParams] = useSearchParams();
+    const { params, update } = useListParams('', ['id']);
     const id = params.get('id');
-    const page = Math.max(0, Number(params.get('page')) || 0);
     const sign = signs.includes(params.get('sign') ?? '') ? params.get('sign')! : '';
     const sort = params.get('sort') === 'amount,desc' ? 'amount,desc' : 'amount,asc';
-    function update(name: string, value: string) {
-        const next = new URLSearchParams(params);
-        next.delete('page');
-        next.delete('id');
-        value ? next.set(name, value) : next.delete(name);
-        setParams(next);
-    }
     if (id) {
-        const back = new URLSearchParams(params);
-        ['id', 'opType', 'from', 'to', 'opPage', 'operation'].forEach((key) => back.delete(key));
+        const back = withoutKeys(params, ['id', 'opType', 'from', 'to', 'oppage', 'opsize', 'operation']);
         return (
             <>
                 <Link className="sg-inline-action" to={`/admin.html?${back}`}>
@@ -134,24 +125,18 @@ export function AdminBalances() {
                     <button type="submit" className="sg-btn sg-btn--outline">
                         {t('search.submit')}
                     </button>
-                    <button
-                        type="button"
-                        className="sg-btn sg-btn--outline"
-                        onClick={() => setParams({ tab: 'balances' })}
-                    >
-                        {t('adminSettings.reset')}
-                    </button>
+                    <Link to="/admin.html?tab=balances">{t('admin.resetFilters')}</Link>
                 </div>
             </form>
-            <BalanceList filters={{ q: params.get('q') || '', sign, sort }} page={page} />
+            <BalanceList filters={{ q: params.get('q') || '', sign, sort }} />
         </section>
     );
 }
 
-function BalanceList({ filters, page }: { filters: Record<string, string>; page: number }) {
+function BalanceList({ filters }: { filters: Record<string, string> }) {
     const { t } = useLanguage();
-    const [params, setParams] = useSearchParams();
-    const result = useAdmin<BalancePage>('balances', { ...filters, page, size: 20 });
+    const { params, page, size, setPage, setSize } = useListParams('', ['id']);
+    const result = useAdmin<BalancePage>('balances', { ...filters, page, size });
     return (
         <>
             <Results result={result}>
@@ -161,7 +146,12 @@ function BalanceList({ filters, page }: { filters: Record<string, string>; page:
                             {t('adminBalances.negativeCount', { count: data.negativeCount })}
                         </p>
                         {!data.items.length ? (
-                            <State state="empty" title="adminBalances.empty" />
+                            <ListEmpty
+                                data={data}
+                                filtered={!!filters.q || !!filters.sign}
+                                title="adminBalances.empty"
+                                onFirstPage={() => setPage(0)}
+                            />
                         ) : (
                             <div className="integration-list">
                                 {data.items.map((item) => {
@@ -203,15 +193,7 @@ function BalanceList({ filters, page }: { filters: Record<string, string>; page:
                     </>
                 )}
             </Results>
-            <Pager
-                page={page}
-                data={result.data}
-                setPage={(value) => {
-                    const next = new URLSearchParams(params);
-                    next.set('page', String(value));
-                    setParams(next);
-                }}
-            />
+            <Pager page={page} data={result.data} setPage={setPage} setSize={setSize} />
         </>
     );
 }
@@ -311,11 +293,11 @@ function Operations({
     onCorrect: (operation: Operation) => void;
 }) {
     const { t } = useLanguage();
-    const [params, setParams] = useSearchParams();
+    const [, setParams] = useSearchParams();
+    const { params, page, size, setPage, setSize, update } = useListParams('op', ['operation']);
     const type = operationTypes.includes(params.get('opType') ?? '') ? params.get('opType')! : '';
     const from = params.get('from') || '';
     const to = params.get('to') || '';
-    const page = Math.max(0, Number(params.get('opPage')) || 0);
     const selected = params.get('operation');
     const invalidPeriod = !!from && !!to && from > to;
     const result = useAdmin<Page<Operation>>(`balances/${driverId}/operations`, {
@@ -323,15 +305,8 @@ function Operations({
         from,
         to: invalidPeriod ? '' : to,
         page,
-        size: 20,
+        size,
     });
-    function update(name: string, value: string) {
-        const next = new URLSearchParams(params);
-        next.delete('opPage');
-        next.delete('operation');
-        value ? next.set(name, value) : next.delete(name);
-        setParams(next);
-    }
     return (
         <section className="admin-settings-group">
             <h2>{t('balance.history')}</h2>
@@ -378,7 +353,12 @@ function Operations({
             <Results result={result}>
                 {(data) =>
                     !data.items.length ? (
-                        <State state="empty" title="balance.empty" />
+                        <ListEmpty
+                            data={data}
+                            filtered={!!type || !!from || !!to}
+                            title="balance.empty"
+                            onFirstPage={() => setPage(0)}
+                        />
                     ) : (
                         <div className="balance-list">
                             {data.items.map((operation) => (
@@ -404,11 +384,9 @@ function Operations({
             <Pager
                 page={page}
                 data={result.data}
-                setPage={(value) => {
-                    const next = new URLSearchParams(params);
-                    next.set('opPage', String(value));
-                    setParams(next);
-                }}
+                setPage={setPage}
+                setSize={setSize}
+                id="operation-page-size"
             />
             {selected && (
                 <OperationDetails

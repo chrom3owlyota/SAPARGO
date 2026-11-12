@@ -8,6 +8,7 @@ import { useSession } from '../session';
 import type { Person } from '../types';
 import { DateTime, Field, FormError, State } from '../components/ui';
 import { Photos } from '../components/Photos';
+import { useAdminNotice } from '../admin/common';
 
 export const reasons = ['NO_SHOW', 'AGREEMENT', 'PAYMENT', 'BEHAVIOR', 'OTHER'] as const;
 export interface Complaint {
@@ -41,7 +42,7 @@ export function ComplaintDetails({ id, admin = false }: { id: string; admin?: bo
             <h2>{t('complaints.reasons.' + c.reason)}</h2>
             <PublicId
                 value={c.orderPublicId}
-                href={admin ? `/admin.html?tab=orders&type=${c.orderType}&id=${c.orderId}` : undefined}
+                href={admin ? `/admin.html?tab=orders&detailType=${c.orderType}&id=${c.orderId}` : undefined}
             />
             <span className="sg-chip">{t('complaints.status.' + c.status)}</span>
             <p>
@@ -49,7 +50,7 @@ export function ComplaintDetails({ id, admin = false }: { id: string; admin?: bo
             </p>
             {admin ? (
                 <>
-                    <Link to={'/admin.html?tab=orders&type=' + c.orderType + '&id=' + c.orderId}>
+                    <Link to={'/admin.html?tab=orders&detailType=' + c.orderType + '&id=' + c.orderId}>
                         {t('complaints.order')} · {t('admin.kinds.' + c.orderType)}
                     </Link>
                     <p>
@@ -82,6 +83,7 @@ export function ComplaintDetails({ id, admin = false }: { id: string; admin?: bo
 function Decision({ complaint }: { complaint: Complaint }) {
     const { t } = useLanguage();
     const cache = useQueryClient();
+    const notice = useAdminNotice();
     const [result, setResult] = useState('');
     const [explanation, setExplanation] = useState('');
     const [busy, setBusy] = useState(false);
@@ -101,6 +103,7 @@ function Decision({ complaint }: { complaint: Complaint }) {
                 cache.invalidateQueries({ queryKey: ['complaints'] }),
                 cache.invalidateQueries({ queryKey: ['admin'] }),
             ]);
+            notice();
         } catch (e) {
             setError(e);
         } finally {

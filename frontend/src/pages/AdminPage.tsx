@@ -13,7 +13,17 @@ import type { Page } from '../types';
 import { Field, Guest, Money, State } from '../components/ui';
 
 import type { UserRow, Listing, OrderRow, AdminAction } from '../admin/types';
-import { AdminStatus, useAdmin, Results, Pager, ReasonAction } from '../admin/common';
+import {
+    AdminNoticeProvider,
+    AdminStatus,
+    ListEmpty,
+    Pager,
+    ReasonAction,
+    Results,
+    useAdmin,
+    useListParams,
+    withoutKeys,
+} from '../admin/common';
 import { UserDetails } from '../admin/UserDetails';
 import { OrderDetails } from '../admin/OrderDetails';
 import { ComplaintList } from '../complaints/ComplaintList';
@@ -34,46 +44,50 @@ const tabs = [
     'reviews',
     'actions',
 ] as const;
-const statuses = [
+const listingStatuses = [
     'OPEN',
     'PUBLISHED',
+    'DRIVER_SELECTED',
+    'BOOKED',
+    'COMPLETED',
+    'CANCELLED',
+    'WITHDRAWN',
+];
+const orderStatuses = [
     'PENDING',
     'WAITING_PRICE',
     'PRICE_OFFERED',
     'CONFIRMED',
     'DRIVER_SELECTED',
     'ACCEPTED',
-    'BOOKED',
     'COMPLETED',
     'CANCELLED',
-    'WITHDRAWN',
     'REJECTED',
-    'NOT_SELECTED',
     'CLOSED',
 ];
+const actionTypes = [
+    'RESTRICTION_APPLIED',
+    'RESTRICTION_LIFTED',
+    'LISTING_REMOVED',
+    'ORDER_CANCELLED',
+    'CHAT_VIEWED',
+    'CATALOG_ITEM_CREATED',
+    'CATALOG_ITEM_UPDATED',
+    'CATALOG_ITEM_DELETED',
+    'REVIEW_HIDDEN',
+    'COMPLAINT_REVIEWED',
+    'COMPLAINT_CLOSED',
+    'BALANCE_TOPPED_UP',
+    'BALANCE_ADJUSTED',
+];
+const filterKeys = ['q', 'type', 'status', 'authorId', 'participantId', 'removed', 'userId', 'action'];
 function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
     const { t } = useLanguage();
-    const [params, setParams] = useSearchParams();
+    const { params, page, size, setPage, setSize, update } = useListParams('', ['id', 'detailType']);
     const id = params.get('id');
     const type = params.get('type') || '';
-    const page = Math.max(0, Number(params.get('page')) || 0);
-    const filter = Object.fromEntries(
-        [...params].filter(([key]) =>
-            ['q', 'type', 'status', 'authorId', 'participantId', 'removed', 'userId', 'action'].includes(key),
-        ),
-    );
-    function update(name: string, value: string) {
-        const next = new URLSearchParams(params);
-        next.delete('id');
-        next.delete('page');
-        value ? next.set(name, value) : next.delete(name);
-        setParams(next);
-    }
-    function setPage(value: number) {
-        const next = new URLSearchParams(params);
-        next.set('page', String(value));
-        setParams(next);
-    }
+    const detailType = params.get('detailType') || type;
+    const filter = Object.fromEntries([...params].filter(([key]) => filterKeys.includes(key)));
     return (
         <>
             <nav className="feed-modes" aria-label={t('profileUi.admin')}>
@@ -104,13 +118,16 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                 <ComplaintList admin />
             ) : id && (tab === 'users' || tab === 'orders') ? (
                 <>
-                    <Link className="sg-inline-action" to={`/admin.html?tab=${tab}`}>
+                    <Link
+                        className="sg-inline-action"
+                        to={`/admin.html?${withoutKeys(params, ['id', 'detailType'])}`}
+                    >
                         {t('common.back')}
                     </Link>
                     {tab === 'users' ? (
                         <UserDetails key={id} id={id} />
                     ) : (
-                        <OrderDetails key={`${type}:${id}`} type={type} id={id} />
+                        <OrderDetails key={`${detailType}:${id}`} type={detailType} id={id} />
                     )}
                 </>
             ) : (
@@ -170,11 +187,13 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                                         onChange={(event) => update('status', event.target.value)}
                                     >
                                         <option value="">{t('admin.all')}</option>
-                                        {statuses.map((value) => (
-                                            <option key={value} value={value}>
-                                                {t(`moderation.statuses.${value}`)}
-                                            </option>
-                                        ))}
+                                        {(tab === 'listings' ? listingStatuses : orderStatuses).map(
+                                            (value) => (
+                                                <option key={value} value={value}>
+                                                    {t(`moderation.statuses.${value}`)}
+                                                </option>
+                                            ),
+                                        )}
                                     </select>
                                 </Field>
                             </>
@@ -202,21 +221,7 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                                     onChange={(event) => update('action', event.target.value)}
                                 >
                                     <option value="">{t('admin.all')}</option>
-                                    {[
-                                        'RESTRICTION_APPLIED',
-                                        'RESTRICTION_LIFTED',
-                                        'LISTING_REMOVED',
-                                        'ORDER_CANCELLED',
-                                        'CHAT_VIEWED',
-                                        'CATALOG_ITEM_CREATED',
-                                        'CATALOG_ITEM_UPDATED',
-                                        'CATALOG_ITEM_DELETED',
-                                        'REVIEW_HIDDEN',
-                                        'COMPLAINT_REVIEWED',
-                                        'COMPLAINT_CLOSED',
-                                        'BALANCE_TOPPED_UP',
-                                        'BALANCE_ADJUSTED',
-                                    ].map((value) => (
+                                    {actionTypes.map((value) => (
                                         <option key={value} value={value}>
                                             {t(`admin.actions.${value}`)}
                                         </option>
@@ -224,9 +229,16 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                                 </select>
                             </Field>
                         )}
-                        <Link to={`/admin.html?tab=${tab}`}>{t('search.reset')}</Link>
+                        <Link to={`/admin.html?tab=${tab}`}>{t('admin.resetFilters')}</Link>
                     </form>
-                    <AdminList tab={tab} filter={filter} page={page} setPage={setPage} />
+                    <AdminList
+                        tab={tab}
+                        filter={filter}
+                        page={page}
+                        size={size}
+                        setPage={setPage}
+                        setSize={setSize}
+                    />
                 </>
             )}
         </>
@@ -236,25 +248,39 @@ function AdminList({
     tab,
     filter,
     page,
+    size,
     setPage,
+    setSize,
 }: {
     tab: string;
     filter: Record<string, string>;
     page: number;
+    size: number;
     setPage: (page: number) => void;
+    setSize: (size: number) => void;
 }) {
     const { t } = useLanguage();
+    const [params] = useSearchParams();
     const result = useAdmin<Page<UserRow | Listing | OrderRow | AdminAction>>(tab, {
         ...filter,
         page,
-        size: 20,
+        size,
     });
+    function details(extra: Record<string, string>) {
+        const next = new URLSearchParams(params);
+        Object.entries(extra).forEach(([key, value]) => next.set(key, value));
+        return `/admin.html?${next}`;
+    }
     return (
         <>
             <Results result={result}>
                 {(data) =>
                     !data.items.length ? (
-                        <State state="empty" />
+                        <ListEmpty
+                            data={data}
+                            filtered={Object.keys(filter).length > 0}
+                            onFirstPage={() => setPage(0)}
+                        />
                     ) : (
                         <div className="integration-list">
                             {data.items.map((value) => {
@@ -262,7 +288,7 @@ function AdminList({
                                     const user = value as UserRow;
                                     return (
                                         <article className="sg-card integration-card" key={user.id}>
-                                            <Link to={`/admin.html?tab=users&id=${user.id}`}>
+                                            <Link to={details({ id: user.id })}>
                                                 <h2>{user.name}</h2>
                                             </Link>
                                             <p>
@@ -324,9 +350,7 @@ function AdminList({
                                             className="sg-card integration-card"
                                             key={`${order.type}:${order.id}`}
                                         >
-                                            <Link
-                                                to={`/admin.html?tab=orders&type=${order.type}&id=${order.id}`}
-                                            >
+                                            <Link to={details({ id: order.id, detailType: order.type })}>
                                                 <h2>{t(`admin.kinds.${order.type}`)}</h2>
                                             </Link>
                                             <p>
@@ -334,7 +358,7 @@ function AdminList({
                                             </p>
                                             <PublicId
                                                 value={order.publicId}
-                                                href={`/admin.html?tab=orders&type=${order.type}&id=${order.id}`}
+                                                href={details({ id: order.id, detailType: order.type })}
                                             />
                                             <AdminStatus value={order.status} />
                                             <p>
@@ -354,7 +378,7 @@ function AdminList({
                     )
                 }
             </Results>
-            <Pager page={page} data={result.data} setPage={setPage} />
+            <Pager page={page} data={result.data} setPage={setPage} setSize={setSize} />
         </>
     );
 }
@@ -377,7 +401,9 @@ export default function AdminPage() {
                 ) : !account.roles.includes('ADMIN') ? (
                     <State state="error" title="future.admin.deniedTitle" />
                 ) : (
-                    <AdminContent tab={tab} />
+                    <AdminNoticeProvider>
+                        <AdminContent tab={tab} />
+                    </AdminNoticeProvider>
                 )}
             </div>
         </div>

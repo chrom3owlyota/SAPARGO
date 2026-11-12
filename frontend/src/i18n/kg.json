@@ -1806,7 +1806,21 @@
             "amount": "Сумма",
             "balance": "Баланс",
             "correctsOperationId": "Оңдолуучу операция"
-        }
+        },
+        "resetFilters": "Чыпкаларды тазалоо",
+        "total": "Бардык жазуулар: {count}",
+        "pageSize": "Бетте",
+        "emptyTitle": "Азырынча жазуулар жок",
+        "noResultsTitle": "Эч нерсе табылган жок",
+        "noResultsText": "Издөө шарттарын өзгөртүңүз же чыпкаларды тазалаңыз.",
+        "pageEmptyTitle": "Бул бетте жазуулар жок",
+        "pageEmptyText": "Жазуулар мурунку беттерде бар.",
+        "firstPage": "Биринчи бетке",
+        "forbiddenTitle": "Укук жетишсиз",
+        "forbiddenText": "Бул бөлүм администраторго гана жеткиликтүү.",
+        "sessionTitle": "Сессия аяктады",
+        "sessionText": "Улантуу үчүн кайра кириңиз.",
+        "actionDone": "Аракет аткарылды."
     },
     "tripCapabilities": {
         "title": "Сапардын мүмкүнчүлүктөрү",

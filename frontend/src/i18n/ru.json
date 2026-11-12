@@ -1811,7 +1811,21 @@
             "amount": "Сумма",
             "balance": "Баланс",
             "correctsOperationId": "Исправляемая операция"
-        }
+        },
+        "resetFilters": "Сбросить фильтры",
+        "total": "Всего записей: {count}",
+        "pageSize": "На странице",
+        "emptyTitle": "Записей пока нет",
+        "noResultsTitle": "Ничего не найдено",
+        "noResultsText": "Измените условия поиска или сбросьте фильтры.",
+        "pageEmptyTitle": "На этой странице записей нет",
+        "pageEmptyText": "Записи есть на предыдущих страницах.",
+        "firstPage": "К первой странице",
+        "forbiddenTitle": "Недостаточно прав",
+        "forbiddenText": "Этот раздел доступен только администратору.",
+        "sessionTitle": "Сессия завершилась",
+        "sessionText": "Войдите снова, чтобы продолжить.",
+        "actionDone": "Действие выполнено."
     },
     "tripCapabilities": {
         "title": "Возможности поездки",

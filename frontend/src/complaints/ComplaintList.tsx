@@ -1,25 +1,24 @@
 import { PublicId } from '../components/PublicId';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { query, request } from '../api';
 import { DateTime, Field, State } from '../components/ui';
-import { Pager } from '../admin/common';
+import { ErrorState, ListEmpty, Pager, useListParams } from '../admin/common';
 import type { Page } from '../types';
 import { ComplaintDetails, reasons, type Complaint } from './ComplaintDetails';
 
 export function ComplaintList({ admin = false }: { admin?: boolean }) {
-    const [params, setParams] = useSearchParams();
+    const { params, page, size, setPage, setSize, update } = useListParams('', ['id']);
     const { t } = useLanguage();
     const { account } = useSession();
     const id = params.get('id');
     const status = admin ? params.get('status') || '' : '';
     const reason = admin ? params.get('reason') || '' : '';
     const date = admin ? params.get('date') || '' : '';
-    const page = Math.max(0, Number(params.get('page')) || 0);
     const path = admin ? '/api/admin/complaints' : '/api/complaints';
-    const url = query(path, { status, reason, date, page, size: 10 });
+    const url = query(path, { status, reason, date, page, size });
     const list = useQuery({
         queryKey: ['complaints', account?.id, url],
         queryFn: ({ signal }) => request<Page<Complaint>>(url, { signal }),
@@ -31,13 +30,7 @@ export function ComplaintList({ admin = false }: { admin?: boolean }) {
         else next.delete('id');
         return (admin ? '/admin.html' : '/complaints.html') + (next.size ? '?' + next : '');
     }
-    function filter(key: string, value: string) {
-        const next = new URLSearchParams(params);
-        next.delete('page');
-        if (value) next.set(key, value);
-        else next.delete(key);
-        setParams(next);
-    }
+    const filter = update;
     if (id)
         return (
             <>
@@ -90,17 +83,22 @@ export function ComplaintList({ admin = false }: { admin?: boolean }) {
                             onChange={(e) => filter('date', e.target.value)}
                         />
                     </Field>
-                    <Link to="/admin.html?tab=complaints">{t('search.reset')}</Link>
+                    <Link to="/admin.html?tab=complaints">{t('admin.resetFilters')}</Link>
                 </section>
             )}
             {list.isPending ? (
                 <State />
             ) : list.isError ? (
-                <State state="error" retry={() => void list.refetch()} />
+                <ErrorState error={list.error} retry={() => void list.refetch()} />
             ) : (
                 <>
                     {!list.data.items.length ? (
-                        <State state="empty" title="complaints.empty" />
+                        <ListEmpty
+                            data={list.data}
+                            filtered={!!status || !!reason || !!date}
+                            title="complaints.empty"
+                            onFirstPage={() => setPage(0)}
+                        />
                     ) : (
                         list.data.items.map((c) => (
                             <article key={c.id} className="sg-card integration-card complaint-card">
@@ -116,7 +114,7 @@ export function ComplaintList({ admin = false }: { admin?: boolean }) {
                                     value={c.orderPublicId}
                                     href={
                                         admin
-                                            ? `/admin.html?tab=orders&type=${c.orderType}&id=${c.orderId}`
+                                            ? `/admin.html?tab=orders&detailType=${c.orderType}&id=${c.orderId}`
                                             : undefined
                                     }
                                 />
@@ -124,7 +122,12 @@ export function ComplaintList({ admin = false }: { admin?: boolean }) {
                             </article>
                         ))
                     )}
-                    <Pager page={page} data={list.data} setPage={(n) => filter('page', String(n))} />
+                    <Pager
+                        page={page}
+                        data={list.data}
+                        setPage={setPage}
+                        setSize={admin ? setSize : undefined}
+                    />
                 </>
             )}
         </>

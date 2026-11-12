@@ -8,7 +8,7 @@ import { DateTime, Field, State } from '../components/ui';
 import type { Page, Person } from '../types';
 import type { AdminAction, UserRow } from './types';
 import { ActionRows } from './ActionRows';
-import { Pager, ReasonAction, Results, useAdmin } from './common';
+import { ListEmpty, Pager, ReasonAction, Results, useAdmin, useListParams, withoutKeys } from './common';
 
 interface Review {
     id: string;
@@ -29,7 +29,6 @@ export function AdminReviews() {
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
     const id = params.get('id');
-    const page = Math.max(0, Number(params.get('page')) || 0);
     const rating = /^[1-5]$/.test(params.get('rating') ?? '') ? params.get('rating')! : '';
     const status = ['PUBLISHED', 'HIDDEN'].includes(params.get('status') ?? '') ? params.get('status')! : '';
     function update(name: string, value: string, label?: string) {
@@ -41,11 +40,9 @@ export function AdminReviews() {
         setParams(next);
     }
     if (id) {
-        const back = new URLSearchParams(params);
-        back.delete('id');
         return (
             <>
-                <Link className="sg-inline-action" to={`/admin.html?${back}`}>
+                <Link className="sg-inline-action" to={`/admin.html?${withoutKeys(params, ['id'])}`}>
                     {t('common.back')}
                 </Link>
                 <ReviewDetails key={id} id={id} />
@@ -95,9 +92,7 @@ export function AdminReviews() {
                         ))}
                     </select>
                 </Field>
-                <button className="sg-btn sg-btn--outline" onClick={() => setParams({ tab: 'reviews' })}>
-                    {t('adminSettings.reset')}
-                </button>
+                <Link to="/admin.html?tab=reviews">{t('admin.resetFilters')}</Link>
             </div>
             <ReviewResults
                 filters={{
@@ -106,22 +101,25 @@ export function AdminReviews() {
                     rating,
                     status,
                 }}
-                page={page}
             />
         </section>
     );
 }
 
-function ReviewResults({ filters, page }: { filters: Record<string, string>; page: number }) {
+function ReviewResults({ filters }: { filters: Record<string, string> }) {
     const { t } = useLanguage();
-    const [params, setParams] = useSearchParams();
-    const result = useAdmin<Page<Review>>('reviews', { ...filters, page, size: 20 });
+    const { params, page, size, setPage, setSize } = useListParams('', ['id']);
+    const result = useAdmin<Page<Review>>('reviews', { ...filters, page, size });
     return (
         <>
             <Results result={result}>
                 {(data) =>
                     !data.items.length ? (
-                        <State state="empty" />
+                        <ListEmpty
+                            data={data}
+                            filtered={Object.values(filters).some(Boolean)}
+                            onFirstPage={() => setPage(0)}
+                        />
                     ) : (
                         <div className="integration-list">
                             {data.items.map((item) => {
@@ -140,15 +138,7 @@ function ReviewResults({ filters, page }: { filters: Record<string, string>; pag
                     )
                 }
             </Results>
-            <Pager
-                page={page}
-                data={result.data}
-                setPage={(value) => {
-                    const next = new URLSearchParams(params);
-                    next.set('page', String(value));
-                    setParams(next);
-                }}
-            />
+            <Pager page={page} data={result.data} setPage={setPage} setSize={setSize} />
         </>
     );
 }
@@ -202,7 +192,7 @@ function ReviewDetails({ id }: { id: string }) {
                     {review.orderId && review.orderType && (
                         <Link
                             className="sg-inline-action"
-                            to={`/admin.html?tab=orders&type=${review.orderType}&id=${review.orderId}`}
+                            to={`/admin.html?tab=orders&detailType=${review.orderType}&id=${review.orderId}`}
                         >
                             {t('adminReviews.order')}
                         </Link>
