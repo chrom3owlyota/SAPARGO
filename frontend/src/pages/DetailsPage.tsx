@@ -106,7 +106,10 @@ export default function DetailsPage() {
                 <div className="details-layout">
                     <div className="details-main">
                         <article className="sg-card details-card">
-                            <PublicId value={item.publicId} />
+                            <div className="publication-tools">
+                                <PublicId value={item.publicId} />
+                                <FavoriteButton type={type} id={item.id} />
+                            </div>
                             <div className="details-head">
                                 <div className="details-head__chips">
                                     <span className="sg-chip">{t(`orders.types.${type}`)}</span>
@@ -122,7 +125,6 @@ export default function DetailsPage() {
                                     />
                                     {owner && <span className="sg-chip">{t('details.yours')}</span>}
                                     <ListingBadges type={listingTypes[type]} id={item.id} />
-                                    <FavoriteButton type={type} id={item.id} />
                                 </div>
                                 {'cargoType' in item && (
                                     <h1 className="details-head__title">

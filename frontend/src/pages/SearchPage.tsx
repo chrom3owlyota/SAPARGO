@@ -103,10 +103,12 @@ export function PublicationCard({
                 : parcel.budget;
     return (
         <PromotionCard type={listingTypes[type]} id={item.id} effects={effects}>
-            <PublicId value={item.publicId} />
+            <div className="publication-tools">
+                <PublicId value={item.publicId} />
+                <FavoriteButton type={type} id={item.id} />
+            </div>
             <div className="feed-card__top">
                 <span className="sg-chip">{t(`orders.types.${type}`)}</span>
-                <FavoriteButton type={type} id={item.id} />
                 {type === 'trip' && (
                     <span className="feed-card__flag">
                         {t('card.seatsFree', { count: trip.availableSeats })}

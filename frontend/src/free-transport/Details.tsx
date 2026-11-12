@@ -49,13 +49,15 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
         <div className="details-layout">
             <div className="details-main">
                 <article className="sg-card details-card">
-                    <PublicId value={item.publicId} />
+                    <div className="publication-tools">
+                        <PublicId value={item.publicId} />
+                        <FavoriteButton type="free-transport" id={item.id} />
+                    </div>
                     <div className="details-head">
                         <div className="details-head__chips">
                             <span className="sg-chip">{t('freeTransport.title')}</span>
                             <TransportStatus item={item} />
                             <ListingBadges type="FREE_TRANSPORT" id={item.id} />
-                            <FavoriteButton type="free-transport" id={item.id} />
                             {author && <span className="sg-chip">{t('details.yours')}</span>}
                         </div>
                         <h1 className="sg-route details-head__route">
