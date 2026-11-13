@@ -1,0 +1,29 @@
+.phone-input {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 0.5rem;
+}
+.phone-input__country {
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+.phone-input__number {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 0.5rem;
+}
+.phone-input__number .sg-input {
+    min-width: 0;
+    width: 100%;
+}
+.phone-input__prefix {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+    .phone-input {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
