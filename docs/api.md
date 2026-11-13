@@ -38,8 +38,8 @@
 | --- | --- |
 | `LocationRequest` | `label`: 1-255; `latitude`, `longitude`: координаты; `localityKey`: 1-100, стабильный ключ населённого пункта; `localityName`: 1-100, название для отображения. Поля берутся из выбранного результата карты, а не только из набранного текста |
 | `VehicleRequest` | `type`: CAR/MINIVAN/PORTER/GAZELLE/TRUCK; `brand`, `model`, `color`: 1-100; `licensePlate`: 1-20; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для PORTER/GAZELLE/TRUCK, иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
-| `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky; `phone`: необязательно для клиента, обязательно при автомобиле; `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
-| `PhoneUpdateRequest` | `phone`: международный формат `+` и 8-15 цифр, первая цифра ненулевая, например `+996700123456`; пробелы/скобки/дефисы фронт убирает перед отправкой |
+| `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky; `phone`: необязательно для клиента, обязательно при автомобиле; `phoneCountry`: ISO страны, правила — [phone-numbers.md](phone-numbers.md); `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
+| `PhoneUpdateRequest` | `phone`: национальная часть или полный международный номер; `phoneCountry`: ISO из GET `/api/phone-countries`; запись в E.164, проверка длины и диапазона страны; совместимость старых запросов описана в [phone-numbers.md](phone-numbers.md) |
 | `LanguageUpdateRequest` | `language`: ru/ky |
 | `NameUpdateRequest` | `name`: 1-100, как при регистрации |
 | `TripCreateRequest` | `from`, `to`: LocationRequest; `departureAt`; `offeredSeats`: целое 0..passengerCapacity автомобиля; `pricePerPassenger`: деньги, обязательно при offeredSeats > 0, иначе null; `allowsParcels`, `allowsBaggage`, `allowsAnimals`: boolean; `allowsAnimals` необязательно и по умолчанию false; `comment`: необязательно ≤1000. Есть хотя бы место или allowsParcels=true |
@@ -90,6 +90,7 @@
 | POST `/api/auth/login` | Гость; поля формы email/password | 204 | 401 invalid_credentials; 403 account_blocked/csrf_invalid |
 | POST `/api/auth/logout` | Текущая сессия, без полей | 204 | 403 csrf_invalid |
 | GET `/api/account` | Вошедший; без полей | 200 AccountResponse | 401 authentication_required |
+| GET `/api/phone-countries` | Публично; без тела | 200 массив стран и правил: id, nameRu, nameKy, callingCode, nationalPattern, nationalLengths, example | — |
 | PATCH `/api/account/phone` | Вошедший; PhoneUpdateRequest | 200 AccountResponse | 400 validation_failed |
 | PATCH `/api/account/language` | Вошедший; LanguageUpdateRequest | 200 AccountResponse | 400 validation_failed |
 | GET `/api/account/vehicle` | Вошедший; без полей | 200 VehicleResponse | 404 not_found, если авто нет |
