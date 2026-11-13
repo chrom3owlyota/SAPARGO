@@ -11,12 +11,13 @@ import { Photos } from '../components/Photos';
 import { Avatar } from '../components/ui';
 import { VehicleArt } from '../components/VehicleArt';
 import { VehicleForm } from '../components/VehicleForm';
-import { normalizePhone, validPhone } from '../components/PhoneField';
+import { PhoneInput, usePhoneNumber } from '../components/PhoneField';
 
 function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Account }) {
     const { t } = useLanguage();
     const { setAccount } = useSession();
     const [value, setValue] = useState(account[name] || '');
+    const phoneInput = usePhoneNumber(account.phone || '');
     const [busy, setBusy] = useState(false);
     const [fieldError, setFieldError] = useState('');
     const [error, setError] = useState<unknown>();
@@ -24,16 +25,15 @@ function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Acc
     async function submit(event: FormEvent) {
         event.preventDefault();
         if (busy) return;
-        const next = name === 'phone' ? normalizePhone(value) : value.trim();
-        const invalid = !next
-            ? 'required'
-            : name === 'phone'
-              ? validPhone(next)
-                  ? ''
-                  : 'invalid_phone'
-              : next.length > 100
-                ? 'too_long'
-                : '';
+        const next = name === 'phone' ? phoneInput.phone : value.trim();
+        const invalid =
+            name === 'phone'
+                ? phoneInput.validationError()
+                : !next
+                  ? 'required'
+                  : next.length > 100
+                    ? 'too_long'
+                    : '';
         setFieldError(invalid);
         setError(undefined);
         setSaved(false);
@@ -41,13 +41,17 @@ function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Acc
         setBusy(true);
         try {
             setAccount(
-                await request<Account>(`/api/account/${name}`, { method: 'PATCH', body: { [name]: next } }),
+                await request<Account>(`/api/account/${name}`, {
+                    method: 'PATCH',
+                    body: name === 'phone' ? phoneInput.body : { name: next },
+                }),
             );
             setValue(next);
             setSaved(true);
         } catch (caught) {
             setError(caught);
-            if (caught instanceof ApiError) setFieldError(caught.fieldErrors[name] || '');
+            if (caught instanceof ApiError)
+                setFieldError(caught.fieldErrors[name] || caught.fieldErrors.phoneCountry || '');
         } finally {
             setBusy(false);
         }
@@ -55,25 +59,31 @@ function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Acc
     return (
         <form className="sg-form profile-form" id={`${name}-form`} noValidate onSubmit={submit}>
             <FormError error={error} />
-            <Field
-                id={`profile-${name}-input`}
-                name={name}
-                label={`fields.${name}`}
-                error={fieldError}
-                hint={name === 'phone' ? 'profile.phoneHint' : undefined}
-            >
-                <input
-                    className="sg-input"
-                    id={`profile-${name}-input`}
-                    autoComplete={name === 'phone' ? 'tel' : 'name'}
-                    type={name === 'phone' ? 'tel' : 'text'}
-                    value={value}
-                    onChange={(event) => {
-                        setValue(event.target.value);
+            {name === 'phone' ? (
+                <PhoneInput
+                    id="profile-phone-input"
+                    phone={phoneInput}
+                    error={fieldError}
+                    onEdit={() => {
                         setSaved(false);
+                        setFieldError('');
                     }}
                 />
-            </Field>
+            ) : (
+                <Field id={`profile-${name}-input`} name={name} label={`fields.${name}`} error={fieldError}>
+                    <input
+                        className="sg-input"
+                        id={`profile-${name}-input`}
+                        autoComplete="name"
+                        type="text"
+                        value={value}
+                        onChange={(event) => {
+                            setValue(event.target.value);
+                            setSaved(false);
+                        }}
+                    />
+                </Field>
+            )}
             <button className="sg-btn sg-btn--outline" disabled={busy}>
                 {t(name === 'name' ? 'profile.saveName' : 'profile.savePhone')}
             </button>
