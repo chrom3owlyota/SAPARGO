@@ -1,0 +1,14 @@
+FROM eclipse-temurin:17-jre-jammy
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --user-group sapargo \
+    && mkdir -p /var/lib/sapargo/photos \
+    && chown -R sapargo:sapargo /var/lib/sapargo
+
+WORKDIR /app
+COPY --chown=sapargo:sapargo app.jar /app/app.jar
+USER sapargo
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
