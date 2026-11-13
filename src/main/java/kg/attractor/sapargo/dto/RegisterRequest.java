@@ -1,6 +1,8 @@
 package kg.attractor.sapargo.dto;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.media.Schema;
+import kg.attractor.sapargo.models.enums.PhoneCountry;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -12,6 +14,8 @@ public record RegisterRequest(
         @NotBlank @Size(min = 8, max = 64) String password,
         @NotBlank @Size(min = 8, max = 64) String passwordConfirmation,
         @NotBlank @Pattern(regexp = "ru|ky", message = "invalid") String language,
-        @Pattern(regexp = "^\\+[1-9]\\d{7,14}$", message = "invalid") String phone,
-        @Valid VehicleRequest vehicle
+        @Size(max = 64) String phone,
+        @Valid VehicleRequest vehicle,
+        @Schema(implementation = PhoneCountry.class, description = "Страна телефона из GET /api/phone-countries")
+        @Size(max = 2) String phoneCountry
 ) {}
