@@ -179,11 +179,15 @@ export function TripActions({ trip }: { trip: Trip }) {
                     ) : (
                         <p className="details-hint">
                             {t(
-                                !trip.offeredSeats
-                                    ? 'details.passenger.noPassengers'
-                                    : !trip.availableSeats
-                                      ? 'details.passenger.noSeats'
-                                      : 'details.closedByTime',
+                                trip.status === 'COMPLETED'
+                                    ? 'details.manage.completed'
+                                    : trip.status === 'CANCELLED'
+                                      ? 'details.manage.tripCancelled'
+                                      : !trip.offeredSeats
+                                        ? 'details.passenger.noPassengers'
+                                        : !trip.availableSeats
+                                          ? 'details.passenger.noSeats'
+                                          : 'details.closedByTime',
                             )}
                         </p>
                     ))}
