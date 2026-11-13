@@ -42,8 +42,12 @@ class PromotionIntegrationTest {
 
     @BeforeEach
     void setDemoRoute() {
-        jdbc.update("update trips set from_locality_key = 'demo:promotion-test' where id in (?, ?)",
-                UUID.fromString(TRIP), UUID.fromString(EARLIER));
+        // ON CONFLICT preserves old demo dates, so define availability and ordering here.
+        OffsetDateTime departure = OffsetDateTime.now().plusDays(7);
+        jdbc.update("update trips set from_locality_key = 'demo:promotion-test', departure_at = ? where id = ?",
+                departure, UUID.fromString(EARLIER));
+        jdbc.update("update trips set from_locality_key = 'demo:promotion-test', departure_at = ? where id = ?",
+                departure.plusDays(7), UUID.fromString(TRIP));
     }
 
     private ResultActions submit(String owner, String kind, int price) throws Exception {
