@@ -139,11 +139,11 @@ class AdminDriverBalanceIntegrationTest {
             phone = "+996700" + String.format("%06d", Math.floorMod(UUID.randomUUID().getLeastSignificantBits(), 1_000_000));
         } while (jdbc.queryForObject("select count(*) from users where phone = ?", Integer.class, phone) != 0);
         jdbc.update("update users set name = ?, email = ?, phone = ? where id = ?",
-                "Водитель 9", "driver9@demo.test", phone, driverId);
+                "Искомый водитель 9", "driver9@demo.test", phone, driverId);
         jdbc.update("update users set phone = ? where id = ?", "+996700000002", id(otherEmail));
 
         String formattedPhone = "+996 (700) " + phone.substring(7, 10) + "-" + phone.substring(10);
-        for (String query : List.of("driver9@demo.test", "Водитель 9", formattedPhone)) {
+        for (String query : List.of("driver9@demo.test", "Искомый водитель 9", formattedPhone)) {
             admin(get("/api/admin/balances").param("q", query))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.totalElements").value(1))
