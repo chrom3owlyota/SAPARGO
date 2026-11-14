@@ -24,6 +24,7 @@
   },
   "include": [
     "src",
+    "scripts/**/*.tsx",
     "vite.config.ts"
   ]
 }
