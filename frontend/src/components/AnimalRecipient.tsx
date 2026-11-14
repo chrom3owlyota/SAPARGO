@@ -1,0 +1,264 @@
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, request } from '../api';
+import { useSession } from '../session';
+import { useLanguage } from '../i18n';
+import type { AnimalRecipient, AnimalRecipientType } from '../types';
+import { Field, FormError, State } from './ui';
+import { PhoneInput, usePhoneNumber } from './PhoneField';
+import { Panel } from '../publications/actions';
+import '../styles/animal-recipient.css';
+
+export function useAnimalRecipient(initial?: AnimalRecipient) {
+    const [type, setType] = useState<AnimalRecipientType>(initial?.type || 'SENDER');
+    const [name, setName] = useState(initial?.name || '');
+    const [handoverComment, setComment] = useState(initial?.handoverComment || '');
+    const phone = usePhoneNumber(initial?.phone || '');
+    function collect() {
+        const errors: Record<string, string> = {};
+        if (type === 'OTHER') {
+            if (!name.trim()) errors['recipient.name'] = 'required';
+            else if (name.trim().length > 100) errors['recipient.name'] = 'too_long';
+            const invalid = phone.validationError();
+            if (invalid) errors['recipient.phone'] = invalid;
+        }
+        if (handoverComment.trim().length > 1000) errors['recipient.handoverComment'] = 'too_long';
+        return {
+            errors,
+            body: {
+                type,
+                name: type === 'OTHER' ? name.trim() : null,
+                phone: type === 'OTHER' ? phone.body.phone : null,
+                phoneCountry: type === 'OTHER' ? phone.body.phoneCountry : null,
+                handoverComment: handoverComment.trim() || null,
+            },
+        };
+    }
+    return { type, setType, name, setName, handoverComment, setComment, phone, collect };
+}
+
+export function AnimalRecipientFields({
+    recipient,
+    errors = {},
+}: {
+    recipient: ReturnType<typeof useAnimalRecipient>;
+    errors?: Record<string, string>;
+}) {
+    const { t } = useLanguage();
+    const id = useId();
+    return (
+        <fieldset className="sg-form animal-recipient-fields">
+            <legend className="sg-label">{t('animalRecipient.title')}</legend>
+            <p className="sg-hint">{t('animalRecipient.editHint')}</p>
+            <Field
+                id={`${id}-type`}
+                name="recipient.type"
+                label="animalRecipient.who"
+                error={errors['recipient.type']}
+            >
+                <select
+                    id={`${id}-type`}
+                    className="sg-input"
+                    value={recipient.type}
+                    onChange={(event) => recipient.setType(event.target.value as AnimalRecipientType)}
+                >
+                    <option value="SENDER">{t('animalRecipient.senderOption')}</option>
+                    <option value="OTHER">{t('animalRecipient.other')}</option>
+                </select>
+            </Field>
+            {recipient.type === 'OTHER' && (
+                <>
+                    <Field
+                        id={`${id}-name`}
+                        name="recipient.name"
+                        label="animalRecipient.name"
+                        error={errors['recipient.name']}
+                    >
+                        <input
+                            id={`${id}-name`}
+                            className="sg-input"
+                            name="recipient.name"
+                            type="text"
+                            autoComplete="off"
+                            value={recipient.name}
+                            maxLength={100}
+                            required
+                            aria-invalid={!!errors['recipient.name']}
+                            onChange={(event) => recipient.setName(event.target.value)}
+                        />
+                    </Field>
+                    <PhoneInput
+                        id={`${id}-phone`}
+                        name="recipient.phone"
+                        label="animalRecipient.phone"
+                        phone={recipient.phone}
+                        error={errors['recipient.phone'] || errors['recipient.phoneCountry']}
+                    />
+                </>
+            )}
+            <Field
+                id={`${id}-comment`}
+                name="recipient.handoverComment"
+                label="animalRecipient.comment"
+                error={errors['recipient.handoverComment']}
+            >
+                <textarea
+                    id={`${id}-comment`}
+                    className="sg-textarea"
+                    name="recipient.handoverComment"
+                    maxLength={1000}
+                    value={recipient.handoverComment}
+                    onChange={(event) => recipient.setComment(event.target.value)}
+                />
+            </Field>
+        </fieldset>
+    );
+}
+
+export function AnimalRecipientDetails({ recipient }: { recipient: AnimalRecipient }) {
+    const { t } = useLanguage();
+    if (!recipient.type) return <p className="sg-hint">{t('animalRecipient.unspecified')}</p>;
+    return (
+        <dl className="details-info">
+            <div className="details-info__row">
+                <dt>{t('animalRecipient.who')}</dt>
+                <dd>{t(recipient.type === 'SENDER' ? 'animalRecipient.sender' : 'animalRecipient.other')}</dd>
+            </div>
+            <div className="details-info__row">
+                <dt>{t('animalRecipient.name')}</dt>
+                <dd>{recipient.name}</dd>
+            </div>
+            <div className="details-info__row">
+                <dt>{t('animalRecipient.phone')}</dt>
+                <dd>
+                    {recipient.phone && /^\+[1-9]\d{7,14}$/.test(recipient.phone) ? (
+                        <a href={`tel:${recipient.phone}`}>{recipient.phone}</a>
+                    ) : (
+                        recipient.phone
+                    )}
+                </dd>
+            </div>
+            {recipient.handoverComment && (
+                <div className="details-info__row">
+                    <dt>{t('animalRecipient.comment')}</dt>
+                    <dd className="details-comment">{recipient.handoverComment}</dd>
+                </div>
+            )}
+        </dl>
+    );
+}
+
+function RecipientEditor({
+    id,
+    initial,
+    onSaved,
+    onCancel,
+}: {
+    id: string;
+    initial: AnimalRecipient;
+    onSaved: (value: AnimalRecipient) => void;
+    onCancel: () => void;
+}) {
+    const { t } = useLanguage();
+    const recipient = useAnimalRecipient(initial);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [error, setError] = useState<unknown>();
+    const [busy, setBusy] = useState(false);
+    const lock = useRef(false);
+    async function submit(event: FormEvent) {
+        event.preventDefault();
+        if (lock.current) return;
+        const result = recipient.collect();
+        setErrors(result.errors);
+        setError(undefined);
+        if (Object.keys(result.errors).length) return;
+        lock.current = true;
+        setBusy(true);
+        try {
+            onSaved(
+                await request<AnimalRecipient>(`/api/animal-requests/${id}/recipient`, {
+                    method: 'PATCH',
+                    body: { recipient: result.body },
+                }),
+            );
+        } catch (caught) {
+            setError(caught);
+            if (caught instanceof ApiError) setErrors(caught.fieldErrors);
+        } finally {
+            lock.current = false;
+            setBusy(false);
+        }
+    }
+    return (
+        <form className="sg-form" noValidate onSubmit={submit}>
+            <FormError error={error} />
+            <fieldset className="animal-recipient-fields sg-form" disabled={busy}>
+                <AnimalRecipientFields recipient={recipient} errors={errors} />
+                <button className="sg-btn sg-btn--primary" type="submit">
+                    {t('animalRecipient.save')}
+                </button>{' '}
+                <button className="sg-btn sg-btn--outline" type="button" onClick={onCancel}>
+                    {t('common.cancel')}
+                </button>
+            </fieldset>
+        </form>
+    );
+}
+
+export function AnimalRecipientPanel({ id }: { id: string }) {
+    const { account } = useSession();
+    const { t } = useLanguage();
+    const client = useQueryClient();
+    const [editing, setEditing] = useState(false);
+    const [saved, setSaved] = useState(false);
+    const key = ['animal-recipient', account?.id, id];
+    const data = useQuery({
+        queryKey: key,
+        queryFn: () => request<AnimalRecipient>(`/api/animal-requests/${id}/recipient`),
+        enabled: !!account,
+        retry: false,
+        staleTime: 0,
+        gcTime: 0,
+    });
+    return (
+        <Panel title="animalRecipient.title">
+            {data.isPending ? (
+                <State />
+            ) : data.isError ? (
+                <State state="error" retry={() => void data.refetch()} />
+            ) : editing && data.data.editable ? (
+                <RecipientEditor
+                    key={id}
+                    id={id}
+                    initial={data.data}
+                    onCancel={() => setEditing(false)}
+                    onSaved={(value) => {
+                        client.setQueryData(key, value);
+                        void client.invalidateQueries({ queryKey: ['contacts'] });
+                        setEditing(false);
+                        setSaved(true);
+                    }}
+                />
+            ) : (
+                <>
+                    <AnimalRecipientDetails recipient={data.data} />
+                    <p className="sg-hint">
+                        {t(data.data.editable ? 'animalRecipient.editHint' : 'animalRecipient.locked')}
+                    </p>
+                    {data.data.editable && (
+                        <button
+                            className="sg-btn sg-btn--outline"
+                            onClick={() => {
+                                setEditing(true);
+                                setSaved(false);
+                            }}
+                        >
+                            {t('animalRecipient.edit')}
+                        </button>
+                    )}
+                    {saved && <p role="status">{t('animalRecipient.saved')}</p>}
+                </>
+            )}
+        </Panel>
+    );
+}

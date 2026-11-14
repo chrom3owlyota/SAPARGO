@@ -65,7 +65,7 @@ public class AdminBalanceController {
 
     @PostMapping("/api/admin/balances/{driverId}/top-ups")
     @ApiResponse(responseCode = "201", description = "Операция проведена", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "200", description = "Операция уже проведена с этим requestId", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "Операция с этим requestId и теми же данными уже проведена", useReturnTypeSchema = true)
     public ResponseEntity<AdminBalanceOperationResult> topUp(@PathVariable UUID driverId,
                                                              @Valid @RequestBody BalanceTopUpRequest request) {
         return created(balances.topUp(driverId, request));
@@ -73,7 +73,7 @@ public class AdminBalanceController {
 
     @PostMapping("/api/admin/balances/{driverId}/adjustments")
     @ApiResponse(responseCode = "201", description = "Операция проведена", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "200", description = "Операция уже проведена с этим requestId", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "Операция с этим requestId и теми же данными уже проведена", useReturnTypeSchema = true)
     public ResponseEntity<AdminBalanceOperationResult> adjust(@PathVariable UUID driverId,
                                                               @Valid @RequestBody BalanceAdjustmentRequest request) {
         return created(balances.adjust(driverId, request));

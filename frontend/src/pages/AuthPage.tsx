@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
+import { PhoneInput, usePhoneNumber } from '../components/PhoneField';
 import { Action, Field, FormError, Icon, State } from '../components/ui';
 
 export function safeNext(value: string | null) {
@@ -30,6 +31,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
     const [busy, setBusy] = useState(false);
     const lock = useRef(false);
     const page = register ? 'register' : 'login';
+    const phone = usePhoneNumber();
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (lock.current) return;
@@ -49,6 +51,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
             if (values.passwordConfirmation !== values.password)
                 invalid.passwordConfirmation = 'password_mismatch';
         }
+        if (register && phone.validationError(true)) invalid.phone = phone.validationError(true);
         setErrors(invalid);
         setError(undefined);
         if (Object.keys(invalid).length) {
@@ -66,7 +69,8 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                           name: values.name.trim(),
                           email: values.email.trim().toLowerCase(),
                           language,
-                          phone: null,
+                          phone: phone.value.national ? phone.body.phone : null,
+                          phoneCountry: phone.value.national ? phone.body.phoneCountry : null,
                           vehicle: null,
                       }
                     : new URLSearchParams({
@@ -193,6 +197,17 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                                     </Field>
                                 );
                             })}
+                            {register && (
+                                <PhoneInput
+                                    id="register-phone"
+                                    phone={phone}
+                                    optional
+                                    error={errors.phone || errors.phoneCountry}
+                                    onEdit={() =>
+                                        setErrors((current) => ({ ...current, phone: '', phoneCountry: '' }))
+                                    }
+                                />
+                            )}
                             {!register && (
                                 <Link className="auth__forgot" to="/forgot-password.html">
                                     {t('authUi.forgot')}

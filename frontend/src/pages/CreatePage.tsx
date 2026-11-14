@@ -9,6 +9,7 @@ import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { bishkekDateTime, DateTime, Field, FormError, Icon, Money, State } from '../components/ui';
 import { PlaceInput } from '../components/PlaceInput';
+import { AnimalRecipientFields, useAnimalRecipient } from '../components/AnimalRecipient';
 import { PhoneField, usePhone } from '../components/PhoneField';
 import { VehicleArt } from '../components/VehicleArt';
 import { collectPublication, newDraft, type PublicationDraft } from '../publications/draft';
@@ -115,6 +116,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
     const navigate = useNavigate();
     const client = useQueryClient();
     const phone = usePhone();
+    const recipient = useAnimalRecipient();
     const catalog = useCatalog(
         type === 'animals' ? 'ANIMAL_TYPE' : 'PARCEL_CATEGORY',
         type === 'animals' || type === 'parcel',
@@ -272,6 +274,11 @@ function PublicationForm({ type }: { type: PublicationType }) {
             const name = type === 'animals' ? 'animalType' : 'category';
             if (!catalog.data?.some((item) => item.code === draft[name]))
                 result.errors[name] = 'catalog_inactive';
+        }
+        if (!createdId && type === 'animals') {
+            const collected = recipient.collect();
+            Object.assign(result.errors, collected.errors);
+            Object.assign(result.body, { recipient: collected.body });
         }
         const phoneValid = createdId ? true : phone.validate();
         setErrors(result.errors);
@@ -560,6 +567,9 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                     field('price', 'freeTransport.price', 'number')}
                             </>
                         )}
+                        {type === 'animals' && (
+                            <AnimalRecipientFields recipient={recipient} errors={errors} />
+                        )}
                         {phone.required ? (
                             <PhoneField phone={phone} />
                         ) : (
@@ -689,6 +699,26 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                     t(`freeTransport.priceUnits.${draft.priceUnit}`),
                                 )}
                             {summary('fields.phone', account?.phone || phone.phone)}
+                            {type === 'animals' && (
+                                <>
+                                    {summary(
+                                        'animalRecipient.who',
+                                        t(
+                                            recipient.type === 'SENDER'
+                                                ? 'animalRecipient.sender'
+                                                : 'animalRecipient.other',
+                                        ),
+                                    )}
+                                    {recipient.type === 'OTHER' && (
+                                        <>
+                                            {summary('animalRecipient.name', recipient.name)}
+                                            {summary('animalRecipient.phone', recipient.phone.phone)}
+                                        </>
+                                    )}
+                                    {recipient.handoverComment &&
+                                        summary('animalRecipient.comment', recipient.handoverComment)}
+                                </>
+                            )}
                             {draft.comment && type !== 'parcel' && summary('fields.comment', draft.comment)}
                             {free &&
                                 draft.conditions &&

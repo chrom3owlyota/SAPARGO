@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -187,10 +188,15 @@ class DriverBalanceIntegrationTest {
     void rejectsStaleOffersAfterDriverGoesIntoDebtButAllowsClientRequests() throws Exception {
         balance(0);
         jdbc.update("update driver_balances set amount = -1 where driver_id = ?", DRIVER_ID);
-        jdbc.update("update cargo_requests set status = 'OPEN' where id = ?", UUID.fromString(CARGO));
+        // Reused demo rows may have expired; this scenario needs an open, future publication.
+        OffsetDateTime departure = OffsetDateTime.now().plusDays(7);
+        jdbc.update("update cargo_requests set status = 'OPEN', departure_at = ? where id = ?",
+                departure, UUID.fromString(CARGO));
         jdbc.update("update cargo_offers set status = 'PENDING' where id = ?", UUID.fromString("14d60d2f-95cd-5bbc-b0be-9184822632c2"));
         postAs(CLIENT, "/api/cargo-offers/14d60d2f-95cd-5bbc-b0be-9184822632c2/accept", null)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("driver_balance_negative"));
+        jdbc.update("update trips set departure_at = ? where id = ?", departure,
+                UUID.fromString("a4688b86-186e-5d79-8a2d-c6d153017bea"));
         postAs(DRIVER, "/api/trips/a4688b86-186e-5d79-8a2d-c6d153017bea/passenger-requests", null)
                 .andExpect(status().isCreated());
     }

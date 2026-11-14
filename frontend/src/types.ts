@@ -77,10 +77,19 @@ export interface FreeTransportRequest {
     createdAt: string;
     updatedAt: string;
 }
+export type AnimalRecipientType = 'SENDER' | 'OTHER';
+export interface AnimalRecipient {
+    type: AnimalRecipientType | null;
+    name: string | null;
+    phone: string | null;
+    handoverComment: string | null;
+    editable: boolean;
+}
 export interface Contacts {
     client: Person & { phone: string };
     driver: Person & { phone: string };
     licensePlate: string;
+    recipient?: AnimalRecipient;
 }
 export interface Review {
     id: string;

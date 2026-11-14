@@ -38,13 +38,13 @@
 | --- | --- |
 | `LocationRequest` | `label`: 1-255; `latitude`, `longitude`: координаты; `localityKey`: 1-100, стабильный ключ населённого пункта; `localityName`: 1-100, название для отображения. Поля берутся из выбранного результата карты, а не только из набранного текста |
 | `VehicleRequest` | `type`: CAR/MINIVAN/PORTER/GAZELLE/TRUCK; `brand`, `model`, `color`: 1-100; `licensePlate`: 1-20; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для PORTER/GAZELLE/TRUCK, иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
-| `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky; `phone`: необязательно для клиента, обязательно при автомобиле; `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
-| `PhoneUpdateRequest` | `phone`: международный формат `+` и 8-15 цифр, первая цифра ненулевая, например `+996700123456`; пробелы/скобки/дефисы фронт убирает перед отправкой |
+| `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky; `phone`: необязательно для клиента, обязательно при автомобиле; `phoneCountry`: ISO страны, правила — [phone-numbers.md](phone-numbers.md); `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
+| `PhoneUpdateRequest` | `phone`: национальная часть или полный международный номер; `phoneCountry`: ISO из GET `/api/phone-countries`; запись в E.164, проверка длины и диапазона страны; совместимость старых запросов описана в [phone-numbers.md](phone-numbers.md) |
 | `LanguageUpdateRequest` | `language`: ru/ky |
 | `NameUpdateRequest` | `name`: 1-100, как при регистрации |
 | `TripCreateRequest` | `from`, `to`: LocationRequest; `departureAt`; `offeredSeats`: целое 0..passengerCapacity автомобиля; `pricePerPassenger`: деньги, обязательно при offeredSeats > 0, иначе null; `allowsParcels`, `allowsBaggage`, `allowsAnimals`: boolean; `allowsAnimals` необязательно и по умолчанию false; `comment`: необязательно ≤1000. Есть хотя бы место или allowsParcels=true |
 | `CargoRequestCreateRequest` | `from`, `to`, `departureAt`; `vehicleType`: PORTER/GAZELLE/TRUCK; `cargoType`: 1-200; `weightKg`; `dimensions`: 1-1000, например размеры нескольких предметов в см; `budget`: деньги; `comment`: необязательно ≤1000 |
-| `AnimalRequestCreateRequest` | `from`, `to`, `departureAt`; `animalType`: HORSES/COWS/SHEEP/GOATS/OTHER; `animalCount`: целое 1-2147483647; `vehicleType`: тип автомобиля; `budget`: деньги; `comment`: необязательно ≤1000. Вес, габариты, грузчики и `cargoType` не передаются |
+| `AnimalRequestCreateRequest` | `from`, `to`, `departureAt`; `animalType`: HORSES/COWS/SHEEP/GOATS/OTHER; `animalCount`: целое 1-2147483647; `vehicleType`: тип автомобиля; `budget`: деньги; `comment`: необязательно ≤1000; `recipient`: AnimalRecipientRequest, необязателен для совместимости (по умолчанию SENDER), см. [animal-recipient.md](animal-recipient.md). Вес, габариты, грузчики и `cargoType` не передаются |
 | `SeatsUpdateRequest` | `offeredSeats`: целое 0..вместимость авто, не ниже числа подтверждённых пассажиров; если offeredSeats > 0, в поездке уже должна быть цена за место |
 | `ParcelCreateRequest` | `description`: 1-1000; подсказка формы просит указать тип, вес и размеры |
 | `PriceRequest` | `price`: деньги, общая стоимость перевозки |
@@ -64,7 +64,7 @@
 | `PassengerRequestResponse` | `id`, `tripId`, `passenger` (UserSummaryResponse), `status`, `agreedPrice` (null до подтверждения), `createdAt`, `updatedAt` |
 | `ParcelRequestResponse` | `id`, `tripId`, `sender` (UserSummaryResponse), `description`, `price` (null до цены), `status`, `createdAt`, `updatedAt` |
 | `CargoOfferResponse` | `id`, `cargoRequestId`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `price`, `comment`, `status`, `createdAt`, `updatedAt` |
-| `TransportContactsResponse` | `client`: объект id/name/phone; `driver`: объект id/name/phone; `licensePlate`: строка |
+| `TransportContactsResponse` | `client`: объект id/name/phone; `driver`: объект id/name/phone; `licensePlate`: строка; для выбранной перевозки ANIMALS добавлен закрытый `recipient`: AnimalRecipientResponse; в остальных сценариях поле отсутствует |
 | `PublicUserResponse` | `id`, `name`, `registeredAt`, `vehicle` (`{"id","type","brand"}` или null), `completedTransports` (целое ≥ 0), `rating` (число или null), `reviewsCount` (целое ≥ 0). Подробности в разделе 12 |
 
 Поиск возвращает страницу TripResponse или CargoRequestResponse. «Мои» возвращает те же DTO, включая закрытые записи. Списки заявок возвращают страницу соответствующего Response. Общая выдача карточек находится в `/api/my/activity` (раздел 12). Публичные подробности не включают телефоны, email, списки пассажиров или предложения других водителей. Приватные списки загружаются отдельными запросами.
@@ -90,6 +90,7 @@
 | POST `/api/auth/login` | Гость; поля формы email/password | 204 | 401 invalid_credentials; 403 account_blocked/csrf_invalid |
 | POST `/api/auth/logout` | Текущая сессия, без полей | 204 | 403 csrf_invalid |
 | GET `/api/account` | Вошедший; без полей | 200 AccountResponse | 401 authentication_required |
+| GET `/api/phone-countries` | Публично; без тела | 200 массив стран и правил: id, nameRu, nameKy, callingCode, nationalPattern, nationalLengths, example | — |
 | PATCH `/api/account/phone` | Вошедший; PhoneUpdateRequest | 200 AccountResponse | 400 validation_failed |
 | PATCH `/api/account/language` | Вошедший; LanguageUpdateRequest | 200 AccountResponse | 400 validation_failed |
 | GET `/api/account/vehicle` | Вошедший; без полей | 200 VehicleResponse | 404 not_found, если авто нет |
@@ -832,6 +833,8 @@ TripMatchesResponse:
 | `POST /api/animal-requests` | Клиент с телефоном; создание заявки |
 | `GET /api/animal-requests` | Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `page`, `size`; фильтры действуют совместно |
 | `GET /api/animal-requests/{id}` | Публичные подробности заявки типа ANIMALS; другой тип возвращает 404 |
+| `GET /api/animal-requests/{id}/recipient` | Закрытые данные; отправитель или выбранный водитель по правилам раскрытия контактов; 200 AnimalRecipientResponse, постороннему 404 |
+| `PATCH /api/animal-requests/{id}/recipient` | Только отправитель до выбора водителя и времени отправления; тело `{recipient: AnimalRecipientRequest}`, сессия + CSRF; 200 AnimalRecipientResponse, при закрытом редактировании 409 recipient_edit_closed |
 | `GET /api/my/animal-requests` | Авторизованный пользователь; свои заявки на животных |
 | `POST /api/animal-requests/{id}/cancel` | Автор или выбранный водитель; правила отмены такие же, как у `/api/cargo-requests/{id}/cancel` |
 | `POST /api/animal-requests/{id}/complete` | Только выбранный водитель; правила завершения такие же, как у грузовой заявки |
@@ -856,6 +859,8 @@ TripMatchesResponse:
 Водитель может отправить предложение через существующий `POST /api/cargo-requests/{id}/offers` только если тип его автомобиля точно совпадает с `vehicleType` заявки и у автомобиля установлено `supportsAnimalTransport=true`. Проверка выполняется на сервере. Перед принятием ожидающего предложения сервер повторно проверяет тип и отметку; после снятия отметки ожидающее предложение нельзя принять (`409 vehicle_not_suitable_for_animals`). Уже принятое предложение и заказ не отменяются, если водитель позже снимет отметку. Остальные предложения при выборе перевозчика закрываются по существующим правилам: PENDING → NOT_SELECTED, заявка получает DRIVER_SELECTED и исчезает из открытого поиска. Контакты выдаются только участникам после выбора перевозчика в разрешённом статусе. Предложение на собственную заявку запрещено существующей проверкой self-request.
 
 `VehicleRequest`, `VehicleResponse` и `PublicVehicleResponse` включают `supportsAnimalTransport`. Для существующих автомобилей значение новой колонки - false; поле не включается автоматически при создании новых автомобилей. Менять только этот флаг можно и во время действующей перевозки, чтобы разрешить его снятие, не изменяя остальные данные автомобиля; такое изменение не аннулирует уже принятый заказ.
+
+Данные получателя описаны в [animal-recipient.md](animal-recipient.md). Для другого человека при создании передаётся `recipient: {type: "OTHER", name, phone, phoneCountry, handoverComment}`. Для SENDER имя и телефон копируются из аккаунта отправителя и сохраняются как снимок. Публичные ответы и поиск не содержат данных получателя; отправитель читает их отдельным защищённым GET, выбранный водитель — через разрешённый доступ к контактам. Старые строки имеют `recipient.type=null` и отображаются как «Получатель не указан». Редактирование после выбора водителя запрещено.
 
 ## Фотографии (задача #56)
 
@@ -1825,7 +1830,8 @@ AdminBalanceOperationResult: `operation` (AdminBalanceOperationResponse), `balan
 
 - операция выполняется через общий сервис баланса в одной транзакции: строка баланса блокируется `FOR UPDATE`, сумма меняется, операция сохраняется с `balanceAfter`, автором и основанием, в журнал пишется `BALANCE_TOPPED_UP` или `BALANCE_ADJUSTED`;
 - итоговый баланс передать нельзя: меняется только на сумму операции;
-- при повторе сервер сравнивает водителя, тип операции и числовую сумму. Если они совпадают, возвращает первоначальную операцию и текущий баланс водителя (200, `repeated=true`) и ничего не меняет; тот же `requestId` с другой суммой, типом или водителем — `409 request_id_reused`. Новое основание или `correctsOperationId` при таком повторе не изменяют первоначальную запись. Уникальный индекс в базе исключает дубль и при одновременных запросах;
+- при повторе с тем же `requestId` сервер сравнивает с проведённой операцией водителя, тип операции, сумму (по числовому значению: `500` и `500.00` — одна сумма), основание (после обрезки пробелов по краям) и `correctsOperationId` (для корректировок; у пополнения его нет). Если всё совпадает, возвращает первоначальную операцию и текущий баланс водителя (200, `repeated=true`) и ничего не меняет. Если отличается хотя бы одно поле — `409 request_id_reused`; баланс, исходная операция, её основание, ссылка и журнал действий не меняются. Сравнение выполняется под блокировкой баланса водителя, а уникальный индекс по `requestId` исключает дубль при одновременных запросах; правило действует и для операций, проведённых до его введения;
+- интерфейс создаёт `requestId` один раз при открытии формы. После отправки данные формы фиксируются: если ответ не получен (сеть, ошибка 5xx) или пришёл 409, повтор отправляется с тем же `requestId` и теми же значениями, новый `requestId` автоматически не создаётся. Изменить данные можно только в новой форме. При 400 и 404 операция не проведена, и форму можно исправить;
 - одновременные операции по одному водителю выполняются по очереди, ни одно изменение не теряется;
 - проведённые операции не изменяются: обновление строки в `balance_operations` запрещено триггером. Ошибку исправляет новая корректировка с `correctsOperationId`;
 - корректировка может увести баланс в минус;

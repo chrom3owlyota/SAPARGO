@@ -176,12 +176,19 @@ class AdminDriverBalanceIntegrationTest {
                 .andExpect(jsonPath("$.balance.negative").value(false))
                 .andExpect(jsonPath("$.balance.canTakeNewOrders").value(true))
                 .andReturn().getResponse().getContentAsString()).get("operation").get("id").asText();
-        topUp(request, "200", "Повтор").andExpect(status().isOk())
+        topUp(request, "200.00", "Наличные в офисе  ").andExpect(status().isOk())
                 .andExpect(jsonPath("$.repeated").value(true))
                 .andExpect(jsonPath("$.operation.id").value(operation))
+                .andExpect(jsonPath("$.operation.reason").value("Наличные в офисе"))
                 .andExpect(jsonPath("$.balance.amount").value("50.00"));
-        topUp(request, "300", "Другая сумма").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("request_id_reused"));
+        for (String[] changed : List.of(new String[]{"300", "Наличные в офисе"},
+                new String[]{"200", "Наличные в офисе, квитанция 13"})) {
+            topUp(request, changed[0], changed[1]).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("request_id_reused"));
+        }
+        admin(get("/api/admin/balances/" + driverId + "/operations/" + operation))
+                .andExpect(jsonPath("$.operation.reason").value("Наличные в офисе"))
+                .andExpect(jsonPath("$.operation.amount").value("200.00"));
         assertEquals(1, operations());
         assertEquals(1, jdbc.queryForObject("select count(*) from admin_actions where action = 'BALANCE_TOPPED_UP' and target_id = ?",
                 Integer.class, UUID.fromString(operation)));
@@ -219,6 +226,61 @@ class AdminDriverBalanceIntegrationTest {
                 .andExpect(jsonPath("$.operationsCount").value(1));
         admin(get("/api/admin/balances/" + driverId + "/operations/" + operationId))
                 .andExpect(jsonPath("$.adminActions.length()").value(1));
+    }
+
+    @Test
+    void repeatedAdjustmentMustMatchEveryCheckedField() throws Exception {
+        String first = json.readTree(topUp(UUID.randomUUID(), "100", "Первое пополнение")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .get("operation").get("id").asText();
+        String second = json.readTree(topUp(UUID.randomUUID(), "40", "Второе пополнение")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .get("operation").get("id").asText();
+        UUID request = UUID.randomUUID();
+        String adjustment = json.readTree(adjust(adjustment(request, "-100", "Ошибочное пополнение", first))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .get("operation").get("id").asText();
+        adjust(adjustment(request, "-100.00", " Ошибочное пополнение ", first))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.repeated").value(true))
+                .andExpect(jsonPath("$.operation.id").value(adjustment))
+                .andExpect(jsonPath("$.balance.amount").value("40.00"));
+        for (String body : List.of(
+                adjustment(request, "-90", "Ошибочное пополнение", first),
+                adjustment(request, "-100", "Другая причина", first),
+                adjustment(request, "-100", "Ошибочное пополнение", second),
+                adjustment(request, "-100", "Ошибочное пополнение", null))) {
+            adjust(body).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request_id_reused"));
+        }
+        topUp(request, "100", "Ошибочное пополнение").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request_id_reused"));
+        assertEquals(3, operations());
+        admin(get("/api/admin/balances/" + driverId))
+                .andExpect(jsonPath("$.amount").value("40.00"));
+        admin(get("/api/admin/balances/" + driverId + "/operations/" + adjustment))
+                .andExpect(jsonPath("$.operation.reason").value("Ошибочное пополнение"))
+                .andExpect(jsonPath("$.operation.correctsOperationId").value(first))
+                .andExpect(jsonPath("$.adminActions.length()").value(1));
+    }
+
+    @Test
+    void earlierStoredOperationIsComparedOnRepeat() throws Exception {
+        UUID request = UUID.randomUUID();
+        jdbc.update("insert into driver_balances(driver_id, amount) values (?, 500) on conflict (driver_id) do update set amount = 500",
+                driverId);
+        UUID operation = jdbc.queryForObject("""
+                insert into balance_operations(driver_id, type, amount, balance_after, reason, created_by_id, request_id)
+                values (?, 'TOP_UP', 500, 500, 'Квитанция №12', ?, ?) returning id
+                """, UUID.class, driverId, id(adminEmail), request);
+        topUp(request, "500", " Квитанция №12 ").andExpect(status().isOk())
+                .andExpect(jsonPath("$.repeated").value(true))
+                .andExpect(jsonPath("$.operation.id").value(operation.toString()));
+        topUp(request, "500", "Квитанция №13").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request_id_reused"));
+        assertEquals(1, operations());
+        admin(get("/api/admin/balances/" + driverId)).andExpect(jsonPath("$.amount").value("500.00"));
+        assertEquals("Квитанция №12", jdbc.queryForObject("select reason from balance_operations where id = ?",
+                String.class, operation));
     }
 
     @Test
@@ -367,7 +429,11 @@ class AdminDriverBalanceIntegrationTest {
     }
 
     private static String adjustment(String amount, String reason, String corrects) {
-        return "{\"amount\":\"" + amount + "\",\"reason\":\"" + reason + "\",\"requestId\":\"" + UUID.randomUUID()
+        return adjustment(UUID.randomUUID(), amount, reason, corrects);
+    }
+
+    private static String adjustment(UUID request, String amount, String reason, String corrects) {
+        return "{\"amount\":\"" + amount + "\",\"reason\":\"" + reason + "\",\"requestId\":\"" + request
                 + "\",\"correctsOperationId\":" + (corrects == null ? "null" : "\"" + corrects + "\"") + "}";
     }
 

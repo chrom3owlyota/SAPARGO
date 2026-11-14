@@ -107,6 +107,19 @@ public class CargoRequest {
     @Column(name = "request_type", nullable = false, length = 20)
     private CargoRequestKind requestType = CargoRequestKind.CARGO;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "recipient_type", length = 16)
+    private kg.attractor.sapargo.models.enums.AnimalRecipientType recipientType;
+
+    @Column(name = "recipient_name", length = 100)
+    private String recipientName;
+
+    @Column(name = "recipient_phone", length = 20)
+    private String recipientPhone;
+
+    @Column(name = "handover_comment", length = 1000)
+    private String handoverComment;
+
     @Column(name = "cargo_type", length = 200)
     private String cargoType;
 

@@ -4,6 +4,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.validation.PhoneNumbers;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
@@ -57,7 +58,7 @@ public class AccountServiceImpl implements AccountService {
     @Transactional
     public AccountResponse updatePhone(PhoneUpdateRequest request) {
         User user = userService.getCurrentUser();
-        user.setPhone(request.phone());
+        user.setPhone(PhoneNumbers.normalize(request.phoneCountry(), request.phone(), false));
         return toResponse(userService.save(user));
     }
 

@@ -14,7 +14,9 @@
         "format": "prettier --write src *.ts",
         "format:check": "prettier --check src *.ts",
         "test:admin-ui": "node scripts/check-admin-ui.mjs",
-        "test:chat-ui": "node scripts/check-chat-ui.mjs"
+        "test:chat-ui": "node scripts/check-chat-ui.mjs",
+        "test:phone-ui": "node scripts/check-phone-ui.mjs",
+        "test:animal-recipient-ui": "node scripts/check-animal-recipient-ui.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",

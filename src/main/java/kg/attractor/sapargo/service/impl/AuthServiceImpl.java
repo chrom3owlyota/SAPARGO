@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import kg.attractor.sapargo.dto.AccountResponse;
 import kg.attractor.sapargo.dto.RegisterRequest;
+import kg.attractor.sapargo.validation.PhoneNumbers;
 import kg.attractor.sapargo.dto.VehicleResponse;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
@@ -88,7 +89,7 @@ public class AuthServiceImpl implements AuthService {
                 request.name(),
                 request.email(),
                 passwordEncoder.encode(request.password()),
-                request.phone(),
+                PhoneNumbers.normalize(request.phoneCountry(), request.phone(), true),
                 language,
                 RoleName.CLIENT
         );

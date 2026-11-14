@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -106,7 +107,9 @@ public class DriverBalanceService {
         if (existing.isPresent()) {
             BalanceOperation found = existing.get();
             if (!found.getDriverId().equals(driver.getId()) || found.getType() != type
-                    || found.getAmount().compareTo(amount) != 0) {
+                    || found.getAmount().compareTo(amount) != 0
+                    || !Objects.equals(trim(found.getReason()), trim(reason))
+                    || !Objects.equals(found.getCorrectsOperationId(), correctsOperationId)) {
                 throw new ApiException(HttpStatus.CONFLICT, "request_id_reused");
             }
             return new AdminOperationResult(found, false);
@@ -145,6 +148,10 @@ public class DriverBalanceService {
         balances.createIfMissing(driverId);
         return jdbc.queryForObject("select amount from driver_balances where driver_id = ? for update",
                 BigDecimal.class, driverId);
+    }
+
+    private static String trim(String value) {
+        return value == null ? null : value.trim();
     }
 
     private void requireDriver(User user) {

@@ -16,5 +16,12 @@ public record AnimalRequestCreateRequest(
         @NotNull @Digits(integer = 10, fraction = 0) @DecimalMin("1") @DecimalMax("2147483647") BigDecimal animalCount,
         @NotNull VehicleType vehicleType,
         @NotNull @Digits(integer = 10, fraction = 2) @DecimalMin(value = "0.00") BigDecimal budget,
-        @Size(max = 1000) String comment
-) {}
+        @Size(max = 1000) String comment,
+        @Valid AnimalRecipientRequest recipient
+) {
+    public AnimalRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
+                                      String animalType, BigDecimal animalCount, VehicleType vehicleType,
+                                      BigDecimal budget, String comment) {
+        this(from, to, departureAt, animalType, animalCount, vehicleType, budget, comment, null);
+    }
+}

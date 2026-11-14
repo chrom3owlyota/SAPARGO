@@ -32,7 +32,7 @@ import java.util.Optional;
 public class SecurityConfig {
     private static final String[] ADMIN_PAGES = {"/admin.html", "/admin-user.html"};
     static final String[] PUBLIC_API_GET_PATHS = {
-            "/api/csrf", "/api/trips", "/api/trips/{id}",
+            "/api/csrf", "/api/phone-countries", "/api/trips", "/api/trips/{id}",
             "/api/cargo-requests", "/api/cargo-requests/{id}",
             "/api/animal-requests", "/api/animal-requests/{id}",
             "/api/parcel-orders", "/api/parcel-orders/{id}",
