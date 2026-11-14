@@ -16,6 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
@@ -153,17 +154,42 @@ class PublicIdIntegrationTest {
 
     @Test
     void generatorRetriesACollisionAndDoesNotReuseDeletedIds() {
-        UUID first = UUID.randomUUID();
-        UUID second = UUID.randomUUID();
-        jdbc.execute("select setseed(0.118)");
-        String one = reserve(first);
-        jdbc.execute("select setseed(0.118)");
-        String two = reserve(second);
-        assertNotEquals(one, two);
-        assertEquals(one, reserve(first));
+        assertCollisionRetry();
         String removed = publicId("free_transport_requests", FREE);
         jdbc.update("delete from free_transport_requests where id=?::uuid", FREE);
         assertEquals(removed, jdbc.queryForObject("select public_id from public_ids where entity_table='free_transport_requests' and entity_id=?::uuid", String.class, FREE));
+    }
+
+    @Test
+    void repeatedCollisionChecksLeaveGeneratorUsable() {
+        // A constant seed exhausts the generator's 100 retries as reservations accumulate.
+        for (int i = 0; i < 128; i++) assertCollisionRetry();
+        assertTrue(reserve(UUID.randomUUID()).matches("SGO[A-Z0-9]{8}"));
+    }
+
+    private void assertCollisionRetry() {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        double seed = ThreadLocalRandom.current().nextDouble(-1.0, 1.0);
+        try {
+            // Replaying one fresh seed forces a collision only inside this check.
+            setSeed(seed);
+            String one = reserve(first);
+            setSeed(seed);
+            String two = reserve(second);
+            assertTrue(one.matches("SGO[A-Z0-9]{8}"));
+            assertTrue(two.matches("SGO[A-Z0-9]{8}"));
+            assertNotEquals(one, two);
+            assertEquals(one, reserve(first));
+        } finally {
+            // setseed is session state: transaction rollback does not restore it.
+            // Reset this same transaction-bound connection before it returns to the pool.
+            setSeed(ThreadLocalRandom.current().nextDouble(-1.0, 1.0));
+        }
+    }
+
+    private void setSeed(double seed) {
+        jdbc.execute("select setseed(" + seed + ")");
     }
 
     @Test
