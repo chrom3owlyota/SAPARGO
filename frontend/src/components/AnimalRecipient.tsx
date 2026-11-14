@@ -39,13 +39,23 @@ export function useAnimalRecipient(initial?: AnimalRecipient) {
 
 export function AnimalRecipientFields({
     recipient,
-    errors = {},
+    errors,
+    setErrors,
 }: {
     recipient: ReturnType<typeof useAnimalRecipient>;
-    errors?: Record<string, string>;
+    errors: Record<string, string>;
+    setErrors: React.Dispatch<React.SetStateAction<Record<string, string>>>;
 }) {
     const { t } = useLanguage();
     const id = useId();
+    function clearErrors(...fields: string[]) {
+        setErrors((current) => {
+            if (!fields.some((field) => field in current)) return current;
+            const next = { ...current };
+            for (const field of fields) delete next[field];
+            return next;
+        });
+    }
     return (
         <fieldset className="sg-form animal-recipient-fields">
             <legend className="sg-label">{t('animalRecipient.title')}</legend>
@@ -60,7 +70,15 @@ export function AnimalRecipientFields({
                     id={`${id}-type`}
                     className="sg-input"
                     value={recipient.type}
-                    onChange={(event) => recipient.setType(event.target.value as AnimalRecipientType)}
+                    onChange={(event) => {
+                        recipient.setType(event.target.value as AnimalRecipientType);
+                        clearErrors(
+                            'recipient.type',
+                            'recipient.name',
+                            'recipient.phone',
+                            'recipient.phoneCountry',
+                        );
+                    }}
                 >
                     <option value="SENDER">{t('animalRecipient.senderOption')}</option>
                     <option value="OTHER">{t('animalRecipient.other')}</option>
@@ -84,7 +102,10 @@ export function AnimalRecipientFields({
                             maxLength={100}
                             required
                             aria-invalid={!!errors['recipient.name']}
-                            onChange={(event) => recipient.setName(event.target.value)}
+                            onChange={(event) => {
+                                recipient.setName(event.target.value);
+                                clearErrors('recipient.name');
+                            }}
                         />
                     </Field>
                     <PhoneInput
@@ -93,6 +114,7 @@ export function AnimalRecipientFields({
                         label="animalRecipient.phone"
                         phone={recipient.phone}
                         error={errors['recipient.phone'] || errors['recipient.phoneCountry']}
+                        onEdit={() => clearErrors('recipient.phone', 'recipient.phoneCountry')}
                     />
                 </>
             )}
@@ -108,7 +130,10 @@ export function AnimalRecipientFields({
                     name="recipient.handoverComment"
                     maxLength={1000}
                     value={recipient.handoverComment}
-                    onChange={(event) => recipient.setComment(event.target.value)}
+                    onChange={(event) => {
+                        recipient.setComment(event.target.value);
+                        clearErrors('recipient.handoverComment');
+                    }}
                 />
             </Field>
         </fieldset>
@@ -191,9 +216,9 @@ function RecipientEditor({
     }
     return (
         <form className="sg-form" noValidate onSubmit={submit}>
-            <FormError error={error} />
+            <FormError error={error} fieldErrors={errors} />
             <fieldset className="animal-recipient-fields sg-form" disabled={busy}>
-                <AnimalRecipientFields recipient={recipient} errors={errors} />
+                <AnimalRecipientFields recipient={recipient} errors={errors} setErrors={setErrors} />
                 <button className="sg-btn sg-btn--primary" type="submit">
                     {t('animalRecipient.save')}
                 </button>{' '}

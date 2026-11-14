@@ -89,9 +89,17 @@ export function State({
         </div>
     );
 }
-export function FormError({ error }: { error: unknown }) {
+export function FormError({ error, fieldErrors }: { error: unknown; fieldErrors?: Record<string, string> }) {
     const { t } = useLanguage();
     if (!error) return null;
+    if (
+        fieldErrors &&
+        error instanceof ApiError &&
+        error.code === 'validation_failed' &&
+        Object.keys(error.fieldErrors).length > 0 &&
+        Object.keys(fieldErrors).length === 0
+    )
+        return null;
     const code = error instanceof ApiError ? error.code : 'request_failed';
     return (
         <div className="sg-alert sg-alert--danger sg-form-alert" role="alert">

@@ -327,7 +327,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
         return (
             <section className="sg-card integration-card">
                 <p role="status">{t('photos.created')}</p>
-                <FormError error={error} />
+                <FormError error={error} fieldErrors={errors} />
                 {busy ? (
                     <State />
                 ) : (
@@ -568,7 +568,11 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             </>
                         )}
                         {type === 'animals' && (
-                            <AnimalRecipientFields recipient={recipient} errors={errors} />
+                            <AnimalRecipientFields
+                                recipient={recipient}
+                                errors={errors}
+                                setErrors={setErrors}
+                            />
                         )}
                         {phone.required ? (
                             <PhoneField phone={phone} />
@@ -731,7 +735,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         </dl>
                         {type === 'trip' && <TripCapabilities trip={draft} />}
                         <p className="sg-hint">{t('create.review.hint')}</p>
-                        <FormError error={error} />
+                        <FormError error={error} fieldErrors={errors} />
                         <button
                             type="submit"
                             className="sg-btn sg-btn--primary sg-btn--block"
