@@ -16,6 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -253,7 +254,7 @@ class AnimalRecipientIntegrationTest {
 
     private Map<String, Object> body(Map<String, Object> recipient) {
         Map<String, Object> point = Map.of("label", "Test", "latitude", 42.87, "longitude", 74.59, "localityKey", key, "localityName", "Бишкек");
-        Map<String, Object> body = new HashMap<>(Map.of("from", point, "to", point, "departureAt", OffsetDateTime.now().plusDays(2).toString(),
+        Map<String, Object> body = new HashMap<>(Map.of("from", point, "to", point, "departureAt", OffsetDateTime.now(ZoneOffset.ofHours(6)).plusDays(2).toString(),
                 "animalType", "SHEEP", "animalCount", 1, "vehicleType", "PORTER", "budget", 1000));
         if (recipient != null) body.put("recipient", recipient);
         return body;
