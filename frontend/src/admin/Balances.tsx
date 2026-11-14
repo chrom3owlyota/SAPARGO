@@ -9,6 +9,7 @@ import type { AdminAction, RestrictionRow } from './types';
 import { ActionRows } from './ActionRows';
 import { ListEmpty, Pager, Results, useAdmin, useListParams, withoutKeys } from './common';
 import { toCents, fromCents, amountCents } from './balanceMoney';
+import { keepsRequest } from './balanceRequest';
 
 const signs = ['NEGATIVE', 'ZERO', 'POSITIVE'];
 const operationTypes = ['TOP_UP', 'ADJUSTMENT', 'COMMISSION', 'REFUND'];
@@ -527,8 +528,10 @@ function BalanceForm({
     const [error, setError] = useState<unknown>();
     const [confirming, setConfirming] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [pending, setPending] = useState(false);
     const lock = useRef(false);
     const requestId = useRef(crypto.randomUUID());
+    const sent = useRef<Record<string, unknown> | undefined>(undefined);
     const title = mode.kind === 'TOP_UP' ? 'adminBalances.topUp' : 'adminBalances.adjust';
     const cents = toCents(amount);
     const decrease = mode.kind === 'ADJUSTMENT' && direction === 'DECREASE';
@@ -548,19 +551,19 @@ function BalanceForm({
         lock.current = true;
         setBusy(true);
         setError(undefined);
+        const body = sent.current ?? {
+            amount: fromCents(signed),
+            reason: reason.trim(),
+            requestId: requestId.current,
+            ...(mode.kind === 'ADJUSTMENT' ? { correctsOperationId: corrects?.id ?? null } : {}),
+        };
+        sent.current = body;
+        setPending(true);
         try {
             const action = mode.kind === 'TOP_UP' ? 'top-ups' : 'adjustments';
             const result = await request<{ operation: Operation }>(
                 `/api/admin/balances/${balance.driver.id}/${action}`,
-                {
-                    method: 'POST',
-                    body: {
-                        amount: fromCents(signed),
-                        reason: reason.trim(),
-                        requestId: requestId.current,
-                        ...(mode.kind === 'ADJUSTMENT' ? { correctsOperationId: corrects?.id ?? null } : {}),
-                    },
-                },
+                { method: 'POST', body },
             );
             await Promise.all(
                 ['admin', 'balance', 'balance-operations'].map((key) =>
@@ -570,6 +573,10 @@ function BalanceForm({
             onDone(result.operation);
         } catch (caught) {
             setError(caught);
+            if (!keepsRequest(caught)) {
+                sent.current = undefined;
+                setPending(false);
+            }
             if (caught instanceof ApiError && Object.keys(caught.fieldErrors).length) {
                 setErrors(caught.fieldErrors);
                 setConfirming(false);
@@ -618,6 +625,7 @@ function BalanceForm({
                         <p className="sg-alert sg-alert--warning">{t('adminBalances.stillNegative')}</p>
                     )}
                     <FormError error={error} />
+                    {pending && !busy && <p className="sg-hint">{t('adminBalances.retryHint')}</p>}
                     <div className="integration-row">
                         <button
                             type="button"
@@ -655,6 +663,7 @@ function BalanceForm({
                                 id="balance-direction"
                                 className="sg-select"
                                 value={direction}
+                                disabled={pending}
                                 onChange={(event) =>
                                     setDirection(event.target.value as 'INCREASE' | 'DECREASE')
                                 }
@@ -677,6 +686,7 @@ function BalanceForm({
                             inputMode="decimal"
                             maxLength={13}
                             value={amount}
+                            readOnly={pending}
                             aria-invalid={!!errors.amount}
                             onChange={(event) => setAmount(event.target.value)}
                         />
@@ -692,6 +702,7 @@ function BalanceForm({
                             className="sg-textarea"
                             maxLength={1000}
                             value={reason}
+                            readOnly={pending}
                             aria-invalid={!!errors.reason}
                             onChange={(event) => setReason(event.target.value)}
                         />
@@ -700,6 +711,7 @@ function BalanceForm({
                         {t(mode.kind === 'TOP_UP' ? 'adminBalances.topUpHint' : 'adminBalances.adjustHint')}
                     </p>
                     <FormError error={error} />
+                    {pending && <p className="sg-hint">{t('adminBalances.retryHint')}</p>}
                     <button className="sg-btn sg-btn--primary">{t('adminBalances.review')}</button>
                 </form>
             )}

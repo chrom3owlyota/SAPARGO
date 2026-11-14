@@ -22,6 +22,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -69,6 +70,19 @@ class AdminDriverBalanceConcurrencyTest {
     }
 
     @Test
+    void parallelRetriesWithChangedDataCreateOneOperation() throws Exception {
+        UUID request = UUID.randomUUID();
+        var attempt = new AtomicInteger();
+        List<Integer> statuses = parallel(4, () -> topUp(request, "100", "Квитанция " + attempt.incrementAndGet()));
+        assertEquals(1, statuses.stream().filter(status -> status == 201).count());
+        assertEquals(3, statuses.stream().filter(status -> status == 409).count());
+        assertEquals(new BigDecimal("100.00"), balance());
+        assertEquals(1, operations());
+        assertEquals(1, jdbc.queryForObject("select count(*) from admin_actions where admin_id = ?",
+                Integer.class, admin.getId()));
+    }
+
+    @Test
     void parallelDifferentOperationsDoNotLoseUpdates() throws Exception {
         List<Integer> statuses = parallel(4, () -> topUp(UUID.randomUUID(), "25"));
         assertEquals(List.of(201, 201, 201, 201), statuses);
@@ -79,10 +93,14 @@ class AdminDriverBalanceConcurrencyTest {
     }
 
     private int topUp(UUID request, String amount) throws Exception {
+        return topUp(request, amount, "Наличные");
+    }
+
+    private int topUp(UUID request, String amount, String reason) throws Exception {
         return mvc.perform(post("/api/admin/balances/" + driver.getId() + "/top-ups")
                         .with(user(admin.getEmail()).roles("ADMIN")).with(csrf())
                         .contentType("application/json")
-                        .content("{\"amount\":\"" + amount + "\",\"reason\":\"Наличные\",\"requestId\":\"" + request + "\"}"))
+                        .content("{\"amount\":\"" + amount + "\",\"reason\":\"" + reason + "\",\"requestId\":\"" + request + "\"}"))
                 .andReturn().getResponse().getStatus();
     }
 
