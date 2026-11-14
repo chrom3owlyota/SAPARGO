@@ -124,6 +124,7 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         animalRequest.setBudget(OfferMapper.money(request.budget()));
         animalRequest.setComment(OfferMapper.trimToNull(request.comment()));
         animalRequest.setLoaders(0);
+        AnimalRecipientService.initialize(animalRequest, request.recipient());
         return cargoRequestRepository.save(animalRequest);
     }
 

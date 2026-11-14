@@ -1,3 +1,4 @@
+import { AnimalRecipientPanel } from '../components/AnimalRecipient';
 import { PublicId } from '../components/PublicId';
 import { listingTypes } from '../promotions/api';
 import { ListingBadges } from '../promotions/PromotionCard';
@@ -212,6 +213,9 @@ export default function DetailsPage() {
                             </dl>
                             {'vehicle' in item && <TripCapabilities trip={item} />}
                         </article>
+                        {owner && type === 'animals' && (
+                            <AnimalRecipientPanel key={`${account?.id}:${item.id}`} id={item.id} />
+                        )}
                         {owner && <OwnerPromotions type={type} id={item.id} />}
                         {(type === 'cargo' || type === 'animals' || type === 'parcel') && (
                             <Panel title="photos.title">

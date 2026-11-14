@@ -1,3 +1,4 @@
+import { AnimalRecipientDetails } from './AnimalRecipient';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
@@ -41,7 +42,15 @@ export function Contacts({ path }: { path: string }) {
     return (
         <dl className="details-contacts__list">
             <div>
-                <dt>{t(driver ? 'details.contacts.driver' : 'details.contacts.client')}</dt>
+                <dt>
+                    {t(
+                        driver
+                            ? 'details.contacts.driver'
+                            : data.data.recipient
+                              ? 'animalRecipient.senderContact'
+                              : 'details.contacts.client',
+                    )}
+                </dt>
                 <dd>{other.name}</dd>
             </div>
             <div>
@@ -68,6 +77,14 @@ export function Contacts({ path }: { path: string }) {
                     )}
                 </dd>
             </div>
+            {data.data.recipient && (
+                <div>
+                    <dt>{t('animalRecipient.title')}</dt>
+                    <dd>
+                        <AnimalRecipientDetails recipient={data.data.recipient} />
+                    </dd>
+                </div>
+            )}
             {data.data.licensePlate && (
                 <div>
                     <dt>{t('vehicle.fields.licensePlate')}</dt>

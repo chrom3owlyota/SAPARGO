@@ -108,18 +108,22 @@ export function PhoneInput({
     error,
     optional = false,
     onEdit,
+    label = 'fields.phone',
+    name = 'phone',
 }: {
     phone: ReturnType<typeof usePhoneNumber>;
     id: string;
     error?: string;
     optional?: boolean;
     onEdit?: () => void;
+    label?: string;
+    name?: string;
 }) {
     const { language, t } = useLanguage();
     const selected = phone.countries.find((entry) => entry.id === phone.value.country);
     const invalid = error || phone.error;
     return (
-        <Field id={id} name="phone" label="fields.phone" error={invalid}>
+        <Field id={id} name={name} label={label} error={invalid}>
             <div className="phone-input">
                 <select
                     className="sg-input phone-input__country"
@@ -147,7 +151,7 @@ export function PhoneInput({
                     <input
                         className="sg-input"
                         id={id}
-                        name="phone"
+                        name={name}
                         type="tel"
                         inputMode="numeric"
                         autoComplete="tel-national"
