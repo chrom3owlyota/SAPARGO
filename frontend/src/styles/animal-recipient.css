@@ -1,0 +1,14 @@
+.animal-recipient-fields {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+.animal-recipient-fields > legend {
+    margin-bottom: 0.5rem;
+}
+.animal-recipient-fields input,
+.animal-recipient-fields textarea {
+    min-width: 0;
+    max-width: 100%;
+}
