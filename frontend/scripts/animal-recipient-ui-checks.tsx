@@ -28,7 +28,7 @@ function Harness() {
                 if (!Object.keys(result.errors).length) setBody(JSON.stringify(result.body));
             }}
         >
-            <AnimalRecipientFields recipient={recipient} errors={errors} />
+            <AnimalRecipientFields recipient={recipient} errors={errors} setErrors={setErrors} />
             <button type="submit">Collect</button>
             <button type="button" onClick={() => setLanguage('ky')}>
                 KY
@@ -156,7 +156,15 @@ export async function run(countries: PhoneCountry[]) {
     await click('Collect');
     assert.ok(document.querySelectorAll('.sg-field-error').length >= 2);
     await change('[name="recipient.name"]', ' New recipient ');
+    assert.ok(
+        document.querySelector('.sg-field-error'),
+        'The phone error must remain until the phone is edited',
+    );
     await change('[name="recipient.phone"]', '755123456');
+    assert.ok(
+        !document.querySelector('.sg-field-error'),
+        'Corrected fields should clear their errors immediately',
+    );
     await change('[name="recipient.handoverComment"]', ' Gate 3 ');
     await click('Collect');
     assert.deepEqual(JSON.parse(document.querySelector('output')!.textContent!), {
@@ -190,6 +198,12 @@ export async function run(countries: PhoneCountry[]) {
     assert.equal(document.querySelector<HTMLSelectElement>('.phone-input__country')!.value, 'KG');
     assert.equal(submitted.recipient.phone, '+996755999888');
     fail = false;
+    await change('[name="recipient.phone"]', '+37477123456');
+    assert.ok(!document.querySelector('.sg-field-error'), 'Editing the phone clears its server-side error');
+    assert.ok(
+        !document.querySelector('.sg-form-alert'),
+        'Resolved field errors should also clear the form alert',
+    );
     await click('Сохранить получателя');
     await settle(() => document.body.textContent!.includes('Данные получателя сохранены.'));
     assert.ok(document.body.textContent!.includes('Changed recipient'));
