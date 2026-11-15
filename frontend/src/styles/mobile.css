@@ -73,9 +73,9 @@
     border-bottom: 0;
 }
 [data-layout='mobile'] .sg-header__inner {
-    gap: 10px;
+    gap: 4px 10px;
     min-height: 68px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     padding-top: 0;
     padding-bottom: 0;
 }
@@ -89,6 +89,9 @@
 }
 [data-layout='mobile'] .sg-header__actions {
     gap: 2px;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
 }
 [data-layout='mobile'] .sg-header__actions .sg-icon-btn {
     border-color: #ffffffaa;
@@ -225,6 +228,7 @@
 .sg-bottom-nav__link span {
     max-width: 100%;
     text-align: center;
+    overflow-wrap: anywhere;
 }
 .sg-bottom-nav__link:hover {
     color: var(--sg-ink);
