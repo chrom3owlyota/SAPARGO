@@ -1,5 +1,6 @@
 {
     "common": {
+        "save": "Сактоо",
         "yes": "Ооба",
         "no": "Жок",
         "cancel": "Жокко чыгаруу",
@@ -124,7 +125,8 @@
         "contactMethod": "Байланыш ыкмасы",
         "commentForDrivers": "Айдоочулар үчүн комментарий",
         "email": "Электрондук почта",
-        "availableSeats": "Бош орундар"
+        "availableSeats": "Бош орундар",
+        "telegramContact": "Байланыш үчүн Telegram"
     },
     "placeholders": {
         "password": "Сырсөздү киргизиңиз",
@@ -167,7 +169,15 @@
         "unsupported_phone_country": "Тизмеден колдоого алынган өлкөнү тандаңыз.",
         "phone_country_required": "Номердин өлкөсүн көрсөтүңүз.",
         "phone_country_mismatch": "Номердин коду тандалган өлкөгө дал келбейт.",
-        "phone_catalog_unavailable": "Өлкөлөрдүн тизмесин жүктөп, кайра аракет кылыңыз."
+        "phone_catalog_unavailable": "Өлкөлөрдүн тизмесин жүктөп, кайра аракет кылыңыз.",
+        "animalCount": {
+            "out_of_range": "1ден 10 000ге чейинки бүтүн санды жазыңыз.",
+            "invalid_precision": "1ден 10 000ге чейинки бүтүн санды жазыңыз.",
+            "invalid": "1ден 10 000ге чейинки бүтүн санды жазыңыз."
+        },
+        "telegramContact": {
+            "invalid": "Telegram атын, t.me шилтемесин же өлкө коду менен номерди жазыңыз."
+        }
     },
     "errors": {
         "network_error": "Сервер менен байланыш жок. Интернетти текшерип, кайра аракет кылыңыз.",
@@ -2164,5 +2174,11 @@
         "saved": "Алуучунун маалыматтары сакталды.",
         "senderContact": "Жөнөтүүчү",
         "senderOption": "Өзүм — жөнөтүүчү"
+    },
+    "publicationFields": {
+        "countHint": "Бир өтүнмөгө 1ден 10 000ге чейин жаныбар.",
+        "telegramHint": "@username, t.me шилтемесин же эл аралык номерди жазыңыз.",
+        "editCount": "Санын өзгөртүү",
+        "editTelegram": "Telegram байланышын өзгөртүү"
     }
 }

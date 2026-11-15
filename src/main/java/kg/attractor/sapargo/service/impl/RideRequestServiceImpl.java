@@ -18,6 +18,8 @@ import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.RideRequest;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
+import kg.attractor.sapargo.models.enums.ContactMethod;
+import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.repository.RideRequestRepository;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.RideRequestService;
@@ -102,6 +104,10 @@ public class RideRequestServiceImpl implements RideRequestService {
         ride.setDesiredPrice(request.desiredPrice());
         ride.setComment(trimToNull(request.comment()));
         ride.setContactMethod(request.contactMethod());
+        if (request.contactMethod() == ContactMethod.TELEGRAM) {
+            String contact = request.telegramContact() == null ? passenger.getPhone() : request.telegramContact();
+            ride.setTelegramContact(TelegramContacts.normalize(contact));
+        }
         ride.setStatus(RideRequestStatus.OPEN);
         return response(rideRequests.saveAndFlush(ride));
     }
@@ -251,6 +257,30 @@ public class RideRequestServiceImpl implements RideRequestService {
                 ride.getDesiredPrice() == null ? null : money(ride.getDesiredPrice()), ride.getComment(),
                 ride.getContactMethod(), ride.getStatus(), isActive(ride),
                 toBishkek(ride.getCreatedAt()), toBishkek(ride.getUpdatedAt()));
+    }
+
+    @Override
+    public String getTelegramContact(UUID id) {
+        RideRequest ride = rideRequests.findWithPassengerById(id).orElseThrow(OfferMapper::notFound);
+        requireTelegramOwner(ride, users.getCurrentUser());
+        return ride.getTelegramContact() == null ? ride.getPassenger().getPhone() : ride.getTelegramContact();
+    }
+
+    @Override
+    @Transactional
+    public String updateTelegramContact(UUID id, String contact) {
+        User owner = users.getCurrentUser();
+        RideRequest ride = rideRequests.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+        requireTelegramOwner(ride, owner);
+        restrictions.requireCanAct(owner);
+        if (!isActive(ride)) throw conflict("publication_closed");
+        ride.setTelegramContact(TelegramContacts.normalize(contact));
+        return ride.getTelegramContact();
+    }
+
+    private static void requireTelegramOwner(RideRequest ride, User owner) {
+        if (!ride.getPassenger().getId().equals(owner.getId()) || ride.getContactMethod() != ContactMethod.TELEGRAM)
+            throw OfferMapper.notFound();
     }
 
     private boolean isActive(RideRequest ride) {

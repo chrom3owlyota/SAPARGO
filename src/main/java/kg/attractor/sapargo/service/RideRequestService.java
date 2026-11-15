@@ -14,6 +14,8 @@ public interface RideRequestService {
                                              int page, int size);
     RideRequestResponse findById(UUID id);
     PageResponse<RideRequestResponse> findMine(int page, int size);
+    String getTelegramContact(UUID id);
+    String updateTelegramContact(UUID id, String contact);
     RideRequestResponse cancel(UUID id);
 
     @Transactional

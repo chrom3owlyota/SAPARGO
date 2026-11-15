@@ -103,7 +103,7 @@ export function ReviewEditor({
                 </button>
             ) : (
                 <form className="sg-form review-form" onSubmit={submit} noValidate>
-                    <p>{t('reviews.about', { name: recipient.name })}</p>
+                    <p className="review-recipient">{t('reviews.about', { name: recipient.name })}</p>
                     <FormError error={error} />
                     <Field id={`review-${id}-rating`} name="rating" label="reviews.rating" error={invalid}>
                         <select

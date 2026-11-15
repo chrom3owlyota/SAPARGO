@@ -2,6 +2,8 @@ package kg.attractor.sapargo.controller;
 
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.AnimalRequestCreateRequest;
+import kg.attractor.sapargo.dto.AnimalCountRequest;
+import kg.attractor.sapargo.service.CargoRequestService;
 import kg.attractor.sapargo.dto.CargoRequestResponse;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.models.enums.VehicleType;
@@ -17,7 +19,10 @@ import java.util.UUID;
 public class AnimalRequestController {
     private final PublicationService publications;
 
-    public AnimalRequestController(PublicationService publications) {
+    private final CargoRequestService cargo;
+
+    public AnimalRequestController(PublicationService publications, CargoRequestService cargo) {
+        this.cargo = cargo;
         this.publications = publications;
     }
 
@@ -25,6 +30,12 @@ public class AnimalRequestController {
     @ResponseStatus(HttpStatus.CREATED)
     public CargoRequestResponse create(@Valid @RequestBody AnimalRequestCreateRequest request) {
         return publications.createAnimalRequest(request);
+    }
+
+    @PatchMapping("/api/animal-requests/{id}/count")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateCount(@PathVariable UUID id, @Valid @RequestBody AnimalCountRequest request) {
+        cargo.updateAnimalCount(id, request.animalCount().intValueExact());
     }
 
     @GetMapping("/api/animal-requests")

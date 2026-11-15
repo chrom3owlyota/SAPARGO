@@ -29,22 +29,30 @@ export function Contacts({ path }: { path: string }) {
         );
     if (data.isPending) return <State />;
     if (data.isError) return <State state="error" retry={() => void data.refetch()} />;
-    const driver = data.data.client.id === account?.id;
-    const other = driver ? data.data.driver : data.data.client;
+    const viewingDriver = data.data.client.id === account?.id;
+    const other = viewingDriver ? data.data.driver : data.data.client;
     const phone = normalizePhone(other.phone || '');
-    const methods = validPhone(phone)
+    const hasPhone = validPhone(phone);
+    const telegram = (!viewingDriver && data.data.client.telegramContact) || (hasPhone ? phone : '');
+    const methods = hasPhone
         ? [
               { icon: 'phone', label: 'contacts.call', href: `tel:${phone}` },
               { icon: 'whatsapp', label: 'contactMethod.WHATSAPP', href: `https://wa.me/${phone.slice(1)}` },
-              { icon: 'telegram', label: 'contactMethod.TELEGRAM', href: `https://t.me/${phone}` },
           ]
         : [];
+    if (telegram) {
+        methods.push({
+            icon: 'telegram',
+            label: 'contactMethod.TELEGRAM',
+            href: `https://t.me/${telegram.replace(/^@/, '')}`,
+        });
+    }
     return (
         <dl className="details-contacts__list">
             <div>
                 <dt>
                     {t(
-                        driver
+                        viewingDriver
                             ? 'details.contacts.driver'
                             : data.data.recipient
                               ? 'animalRecipient.senderContact'

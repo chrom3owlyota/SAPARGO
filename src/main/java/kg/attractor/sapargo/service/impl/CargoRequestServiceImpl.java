@@ -128,6 +128,18 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         return cargoRequestRepository.save(animalRequest);
     }
 
+    @Override
+    @Transactional
+    public void updateAnimalCount(java.util.UUID id, int count) {
+        CargoRequest request = lockEntity(id);
+        User owner = userService.getCurrentUser();
+        if (request.getRequestType() != CargoRequestKind.ANIMALS || !request.getClient().getId().equals(owner.getId()))
+            throw OfferMapper.notFound();
+        restrictionService.requireCanAct(owner);
+        if (!AnimalRecipientService.editable(request)) throw OfferMapper.conflict("publication_closed");
+        request.setAnimalCount(count);
+    }
+
     private Location toLocation(LocationRequest request) {
         Location location = new Location();
         location.setLabel(request.label().trim());

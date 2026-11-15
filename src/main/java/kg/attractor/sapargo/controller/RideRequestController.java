@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.RideRequestCreateRequest;
 import kg.attractor.sapargo.dto.RideRequestResponse;
+import kg.attractor.sapargo.dto.TelegramContactRequest;
 import kg.attractor.sapargo.service.RideRequestService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -39,6 +40,16 @@ public class RideRequestController {
     @GetMapping("/api/ride-requests/{id}")
     public RideRequestResponse findById(@PathVariable UUID id) {
         return rideRequests.findById(id);
+    }
+
+    @GetMapping("/api/ride-requests/{id}/telegram-contact")
+    public TelegramContactRequest telegram(@PathVariable UUID id) {
+        return new TelegramContactRequest(rideRequests.getTelegramContact(id));
+    }
+
+    @PatchMapping("/api/ride-requests/{id}/telegram-contact")
+    public TelegramContactRequest updateTelegram(@PathVariable UUID id, @RequestBody TelegramContactRequest request) {
+        return new TelegramContactRequest(rideRequests.updateTelegramContact(id, request.telegramContact()));
     }
 
     @GetMapping("/api/my/ride-requests")

@@ -86,7 +86,7 @@ export interface AnimalRecipient {
     editable: boolean;
 }
 export interface Contacts {
-    client: Person & { phone: string };
+    client: Person & { phone: string; telegramContact?: string };
     driver: Person & { phone: string };
     licensePlate: string;
     recipient?: AnimalRecipient;

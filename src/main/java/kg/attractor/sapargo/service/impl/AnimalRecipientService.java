@@ -108,7 +108,7 @@ public class AnimalRecipientService {
                         request.getId(), viewer.getId(), java.util.List.of(CargoOfferStatus.ACCEPTED));
     }
 
-    private static boolean editable(CargoRequest request) {
+    static boolean editable(CargoRequest request) {
         return request.getStatus() == CargoRequestStatus.OPEN && request.getRemovedAt() == null
                 && request.getDepartureAt().isAfter(OffsetDateTime.now());
     }

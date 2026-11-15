@@ -655,7 +655,27 @@ class RideOfferIntegrationTest {
         };
     }
 
+    @Test
+    void onlySelectedDriverCanReadPublishedTelegramAfterAcceptance() {
+        User passenger = account("+996700100061");
+        User driver = account("+996700100062");
+        User other = account("+996700100063");
+        vehicle(driver);
+        UUID id = createRequest(passenger, ContactMethod.TELEGRAM, "@parcel_owner");
+        UUID offer = createOffer(driver, id, "500.00");
+        assertThrows(ApiException.class, () -> as(driver, () -> rideOfferService.getContacts(id)));
+        as(passenger, () -> rideOfferService.accept(offer));
+        assertEquals("@parcel_owner", as(driver, () -> rideOfferService.getContacts(id)).client().telegramContact());
+        assertNull(as(passenger, () -> rideOfferService.getContacts(id)).driver().telegramContact());
+        assertThrows(ApiException.class, () -> as(other, () -> rideOfferService.getContacts(id)));
+        assertThrows(ApiException.class, () -> as(passenger, () -> rideRequestService.updateTelegramContact(id, "@post_edit")));
+    }
+
     private UUID createRequest(User passenger) {
+        return createRequest(passenger, ContactMethod.WHATSAPP, null);
+    }
+
+    private UUID createRequest(User passenger, ContactMethod method, String telegram) {
         RideRequestCreateRequest request = new RideRequestCreateRequest(
                 new LocationRequest(
                         "Бишкек",
@@ -678,7 +698,7 @@ class RideOfferIntegrationTest {
                 true,
                 new BigDecimal("700.00"),
                 "Интеграционный тест",
-                ContactMethod.WHATSAPP
+                method, telegram
         );
 
         RideRequestResponse response = as(

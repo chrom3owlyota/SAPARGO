@@ -12,6 +12,9 @@ public record TransportContactsResponse(
     public TransportContactsResponse(Contact client, Contact driver, String licensePlate) {
         this(client, driver, licensePlate, null);
     }
-    public record Contact(UUID id, String name, String phone) {
+    public record Contact(UUID id, String name, String phone,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                          String telegramContact) {
+        public Contact(UUID id, String name, String phone) { this(id, name, phone, null); }
     }
 }

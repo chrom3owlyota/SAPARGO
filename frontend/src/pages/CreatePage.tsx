@@ -12,6 +12,7 @@ import { PlaceInput } from '../components/PlaceInput';
 import { AnimalRecipientFields, useAnimalRecipient } from '../components/AnimalRecipient';
 import { PhoneField, usePhone } from '../components/PhoneField';
 import { VehicleArt } from '../components/VehicleArt';
+import { PublicationInput } from '../publications/PublicationContactFields';
 import { collectPublication, newDraft, type PublicationDraft } from '../publications/draft';
 import type { PublicationType } from '../types';
 import { FormProgress } from '../components/FormProgress';
@@ -121,10 +122,10 @@ function PublicationForm({ type }: { type: PublicationType }) {
         type === 'animals' ? 'ANIMAL_TYPE' : 'PARCEL_CATEGORY',
         type === 'animals' || type === 'parcel',
     );
-    const [draft, setDraft, clearDraft] = useDraft(
-        `sapargo.publicationDraft.${account?.id}.${type}`,
-        newDraft,
-    );
+    const [draft, setDraft, clearDraft] = useDraft(`sapargo.publicationDraft.${account?.id}.${type}`, () => ({
+        ...newDraft(),
+        telegramContact: account?.phone ?? '',
+    }));
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<unknown>();
     const [busy, setBusy] = useState(false);
@@ -157,6 +158,23 @@ function PublicationForm({ type }: { type: PublicationType }) {
         });
     const update = <K extends keyof PublicationDraft>(name: K, value: PublicationDraft[K]) =>
         setDraft((previous) => ({ ...previous, [name]: value }));
+    function publicationInput(name: 'animalCount' | 'telegramContact') {
+        return (
+            <PublicationInput
+                name={name}
+                value={draft[name]}
+                error={errors[name]}
+                onChange={(value) => {
+                    update(name, value);
+                    setErrors((previous) => {
+                        const next = { ...previous };
+                        delete next[name];
+                        return next;
+                    });
+                }}
+            />
+        );
+    }
     function field(
         name: keyof PublicationDraft,
         label = `fields.${name}`,
@@ -470,7 +488,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                     error={errors.animalType}
                                     onChange={(value) => update('animalType', value)}
                                 />
-                                {field('animalCount', 'future.animals.count', 'number')}
+                                {publicationInput('animalCount')}
                                 {select(
                                     'vehicleType',
                                     'vehicle.fields.type',
@@ -553,6 +571,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                     'contactMethod',
                                     true,
                                 )}
+                                {draft.contactMethod === 'TELEGRAM' && publicationInput('telegramContact')}
                             </>
                         )}
                         {free && (
@@ -680,6 +699,8 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                         'fields.contactMethod',
                                         draft.contactMethod && t(`contactMethod.${draft.contactMethod}`),
                                     )}
+                                    {draft.contactMethod === 'TELEGRAM' &&
+                                        summary('fields.telegramContact', draft.telegramContact)}
                                 </>
                             )}
                             {!(type === 'trip' && Number(draft.offeredSeats) === 0) &&
