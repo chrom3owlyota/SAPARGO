@@ -260,6 +260,60 @@ class AnimalRecipientIntegrationTest {
         return body;
     }
 
+    @Test
+    void animalCountUsesSameRangeOnCreationAndOwnerEdit() throws Exception {
+        UUID id = create(null);
+        String path = "/api/animal-requests/" + id + "/count";
+        for (Number count : List.of(1, 10_000, 0, -1, 1.5, 10_001, 2147483648L)) {
+            boolean valid = count.equals(1) || count.equals(10_000);
+            var payload = body(null);
+            payload.put("animalCount", count);
+            mvc.perform(post("/api/animal-requests").with(user(sender.getEmail())).with(csrf())
+                            .contentType("application/json").content(json.writeValueAsString(payload)))
+                    .andExpect(status().is(valid ? 201 : 400));
+            mvc.perform(patch(path).with(user(sender.getEmail())).with(csrf())
+                            .contentType("application/json").content(json.writeValueAsString(Map.of("animalCount", count))))
+                    .andExpect(status().is(valid ? 204 : 400));
+        }
+        mvc.perform(get("/api/animal-requests/" + id)).andExpect(jsonPath("$.animalCount").value(10_000));
+        mvc.perform(patch(path).with(user(other.getEmail())).with(csrf()).contentType("application/json")
+                .content("{\"animalCount\":2}")).andExpect(status().isNotFound());
+        accept(offer(id, driver));
+        mvc.perform(patch(path).with(user(sender.getEmail())).with(csrf()).contentType("application/json")
+                .content("{\"animalCount\":2}")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void rideTelegramIsScopedToThePublicationAndItsParticipants() throws Exception {
+        var payload = body(null);
+        for (String key : List.of("animalType", "animalCount", "vehicleType", "budget")) payload.remove(key);
+        payload.putAll(Map.of("passengers", 1, "baggage", false, "contactMethod", "TELEGRAM",
+                "telegramContact", "https://t.me/first_contact"));
+        String phone = sender.getPhone();
+        String created = mvc.perform(post("/api/ride-requests").with(user(sender.getEmail())).with(csrf())
+                        .contentType("application/json").content(json.writeValueAsString(payload)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String id = json.readTree(created).get("id").asText();
+        String path = "/api/ride-requests/" + id;
+        String contactPath = path + "/telegram-contact";
+        mvc.perform(get(contactPath).with(user(sender.getEmail()))).andExpect(jsonPath("$.telegramContact").value("@first_contact"));
+        mvc.perform(get(contactPath).with(user(other.getEmail()))).andExpect(status().isNotFound());
+        mvc.perform(patch(contactPath).with(user(other.getEmail())).with(csrf()).contentType("application/json")
+                .content("{\"telegramContact\":\"@another_user\"}")).andExpect(status().isNotFound());
+        for (String invalid : List.of("bad name", "https://example.org/other", "t.me/a/b", "")) {
+            mvc.perform(patch(contactPath).with(user(sender.getEmail())).with(csrf()).contentType("application/json")
+                    .content(json.writeValueAsString(Map.of("telegramContact", invalid)))).andExpect(status().isBadRequest());
+        }
+        mvc.perform(patch(contactPath).with(user(sender.getEmail())).with(csrf()).contentType("application/json")
+                        .content("{\"telegramContact\":\"t.me/new_contact\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.telegramContact").value("@new_contact"));
+        entities.flush();
+        entities.clear();
+        mvc.perform(get(contactPath).with(user(sender.getEmail()))).andExpect(jsonPath("$.telegramContact").value("@new_contact"));
+        mvc.perform(get(path)).andExpect(jsonPath("$.telegramContact").doesNotExist());
+        assertEquals(phone, users.findById(sender.getId()).orElseThrow().getPhone());
+    }
+
     private Map<String, Object> otherRecipient() {
         return Map.of("type", "OTHER", "name", " " + NAME + " ", "phone", "755 123-456", "phoneCountry", "KG", "handoverComment", " " + COMMENT + " ");
     }

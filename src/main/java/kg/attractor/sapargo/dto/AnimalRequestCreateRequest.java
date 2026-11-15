@@ -13,7 +13,7 @@ public record AnimalRequestCreateRequest(
         @NotNull @Valid LocationRequest to,
         @NotNull @Future @JsonFormat(without = JsonFormat.Feature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE) OffsetDateTime departureAt,
         @NotBlank @Size(max = 30) String animalType,
-        @NotNull @Digits(integer = 10, fraction = 0) @DecimalMin("1") @DecimalMax("2147483647") BigDecimal animalCount,
+        @NotNull @Digits(integer = 5, fraction = 0) @Min(1) @Max(AnimalCountRequest.MAX_COUNT) BigDecimal animalCount,
         @NotNull VehicleType vehicleType,
         @NotNull @Digits(integer = 10, fraction = 2) @DecimalMin(value = "0.00") BigDecimal budget,
         @Size(max = 1000) String comment,

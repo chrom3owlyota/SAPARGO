@@ -9,5 +9,6 @@ public interface CargoRequestService {
     CargoRequest lockEntity(java.util.UUID id);
 
     CargoRequest create(CargoRequestCreateRequest request);
+    void updateAnimalCount(java.util.UUID id, int count);
     CargoRequest createAnimals(AnimalRequestCreateRequest request);
 }

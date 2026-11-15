@@ -32,11 +32,15 @@ export function Contacts({ path }: { path: string }) {
     const driver = data.data.client.id === account?.id;
     const other = driver ? data.data.driver : data.data.client;
     const phone = normalizePhone(other.phone || '');
+    const telegram =
+        !driver && data.data.client.telegramContact
+            ? data.data.client.telegramContact.replace(/^@/, '')
+            : phone;
     const methods = validPhone(phone)
         ? [
               { icon: 'phone', label: 'contacts.call', href: `tel:${phone}` },
               { icon: 'whatsapp', label: 'contactMethod.WHATSAPP', href: `https://wa.me/${phone.slice(1)}` },
-              { icon: 'telegram', label: 'contactMethod.TELEGRAM', href: `https://t.me/${phone}` },
+              { icon: 'telegram', label: 'contactMethod.TELEGRAM', href: `https://t.me/${telegram}` },
           ]
         : [];
     return (

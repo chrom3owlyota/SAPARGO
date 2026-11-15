@@ -44,7 +44,7 @@
 | `NameUpdateRequest` | `name`: 1-100, как при регистрации |
 | `TripCreateRequest` | `from`, `to`: LocationRequest; `departureAt`; `offeredSeats`: целое 0..passengerCapacity автомобиля; `pricePerPassenger`: деньги, обязательно при offeredSeats > 0, иначе null; `allowsParcels`, `allowsBaggage`, `allowsAnimals`: boolean; `allowsAnimals` необязательно и по умолчанию false; `comment`: необязательно ≤1000. Есть хотя бы место или allowsParcels=true |
 | `CargoRequestCreateRequest` | `from`, `to`, `departureAt`; `vehicleType`: PORTER/GAZELLE/TRUCK; `cargoType`: 1-200; `weightKg`; `dimensions`: 1-1000, например размеры нескольких предметов в см; `budget`: деньги; `comment`: необязательно ≤1000 |
-| `AnimalRequestCreateRequest` | `from`, `to`, `departureAt`; `animalType`: HORSES/COWS/SHEEP/GOATS/OTHER; `animalCount`: целое 1-2147483647; `vehicleType`: тип автомобиля; `budget`: деньги; `comment`: необязательно ≤1000; `recipient`: AnimalRecipientRequest, необязателен для совместимости (по умолчанию SENDER), см. [animal-recipient.md](animal-recipient.md). Вес, габариты, грузчики и `cargoType` не передаются |
+| `AnimalRequestCreateRequest` | `from`, `to`, `departureAt`; `animalType`: HORSES/COWS/SHEEP/GOATS/OTHER; `animalCount`: целое 1–10 000; `vehicleType`: тип автомобиля; `budget`: деньги; `comment`: необязательно ≤1000; `recipient`: AnimalRecipientRequest, необязателен для совместимости (по умолчанию SENDER), см. [animal-recipient.md](animal-recipient.md). Вес, габариты, грузчики и `cargoType` не передаются |
 | `SeatsUpdateRequest` | `offeredSeats`: целое 0..вместимость авто, не ниже числа подтверждённых пассажиров; если offeredSeats > 0, в поездке уже должна быть цена за место |
 | `ParcelCreateRequest` | `description`: 1-1000; подсказка формы просит указать тип, вес и размеры |
 | `PriceRequest` | `price`: деньги, общая стоимость перевозки |
@@ -499,6 +499,7 @@ RideRequestCreateRequest:
 | `desiredPrice` | Необязательно; цена за одного пассажира в сомах, десятичная строка от 0.00 до 9999999999.99, до 2 знаков после точки; null - цена не указана |
 | `comment` | Необязательно; до 1000 символов; пустая строка сохраняется как null |
 | `contactMethod` | Обязательно; CALL, WHATSAPP или TELEGRAM |
+| `telegramContact` | Для TELEGRAM: имя, @username, ссылка t.me или международный номер. Если старый клиент пропускает поле, используется телефон пассажира на момент создания. |
 
 Пример создания:
 
@@ -854,7 +855,7 @@ TripMatchesResponse:
 }
 ```
 
-`animalType` принимает HORSES, COWS, SHEEP, GOATS или OTHER. `animalCount` - целое число от 1 до 2147483647 (верхняя граница типа Integer); дробное, нулевое и отрицательное значения не принимаются. `departureAt` должен быть в будущем и иметь смещение +06:00. `comment` и фотографии необязательны. Фотографии заявки на животных загружаются тем же API `/api/photos` с `ownerType=CARGO_REQUEST`, как описано в разделе «Фотографии (задача #56)». У заявки на животных `cargoType`, `weightKg` и `dimensions` не требуются и хранятся как null. Для обычных грузовых заявок обязательность этих полей сохраняется; правила целостности закреплены в БД ограничением CHECK.
+`animalType` принимает HORSES, COWS, SHEEP, GOATS или OTHER. `animalCount` - целое число от 1 до 10 000 на одну заявку: верхний предел учитывает партии мелких животных, включая птицу и мальков; дробное, нулевое и отрицательное значения не принимаются. `departureAt` должен быть в будущем и иметь смещение +06:00. `comment` и фотографии необязательны. Фотографии заявки на животных загружаются тем же API `/api/photos` с `ownerType=CARGO_REQUEST`, как описано в разделе «Фотографии (задача #56)». У заявки на животных `cargoType`, `weightKg` и `dimensions` не требуются и хранятся как null. Для обычных грузовых заявок обязательность этих полей сохраняется; правила целостности закреплены в БД ограничением CHECK.
 
 Водитель может отправить предложение через существующий `POST /api/cargo-requests/{id}/offers` только если тип его автомобиля точно совпадает с `vehicleType` заявки и у автомобиля установлено `supportsAnimalTransport=true`. Проверка выполняется на сервере. Перед принятием ожидающего предложения сервер повторно проверяет тип и отметку; после снятия отметки ожидающее предложение нельзя принять (`409 vehicle_not_suitable_for_animals`). Уже принятое предложение и заказ не отменяются, если водитель позже снимет отметку. Остальные предложения при выборе перевозчика закрываются по существующим правилам: PENDING → NOT_SELECTED, заявка получает DRIVER_SELECTED и исчезает из открытого поиска. Контакты выдаются только участникам после выбора перевозчика в разрешённом статусе. Предложение на собственную заявку запрещено существующей проверкой self-request.
 
@@ -1863,3 +1864,10 @@ AdminBalanceOperationResult: `operation` (AdminBalanceOperationResponse), `balan
 `GET /api/admin/orders?q=%23sgo7k2m9p4a` и `GET /api/admin/listings?q=SGO7K2M9P4A` находят точное совпадение номера. Символ `#` необязателен, регистр не учитывается. Фильтры типа, статуса, участника/автора и пагинация применяются вместе с поиском. Обычный текстовый поиск публикаций сохраняется. Неизвестный номер возвращает пустой список.
 
 В ответах жалоб поле `orderPublicId` содержит номер конкретного заказа, на который подана жалоба. При создании жалобы по-прежнему передаются `orderType` и внутренний `orderId`; сервер проверяет участие автора в заказе. Публичный номер не даёт доступа к чужим заявкам, контактам или жалобам.
+
+
+### Редактирование открытой публикации
+
+- `PATCH /api/animal-requests/{id}/count` принимает `{"animalCount":12}`. Владелец может изменить количество до выбора водителя, пока заявка открыта. Ответ 204. При создании и изменении допустимы целые числа от 1 до 10 000 включительно.
+- `GET /api/ride-requests/{id}/telegram-contact` возвращает владельцу пассажирской заявки её контакт Telegram. Пока заявка открыта, владелец может изменить его через `PATCH` по тому же адресу с телом `{"telegramContact":"@example_name"}`. Изменение сохраняется только в этой заявке.
+- После выбора водителя контакт пассажира доступен участникам через `GET /api/ride-requests/{id}/contacts` в `client.telegramContact`. Публичный просмотр и поиск возвращают только способ связи. У старых заявок без отдельного контакта сохраняется связь по телефону.

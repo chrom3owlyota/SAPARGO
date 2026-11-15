@@ -1,3 +1,4 @@
+import { normalizeTelegram, validAnimalCount } from './contactFields';
 import { validDate } from '../components/DateInput';
 import type { Account, Place, PublicationType } from '../types';
 import { bishkekDateTime, today } from '../components/ui';
@@ -38,6 +39,7 @@ export interface PublicationDraft {
     baggage: boolean;
     desiredPrice: string;
     contactMethod: string;
+    telegramContact: string;
 }
 export const newDraft = (): PublicationDraft => ({
     createdId: '',
@@ -74,6 +76,7 @@ export const newDraft = (): PublicationDraft => ({
     baggage: false,
     desiredPrice: '',
     contactMethod: '',
+    telegramContact: '',
 });
 const money = (value: string) => /^\d{1,10}(\.\d{1,2})?$/.test(value);
 export function collectPublication(type: PublicationType, draft: PublicationDraft, account: Account) {
@@ -153,12 +156,7 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
             });
         } else if (type === 'animals') {
             if (!/^[A-Z][A-Z0-9_]{1,29}$/.test(draft.animalType)) errors.animalType = 'required';
-            if (
-                !/^\d+$/.test(draft.animalCount) ||
-                Number(draft.animalCount) < 1 ||
-                Number(draft.animalCount) > 2147483647
-            )
-                errors.animalCount = 'out_of_range';
+            if (!validAnimalCount(draft.animalCount)) errors.animalCount = 'out_of_range';
             if (!['PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType)) errors.vehicleType = 'required';
             Object.assign(body, {
                 animalType: draft.animalType,
@@ -196,6 +194,11 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
                 errors.passengers = 'out_of_range';
             if (!['CALL', 'WHATSAPP', 'TELEGRAM'].includes(draft.contactMethod))
                 errors.contactMethod = 'required';
+            if (draft.contactMethod === 'TELEGRAM') {
+                const contact = normalizeTelegram(draft.telegramContact);
+                if (!contact) errors.telegramContact = 'invalid';
+                else body.telegramContact = contact;
+            }
             Object.assign(body, {
                 passengers,
                 baggage: draft.baggage,

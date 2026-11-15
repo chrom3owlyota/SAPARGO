@@ -18,5 +18,6 @@ public record RideRequestCreateRequest(
         @NotNull Boolean baggage,
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal desiredPrice,
         @Size(max = 1000) String comment,
-        @NotNull ContactMethod contactMethod
+        @NotNull ContactMethod contactMethod,
+        @Size(max = 100) String telegramContact
 ) {}

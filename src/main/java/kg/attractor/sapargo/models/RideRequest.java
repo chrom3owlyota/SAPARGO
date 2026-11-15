@@ -76,6 +76,9 @@ public class RideRequest {
     @Column(name = "contact_method", nullable = false, length = 20)
     private ContactMethod contactMethod;
 
+    @Column(name = "telegram_contact", length = 33)
+    private String telegramContact;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private RideRequestStatus status = RideRequestStatus.OPEN;

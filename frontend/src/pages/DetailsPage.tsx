@@ -1,3 +1,4 @@
+import { OwnerFieldEditor, OwnerTelegram } from '../publications/PublicationContactFields';
 import { AnimalRecipientPanel } from '../components/AnimalRecipient';
 import { PublicId } from '../components/PublicId';
 import { listingTypes } from '../promotions/api';
@@ -213,6 +214,26 @@ export default function DetailsPage() {
                             </dl>
                             {'vehicle' in item && <TripCapabilities trip={item} />}
                         </article>
+                        {owner && type === 'animals' && 'animalCount' in item && item.acceptingOffers && (
+                            <Panel title="future.animals.count">
+                                <OwnerFieldEditor
+                                    key={item.id}
+                                    name="animalCount"
+                                    initial={String(item.animalCount)}
+                                    path={`/api/animal-requests/${item.id}/count`}
+                                />
+                            </Panel>
+                        )}
+                        {owner && 'contactMethod' in item && item.contactMethod === 'TELEGRAM' && (
+                            <Panel title="fields.telegramContact">
+                                <OwnerTelegram
+                                    key={item.id}
+                                    id={item.id}
+                                    ownerId={author.id}
+                                    editable={item.active}
+                                />
+                            </Panel>
+                        )}
                         {owner && type === 'animals' && (
                             <AnimalRecipientPanel key={`${account?.id}:${item.id}`} id={item.id} />
                         )}

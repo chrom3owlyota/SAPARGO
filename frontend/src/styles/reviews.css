@@ -36,6 +36,19 @@
 .review-form {
     margin-top: 12px;
     width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr);
+    scroll-margin-bottom: calc(var(--sg-scroll-bottom, 0px) + 16px);
+}
+.review-widget .sg-btn {
+    max-width: 100%;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.review-form textarea {
+    resize: vertical;
 }
 .review-form .sg-field {
     min-width: 0;

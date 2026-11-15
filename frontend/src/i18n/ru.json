@@ -1,5 +1,6 @@
 {
     "common": {
+        "save": "Сохранить",
         "yes": "Да",
         "no": "Нет",
         "cancel": "Отмена",
@@ -124,7 +125,8 @@
         "desiredPrice": "Желаемая цена за пассажира, сом",
         "contactMethod": "Способ связи",
         "commentForDrivers": "Комментарий для водителей",
-        "availableSeats": "Свободных мест"
+        "availableSeats": "Свободных мест",
+        "telegramContact": "Telegram для связи"
     },
     "placeholders": {
         "email": "name@example.com",
@@ -167,7 +169,15 @@
         "unsupported_phone_country": "Выберите поддерживаемую страну из списка.",
         "phone_country_required": "Укажите страну номера.",
         "phone_country_mismatch": "Код номера не соответствует выбранной стране.",
-        "phone_catalog_unavailable": "Загрузите список стран и повторите попытку."
+        "phone_catalog_unavailable": "Загрузите список стран и повторите попытку.",
+        "animalCount": {
+            "out_of_range": "Введите целое число от 1 до 10 000.",
+            "invalid_precision": "Введите целое число от 1 до 10 000.",
+            "invalid": "Введите целое число от 1 до 10 000."
+        },
+        "telegramContact": {
+            "invalid": "Введите имя Telegram, ссылку t.me или номер с кодом страны."
+        }
     },
     "errors": {
         "network_error": "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.",
@@ -2169,5 +2179,11 @@
         "saved": "Данные получателя сохранены.",
         "senderContact": "Отправитель",
         "senderOption": "Я — отправитель"
+    },
+    "publicationFields": {
+        "countHint": "От 1 до 10 000 животных на заявку.",
+        "telegramHint": "Введите @username, ссылку t.me или международный номер.",
+        "editCount": "Изменить количество",
+        "editTelegram": "Изменить Telegram"
     }
 }
