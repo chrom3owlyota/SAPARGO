@@ -369,6 +369,14 @@ export function run() {
     assert.equal(notificationLink('javascript:alert(1)', 'http://localhost'), null);
     assert.equal(notificationLink('/api/admin/users', 'http://localhost'), null);
     assert.equal(notificationLink('http://[bad', 'http://localhost'), null);
+    for (const type of ['ride', 'animals', 'cargo', 'parcel', 'trip', 'free-transport'] as const) {
+        const values = { ...newDraft(), contactMethod: 'TELEGRAM', telegramContact: 'https://t.me/demo_sender' };
+        assert.equal(collectPublication(type, values, admin).body.telegramContact, '@demo_sender');
+        assert.equal(collectPublication(type, { ...values, telegramContact: '?' }, admin).errors.telegramContact, 'invalid');
+        const whatsapp = collectPublication(type, { ...values, contactMethod: 'WHATSAPP' }, admin);
+        assert.equal(whatsapp.body.contactMethod, 'WHATSAPP');
+        assert.equal(whatsapp.body.telegramContact, undefined);
+    }
     const draft = { ...newDraft(), animalType: 'YAKS' };
     assert.equal(
         collectPublication('animals', draft, { ...admin, roles: ['CLIENT'] }).errors.animalType,

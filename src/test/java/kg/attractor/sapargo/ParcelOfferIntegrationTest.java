@@ -1,5 +1,6 @@
 package kg.attractor.sapargo;
 
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.dto.ParcelOfferCreateRequest;
 import kg.attractor.sapargo.dto.ParcelOrderCreateRequest;
@@ -144,6 +145,7 @@ class ParcelOfferIntegrationTest {
         assertEquals(ParcelOrderStatus.DRIVER_SELECTED, orders.findById(order.id()).status());
 
         assertEquals("+996700110001", as(sender, () -> offers.getContacts(first.id())).client().phone());
+        assertEquals(ContactMethod.CALL, as(driver1, () -> offers.getContacts(first.id())).client().contactMethod());
         assertEquals("+996700110002", as(driver1, () -> offers.getContacts(first.id())).driver().phone());
         User stranger = createUser("+996700110004");
         expectCode("not_found", () -> as(stranger, () -> offers.getContacts(first.id())));
@@ -279,7 +281,7 @@ class ParcelOfferIntegrationTest {
         var locationTo = new LocationRequest("Каракол", new BigDecimal("42.4907"), new BigDecimal("78.3936"),
                 "offer-test-to:" + UUID.randomUUID(), "Каракол");
         var request = new ParcelOrderCreateRequest(locationFrom, locationTo, "CLOTHES",
-                "Тестовая посылка", new BigDecimal("2.000"), "30x20x10", date, new BigDecimal("300.00"));
+                "Тестовая посылка", new BigDecimal("2.000"), "30x20x10", date, new BigDecimal("300.00"), ContactMethod.CALL, null);
         var result = as(sender, () -> orders.create(request));
         testOrderIds.add(result.id());
         return result;

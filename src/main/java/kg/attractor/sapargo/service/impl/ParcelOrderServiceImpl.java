@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.OrderType;
 import kg.attractor.sapargo.service.NotificationService;
@@ -77,6 +78,8 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("date", "invalid"));
         }
         ParcelOrder order = new ParcelOrder();
+        order.setContactMethod(request.contactMethod());
+        order.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         order.setSender(sender);
         order.setFrom(toLocation(request.from()));
         order.setTo(toLocation(request.to()));
@@ -171,7 +174,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
                 order.getDeliveryDate(), OfferMapper.money(order.getBudget()), order.getStatus(),
                 isActive(order, today) && order.getRemovedAt() == null, OfferMapper.toBishkek(order.getCreatedAt()),
-                OfferMapper.toBishkek(order.getUpdatedAt()));
+                OfferMapper.toBishkek(order.getUpdatedAt()), order.getContactMethod());
     }
 
     private static Location toLocation(LocationRequest request) {

@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -55,8 +56,17 @@ public record CargoRequestCreateRequest(
 
         @Min(0)
         @Max(3)
-        Integer loaders
+        Integer loaders,
+        ContactMethod contactMethod,
+        @Size(max = 100) String telegramContact
 ) {
+    public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
+            String cargoType, VehicleType vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget,
+            String comment, Integer loaders) {
+        this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders, null,
+                null);
+    }
+
         public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
                                          String cargoType, VehicleType vehicleType, BigDecimal weightKg,
                                          String dimensions, BigDecimal budget, String comment) {

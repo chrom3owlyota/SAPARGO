@@ -1,4 +1,6 @@
 package kg.attractor.sapargo.dto;
+
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.TripStatus;
 import java.math.BigDecimal;
@@ -11,4 +13,5 @@ public record TripResponse(UUID id, String publicId, UserSummaryResponse driver,
                            boolean allowsParcels, boolean allowsBaggage,
                            boolean allowsPickupAtAddress, String pickupArea, boolean allowsSmallCargo,
                            boolean allowsAnimals, String comment, TripStatus status,
-                           boolean acceptingRequests, OffsetDateTime createdAt, OffsetDateTime updatedAt) {}
+                           boolean acceptingRequests, OffsetDateTime createdAt, OffsetDateTime updatedAt,
+                           ContactMethod contactMethod) {}

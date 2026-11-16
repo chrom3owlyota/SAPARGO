@@ -332,12 +332,8 @@ public class RideOfferServiceImpl implements RideOfferService {
             throw conflict("contacts_unavailable");
         }
 
-        var contacts = toContacts(ride.getPassenger(), accepted.getDriver(), vehicleSnapshot(accepted));
-        if (ride.getTelegramContact() == null) return contacts;
-        var client = contacts.client();
-        return new TransportContactsResponse(
-                new TransportContactsResponse.Contact(client.id(), client.name(), client.phone(), ride.getTelegramContact()),
-                contacts.driver(), contacts.licensePlate());
+        return toContacts(ride.getPassenger(), accepted.getDriver(), vehicleSnapshot(accepted))
+                .withClientPreference(ride.getContactMethod(), ride.getTelegramContact());
     }
 
     private RideOffer loadForChange(UUID id) {

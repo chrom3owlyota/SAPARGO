@@ -179,7 +179,8 @@ export default function DetailsPage() {
                                             'freeTransport.vehicle',
                                             `${item.vehicle.brand} ${item.vehicle.model}, ${item.vehicle.color}`,
                                         )}
-                                        {cargoVehicle(item.vehicle.type) && item.offeredSeats <= 1 &&
+                                        {cargoVehicle(item.vehicle.type) &&
+                                            item.offeredSeats <= 1 &&
                                             row('fields.onePassenger', yesNo(item.offeredSeats > 0))}
                                         {row('fields.availableSeats', item.availableSeats)}
                                         {item.allowsPickupAtAddress &&
@@ -204,14 +205,12 @@ export default function DetailsPage() {
                                         'fields.parcelCategory',
                                         <CatalogLabel kind="PARCEL_CATEGORY" code={item.category} />,
                                     )}
+                                {item.contactMethod &&
+                                    row('fields.contactMethod', t(`contactMethod.${item.contactMethod}`))}
                                 {'passengers' in item && (
                                     <>
                                         {row('fields.passengers', item.passengers)}
                                         {row('fields.baggage', yesNo(item.baggage))}
-                                        {row(
-                                            'fields.contactMethod',
-                                            t(`contactMethod.${item.contactMethod}`),
-                                        )}
                                     </>
                                 )}
                             </dl>
@@ -227,7 +226,7 @@ export default function DetailsPage() {
                                 />
                             </Panel>
                         )}
-                        {owner && 'contactMethod' in item && item.contactMethod === 'TELEGRAM' && (
+                        {owner && 'passengers' in item && item.contactMethod === 'TELEGRAM' && (
                             <Panel title="fields.telegramContact">
                                 <OwnerTelegram
                                     key={item.id}

@@ -75,7 +75,17 @@ class AnimalRecipientIntegrationTest {
 
     @Test
     void selectedDriverGetsRecipientButPendingAndOtherDriversDoNot() throws Exception {
-        UUID id = create(otherRecipient());
+        var input = body(otherRecipient());
+        input.put("contactMethod", "TELEGRAM");
+        input.put("telegramContact", "https://t.me/demo_sender");
+        String created = mvc.perform(post("/api/animal-requests").with(user(sender.getEmail())).with(csrf())
+                        .contentType("application/json").content(json.writeValueAsString(input)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.contactMethod").value("TELEGRAM"))
+                .andExpect(jsonPath("$.telegramContact").doesNotExist()).andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(json.readTree(created).get("id").asText());
+        String publicView = mvc.perform(get("/api/animal-requests/" + id)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertFalse(publicView.contains("demo_sender"));
         UUID selected = offer(id, driver);
         UUID rejected = offer(id, other);
         mvc.perform(get(path(id)).with(user(driver.getEmail()))).andExpect(status().isNotFound());
@@ -89,6 +99,8 @@ class AnimalRecipientIntegrationTest {
         for (User viewer : List.of(sender, driver)) {
             mvc.perform(get("/api/cargo-offers/" + selected + "/contacts").with(user(viewer.getEmail())))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.client.id").value(sender.getId().toString()))
+                    .andExpect(jsonPath("$.client.telegramContact").value("@demo_sender"))
+                    .andExpect(jsonPath("$.client.contactMethod").value("TELEGRAM"))
                     .andExpect(jsonPath("$.recipient.phone").value(PHONE))
                     .andExpect(jsonPath("$.recipient.handoverComment").value(COMMENT));
         }

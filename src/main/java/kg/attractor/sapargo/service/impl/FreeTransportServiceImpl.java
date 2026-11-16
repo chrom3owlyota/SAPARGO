@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -96,6 +97,8 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         validate(request, now);
 
         FreeTransport transport = new FreeTransport();
+        transport.setContactMethod(request.contactMethod());
+        transport.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         transport.setDriver(driver);
         transport.setVehicle(vehicle);
         transport.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
@@ -301,6 +304,6 @@ public class FreeTransportServiceImpl implements FreeTransportService {
                 toBishkek(transport.getAvailableUntil()), transport.getConditions(), transport.getPriceUnit(),
                 transport.getPrice() == null ? null : money(transport.getPrice()), transport.getStatus(),
                 isActive(transport, now) && transport.getRemovedAt() == null, toBishkek(transport.getCreatedAt()),
-                toBishkek(transport.getUpdatedAt()));
+                toBishkek(transport.getUpdatedAt()), transport.getContactMethod());
     }
 }

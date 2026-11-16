@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -21,6 +22,13 @@ public record FreeTransportCreateRequest(
         OffsetDateTime availableUntil,
         @Size(max = 1000) String conditions,
         @NotNull FreeTransportPriceUnit priceUnit,
-        BigDecimal price
+        BigDecimal price,
+        ContactMethod contactMethod,
+        @Size(max = 100) String telegramContact
 ) {
+    public FreeTransportCreateRequest(FreeTransportMode mode, LocationRequest from, LocationRequest to,
+            LocationRequest area, OffsetDateTime availableFrom, OffsetDateTime availableUntil, String conditions,
+            FreeTransportPriceUnit priceUnit, BigDecimal price) {
+        this(mode, from, to, area, availableFrom, availableUntil, conditions, priceUnit, price, null, null);
+    }
 }

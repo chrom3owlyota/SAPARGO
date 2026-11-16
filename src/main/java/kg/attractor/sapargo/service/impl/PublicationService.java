@@ -294,7 +294,7 @@ public class PublicationService {
                 trip.isAllowsAnimals(), trip.getComment(), trip.getStatus(),
                 trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now())
                         && trip.getRemovedAt() == null,
-                toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()));
+                toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()), trip.getContactMethod());
     }
     private CargoRequestResponse cargoResponse(CargoRequest request) {
         return new CargoRequestResponse(request.getId(), request.getPublicId(), toSummary(request.getClient()),
@@ -306,7 +306,7 @@ public class PublicationService {
                 request.getStatus() == CargoRequestStatus.OPEN && request.getDepartureAt().isAfter(OffsetDateTime.now())
                         && request.getRemovedAt() == null,
                 toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()),
-                request.getRequestType(), request.getAnimalType(), request.getAnimalCount());
+                request.getRequestType(), request.getAnimalType(), request.getAnimalCount(), request.getContactMethod());
     }
     private static LocationResponse location(Location value) {
         return new LocationResponse(value.getLabel(), value.getLatitude(), value.getLongitude(), value.getLocalityKey(), value.getLocalityName());

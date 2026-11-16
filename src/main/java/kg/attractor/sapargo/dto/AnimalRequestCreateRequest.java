@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -17,8 +18,16 @@ public record AnimalRequestCreateRequest(
         @NotNull VehicleType vehicleType,
         @NotNull @Digits(integer = 10, fraction = 2) @DecimalMin(value = "0.00") BigDecimal budget,
         @Size(max = 1000) String comment,
-        @Valid AnimalRecipientRequest recipient
+        @Valid AnimalRecipientRequest recipient,
+        ContactMethod contactMethod,
+        @Size(max = 100) String telegramContact
 ) {
+    public AnimalRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
+            String animalType, BigDecimal animalCount, VehicleType vehicleType, BigDecimal budget, String comment,
+            AnimalRecipientRequest recipient) {
+        this(from, to, departureAt, animalType, animalCount, vehicleType, budget, comment, recipient, null, null);
+    }
+
     public AnimalRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
                                       String animalType, BigDecimal animalCount, VehicleType vehicleType,
                                       BigDecimal budget, String comment) {

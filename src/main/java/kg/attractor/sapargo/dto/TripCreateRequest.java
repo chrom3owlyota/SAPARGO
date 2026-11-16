@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -56,8 +57,18 @@ public record TripCreateRequest(
 
         Boolean allowsSmallCargo,
 
-        Boolean allowsAnimals
+        Boolean allowsAnimals,
+        ContactMethod contactMethod,
+        @Size(max = 100) String telegramContact
 ) {
+    public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
+            BigDecimal offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
+            BigDecimal pricePerPassenger, Boolean allowsPickupAtAddress, String pickupArea,
+            Boolean allowsSmallCargo, Boolean allowsAnimals) {
+        this(vehicleId, from, to, departureAt, offeredSeats, allowsParcels, allowsBaggage, comment,
+                pricePerPassenger, allowsPickupAtAddress, pickupArea, allowsSmallCargo, allowsAnimals, null, null);
+    }
+
         public TripCreateRequest {
                 allowsAnimals = Boolean.TRUE.equals(allowsAnimals);
         }

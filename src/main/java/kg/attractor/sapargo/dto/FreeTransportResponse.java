@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
@@ -25,6 +26,16 @@ public record FreeTransportResponse(
         FreeTransportStatus status,
         boolean active,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        ContactMethod contactMethod
 ) {
+    public FreeTransportResponse(UUID id, String publicId, UserSummaryResponse driver,
+            PublicVehicleResponse vehicle, FreeTransportMode mode, LocationResponse from, LocationResponse to,
+            LocationResponse area, OffsetDateTime availableFrom, OffsetDateTime availableUntil, String conditions,
+            FreeTransportPriceUnit priceUnit, BigDecimal price, FreeTransportStatus status, boolean active,
+            OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+        this(id, publicId, driver, vehicle, mode, from, to, area, availableFrom, availableUntil, conditions,
+                priceUnit, price, status, active, createdAt, updatedAt, null);
+    }
+
 }
