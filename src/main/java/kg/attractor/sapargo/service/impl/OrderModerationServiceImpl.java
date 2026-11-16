@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.AdminActionResponse;
 import kg.attractor.sapargo.dto.AdminOrderResponse;
 import kg.attractor.sapargo.dto.AdminOrderSummaryResponse;
@@ -63,18 +64,21 @@ public class OrderModerationServiceImpl implements AdminOrderService, OrderHisto
     private final UserService users;
     private final AdminRestrictionService adminRestrictions;
 
+    @Autowired(required = false)
+    private CancellationService cancellations;
+
     public OrderModerationServiceImpl(AdminOrderQueryRepository orders,
-            TripModerationService trips,
-            CargoModerationService cargo,
-            ParcelModerationService parcels,
-            RideModerationService rides,
-            FreeTransportModerationService freeTransports,
-            StatusHistoryService history,
-            RestrictionService restrictions,
-            AdminActionService actions,
-            NotificationService notifications,
-            UserService users,
-            AdminRestrictionService adminRestrictions) {
+                                      TripModerationService trips,
+                                      CargoModerationService cargo,
+                                      ParcelModerationService parcels,
+                                      RideModerationService rides,
+                                      FreeTransportModerationService freeTransports,
+                                      StatusHistoryService history,
+                                      RestrictionService restrictions,
+                                      AdminActionService actions,
+                                      NotificationService notifications,
+                                      UserService users,
+                                      AdminRestrictionService adminRestrictions) {
         this.orders = orders;
         this.trips = trips;
         this.cargo = cargo;
@@ -127,6 +131,7 @@ public class OrderModerationServiceImpl implements AdminOrderService, OrderHisto
         history.attachAdminAction(action.getId());
         order.cancel().run();
         history.flush();
+        if (cancellations != null) cancellations.recordAdmin(type, id, admin, reason);
         notifications.orderCancelledByAdmin(List.of(order.customer(), order.driver()), action, order.link());
         return detail(load(type, id, false));
     }

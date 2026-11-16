@@ -30,6 +30,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 public class PublicationService {
     @Autowired(required = false)
     private NotificationService eventNotifications;
+    @Autowired(required = false)
+    private CancellationService cancellations;
 
     private final TripRepository trips;
     private final CargoRequestRepository cargo;
@@ -183,6 +185,8 @@ public class PublicationService {
             request.setStatus(complete
                     ? (accepted ? PassengerRequestStatus.COMPLETED : PassengerRequestStatus.CLOSED)
                     : PassengerRequestStatus.CANCELLED);
+            if (!complete && accepted && cancellations != null) cancellations.recordUser(OrderType.PASSENGER,
+                    request.getId(), trip.getDriver(), RoleName.DRIVER, CancellationService.PUBLICATION_CANCELLED);
             if (eventNotifications != null) eventNotifications.send(request.getPassenger(), trip.getDriver(),
                     accepted ? (complete ? NotificationType.ORDER_COMPLETED : NotificationType.ORDER_CANCELLED)
                             : NotificationType.REQUEST_CLOSED, "PASSENGER_REQUEST", request.getId(),
@@ -197,6 +201,8 @@ public class PublicationService {
             request.setStatus(complete
                     ? (accepted ? ParcelRequestStatus.COMPLETED : ParcelRequestStatus.CLOSED)
                     : ParcelRequestStatus.CANCELLED);
+            if (!complete && accepted && cancellations != null) cancellations.recordUser(OrderType.PARCEL,
+                    request.getId(), trip.getDriver(), RoleName.DRIVER, CancellationService.PUBLICATION_CANCELLED);
             if (eventNotifications != null) eventNotifications.send(request.getSender(), trip.getDriver(),
                     accepted ? (complete ? NotificationType.ORDER_COMPLETED : NotificationType.ORDER_CANCELLED)
                             : NotificationType.REQUEST_CLOSED, "PARCEL_REQUEST", request.getId(),
@@ -220,6 +226,10 @@ public class PublicationService {
         if (request.getStatus() != CargoRequestStatus.OPEN && request.getStatus() != CargoRequestStatus.DRIVER_SELECTED)
             throw conflict("invalid_state");
         if (complete && request.getStatus() != CargoRequestStatus.DRIVER_SELECTED) throw conflict("invalid_state");
+        if (!complete && request.getStatus() == CargoRequestStatus.DRIVER_SELECTED && cancellations != null)
+            cancellations.recordUser(request.getRequestType() == CargoRequestKind.ANIMALS ? OrderType.ANIMALS : OrderType.CARGO,
+                    request.getId(), users.getCurrentUser(), author ? RoleName.CLIENT : RoleName.DRIVER,
+                    CancellationService.PARTICIPANT_CANCELLED);
         for (CargoOffer pending : offers.findByCargoRequest_IdAndStatus(id, CargoOfferStatus.PENDING)) {
             pending.setStatus(CargoOfferStatus.NOT_SELECTED);
             if (eventNotifications != null) eventNotifications.send(pending.getVehicle().getOwner(),

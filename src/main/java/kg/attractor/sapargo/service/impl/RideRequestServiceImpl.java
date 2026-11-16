@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.models.enums.RoleName;
 import java.math.BigDecimal;
 
 import kg.attractor.sapargo.service.DriverBalanceService;
@@ -58,6 +59,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.trimToNull;
 public class RideRequestServiceImpl implements RideRequestService {
     @Autowired(required = false)
     private NotificationService eventNotifications;
+    @Autowired(required = false)
+    private CancellationService cancellations;
 
     private static final int MAX_KEY_LENGTH = 100;
 
@@ -193,6 +196,8 @@ public class RideRequestServiceImpl implements RideRequestService {
         if (acceptedOffer != null) {
             acceptedOffer.setStatus(RideOfferStatus.CANCELLED);
             rideOffers.save(acceptedOffer);
+            if (cancellations != null) cancellations.recordUser(OrderType.RIDE, ride.getId(), user,
+                    passenger ? RoleName.CLIENT : RoleName.DRIVER, CancellationService.PARTICIPANT_CANCELLED);
             if (eventNotifications != null) eventNotifications.send(
                     passenger ? acceptedOffer.getDriver() : ride.getPassenger(), user,
                     NotificationType.ORDER_CANCELLED, "RIDE_OFFER", acceptedOffer.getId(),

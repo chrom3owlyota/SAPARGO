@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.models.enums.RoleName;
+import kg.attractor.sapargo.models.enums.OrderType;
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +40,8 @@ import java.util.UUID;
 public class ParcelOrderServiceImpl implements ParcelOrderService {
     @Autowired(required = false)
     private NotificationService eventNotifications;
+    @Autowired(required = false)
+    private CancellationService cancellations;
 
     private final ParcelOrderRepository orders;
     private final UserService users;
@@ -131,6 +135,8 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
             throw OfferMapper.conflict("publication_closed");
         }
         order.setStatus(ParcelOrderStatus.CANCELLED);
+        if (selected != null && cancellations != null) cancellations.recordUser(OrderType.PARCEL_ORDER, order.getId(),
+                actor, isSender ? RoleName.CLIENT : RoleName.DRIVER, CancellationService.PARTICIPANT_CANCELLED);
         if (selected != null && eventNotifications != null) eventNotifications.send(
                 isSender ? selected.getVehicle().getOwner() : order.getSender(), actor,
                 NotificationType.ORDER_CANCELLED, "PARCEL_ORDER", order.getId(),

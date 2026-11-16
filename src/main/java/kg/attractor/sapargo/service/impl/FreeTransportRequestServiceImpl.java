@@ -47,6 +47,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 public class FreeTransportRequestServiceImpl implements FreeTransportRequestService {
     @Autowired(required = false)
     private NotificationService eventNotifications;
+    @Autowired(required = false)
+    private CancellationService cancellations;
 
     private final FreeTransportRequestRepository requests;
     private final FreeTransportRepository transports;
@@ -200,6 +202,12 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         if (status == ACCEPTED) request.getFreeTransport().setStatus(FreeTransportStatus.WITHDRAWN);
         request.setStatus(CANCELLED);
         FreeTransportRequestResponse result = response(requests.saveAndFlush(request), now);
+        if (status == ACCEPTED && cancellations != null) {
+            User actor = users.getCurrentUser();
+            cancellations.recordUser(OrderType.FREE_TRANSPORT, request.getId(), actor,
+                    request.getClient().getId().equals(actor.getId()) ? RoleName.CLIENT : RoleName.DRIVER,
+                    CancellationService.PARTICIPANT_CANCELLED);
+        }
         if (status == ACCEPTED && eventNotifications != null) eventNotifications.send(
                 request.getClient().getId().equals(users.getCurrentUser().getId())
                         ? request.getFreeTransport().getDriver() : request.getClient(), users.getCurrentUser(),
