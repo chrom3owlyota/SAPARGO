@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.models.enums.RoleName;
+import kg.attractor.sapargo.models.enums.OrderType;
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +51,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
 public class ParcelRequestServiceImpl implements ParcelRequestService {
     @Autowired(required = false)
     private NotificationService eventNotifications;
+    @Autowired(required = false)
+    private CancellationService cancellations;
 
     private static final Set<ParcelRequestStatus> WAITING =
             EnumSet.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED);
@@ -140,9 +144,9 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         } else {
             List<ParcelRequestStatus> statuses = scope == MyScope.ACTIVE
                     ? List.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED,
-                            ParcelRequestStatus.CONFIRMED)
+                    ParcelRequestStatus.CONFIRMED)
                     : List.of(ParcelRequestStatus.COMPLETED, ParcelRequestStatus.CANCELLED,
-                            ParcelRequestStatus.REJECTED, ParcelRequestStatus.CLOSED);
+                    ParcelRequestStatus.REJECTED, ParcelRequestStatus.CLOSED);
             result = parcelRequestRepository.findBySender_IdAndStatusIn(user.getId(), statuses, pageable);
         }
         var states = reviewService.parcelStates(result.getContent(), user);
@@ -266,6 +270,8 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         boolean accepted = parcel.getStatus() == ParcelRequestStatus.CONFIRMED;
         parcel.setStatus(ParcelRequestStatus.CANCELLED);
         ParcelRequestResponse result = save(parcel);
+        if (accepted && cancellations != null) cancellations.recordUser(OrderType.PARCEL, parcel.getId(), user,
+                isSender(parcel, user) ? RoleName.CLIENT : RoleName.DRIVER, CancellationService.PARTICIPANT_CANCELLED);
         if (accepted && eventNotifications != null) eventNotifications.send(isSender(parcel, user)
                         ? parcel.getTrip().getDriver() : parcel.getSender(), user,
                 NotificationType.ORDER_CANCELLED, "PARCEL_REQUEST", parcel.getId(),

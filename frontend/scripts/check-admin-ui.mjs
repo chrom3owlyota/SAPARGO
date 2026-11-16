@@ -25,6 +25,15 @@ try {
     const result = checks.run();
     const ru = JSON.parse(await readFile(new URL('../src/i18n/ru.json', import.meta.url)));
     const ky = JSON.parse(await readFile(new URL('../src/i18n/kg.json', import.meta.url)));
+    for (const dictionary of [ru, ky]) {
+        assert.equal(typeof dictionary.admin.tabs.cancellations, 'string');
+        assert.equal(typeof dictionary.errors.review_closed, 'string');
+        assert.match(dictionary.cancellations.counts, /\{cancelled\}/);
+        for (const decision of ['NO_ACTION', 'RESTRICT', 'BLOCK']) {
+            assert.equal(typeof dictionary.cancellations.decisions[decision], 'string');
+            assert.equal(typeof dictionary.cancellations.decisionHints[decision], 'string');
+        }
+    }
     const source = await readFile(
         new URL(
             '../../src/main/java/kg/attractor/sapargo/models/enums/NotificationType.java',

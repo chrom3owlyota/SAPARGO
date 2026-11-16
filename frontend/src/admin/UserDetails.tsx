@@ -8,6 +8,7 @@ import { Photos } from '../components/Photos';
 
 import type { UserRow, RestrictionRow } from './types';
 import { AdminStatus, useAdmin, useAdminNotice, Results, ReasonAction } from './common';
+import { UserCancellations } from './CancellationReviews';
 
 function RestrictionForm({ user }: { user: UserRow }) {
     const { t } = useLanguage();
@@ -169,6 +170,7 @@ export function UserDetails({ id }: { id: string }) {
                         </div>
                         {!user.roles.includes('ADMIN') && <RestrictionForm user={user} />}
                     </section>
+                    <UserCancellations id={user.id} />
                     <section className="sg-card integration-card">
                         <h2>{t('moderation.history')}</h2>
                         <Results result={restrictions}>

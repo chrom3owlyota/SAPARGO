@@ -26,6 +26,8 @@ class PrototypeFlowIntegrationTest {
     @Autowired PassengerRequestService passengers;
     @Autowired ParcelRequestService parcels;
     @Autowired CargoOfferService offers;
+    @Autowired CancellationReviewRepository cancellationReviews;
+    @Autowired OrderCancellationRepository orderCancellations;
     @Autowired TripRepository trips;
     @Autowired PassengerRequestRepository passengerRepository;
     @Autowired UserRepository users;
@@ -89,6 +91,39 @@ class PrototypeFlowIntegrationTest {
         assertEquals(1, publications.getTrip(trip.id()).availableSeats());
         expect("contacts_unavailable", () -> as(passenger, () -> passengers.getContacts(id)));
         assertEquals(PassengerRequestStatus.PENDING, as(passenger, () -> passengers.create(trip.id())).status());
+    }
+
+    @Test void thirdDistinctCancellationImmediatelyOpensOneReviewForTheInitiatingRole() {
+        User driver = user(true), passenger = user(false);
+        UUID tripId = trip(driver, 1, false, future()).id();
+        UUID reviewId = null;
+        for (int count = 1; count <= 4; count++) {
+            UUID requestId = as(passenger, () -> passengers.create(tripId)).id();
+            as(driver, () -> passengers.confirm(requestId));
+            if (count == 1) {
+                // This order was agreed before the rolling window and cancelled inside it.
+                jdbc.update("update status_history set changed_at = now() - interval '31 days' " +
+                        "where entity_type = 'PASSENGER_REQUEST' and entity_id = ? and status = 'CONFIRMED'", requestId);
+            }
+            as(passenger, () -> passengers.cancel(requestId));
+            as(passenger, () -> passengers.cancel(requestId));
+            var open = cancellationReviews.findFirstByUser_IdAndStatus(passenger.getId(), CancellationReviewStatus.OPEN);
+            if (count < 3) {
+                assertTrue(open.isEmpty());
+            } else {
+                CancellationReview review = open.orElseThrow();
+                assertEquals(RoleName.CLIENT, review.getRole());
+                assertEquals(count, review.getAgreedOrders());
+                assertEquals(count, review.getCancelledOrders());
+                if (count == 3) reviewId = review.getId();
+                else assertEquals(reviewId, review.getId());
+                var cancellations = orderCancellations.findInPeriod(passenger.getId(), RoleName.CLIENT,
+                        CancellationKind.USER, review.getPeriodFrom(), review.getPeriodTo());
+                assertEquals(count, cancellations.size());
+                assertEquals(requestId, cancellations.get(0).getOrderId());
+            }
+        }
+        assertTrue(cancellationReviews.findFirstByUser_IdAndStatus(driver.getId(), CancellationReviewStatus.OPEN).isEmpty());
     }
 
     @Test void completedTripClosesWaitingRequestsAndPreservesConfirmedHistory() {

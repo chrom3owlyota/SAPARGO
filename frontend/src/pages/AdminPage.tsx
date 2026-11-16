@@ -5,6 +5,7 @@ import { Commissions } from '../admin/Commissions';
 import { AdminBalances } from '../admin/Balances';
 import { Catalogs } from '../admin/Catalogs';
 import { AdminReviews } from '../admin/Reviews';
+import { CancellationReviews } from '../admin/CancellationReviews';
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useSession } from '../session';
@@ -37,6 +38,7 @@ const tabs = [
     'listings',
     'orders',
     'complaints',
+    'cancellations',
     'promotions',
     'commissions',
     'balances',
@@ -116,6 +118,8 @@ function AdminContent({ tab }: { tab: (typeof tabs)[number] }) {
                 <AdminReviews />
             ) : tab === 'complaints' ? (
                 <ComplaintList admin />
+            ) : tab === 'cancellations' ? (
+                <CancellationReviews />
             ) : id && (tab === 'users' || tab === 'orders') ? (
                 <>
                     <Link

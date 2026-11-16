@@ -24,6 +24,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 public class PassengerRequestServiceImpl implements PassengerRequestService {
     @Autowired(required = false)
     private NotificationService eventNotifications;
+    @Autowired(required = false)
+    private CancellationService cancellations;
 
     private final PassengerRequestRepository passengerRequestRepository;
     private final TripService trips;
@@ -163,6 +165,12 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         PassengerRequestStatus oldStatus = request.getStatus();
         request.setStatus(PassengerRequestStatus.CANCELLED);
         PassengerRequestResponse result = save(request);
+        if (oldStatus == PassengerRequestStatus.CONFIRMED && cancellations != null) {
+            User actor = userService.getCurrentUser();
+            cancellations.recordUser(OrderType.PASSENGER, request.getId(), actor,
+                    request.getPassenger().getId().equals(actor.getId()) ? RoleName.CLIENT : RoleName.DRIVER,
+                    CancellationService.PARTICIPANT_CANCELLED);
+        }
         if (oldStatus == PassengerRequestStatus.CONFIRMED && eventNotifications != null)
             eventNotifications.send(request.getPassenger().getId().equals(userService.getCurrentUser().getId())
                             ? request.getTrip().getDriver() : request.getPassenger(),

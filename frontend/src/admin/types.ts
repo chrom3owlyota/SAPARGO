@@ -84,3 +84,60 @@ export interface OrderDetail {
         vehicle: Vehicle | null;
     };
 }
+export interface CancellationRules {
+    periodDays: number;
+    countThreshold: number;
+    sharePercent: number;
+    shareMinOrders: number;
+}
+export interface CancellationStats {
+    role: 'CLIENT' | 'DRIVER';
+    agreedOrders: number;
+    cancelledOrders: number;
+    sharePercent: number;
+    thresholdExceeded: boolean;
+}
+export interface UserCancellationStats {
+    rules: CancellationRules;
+    periodFrom: string;
+    periodTo: string;
+    roles: CancellationStats[];
+    openReviewId: string | null;
+}
+export interface CancellationRow {
+    id: string;
+    orderType: string;
+    orderId: string;
+    initiatorRole: 'CLIENT' | 'DRIVER';
+    reason: string | null;
+    cancelledAt: string;
+    excused: boolean;
+    excusedReason: string | null;
+    excusedBy: Person | null;
+    excusedAt: string | null;
+}
+export interface CancellationReviewRow {
+    id: string;
+    user: Pick<UserRow, 'id' | 'name' | 'email' | 'phone'>;
+    role: 'CLIENT' | 'DRIVER';
+    status: 'OPEN' | 'CLOSED';
+    periodFrom: string;
+    periodTo: string;
+    agreedOrders: number;
+    cancelledOrders: number;
+    sharePercent: number;
+    decision: 'NO_ACTION' | 'RESTRICT' | 'BLOCK' | null;
+    decisionReason: string | null;
+    decidedBy: Person | null;
+    decidedAt: string | null;
+    restrictionId: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+export interface CancellationReviewDetail {
+    review: CancellationReviewRow;
+    rules: CancellationRules;
+    cancellations: CancellationRow[];
+    previousReviews: CancellationReviewRow[];
+    activeRestrictions: RestrictionRow[];
+}
