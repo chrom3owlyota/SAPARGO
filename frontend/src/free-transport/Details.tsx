@@ -74,6 +74,12 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                     </div>
                     <Photos ownerType="VEHICLE" ownerId={item.vehicle.id} />
                     <dl className="details-info">
+                        {item.contactMethod && (
+                            <div className="details-info__row">
+                                <dt>{t('fields.contactMethod')}</dt>
+                                <dd>{t(`contactMethod.${item.contactMethod}`)}</dd>
+                            </div>
+                        )}
                         <div className="details-info__row">
                             <dt>{t('freeTransport.vehicle')}</dt>
                             <dd>

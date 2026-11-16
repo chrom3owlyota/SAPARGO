@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.models;
 
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import org.hibernate.annotations.Formula;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Generated;
@@ -23,6 +24,13 @@ import java.util.UUID;
 @Entity
 @Table(name = "free_transports")
 public class FreeTransport {
+    @Enumerated(EnumType.STRING)
+    @Column(name = "contact_method", length = 10)
+    private ContactMethod contactMethod;
+
+    @Column(name = "telegram_contact", length = 100)
+    private String telegramContact;
+
     @Formula("listing_is_boosted('FREE_TRANSPORT', id)")
     private boolean boosted;
 

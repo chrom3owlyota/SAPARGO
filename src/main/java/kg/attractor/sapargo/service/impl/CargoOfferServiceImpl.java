@@ -257,7 +257,8 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             throw conflict("contacts_unavailable");
         }
         TransportContactsResponse contacts = toContacts(cargo.getClient(), offer.getVehicle().getOwner(),
-                offer.getVehicle(), offer.getVehicleSnapshot());
+                offer.getVehicle(), offer.getVehicleSnapshot())
+                .withClientPreference(cargo.getContactMethod(), cargo.getTelegramContact());
         return cargo.getRequestType() == CargoRequestKind.ANIMALS
                 ? new TransportContactsResponse(contacts.client(), contacts.driver(), contacts.licensePlate(),
                         AnimalRecipientService.view(cargo, false))

@@ -254,7 +254,8 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
             throw conflict("contacts_unavailable");
         }
         FreeTransport transport = request.getFreeTransport();
-        return toContacts(request.getClient(), transport.getDriver(), transport.getVehicle(), transport.getVehicleSnapshot());
+        return toContacts(request.getClient(), transport.getDriver(), transport.getVehicle(), transport.getVehicleSnapshot())
+                .withDriverPreference(transport.getContactMethod(), transport.getTelegramContact());
     }
 
     private FreeTransportRequest loadForChange(UUID id, User user) {

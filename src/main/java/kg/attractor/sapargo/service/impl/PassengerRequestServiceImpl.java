@@ -187,7 +187,8 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         if (request.getStatus() != PassengerRequestStatus.CONFIRMED
                 && request.getStatus() != PassengerRequestStatus.COMPLETED) throw conflict("contacts_unavailable");
         Trip trip = request.getTrip();
-        return toContacts(request.getPassenger(), trip.getDriver(), trip.getVehicle(), trip.getVehicleSnapshot());
+        return toContacts(request.getPassenger(), trip.getDriver(), trip.getVehicle(), trip.getVehicleSnapshot())
+                .withDriverPreference(trip.getContactMethod(), trip.getTelegramContact());
     }
 
     private PassengerRequest loadForChange(UUID id, User user) {

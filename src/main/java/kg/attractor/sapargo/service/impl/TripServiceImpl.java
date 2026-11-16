@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.dto.TripCreateRequest;
 import kg.attractor.sapargo.exception.ApiException;
@@ -92,6 +93,8 @@ public class TripServiceImpl implements TripService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", java.util.Map.of("pricePerPassenger", "required"));
         }
         Trip trip = new Trip();
+        trip.setContactMethod(request.contactMethod());
+        trip.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         trip.setDriver(driver);
         trip.setVehicle(vehicle);
         trip.setVehicleSnapshot(snapshot);

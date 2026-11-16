@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.dto.CargoRequestCreateRequest;
 import kg.attractor.sapargo.dto.AnimalRequestCreateRequest;
 import kg.attractor.sapargo.dto.LocationRequest;
@@ -79,6 +80,8 @@ public class CargoRequestServiceImpl implements CargoRequestService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
         }
         CargoRequest cargoRequest = new CargoRequest();
+        cargoRequest.setContactMethod(request.contactMethod());
+        cargoRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         cargoRequest.setClient(client);
         cargoRequest.setFrom(toLocation(request.from()));
         cargoRequest.setTo(toLocation(request.to()));
@@ -113,6 +116,8 @@ public class CargoRequestServiceImpl implements CargoRequestService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
         }
         CargoRequest animalRequest = new CargoRequest();
+        animalRequest.setContactMethod(request.contactMethod());
+        animalRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         animalRequest.setClient(client);
         animalRequest.setFrom(toLocation(request.from()));
         animalRequest.setTo(toLocation(request.to()));

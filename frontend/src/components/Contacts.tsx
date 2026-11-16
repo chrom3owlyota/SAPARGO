@@ -33,7 +33,7 @@ export function Contacts({ path }: { path: string }) {
     const other = viewingDriver ? data.data.driver : data.data.client;
     const phone = normalizePhone(other.phone || '');
     const hasPhone = validPhone(phone);
-    const telegram = (!viewingDriver && data.data.client.telegramContact) || (hasPhone ? phone : '');
+    const telegram = other.telegramContact || (hasPhone ? phone : '');
     const methods = hasPhone
         ? [
               { icon: 'phone', label: 'contacts.call', href: `tel:${phone}` },
@@ -61,6 +61,12 @@ export function Contacts({ path }: { path: string }) {
                 </dt>
                 <dd>{other.name}</dd>
             </div>
+            {other.contactMethod && (
+                <div>
+                    <dt>{t('fields.contactMethod')}</dt>
+                    <dd>{t(`contactMethod.${other.contactMethod}`)}</dd>
+                </div>
+            )}
             <div>
                 <dt>{t('fields.phone')}</dt>
                 <dd>

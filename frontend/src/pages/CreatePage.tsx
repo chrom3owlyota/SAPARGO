@@ -130,6 +130,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
     );
     const [draft, setDraft, clearDraft] = useDraft(`sapargo.publicationDraft.${account?.id}.${type}`, () => ({
         ...newDraft(),
+        contactMethod: type === 'ride' ? '' : 'CALL',
         telegramContact: account?.phone ?? '',
     }));
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -611,19 +612,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             field('pricePerPassenger', 'fields.pricePerPassenger', 'number')}
                         {(type === 'cargo' || type === 'animals' || type === 'parcel') &&
                             field('budget', 'fields.budget', 'number')}
-                        {type === 'ride' && (
-                            <>
-                                {field('desiredPrice', 'fields.desiredPrice', 'number')}
-                                {select(
-                                    'contactMethod',
-                                    'fields.contactMethod',
-                                    ['CALL', 'WHATSAPP', 'TELEGRAM'],
-                                    'contactMethod',
-                                    true,
-                                )}
-                                {draft.contactMethod === 'TELEGRAM' && publicationInput('telegramContact')}
-                            </>
-                        )}
+                        {type === 'ride' && field('desiredPrice', 'fields.desiredPrice', 'number')}
                         {free && (
                             <>
                                 {select(
@@ -643,6 +632,14 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                 setErrors={setErrors}
                             />
                         )}
+                        {select(
+                            'contactMethod',
+                            'fields.contactMethod',
+                            ['CALL', 'WHATSAPP', 'TELEGRAM'],
+                            'contactMethod',
+                            true,
+                        )}
+                        {draft.contactMethod === 'TELEGRAM' && publicationInput('telegramContact')}
                         {phone.required ? (
                             <PhoneField phone={phone} />
                         ) : (
@@ -750,12 +747,6 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                 <>
                                     {summary('fields.passengers', draft.passengers)}
                                     {summary('fields.baggage', t(draft.baggage ? 'common.yes' : 'common.no'))}
-                                    {summary(
-                                        'fields.contactMethod',
-                                        draft.contactMethod && t(`contactMethod.${draft.contactMethod}`),
-                                    )}
-                                    {draft.contactMethod === 'TELEGRAM' &&
-                                        summary('fields.telegramContact', draft.telegramContact)}
                                 </>
                             )}
                             {!(type === 'trip' && seats === 0) &&
@@ -778,6 +769,10 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                     'freeTransport.priceUnit',
                                     t(`freeTransport.priceUnits.${draft.priceUnit}`),
                                 )}
+                            {draft.contactMethod &&
+                                summary('fields.contactMethod', t(`contactMethod.${draft.contactMethod}`))}
+                            {draft.contactMethod === 'TELEGRAM' &&
+                                summary('fields.telegramContact', draft.telegramContact)}
                             {summary('fields.phone', account?.phone || phone.phone)}
                             {type === 'animals' && (
                                 <>

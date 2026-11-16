@@ -198,20 +198,19 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
             const passengers = Number(draft.passengers);
             if (!Number.isInteger(passengers) || passengers < 1 || passengers > 8)
                 errors.passengers = 'out_of_range';
-            if (!['CALL', 'WHATSAPP', 'TELEGRAM'].includes(draft.contactMethod))
-                errors.contactMethod = 'required';
-            if (draft.contactMethod === 'TELEGRAM') {
-                const contact = normalizeTelegram(draft.telegramContact);
-                if (!contact) errors.telegramContact = 'invalid';
-                else body.telegramContact = contact;
-            }
             Object.assign(body, {
                 passengers,
                 baggage: draft.baggage,
                 desiredPrice: amount('desiredPrice', true),
-                contactMethod: draft.contactMethod,
             });
         }
     }
+    if (!['CALL', 'WHATSAPP', 'TELEGRAM'].includes(draft.contactMethod)) errors.contactMethod = 'required';
+    if (draft.contactMethod === 'TELEGRAM') {
+        const contact = normalizeTelegram(draft.telegramContact);
+        if (!contact) errors.telegramContact = 'invalid';
+        else body.telegramContact = contact;
+    }
+    body.contactMethod = draft.contactMethod;
     return { body, errors };
 }

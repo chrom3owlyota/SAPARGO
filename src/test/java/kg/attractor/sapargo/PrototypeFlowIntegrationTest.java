@@ -77,13 +77,19 @@ class PrototypeFlowIntegrationTest {
 
     @Test void confirmationIsIdempotentAndCancellationRestoresSeatAndHidesContacts() {
         User driver = user(true), passenger = user(false), stranger = user(false);
-        TripResponse trip = trip(driver, 1, false, future());
+        TripResponse trip = as(driver, () -> publications.createTrip(new TripCreateRequest(null,
+                location("A"), location("B"), future(), BigDecimal.ONE, false, false, null, new BigDecimal("700"),
+                false, null, false, false, ContactMethod.TELEGRAM, "t.me/trip_driver")));
+        assertEquals(ContactMethod.TELEGRAM, publications.getTrip(trip.id()).contactMethod());
         UUID id = as(passenger, () -> passengers.create(trip.id())).id();
         expect("contacts_unavailable", () -> as(passenger, () -> passengers.getContacts(id)));
         var first = as(driver, () -> passengers.confirm(id));
         assertEquals("700.00", first.agreedPrice());
         assertEquals(first.id(), as(driver, () -> passengers.confirm(id)).id());
-        assertEquals(driver.getPhone(), as(passenger, () -> passengers.getContacts(id)).driver().phone());
+        var contact = as(passenger, () -> passengers.getContacts(id)).driver();
+        assertEquals(driver.getPhone(), contact.phone());
+        assertEquals(ContactMethod.TELEGRAM, contact.contactMethod());
+        assertEquals("@trip_driver", contact.telegramContact());
         expect("not_found", () -> as(stranger, () -> passengers.getContacts(id)));
         expect("not_found", () -> as(stranger, () -> passengers.cancel(id)));
         as(passenger, () -> passengers.cancel(id));
@@ -221,7 +227,7 @@ class PrototypeFlowIntegrationTest {
             vehicles.saveAndFlush(vehicle);
         }
         var cargo = as(client, () -> publications.createCargo(new CargoRequestCreateRequest(location("A"), location("B"),
-                future(), "Мебель", VehicleType.PORTER, new BigDecimal("100.000"), "1 x 1 x 1", new BigDecimal("2000"), null)));
+                future(), "Мебель", VehicleType.PORTER, new BigDecimal("100.000"), "1 x 1 x 1", new BigDecimal("2000"), null, null, ContactMethod.WHATSAPP, null)));
         UUID chosen = as(driver, () -> offers.create(cargo.id(), new CargoOfferCreateRequest(new BigDecimal("2500"), null))).id();
         UUID rejected = as(other, () -> offers.create(cargo.id(), new CargoOfferCreateRequest(new BigDecimal("2000"), null))).id();
         as(client, () -> offers.accept(chosen));
@@ -230,6 +236,7 @@ class PrototypeFlowIntegrationTest {
         assertEquals(CargoRequestStatus.COMPLETED, as(driver, () -> publications.finishCargo(cargo.id(), true)).status());
         assertEquals(CargoOfferStatus.NOT_SELECTED, as(other, () -> offers.findById(rejected)).status());
         assertNotNull(as(client, () -> offers.getContacts(chosen)).driver().phone());
+        assertEquals(ContactMethod.WHATSAPP, as(driver, () -> offers.getContacts(chosen)).client().contactMethod());
     }
 
     @Test void tripSearchFiltersBeforePagingAndCountsOnlyConfirmedSeats() {

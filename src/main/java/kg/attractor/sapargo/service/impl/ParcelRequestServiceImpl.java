@@ -291,7 +291,8 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
             throw conflict("contacts_unavailable");
         }
         Trip trip = parcel.getTrip();
-        return toContacts(parcel.getSender(), trip.getDriver(), trip.getVehicle(), trip.getVehicleSnapshot());
+        return toContacts(parcel.getSender(), trip.getDriver(), trip.getVehicle(), trip.getVehicleSnapshot())
+                .withDriverPreference(trip.getContactMethod(), trip.getTelegramContact());
     }
 
     private ParcelRequestResponse response(ParcelRequest parcel) {

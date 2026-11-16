@@ -298,6 +298,7 @@ class FreeTransportIntegrationTest {
         expire(transport.id());
         assertEquals(1, as(first, () -> requests.findMine(MyScope.ACTIVE, transport.id(), 0, 20)).totalElements());
         assertEquals(driver.getPhone(), as(first, () -> requests.getContacts(chosen.id())).driver().phone());
+        assertEquals("@test_carrier", as(first, () -> requests.getContacts(chosen.id())).driver().telegramContact());
         assertEquals(FreeTransportRequestStatus.COMPLETED, as(driver, () -> requests.complete(chosen.id())).status());
         assertEquals(1, statistics.completedBy(driver.getId()));
         assertEquals(1, statistics.completedBy(first.getId()));
@@ -586,7 +587,7 @@ class FreeTransportIntegrationTest {
         boolean route = mode == FreeTransportMode.ROUTE;
         return new FreeTransportCreateRequest(mode, route ? from : null, route ? to : null, route ? null : from,
                 start, end, " Мебель ", route ? FreeTransportPriceUnit.PER_TRIP : FreeTransportPriceUnit.NEGOTIABLE,
-                route ? new BigDecimal("2000") : null);
+                route ? new BigDecimal("2000") : null, ContactMethod.TELEGRAM, "@test_carrier");
     }
 
     private User createUser(boolean withVehicle, String phone) {

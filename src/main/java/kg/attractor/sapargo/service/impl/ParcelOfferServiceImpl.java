@@ -235,7 +235,8 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
                 || (orderStatus != ParcelOrderStatus.DRIVER_SELECTED && orderStatus != ParcelOrderStatus.COMPLETED)) {
             throw conflict("contacts_unavailable");
         }
-        return toContacts(offer.getParcelOrder().getSender(), offer.getVehicle().getOwner(), offer.getVehicle(), offer.getVehicleSnapshot());
+        return toContacts(offer.getParcelOrder().getSender(), offer.getVehicle().getOwner(), offer.getVehicle(), offer.getVehicleSnapshot())
+                .withClientPreference(offer.getParcelOrder().getContactMethod(), offer.getParcelOrder().getTelegramContact());
     }
 
     private ParcelOfferResponse response(ParcelOffer offer) {

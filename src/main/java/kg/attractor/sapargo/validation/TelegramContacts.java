@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.validation;
 
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.exception.ApiException;
 import org.springframework.http.HttpStatus;
 
@@ -11,6 +12,10 @@ public final class TelegramContacts {
             "(?:(?:https://)?t\\.me/|@)?([A-Za-z][A-Za-z0-9_]{4,31})|(?:(?:https://)?t\\.me/)?(\\+[1-9][0-9]{6,14})");
 
     private TelegramContacts() {}
+
+    public static String forMethod(ContactMethod method, String value) {
+        return method == ContactMethod.TELEGRAM ? normalize(value) : null;
+    }
 
     public static String normalize(String value) {
         var match = CONTACT.matcher(value == null ? "" : value.trim());

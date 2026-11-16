@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 
@@ -22,6 +23,15 @@ public record ParcelOrderResponse(
         ParcelOrderStatus status,
         boolean active,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        ContactMethod contactMethod
 ) {
+    public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from,
+            LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions,
+            LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt,
+            OffsetDateTime updatedAt) {
+        this(id, publicId, sender, from, to, category, description, weightKg, dimensions, date, budget, status,
+                active, createdAt, updatedAt, null);
+    }
+
 }

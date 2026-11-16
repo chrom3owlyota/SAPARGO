@@ -47,6 +47,7 @@ export interface Page<T> {
     totalElements: number;
 }
 export interface FreeTransport {
+    contactMethod?: ContactMethod | null;
     id: string;
     publicId: string;
     driver: Person;
@@ -85,9 +86,13 @@ export interface AnimalRecipient {
     handoverComment: string | null;
     editable: boolean;
 }
+export type ContactMethod = 'CALL' | 'WHATSAPP' | 'TELEGRAM';
+
+type ParticipantContact = Person & { phone: string; telegramContact?: string; contactMethod?: ContactMethod };
+
 export interface Contacts {
-    client: Person & { phone: string; telegramContact?: string };
-    driver: Person & { phone: string };
+    client: ParticipantContact;
+    driver: ParticipantContact;
     licensePlate: string;
     recipient?: AnimalRecipient;
 }
@@ -106,6 +111,7 @@ export interface PublicProfile extends Person {
     reviewsCount: number;
 }
 export interface TimedRoute {
+    contactMethod?: ContactMethod | null;
     id: string;
     publicId: string;
     from: Place;
@@ -144,6 +150,7 @@ export interface Cargo extends TimedRoute {
     acceptingOffers: boolean;
 }
 export interface Parcel {
+    contactMethod?: ContactMethod | null;
     id: string;
     publicId: string;
     sender: Person;
@@ -166,7 +173,7 @@ export interface Ride extends TimedRoute {
     baggage: boolean;
     desiredPrice: string;
     comment: string | null;
-    contactMethod: string;
+    contactMethod: ContactMethod;
     active: boolean;
 }
 export type PublicationType = 'trip' | 'cargo' | 'animals' | 'parcel' | 'ride' | 'free-transport';
