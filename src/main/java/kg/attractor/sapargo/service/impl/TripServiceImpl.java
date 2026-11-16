@@ -77,13 +77,7 @@ public class TripServiceImpl implements TripService {
             throw new ApiException(HttpStatus.FORBIDDEN, "forbidden");
         }
 
-        if (request.offeredSeats() < 0 || request.offeredSeats() > vehicle.getPassengerCapacity()
-                || (request.offeredSeats() == 0 && !request.allowsParcels())) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    "validation_failed"
-            );
-        }
+        TripSeats.validate(vehicle, request.offeredSeats(), request.allowsParcels());
 
         boolean pickupAtAddress = Boolean.TRUE.equals(request.allowsPickupAtAddress());
         boolean smallCargo = Boolean.TRUE.equals(request.allowsSmallCargo());
