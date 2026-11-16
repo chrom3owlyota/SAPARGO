@@ -11,6 +11,7 @@ import { Photos } from '../components/Photos';
 import { OrderHistory } from '../components/OrderHistory';
 import { ReviewEditor } from '../components/Reviews';
 import { RouteMatches, ReturnOrders } from './RelatedOrders';
+import { cargoVehicle } from './draft';
 import { ActionForm, Panel, PersonLink, RolePrompt, useOrderAction, validPrice } from './actions';
 
 export function TripActions({ trip }: { trip: Trip }) {
@@ -18,6 +19,9 @@ export function TripActions({ trip }: { trip: Trip }) {
     const { t } = useLanguage();
     const act = useOrderAction();
     const owner = account?.id === trip.driver.id;
+    const cargoSeats = cargoVehicle(trip.vehicle.type) && trip.offeredSeats <= 1;
+    const changeSeats = (offeredSeats: number) =>
+        act(`/api/trips/${trip.id}/seats`, { offeredSeats }, 'PATCH');
     const requests = useQuery({
         queryKey: ['trip-requests', account?.id, trip.id, owner],
         enabled: !!account,
@@ -68,33 +72,55 @@ export function TripActions({ trip }: { trip: Trip }) {
                                             available: trip.availableSeats,
                                         })}
                                     </p>
-                                    <ActionForm
-                                        fields={[
-                                            {
-                                                name: 'offeredSeats',
-                                                label: 'fields.offeredSeats',
-                                                initial: String(trip.offeredSeats),
-                                                validate: (value) =>
-                                                    /^\d+$/.test(value) &&
-                                                    Number(value) >=
-                                                        trip.offeredSeats - trip.availableSeats &&
-                                                    Number(value) <=
-                                                        (trip.pricePerPassenger != null
-                                                            ? trip.vehicle.passengerCapacity
-                                                            : 0)
-                                                        ? ''
-                                                        : 'out_of_range',
-                                            },
-                                        ]}
-                                        label="details.manage.saveSeats"
-                                        submit={(values) =>
-                                            act(
-                                                `/api/trips/${trip.id}/seats`,
-                                                { offeredSeats: Number(values.offeredSeats) },
-                                                'PATCH',
+                                    {cargoSeats ? (
+                                        trip.offeredSeats === 0 ? (
+                                            trip.pricePerPassenger != null &&
+                                            trip.vehicle.passengerCapacity > 0 && (
+                                                <Action
+                                                    label="details.manage.allowPassenger"
+                                                    action={() => changeSeats(1)}
+                                                />
                                             )
-                                        }
-                                    />
+                                        ) : (
+                                            trip.allowsParcels &&
+                                            trip.availableSeats > 0 && (
+                                                <Action
+                                                    label="details.manage.disallowPassenger"
+                                                    action={() => changeSeats(0)}
+                                                />
+                                            )
+                                        )
+                                    ) : (
+                                        <ActionForm
+                                            fields={[
+                                                {
+                                                    name: 'offeredSeats',
+                                                    label: 'fields.offeredSeats',
+                                                    initial: String(trip.offeredSeats),
+                                                    validate: (value) =>
+                                                        value === '0' && !trip.allowsParcels
+                                                            ? 'trip_needs_capability'
+                                                            : /^\d+$/.test(value) &&
+                                                                Number(value) >=
+                                                                    trip.offeredSeats - trip.availableSeats &&
+                                                                Number(value) <=
+                                                                    (trip.pricePerPassenger != null
+                                                                        ? trip.vehicle.passengerCapacity
+                                                                        : 0)
+                                                              ? ''
+                                                              : 'out_of_range',
+                                                },
+                                            ]}
+                                            label="details.manage.saveSeats"
+                                            submit={(values) =>
+                                                act(
+                                                    `/api/trips/${trip.id}/seats`,
+                                                    { offeredSeats: Number(values.offeredSeats) },
+                                                    'PATCH',
+                                                )
+                                            }
+                                        />
+                                    )}
                                 </>
                             )}
                             <Action
