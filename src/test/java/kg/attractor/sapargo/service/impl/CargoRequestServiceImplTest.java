@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.dto.AnimalRequestCreateRequest;
 import kg.attractor.sapargo.dto.CargoRequestCreateRequest;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.exception.ApiException;
@@ -149,7 +150,7 @@ class CargoRequestServiceImplTest {
         );
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatus());
-        
+
 
         verify(cargoRequestRepository, never())
                 .save(any(CargoRequest.class));
@@ -180,5 +181,19 @@ class CargoRequestServiceImplTest {
         return new CargoRequestCreateRequest(request.from(), request.to(), request.departureAt(),
                 request.cargoType(), request.vehicleType(), request.weightKg(), request.dimensions(),
                 request.budget(), request.comment(), loaders);
+    }
+
+    @Test
+    void shouldRejectPassengerVehicleForAnimals() {
+        when(userService.getCurrentUser()).thenReturn(client);
+        AnimalRequestCreateRequest animals = new AnimalRequestCreateRequest(request.from(), request.to(),
+                request.departureAt(), "SHEEP", BigDecimal.ONE, VehicleType.CAR, new BigDecimal("3000"), null);
+
+        ApiException exception = assertThrows(ApiException.class, () -> cargoRequestService.createAnimals(animals));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("invalid", exception.getFieldErrors().get("vehicleType"));
+        verify(cargoRequestRepository, never()).save(any(CargoRequest.class));
+        verifyNoInteractions(catalogService);
     }
 }

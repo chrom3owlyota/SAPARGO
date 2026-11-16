@@ -5,6 +5,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Digits;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -30,7 +33,10 @@ public record TripCreateRequest(
 
         @NotNull
         @Min(0)
-        Integer offeredSeats,
+        @Max(Integer.MAX_VALUE)
+        @Digits(integer = 10, fraction = 0)
+        @Schema(type = "integer", format = "int32")
+        BigDecimal offeredSeats,
 
         boolean allowsParcels,
 
@@ -57,17 +63,17 @@ public record TripCreateRequest(
         }
 
         public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
-                                 Integer offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
+                                 int offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
                                  BigDecimal pricePerPassenger, Boolean allowsPickupAtAddress, String pickupArea,
                                  Boolean allowsSmallCargo) {
-                this(vehicleId, from, to, departureAt, offeredSeats, allowsParcels, allowsBaggage, comment,
+                this(vehicleId, from, to, departureAt, BigDecimal.valueOf(offeredSeats), allowsParcels, allowsBaggage, comment,
                         pricePerPassenger, allowsPickupAtAddress, pickupArea, allowsSmallCargo, false);
         }
 
         public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
-                                 Integer offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
+                                 int offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
                                  BigDecimal pricePerPassenger) {
-                this(vehicleId, from, to, departureAt, offeredSeats, allowsParcels, allowsBaggage, comment,
+                this(vehicleId, from, to, departureAt, BigDecimal.valueOf(offeredSeats), allowsParcels, allowsBaggage, comment,
                         pricePerPassenger, false, null, false, false);
         }
 }

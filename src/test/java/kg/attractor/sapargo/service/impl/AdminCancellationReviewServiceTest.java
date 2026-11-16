@@ -140,6 +140,7 @@ class AdminCancellationReviewServiceTest {
     void closedReviewCannotBeDecidedAgain() {
         review.setStatus(CancellationReviewStatus.CLOSED);
         when(users.getCurrentUser()).thenReturn(admin);
+        when(reviews.findUserId(review.getId())).thenReturn(Optional.of(user.getId()));
         when(reviews.findByIdForUpdate(review.getId())).thenReturn(Optional.of(review));
 
         ApiException exception = assertThrows(ApiException.class, () -> service.decide(review.getId(),
@@ -154,6 +155,7 @@ class AdminCancellationReviewServiceTest {
     @Test
     void failedRestrictionKeepsReviewOpen() {
         when(users.getCurrentUser()).thenReturn(admin);
+        when(reviews.findUserId(review.getId())).thenReturn(Optional.of(user.getId()));
         when(reviews.findByIdForUpdate(review.getId())).thenReturn(Optional.of(review));
         when(cancellationService.now()).thenReturn(NOW);
         when(restrictions.restrict(eq(user.getId()), any()))
@@ -207,6 +209,7 @@ class AdminCancellationReviewServiceTest {
 
     private void prepareDecision() {
         when(users.getCurrentUser()).thenReturn(admin);
+        when(reviews.findUserId(review.getId())).thenReturn(Optional.of(user.getId()));
         when(reviews.findByIdForUpdate(review.getId())).thenReturn(Optional.of(review));
         when(cancellationService.now()).thenReturn(NOW);
         when(restrictions.forUser(user.getId())).thenReturn(new AdminUserRestrictionsResponse(List.of(), List.of()));

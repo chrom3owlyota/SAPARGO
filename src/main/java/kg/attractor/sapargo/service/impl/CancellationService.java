@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -55,9 +56,10 @@ public class CancellationService {
     public void recordUser(OrderType type, UUID orderId, User initiator, RoleName role, String reason) {
         if (type == null || orderId == null || initiator == null) return;
         if (role != RoleName.CLIENT && role != RoleName.DRIVER) return;
+        User user = users.findByIdForUpdate(initiator.getId());
         OffsetDateTime now = now();
         if (!stats.insert(type, orderId, initiator.getId(), role, CancellationKind.USER, reason, now)) return;
-        evaluate(initiator.getId(), role, now);
+        evaluateLocked(user, role, now);
     }
 
     @Transactional
@@ -68,11 +70,11 @@ public class CancellationService {
 
     @Transactional
     public Optional<CancellationReview> evaluate(UUID userId, RoleName role) {
-        return evaluate(userId, role, now());
+        return evaluateLocked(users.findByIdForUpdate(userId), role, now());
     }
 
-    Optional<CancellationReview> evaluate(UUID userId, RoleName role, OffsetDateTime now) {
-        User user = users.findByIdForUpdate(userId);
+    private Optional<CancellationReview> evaluateLocked(User user, RoleName role, OffsetDateTime now) {
+        UUID userId = user.getId();
         Optional<CancellationReview> open = reviews.findFirstByUser_IdAndStatus(userId, CancellationReviewStatus.OPEN);
         if (open.isPresent()) {
             refresh(open.get(), now);
@@ -98,6 +100,7 @@ public class CancellationService {
         OffsetDateTime start = now.minus(policy.period());
         return reviews.findFirstByUser_IdAndStatusOrderByDecidedAtDesc(userId, CancellationReviewStatus.CLOSED)
                 .map(CancellationReview::getDecidedAt)
+                .map(decision -> decision.plus(1, ChronoUnit.MICROS))
                 .filter(start::isBefore)
                 .orElse(start);
     }
@@ -115,7 +118,7 @@ public class CancellationService {
     }
 
     public OffsetDateTime now() {
-        return OffsetDateTime.now(clock);
+        return OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
     }
 
     public OffsetDateTime periodStart(OffsetDateTime now) {

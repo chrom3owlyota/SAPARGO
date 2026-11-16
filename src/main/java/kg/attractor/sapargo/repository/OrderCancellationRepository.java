@@ -19,7 +19,7 @@ public interface OrderCancellationRepository extends JpaRepository<OrderCancella
     @Query("""
         select count(c) from OrderCancellation c
         where c.initiator.id = :userId and c.initiatorRole = :role and c.kind = :kind and c.excused = false
-          and c.cancelledAt >= :from and c.cancelledAt < :to
+          and c.cancelledAt >= :from and c.cancelledAt <= :to
         """)
     long countCounted(@Param("userId") UUID userId, @Param("role") RoleName role, @Param("kind") CancellationKind kind,
                       @Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
@@ -28,7 +28,7 @@ public interface OrderCancellationRepository extends JpaRepository<OrderCancella
     @Query("""
         select c from OrderCancellation c
         where c.initiator.id = :userId and c.initiatorRole = :role and c.kind = :kind
-          and c.cancelledAt >= :from and c.cancelledAt < :to
+          and c.cancelledAt >= :from and c.cancelledAt <= :to
         order by c.cancelledAt desc, c.id desc
         """)
     List<OrderCancellation> findInPeriod(@Param("userId") UUID userId, @Param("role") RoleName role,

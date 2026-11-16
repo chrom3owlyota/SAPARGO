@@ -34,6 +34,9 @@ public interface CancellationReviewRepository extends JpaRepository<Cancellation
     @Query("select r from CancellationReview r where r.id = :id")
     Optional<CancellationReview> findDetailed(@Param("id") UUID id);
 
+    @Query("select r.user.id from CancellationReview r where r.id = :id")
+    Optional<UUID> findUserId(@Param("id") UUID id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from CancellationReview r where r.id = :id")
     Optional<CancellationReview> findByIdForUpdate(@Param("id") UUID id);

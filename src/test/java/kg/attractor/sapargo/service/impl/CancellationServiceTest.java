@@ -101,7 +101,8 @@ class CancellationServiceTest {
 
         service.recordUser(OrderType.PASSENGER, orderId, user, RoleName.CLIENT, CancellationService.PARTICIPANT_CANCELLED);
 
-        verifyNoInteractions(users, reviews, cancellations);
+        verify(users).findByIdForUpdate(user.getId());
+        verifyNoInteractions(reviews, cancellations);
     }
 
     @Test
@@ -156,8 +157,8 @@ class CancellationServiceTest {
         when(reviews.findFirstByUser_IdAndStatus(user.getId(), CancellationReviewStatus.OPEN)).thenReturn(Optional.empty());
         when(reviews.findFirstByUser_IdAndStatusOrderByDecidedAtDesc(user.getId(), CancellationReviewStatus.CLOSED))
                 .thenReturn(Optional.of(closed));
-        when(stats.agreedOrders(user.getId(), RoleName.CLIENT, now.minusDays(5), now)).thenReturn(1L);
-        when(cancellations.countCounted(user.getId(), RoleName.CLIENT, CancellationKind.USER, now.minusDays(5), now))
+        when(stats.agreedOrders(user.getId(), RoleName.CLIENT, now.minusDays(5).plusNanos(1_000), now)).thenReturn(1L);
+        when(cancellations.countCounted(user.getId(), RoleName.CLIENT, CancellationKind.USER, now.minusDays(5).plusNanos(1_000), now))
                 .thenReturn(1L);
 
         service.recordUser(OrderType.PASSENGER, orderId, user, RoleName.CLIENT, CancellationService.PARTICIPANT_CANCELLED);

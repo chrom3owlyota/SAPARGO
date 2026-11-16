@@ -109,6 +109,9 @@ public class CargoRequestServiceImpl implements CargoRequestService {
             throw new ApiException(HttpStatus.CONFLICT, "phone_required");
         }
         PublicationService.validateDeparture(request.departureAt());
+        if (!request.vehicleType().isCargo()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
+        }
         CargoRequest animalRequest = new CargoRequest();
         animalRequest.setClient(client);
         animalRequest.setFrom(toLocation(request.from()));

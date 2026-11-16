@@ -71,7 +71,7 @@ public class TripController {
 
     @PatchMapping("/api/trips/{id}/seats")
     public TripResponse seats(@PathVariable UUID id, @Valid @RequestBody SeatsUpdateRequest request) {
-        return publications.changeSeats(id, request.offeredSeats());
+        return publications.changeSeats(id, request.offeredSeats().intValueExact());
     }
 
     private static Integer parseMinSeats(String value) {

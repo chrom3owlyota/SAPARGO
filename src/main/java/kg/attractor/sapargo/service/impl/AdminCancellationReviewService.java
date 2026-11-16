@@ -62,6 +62,7 @@ public class AdminCancellationReviewService {
     @Transactional
     public CancellationReviewResponse decide(UUID id, CancellationDecisionRequest request) {
         User admin = users.getCurrentUser();
+        users.findByIdForUpdate(reviews.findUserId(id).orElseThrow(OfferMapper::notFound));
         CancellationReview review = reviews.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
         if (review.getStatus() == CancellationReviewStatus.CLOSED) throw conflict("review_closed");
         OffsetDateTime now = cancellationService.now();
@@ -89,6 +90,7 @@ public class AdminCancellationReviewService {
         OrderCancellation cancellation = cancellations.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
         if (cancellation.getKind() != CancellationKind.USER) throw conflict("invalid_state");
         if (!cancellation.isExcused()) {
+            users.findByIdForUpdate(cancellation.getInitiator().getId());
             cancellation.setExcused(true);
             cancellation.setExcusedReason(request.reason().trim());
             cancellation.setExcusedBy(admin);
@@ -118,7 +120,7 @@ public class AdminCancellationReviewService {
         UUID userId = review.getUser().getId();
         OffsetDateTime to = review.getStatus() == CancellationReviewStatus.OPEN ? now : review.getPeriodTo();
         List<CancellationResponse> items = cancellations.findInPeriod(userId, review.getRole(), CancellationKind.USER,
-                review.getPeriodFrom(), to.plusSeconds(1)).stream().map(AdminCancellationReviewService::cancellation).toList();
+                review.getPeriodFrom(), to).stream().map(AdminCancellationReviewService::cancellation).toList();
         List<CancellationReviewSummaryResponse> previous = reviews
                 .findByUser_IdAndStatusOrderByDecidedAtDesc(userId, CancellationReviewStatus.CLOSED).stream()
                 .filter(entry -> !entry.getId().equals(review.getId()))

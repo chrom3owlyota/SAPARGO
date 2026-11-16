@@ -63,7 +63,7 @@ class TripCargoExtrasIntegrationTest {
     void tripExtrasAreSavedAndReturned() {
         User driver = user(true);
         TripResponse created = as(driver, () -> publications.createTrip(new TripCreateRequest(null,
-                location("A"), location("B"), future(), 2, true, false, null, new BigDecimal("700"),
+                location("A"), location("B"), future(), BigDecimal.valueOf(2), true, false, null, new BigDecimal("700"),
                 true, " Асанбай ", true, true)));
 
         TripResponse loaded = publications.getTrip(created.id());

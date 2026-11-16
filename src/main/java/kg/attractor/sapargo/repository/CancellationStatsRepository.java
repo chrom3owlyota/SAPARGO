@@ -38,10 +38,18 @@ public class CancellationStatsRepository {
     public long agreedOrders(UUID userId, RoleName role, OffsetDateTime from, OffsetDateTime to) {
         String participant = role == RoleName.DRIVER ? "driver_id" : "client_id";
         Long count = jdbc.queryForObject("""
-                select count(*) from agreed_orders
-                where %s = :userId and agreed_at >= :from and agreed_at < :to
+                select count(*) from agreed_orders a
+                where a.%s = :userId and (
+                    a.agreed_at between :from and :to or exists (
+                        select 1 from order_cancellations c
+                        where c.order_type = a.order_type and c.order_id = a.order_id
+                          and c.initiator_id = :userId and c.initiator_role = :role and c.kind = 'USER'
+                          and c.cancelled_at between :from and :to
+                    )
+                )
                 """.formatted(participant), new MapSqlParameterSource()
                 .addValue("userId", userId)
+                .addValue("role", role.name())
                 .addValue("from", from)
                 .addValue("to", to), Long.class);
         return count == null ? 0 : count;
