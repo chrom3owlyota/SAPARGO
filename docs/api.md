@@ -1871,3 +1871,35 @@ AdminBalanceOperationResult: `operation` (AdminBalanceOperationResponse), `balan
 - `PATCH /api/animal-requests/{id}/count` принимает `{"animalCount":12}`. Владелец может изменить количество до выбора водителя, пока заявка открыта. Ответ 204. При создании и изменении допустимы целые числа от 1 до 10 000 включительно.
 - `GET /api/ride-requests/{id}/telegram-contact` возвращает владельцу пассажирской заявки её контакт Telegram. Пока заявка открыта, владелец может изменить его через `PATCH` по тому же адресу с телом `{"telegramContact":"@example_name"}`. Изменение сохраняется только в этой заявке.
 - После выбора водителя контакт пассажира доступен участникам через `GET /api/ride-requests/{id}/contacts` в `client.telegramContact`. Публичный просмотр и поиск возвращают только способ связи. У старых заявок без отдельного контакта сохраняется связь по телефону.
+
+## 33. Контроль отмен заказов (#150)
+
+Правила учёта и передачи на рассмотрение описаны в [cancellations.md](cancellations.md). Все адреса доступны только роли ADMIN.
+
+| Метод и адрес | Тело / параметры | Ответ | Ошибки |
+| --- | --- | --- | --- |
+| `GET /api/admin/cancellation-reviews` | `status` (`OPEN`/`CLOSED`, необязательно), `page`, `size` 1..50 | 200 `PageResponse<CancellationReviewSummaryResponse>`, новые изменения сначала | 400 invalid_request |
+| `GET /api/admin/cancellation-reviews/{id}` | — | 200 `CancellationReviewResponse` | 404 |
+| `POST /api/admin/cancellation-reviews/{id}/decision` | `CancellationDecisionRequest` | 200 `CancellationReviewResponse` | 400 validation_failed; 404; 409 review_closed, restriction_already_active, cannot_restrict_admin |
+| `POST /api/admin/cancellations/{id}/excuse` | `ReasonRequest` | 200 `CancellationResponse` | 400 validation_failed; 404; 409 invalid_state для отмены администратором |
+| `GET /api/admin/users/{id}/cancellations` | — | 200 `UserCancellationStatsResponse` | 404 |
+
+| Модель | Поля |
+| --- | --- |
+| `CancellationDecisionRequest` | `decision`: `NO_ACTION` / `RESTRICT` / `BLOCK`; `reason`: обязательно ≤1000; `permanent`: boolean; `endsAt`: время с `+06:00`, обязательно для `RESTRICT` и `BLOCK` без `permanent` |
+| `CancellationReviewSummaryResponse` | `id`, `user` (`id`, `name`, `email`, `phone`), `role` (`CLIENT`/`DRIVER`), `status`, `periodFrom`, `periodTo`, `agreedOrders`, `cancelledOrders`, `sharePercent`, `decision`, `decisionReason`, `decidedBy`, `decidedAt`, `restrictionId`, `createdAt`, `updatedAt`. У открытой записи показатели и `periodTo` считаются на момент запроса |
+| `CancellationReviewResponse` | `review`, `rules` (`periodDays`, `countThreshold`, `sharePercent`, `shareMinOrders`), `cancellations` (отмены за период, включая неучитываемые), `previousReviews` (закрытые записи пользователя), `activeRestrictions` |
+| `CancellationResponse` | `id`, `orderType`, `orderId`, `initiatorRole`, `reason` (`PARTICIPANT_CANCELLED` / `PUBLICATION_CANCELLED`), `cancelledAt`, `excused`, `excusedReason`, `excusedBy`, `excusedAt` |
+| `UserCancellationStatsResponse` | `rules`, `periodFrom`, `periodTo`, `roles` (`role`, `agreedOrders`, `cancelledOrders`, `sharePercent`, `thresholdExceeded`), `openReviewId` |
+
+`orderType` и `orderId` совпадают с адресами `GET /api/admin/orders/{type}/{id}`.
+
+Пример решения:
+
+```json
+{"decision":"RESTRICT","reason":"Систематические отмены подтверждённых поездок","permanent":false,"endsAt":"2026-12-01T00:00:00+06:00"}
+```
+
+Хранение: миграция `032-cancellation-reviews` создаёт таблицы `order_cancellations`, `cancellation_reviews` и представление `agreed_orders`.
+
+Проверки: `CancellationPolicyTest` — границы порогов; `CancellationServiceTest` — учёт обеих ролей, повторные отмены, отсутствие второй открытой записи, обновление статистики, начало периода после решения, отмены администратором; `AdminCancellationReviewServiceTest` — решения без ограничения, с ограничением и блокировкой, повторное решение, откат при ошибке ограничения, неучитываемые отмены; `AdminApiAccessIntegrationTest` — доступ только для ADMIN.
