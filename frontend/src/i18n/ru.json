@@ -126,7 +126,11 @@
         "contactMethod": "Способ связи",
         "commentForDrivers": "Комментарий для водителей",
         "availableSeats": "Свободных мест",
-        "telegramContact": "Telegram для связи"
+        "telegramContact": "Telegram для связи",
+        "onePassenger": "Могу перевезти одного пассажира",
+        "passengerSeat": "Пассажир",
+        "onePassengerHint": "Отметьте, если в кабине есть место для одного пассажира.",
+        "onePassengerNoSeats": "В данных автомобиля нет пассажирских мест. Чтобы взять пассажира, укажите вместимость в профиле."
     },
     "placeholders": {
         "email": "name@example.com",
@@ -177,6 +181,11 @@
         },
         "telegramContact": {
             "invalid": "Введите имя Telegram, ссылку t.me или номер с кодом страны."
+        },
+        "cargo_one_passenger": "В грузовом автомобиле можно взять только одного пассажира.",
+        "passenger_capacity": "В автомобиле не указаны пассажирские места.",
+        "onePassenger": {
+            "trip_needs_capability": "Возьмите пассажира или разрешите посылки."
         }
     },
     "errors": {
@@ -915,7 +924,9 @@
             "cancelTrip": "Отменить поездку",
             "cancelTripConfirm": "Отменить поездку? Все незавершённые заявки будут отменены.",
             "tripCancelled": "Поездка отменена.",
-            "seatsSummary": "Занято: {occupied}. Свободно: {available}."
+            "seatsSummary": "Занято: {occupied}. Свободно: {available}.",
+            "allowPassenger": "Взять одного пассажира",
+            "disallowPassenger": "Не брать пассажира"
         },
         "cargoStatus": {
             "client": {
