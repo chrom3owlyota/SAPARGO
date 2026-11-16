@@ -20,6 +20,7 @@ import FreeTransportDetails from '../free-transport/Details';
 import { Photos } from '../components/Photos';
 import { FavoriteButton } from '../components/Favorites';
 import { TripCapabilities } from '../components/TripCapabilities';
+import { cargoVehicle } from '../publications/draft';
 
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
@@ -178,6 +179,8 @@ export default function DetailsPage() {
                                             'freeTransport.vehicle',
                                             `${item.vehicle.brand} ${item.vehicle.model}, ${item.vehicle.color}`,
                                         )}
+                                        {cargoVehicle(item.vehicle.type) && item.offeredSeats <= 1 &&
+                                            row('fields.onePassenger', yesNo(item.offeredSeats > 0))}
                                         {row('fields.availableSeats', item.availableSeats)}
                                         {item.allowsPickupAtAddress &&
                                             item.pickupArea &&

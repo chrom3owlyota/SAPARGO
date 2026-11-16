@@ -8,6 +8,7 @@ import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
+import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.TripRepository;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
@@ -191,9 +192,89 @@ class TripServiceImplTest {
         verify(tripRepository, never()).save(any(Trip.class));
     }
 
+    @Test
+    void shouldReturnFieldErrorForSeatsAboveCapacity() {
+        when(userService.getCurrentUser()).thenReturn(driver);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+
+        ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(5, true)));
+
+        assertEquals("out_of_range", exception.getFieldErrors().get("offeredSeats"));
+    }
+
+    @Test
+    void shouldRequireCapabilityWithoutSeats() {
+        when(userService.getCurrentUser()).thenReturn(driver);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+
+        ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(0, false)));
+
+        assertEquals("trip_needs_capability", exception.getFieldErrors().get("offeredSeats"));
+        verify(tripRepository, never()).save(any(Trip.class));
+    }
+
+    @Test
+    void shouldAllowOnePassengerInCargoVehicle() {
+        vehicle.setType(VehicleType.GAZELLE);
+        vehicle.setPassengerCapacity(2);
+        when(userService.getCurrentUser()).thenReturn(driver);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Trip result = tripService.create(seats(1, false));
+
+        assertEquals(1, result.getOfferedSeats());
+        assertEquals(new BigDecimal("500.00"), result.getPricePerPassenger());
+    }
+
+    @Test
+    void shouldAllowCargoVehicleWithoutPassenger() {
+        vehicle.setType(VehicleType.TRUCK);
+        when(userService.getCurrentUser()).thenReturn(driver);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Trip result = tripService.create(seats(0, true));
+
+        assertEquals(0, result.getOfferedSeats());
+        assertNull(result.getPricePerPassenger());
+    }
+
+    @Test
+    void shouldRejectSeveralPassengersInCargoVehicle() {
+        vehicle.setType(VehicleType.PORTER);
+        vehicle.setPassengerCapacity(3);
+        when(userService.getCurrentUser()).thenReturn(driver);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+
+        ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(2, true)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("cargo_one_passenger", exception.getFieldErrors().get("offeredSeats"));
+        verify(tripRepository, never()).save(any(Trip.class));
+    }
+
+    @Test
+    void shouldRejectPassengerWhenCargoVehicleHasNoSeats() {
+        vehicle.setType(VehicleType.PORTER);
+        vehicle.setPassengerCapacity(0);
+        when(userService.getCurrentUser()).thenReturn(driver);
+        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+
+        ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(1, true)));
+
+        assertEquals("passenger_capacity", exception.getFieldErrors().get("offeredSeats"));
+        verify(tripRepository, never()).save(any(Trip.class));
+    }
+
+    private TripCreateRequest seats(int count, boolean parcels) {
+        return new TripCreateRequest(request.vehicleId(), request.from(), request.to(), request.departureAt(),
+                count, parcels, request.allowsBaggage(), request.comment(), request.pricePerPassenger());
+    }
+
     private TripCreateRequest withExtras(boolean pickup, String area, boolean smallCargo, boolean parcels) {
         return new TripCreateRequest(request.vehicleId(), request.from(), request.to(), request.departureAt(),
-                request.offeredSeats(), parcels, request.allowsBaggage(), request.comment(),
+                request.offeredSeats().intValueExact(), parcels, request.allowsBaggage(), request.comment(),
                 request.pricePerPassenger(), pickup, area, smallCargo);
     }
 }

@@ -1,6 +1,6 @@
 import { normalizeTelegram, validAnimalCount } from './contactFields';
 import { validDate } from '../components/DateInput';
-import type { Account, Place, PublicationType } from '../types';
+import type { Account, Place, PublicationType, VehicleType } from '../types';
 import { bishkekDateTime, today } from '../components/ui';
 import type { PlaceValue } from '../components/PlaceInput';
 
@@ -18,6 +18,7 @@ export interface PublicationDraft {
     price: string;
     conditions: string;
     offeredSeats: string;
+    onePassenger: boolean;
     pricePerPassenger: string;
     allowsParcels: boolean;
     allowsBaggage: boolean;
@@ -55,6 +56,7 @@ export const newDraft = (): PublicationDraft => ({
     price: '',
     conditions: '',
     offeredSeats: '1',
+    onePassenger: false,
     pricePerPassenger: '',
     allowsParcels: false,
     allowsBaggage: true,
@@ -78,6 +80,10 @@ export const newDraft = (): PublicationDraft => ({
     contactMethod: '',
     telegramContact: '',
 });
+export const cargoVehicle = (type?: VehicleType | string | null) =>
+    type === 'PORTER' || type === 'GAZELLE' || type === 'TRUCK';
+export const draftSeats = (draft: PublicationDraft, account?: Account | null) =>
+    cargoVehicle(account?.vehicle?.type) ? (draft.onePassenger ? 1 : 0) : Number(draft.offeredSeats);
 const money = (value: string) => /^\d{1,10}(\.\d{1,2})?$/.test(value);
 export function collectPublication(type: PublicationType, draft: PublicationDraft, account: Account) {
     const errors: Record<string, string> = {};
@@ -136,15 +142,15 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
             body.comment = text('comment');
         }
         if (type === 'trip') {
-            const seats = Number(draft.offeredSeats);
-            if (
-                !draft.offeredSeats ||
-                !Number.isInteger(seats) ||
-                seats < 0 ||
-                seats > (account.vehicle?.passengerCapacity ?? 0)
-            )
+            const cargo = cargoVehicle(account.vehicle?.type);
+            const seats = draftSeats(draft, account);
+            const seatsField = cargo ? 'onePassenger' : 'offeredSeats';
+            const capacity = account.vehicle?.passengerCapacity ?? 0;
+            if (cargo) {
+                if (seats > capacity) errors.onePassenger = 'passenger_capacity';
+            } else if (!draft.offeredSeats || !Number.isInteger(seats) || seats < 0 || seats > capacity)
                 errors.offeredSeats = 'out_of_range';
-            if (seats === 0 && !draft.allowsParcels) errors.offeredSeats = 'trip_needs_capability';
+            if (seats === 0 && !draft.allowsParcels) errors[seatsField] = 'trip_needs_capability';
             Object.assign(body, {
                 offeredSeats: seats,
                 pricePerPassenger: seats ? amount('pricePerPassenger') : null,

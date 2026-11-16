@@ -13,7 +13,13 @@ import { AnimalRecipientFields, useAnimalRecipient } from '../components/AnimalR
 import { PhoneField, usePhone } from '../components/PhoneField';
 import { VehicleArt } from '../components/VehicleArt';
 import { PublicationInput } from '../publications/PublicationContactFields';
-import { collectPublication, newDraft, type PublicationDraft } from '../publications/draft';
+import {
+    cargoVehicle,
+    collectPublication,
+    draftSeats,
+    newDraft,
+    type PublicationDraft,
+} from '../publications/draft';
 import type { PublicationType } from '../types';
 import { FormProgress } from '../components/FormProgress';
 import { TripCapabilities } from '../components/TripCapabilities';
@@ -141,6 +147,8 @@ function PublicationForm({ type }: { type: PublicationType }) {
               : undefined;
     const free = type === 'free-transport';
     const area = free && draft.mode === 'AREA';
+    const cargoTrip = type === 'trip' && cargoVehicle(account?.vehicle?.type);
+    const seats = draftSeats(draft, account);
     const steps = [
         'create.sections.route',
         'create.sections.datetime',
@@ -263,15 +271,23 @@ function PublicationForm({ type }: { type: PublicationType }) {
                 name={name}
                 checked={draft[name]}
                 disabled={name === 'allowsSmallCargo' && !draft.allowsParcels}
-                onChange={(event) =>
+                onChange={(event) => {
+                    const checked = event.target.checked;
                     setDraft((previous) => ({
                         ...previous,
-                        [name]: event.target.checked,
-                        ...(name === 'allowsParcels' && !event.target.checked
-                            ? { allowsSmallCargo: false }
-                            : {}),
-                    }))
-                }
+                        [name]: checked,
+                        ...(name === 'allowsParcels' && !checked ? { allowsSmallCargo: false } : {}),
+                    }));
+                    if (name === 'allowsParcels' && checked) {
+                        setErrors((previous) => {
+                            const next = { ...previous };
+                            for (const field of ['onePassenger', 'offeredSeats']) {
+                                if (next[field] === 'trip_needs_capability') delete next[field];
+                            }
+                            return next;
+                        });
+                    }
+                }}
             />
             <span>{t(`fields.${name}`)}</span>
         </label>
@@ -462,7 +478,41 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         )}
                         {type === 'trip' && (
                             <>
-                                {field('offeredSeats', 'fields.offeredSeats', 'number')}
+                                {cargoTrip ? (
+                                    <Field
+                                        id={`${type}-onePassenger`}
+                                        name="onePassenger"
+                                        label="fields.passengerSeat"
+                                        error={errors.onePassenger || errors.offeredSeats}
+                                        hint={
+                                            account?.vehicle?.passengerCapacity
+                                                ? 'fields.onePassengerHint'
+                                                : 'fields.onePassengerNoSeats'
+                                        }
+                                    >
+                                        <label className="sg-check">
+                                            <input
+                                                id={`${type}-onePassenger`}
+                                                type="checkbox"
+                                                name="onePassenger"
+                                                checked={draft.onePassenger}
+                                                aria-invalid={!!(errors.onePassenger || errors.offeredSeats)}
+                                                onChange={(event) => {
+                                                    update('onePassenger', event.target.checked);
+                                                    setErrors((previous) => {
+                                                        const next = { ...previous };
+                                                        delete next.onePassenger;
+                                                        delete next.offeredSeats;
+                                                        return next;
+                                                    });
+                                                }}
+                                            />
+                                            <span>{t('fields.onePassenger')}</span>
+                                        </label>
+                                    </Field>
+                                ) : (
+                                    field('offeredSeats', 'fields.offeredSeats', 'number')
+                                )}
                                 <div className="create-checks">
                                     {(
                                         [
@@ -557,7 +607,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                     steps[3],
                     <>
                         {type === 'trip' &&
-                            Number(draft.offeredSeats) > 0 &&
+                            seats > 0 &&
                             field('pricePerPassenger', 'fields.pricePerPassenger', 'number')}
                         {(type === 'cargo' || type === 'animals' || type === 'parcel') &&
                             field('budget', 'fields.budget', 'number')}
@@ -647,7 +697,12 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                         account?.vehicle &&
                                             `${account.vehicle.brand} ${account.vehicle.model}`,
                                     )}
-                                    {summary('fields.offeredSeats', draft.offeredSeats)}
+                                    {cargoTrip
+                                        ? summary(
+                                              'fields.onePassenger',
+                                              t(draft.onePassenger ? 'common.yes' : 'common.no'),
+                                          )
+                                        : summary('fields.offeredSeats', draft.offeredSeats)}
                                     {draft.allowsPickupAtAddress &&
                                         summary('fields.pickupArea', draft.pickupArea)}
                                 </>
@@ -703,7 +758,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                         summary('fields.telegramContact', draft.telegramContact)}
                                 </>
                             )}
-                            {!(type === 'trip' && Number(draft.offeredSeats) === 0) &&
+                            {!(type === 'trip' && seats === 0) &&
                                 summary(
                                     free
                                         ? 'freeTransport.price'

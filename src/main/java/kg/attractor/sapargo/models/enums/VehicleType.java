@@ -5,5 +5,9 @@ public enum VehicleType {
     MINIVAN,
     PORTER,
     GAZELLE,
-    TRUCK
+    TRUCK;
+
+    public boolean isCargo() {
+        return this == PORTER || this == GAZELLE || this == TRUCK;
+    }
 }

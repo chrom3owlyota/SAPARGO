@@ -126,7 +126,11 @@
         "commentForDrivers": "Айдоочулар үчүн комментарий",
         "email": "Электрондук почта",
         "availableSeats": "Бош орундар",
-        "telegramContact": "Байланыш үчүн Telegram"
+        "telegramContact": "Байланыш үчүн Telegram",
+        "onePassenger": "Бир жүргүнчүнү ала алам",
+        "passengerSeat": "Жүргүнчү",
+        "onePassengerHint": "Кабинада бир жүргүнчүгө орун болсо белгилеңиз.",
+        "onePassengerNoSeats": "Унаанын маалыматында жүргүнчү орду жок. Жүргүнчү алуу үчүн профилде сыйымдуулукту көрсөтүңүз."
     },
     "placeholders": {
         "password": "Сырсөздү киргизиңиз",
@@ -177,6 +181,11 @@
         },
         "telegramContact": {
             "invalid": "Telegram атын, t.me шилтемесин же өлкө коду менен номерди жазыңыз."
+        },
+        "cargo_one_passenger": "Жүк ташуучу унаага бир гана жүргүнчү алууга болот.",
+        "passenger_capacity": "Унаада жүргүнчү орундары көрсөтүлгөн эмес.",
+        "onePassenger": {
+            "trip_needs_capability": "Жүргүнчү алыңыз же посылкаларга уруксат бериңиз."
         }
     },
     "errors": {
@@ -900,7 +909,9 @@
             "cancelTrip": "Сапарды жокко чыгаруу",
             "cancelTripConfirm": "Сапарды жокко чыгарасызбы? Бардык аяктай элек өтүнмөлөр жокко чыгарылат.",
             "tripCancelled": "Сапар жокко чыгарылды.",
-            "seatsSummary": "Брондолгон: {occupied}. Бош: {available}."
+            "seatsSummary": "Брондолгон: {occupied}. Бош: {available}.",
+            "allowPassenger": "Бир жүргүнчү алуу",
+            "disallowPassenger": "Жүргүнчү албоо"
         },
         "cargoStatus": {
             "client": {
