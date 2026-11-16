@@ -107,12 +107,12 @@ class TripControllerSecurityTest {
         String place = "{\"label\":\"Бишкек\",\"latitude\":42.87,\"longitude\":74.59,"
                 + "\"localityKey\":\"kg:bishkek\",\"localityName\":\"Бишкек\"}";
         String body = "{\"from\":" + place + ",\"to\":" + place + ",\"departureAt\":\""
-                + java.time.OffsetDateTime.now().plusDays(1) + "\",\"offeredSeats\":1.5,\"allowsParcels\":true}";
+                + java.time.OffsetDateTime.now().plusDays(1) + "\",\"offeredSeats\":1.5,\"allowsParcels\":true,\"allowsBaggage\":false}";
         mvc.perform(post("/api/trips").with(csrf()).contentType("application/json").content(body))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.offeredSeats").exists());
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.offeredSeats").value("invalid_precision"));
         mvc.perform(patch("/api/trips/{id}/seats", java.util.UUID.randomUUID()).with(csrf())
                         .contentType("application/json").content("{\"offeredSeats\":1.5}"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.offeredSeats").exists());
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.offeredSeats").value("invalid_precision"));
         verifyNoInteractions(publications);
     }
 
