@@ -103,6 +103,21 @@ class TripControllerSecurityTest {
     }
     @Test
     @org.springframework.security.test.context.support.WithMockUser
+    void bothSeatEndpointsRejectFractionalCounts() throws Exception {
+        String place = "{\"label\":\"Бишкек\",\"latitude\":42.87,\"longitude\":74.59,"
+                + "\"localityKey\":\"kg:bishkek\",\"localityName\":\"Бишкек\"}";
+        String body = "{\"from\":" + place + ",\"to\":" + place + ",\"departureAt\":\""
+                + java.time.OffsetDateTime.now().plusDays(1) + "\",\"offeredSeats\":1.5,\"allowsParcels\":true}";
+        mvc.perform(post("/api/trips").with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.offeredSeats").exists());
+        mvc.perform(patch("/api/trips/{id}/seats", java.util.UUID.randomUUID()).with(csrf())
+                        .contentType("application/json").content("{\"offeredSeats\":1.5}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.offeredSeats").exists());
+        verifyNoInteractions(publications);
+    }
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser
     void parcelOnlyPublicationDoesNotRequireVehicleIdOrPassengerPrice() throws Exception {
         String departure = java.time.OffsetDateTime.now(java.time.ZoneOffset.ofHours(6)).plusDays(1).toString();
         String location = "{\"label\":\"Бишкек\",\"latitude\":42.87,\"longitude\":74.59,\"localityKey\":\"kg:bishkek\",\"localityName\":\"Бишкек\"}";
@@ -111,7 +126,7 @@ class TripControllerSecurityTest {
         mvc.perform(post("/api/trips").with(csrf()).contentType("application/json").content(body))
                 .andExpect(status().isCreated());
         verify(publications).createTrip(org.mockito.ArgumentMatchers.argThat(request ->
-                request.vehicleId() == null && request.offeredSeats() == 0 && request.pricePerPassenger() == null
+                request.vehicleId() == null && request.offeredSeats().signum() == 0 && request.pricePerPassenger() == null
                         && request.allowsParcels() && !request.allowsBaggage()
                         && !request.allowsAnimals()));
     }

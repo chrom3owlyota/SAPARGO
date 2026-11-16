@@ -77,7 +77,9 @@ public class TripServiceImpl implements TripService {
             throw new ApiException(HttpStatus.FORBIDDEN, "forbidden");
         }
 
-        TripSeats.validate(vehicle, request.offeredSeats(), request.allowsParcels());
+        VehicleSnapshot snapshot = VehicleSnapshot.from(vehicle);
+        int seats = request.offeredSeats().intValueExact();
+        TripSeats.validate(snapshot, seats, request.allowsParcels());
 
         boolean pickupAtAddress = Boolean.TRUE.equals(request.allowsPickupAtAddress());
         boolean smallCargo = Boolean.TRUE.equals(request.allowsSmallCargo());
@@ -86,17 +88,17 @@ public class TripServiceImpl implements TripService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", java.util.Map.of("allowsSmallCargo", "requires_parcels"));
         }
 
-        if (request.offeredSeats() > 0 && request.pricePerPassenger() == null) {
+        if (seats > 0 && request.pricePerPassenger() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", java.util.Map.of("pricePerPassenger", "required"));
         }
         Trip trip = new Trip();
         trip.setDriver(driver);
         trip.setVehicle(vehicle);
-        trip.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
+        trip.setVehicleSnapshot(snapshot);
         trip.setFrom(toLocation(request.from()));
         trip.setTo(toLocation(request.to()));
         trip.setDepartureAt(request.departureAt());
-        trip.setOfferedSeats(request.offeredSeats());
+        trip.setOfferedSeats(seats);
         trip.setAllowsParcels(request.allowsParcels());
         trip.setAllowsBaggage(request.allowsBaggage());
         trip.setAllowsPickupAtAddress(pickupAtAddress);
@@ -104,7 +106,7 @@ public class TripServiceImpl implements TripService {
         trip.setAllowsSmallCargo(smallCargo);
         trip.setAllowsAnimals(request.allowsAnimals());
         trip.setComment(OfferMapper.trimToNull(request.comment()));
-        trip.setPricePerPassenger(request.offeredSeats() == 0 ? null : OfferMapper.money(request.pricePerPassenger()));
+        trip.setPricePerPassenger(seats == 0 ? null : OfferMapper.money(request.pricePerPassenger()));
 
         restrictionService.requireDriverAvailable(driver);
         return tripRepository.save(trip);

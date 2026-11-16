@@ -19,7 +19,11 @@ export function TripActions({ trip }: { trip: Trip }) {
     const { t } = useLanguage();
     const act = useOrderAction();
     const owner = account?.id === trip.driver.id;
-    const cargoSeats = cargoVehicle(trip.vehicle.type) && trip.offeredSeats <= 1;
+    const cargo = cargoVehicle(trip.vehicle.type);
+    const cargoSeats = cargo && trip.offeredSeats <= 1;
+    const occupied = trip.offeredSeats - trip.availableSeats;
+    const capacity = trip.vehicle.passengerCapacity;
+    const maxSeats = trip.pricePerPassenger == null ? 0 : cargo ? Math.min(1, capacity) : capacity;
     const changeSeats = (offeredSeats: number) =>
         act(`/api/trips/${trip.id}/seats`, { offeredSeats }, 'PATCH');
     const requests = useQuery({
@@ -68,7 +72,7 @@ export function TripActions({ trip }: { trip: Trip }) {
                                 <>
                                     <p className="details-hint">
                                         {t('details.manage.seatsSummary', {
-                                            occupied: trip.offeredSeats - trip.availableSeats,
+                                            occupied,
                                             available: trip.availableSeats,
                                         })}
                                     </p>
@@ -90,23 +94,19 @@ export function TripActions({ trip }: { trip: Trip }) {
                                                 />
                                             )
                                         )
-                                    ) : (
+                                    ) : occupied <= maxSeats && (
                                         <ActionForm
                                             fields={[
                                                 {
                                                     name: 'offeredSeats',
                                                     label: 'fields.offeredSeats',
-                                                    initial: String(trip.offeredSeats),
+                                                    initial: String(Math.min(trip.offeredSeats, maxSeats)),
                                                     validate: (value) =>
                                                         value === '0' && !trip.allowsParcels
                                                             ? 'trip_needs_capability'
                                                             : /^\d+$/.test(value) &&
-                                                                Number(value) >=
-                                                                    trip.offeredSeats - trip.availableSeats &&
-                                                                Number(value) <=
-                                                                    (trip.pricePerPassenger != null
-                                                                        ? trip.vehicle.passengerCapacity
-                                                                        : 0)
+                                                                Number(value) >= occupied &&
+                                                                Number(value) <= maxSeats
                                                               ? ''
                                                               : 'out_of_range',
                                                 },

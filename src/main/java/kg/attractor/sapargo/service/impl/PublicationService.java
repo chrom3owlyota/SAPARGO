@@ -157,7 +157,9 @@ public class PublicationService {
         if (trip.getStatus() != TripStatus.PUBLISHED || !trip.getDepartureAt().isAfter(OffsetDateTime.now())
                 || trip.getRemovedAt() != null)
             throw conflict("publication_closed");
-        TripSeats.validate(trip.getVehicle(), seats, trip.isAllowsParcels());
+        VehicleSnapshot snapshot = trip.getVehicleSnapshot();
+        TripSeats.validate(snapshot == null ? VehicleSnapshot.from(trip.getVehicle()) : snapshot,
+                seats, trip.isAllowsParcels());
         if (seats < passengers.countByTrip_IdAndStatus(id, PassengerRequestStatus.CONFIRMED))
             throw conflict("seats_below_confirmed");
         if (seats > 0 && trip.getPricePerPassenger() == null) throw conflict("price_required");

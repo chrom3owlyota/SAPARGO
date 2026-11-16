@@ -271,15 +271,23 @@ function PublicationForm({ type }: { type: PublicationType }) {
                 name={name}
                 checked={draft[name]}
                 disabled={name === 'allowsSmallCargo' && !draft.allowsParcels}
-                onChange={(event) =>
+                onChange={(event) => {
+                    const checked = event.target.checked;
                     setDraft((previous) => ({
                         ...previous,
-                        [name]: event.target.checked,
-                        ...(name === 'allowsParcels' && !event.target.checked
-                            ? { allowsSmallCargo: false }
-                            : {}),
-                    }))
-                }
+                        [name]: checked,
+                        ...(name === 'allowsParcels' && !checked ? { allowsSmallCargo: false } : {}),
+                    }));
+                    if (name === 'allowsParcels' && checked) {
+                        setErrors((previous) => {
+                            const next = { ...previous };
+                            for (const field of ['onePassenger', 'offeredSeats']) {
+                                if (next[field] === 'trip_needs_capability') delete next[field];
+                            }
+                            return next;
+                        });
+                    }
+                }}
             />
             <span>{t(`fields.${name}`)}</span>
         </label>

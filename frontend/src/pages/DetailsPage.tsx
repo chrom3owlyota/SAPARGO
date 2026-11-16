@@ -179,9 +179,9 @@ export default function DetailsPage() {
                                             'freeTransport.vehicle',
                                             `${item.vehicle.brand} ${item.vehicle.model}, ${item.vehicle.color}`,
                                         )}
-                                        {cargoVehicle(item.vehicle.type) && item.offeredSeats <= 1
-                                            ? row('fields.onePassenger', yesNo(item.offeredSeats > 0))
-                                            : row('fields.availableSeats', item.availableSeats)}
+                                        {cargoVehicle(item.vehicle.type) && item.offeredSeats <= 1 &&
+                                            row('fields.onePassenger', yesNo(item.offeredSeats > 0))}
+                                        {row('fields.availableSeats', item.availableSeats)}
                                         {item.allowsPickupAtAddress &&
                                             item.pickupArea &&
                                             row('fields.pickupArea', item.pickupArea)}

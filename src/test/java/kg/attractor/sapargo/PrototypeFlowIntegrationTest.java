@@ -110,6 +110,32 @@ class PrototypeFlowIntegrationTest {
         expect("invalid_state", () -> as(driver, () -> publications.finishTrip(trip.id(), false)));
     }
 
+    @Test void editingSeatsUsesThePublishedVehicleAndKeepsLegacyBookings() {
+        User driver = user(true);
+        Vehicle vehicle = vehicles.findByOwner_Id(driver.getId()).orElseThrow();
+        TripResponse carTrip = trip(driver, 2, true, future());
+        vehicle.setType(VehicleType.TRUCK);
+        vehicles.saveAndFlush(vehicle);
+        TripResponse truckTrip = trip(driver, 1, true, future());
+        assertEquals(3, as(driver, () -> publications.changeSeats(carTrip.id(), 3)).offeredSeats());
+
+        vehicle.setType(VehicleType.CAR);
+        vehicles.saveAndFlush(vehicle);
+        jdbc.update("update trips set offered_seats = 3 where id = ?", truckTrip.id());
+        assertEquals(3, publications.getTrip(truckTrip.id()).offeredSeats());
+        ApiException error = assertThrows(ApiException.class,
+                () -> as(driver, () -> publications.changeSeats(truckTrip.id(), 2)));
+        assertEquals("cargo_one_passenger", error.getFieldErrors().get("offeredSeats"));
+
+        User first = user(false), second = user(false);
+        for (User passenger : List.of(first, second)) {
+            UUID request = as(passenger, () -> passengers.create(truckTrip.id())).id();
+            as(driver, () -> passengers.confirm(request));
+        }
+        expect("seats_below_confirmed", () -> as(driver, () -> publications.changeSeats(truckTrip.id(), 1)));
+        assertEquals(1, publications.getTrip(truckTrip.id()).availableSeats());
+    }
+
     @Test void cancellationPropagatesAndSeatsCannotDropBelowConfirmedCount() {
         User driver = user(true), passenger = user(false);
         TripResponse trip = trip(driver, 1, true, future());

@@ -2,6 +2,7 @@ package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.VehicleSnapshot;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,7 +15,7 @@ class TripSeatsTest {
     @ParameterizedTest
     @EnumSource(value = VehicleType.class, names = {"PORTER", "GAZELLE", "TRUCK"})
     void cargoVehicleTakesAtMostOnePassenger(VehicleType type) {
-        Vehicle vehicle = vehicle(type, 3);
+        VehicleSnapshot vehicle = vehicle(type, 3);
 
         assertNull(TripSeats.error(vehicle, 0, true));
         assertNull(TripSeats.error(vehicle, 1, false));
@@ -24,7 +25,7 @@ class TripSeatsTest {
     @ParameterizedTest
     @EnumSource(value = VehicleType.class, names = {"CAR", "MINIVAN"})
     void passengerVehicleUsesItsCapacity(VehicleType type) {
-        Vehicle vehicle = vehicle(type, 4);
+        VehicleSnapshot vehicle = vehicle(type, 4);
 
         assertNull(TripSeats.error(vehicle, 4, false));
         assertEquals("out_of_range", TripSeats.error(vehicle, 5, false));
@@ -50,10 +51,10 @@ class TripSeatsTest {
         assertEquals("cargo_one_passenger", exception.getFieldErrors().get("offeredSeats"));
     }
 
-    private Vehicle vehicle(VehicleType type, int capacity) {
+    private VehicleSnapshot vehicle(VehicleType type, int capacity) {
         Vehicle vehicle = new Vehicle();
         vehicle.setType(type);
         vehicle.setPassengerCapacity(capacity);
-        return vehicle;
+        return VehicleSnapshot.from(vehicle);
     }
 }

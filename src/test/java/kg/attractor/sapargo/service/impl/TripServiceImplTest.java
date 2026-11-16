@@ -274,7 +274,7 @@ class TripServiceImplTest {
 
     private TripCreateRequest withExtras(boolean pickup, String area, boolean smallCargo, boolean parcels) {
         return new TripCreateRequest(request.vehicleId(), request.from(), request.to(), request.departureAt(),
-                request.offeredSeats(), parcels, request.allowsBaggage(), request.comment(),
+                request.offeredSeats().intValueExact(), parcels, request.allowsBaggage(), request.comment(),
                 request.pricePerPassenger(), pickup, area, smallCargo);
     }
 }
