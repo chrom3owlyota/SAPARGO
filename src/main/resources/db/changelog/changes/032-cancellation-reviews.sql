@@ -4,7 +4,7 @@ CREATE TABLE order_cancellations (
                                      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                                      order_type VARCHAR(20) NOT NULL,
                                      order_id UUID NOT NULL,
-                                     initiator_id UUID REFERENCES users(id) ON DELETE SET NULL,
+                                     initiator_id UUID REFERENCES users(id) ON DELETE CASCADE,
                                      initiator_role VARCHAR(10),
                                      kind VARCHAR(10) NOT NULL,
                                      reason VARCHAR(1000),
