@@ -12,28 +12,25 @@ import { Avatar } from '../components/ui';
 import { VehicleArt } from '../components/VehicleArt';
 import { VehicleForm } from '../components/VehicleForm';
 import { PhoneInput, usePhoneNumber } from '../components/PhoneField';
+import { nameError, normalizeName } from '../accountRules';
+import { AccountRulesNotice, useAccountRules } from '../components/AccountRulesFields';
+import { PasswordSettings } from '../components/PasswordSettings';
 
 function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Account }) {
     const { t } = useLanguage();
     const { setAccount } = useSession();
     const [value, setValue] = useState(account[name] || '');
     const phoneInput = usePhoneNumber(account.phone || '');
+    const rules = useAccountRules(name === 'name');
     const [busy, setBusy] = useState(false);
     const [fieldError, setFieldError] = useState('');
     const [error, setError] = useState<unknown>();
     const [saved, setSaved] = useState(false);
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (busy) return;
-        const next = name === 'phone' ? phoneInput.phone : value.trim();
-        const invalid =
-            name === 'phone'
-                ? phoneInput.validationError()
-                : !next
-                  ? 'required'
-                  : next.length > 100
-                    ? 'too_long'
-                    : '';
+        if (busy || (name === 'name' && !rules.data)) return;
+        const next = name === 'phone' ? phoneInput.phone : normalizeName(value);
+        const invalid = name === 'phone' ? phoneInput.validationError() : nameError(value, rules.data!);
         setFieldError(invalid);
         setError(undefined);
         setSaved(false);
@@ -59,6 +56,7 @@ function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Acc
     return (
         <form className="sg-form profile-form" id={`${name}-form`} noValidate onSubmit={submit}>
             <FormError error={error} />
+            {name === 'name' && <AccountRulesNotice query={rules} />}
             {name === 'phone' ? (
                 <PhoneInput
                     id="profile-phone-input"
@@ -70,12 +68,28 @@ function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Acc
                     }}
                 />
             ) : (
-                <Field id={`profile-${name}-input`} name={name} label={`fields.${name}`} error={fieldError}>
+                <Field
+                    id={`profile-${name}-input`}
+                    name={name}
+                    label={`fields.${name}`}
+                    error={fieldError}
+                    hint={rules.data ? 'accountRules.nameHint' : undefined}
+                    params={rules.data ? { ...rules.data } : undefined}
+                >
                     <input
                         className="sg-input"
                         id={`profile-${name}-input`}
                         autoComplete="name"
                         type="text"
+                        aria-invalid={!!fieldError}
+                        aria-describedby={
+                            [
+                                rules.data ? `profile-${name}-input-hint` : '',
+                                fieldError ? `profile-${name}-input-error` : '',
+                            ]
+                                .filter(Boolean)
+                                .join(' ') || undefined
+                        }
                         value={value}
                         onChange={(event) => {
                             setValue(event.target.value);
@@ -84,7 +98,7 @@ function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Acc
                     />
                 </Field>
             )}
-            <button className="sg-btn sg-btn--outline" disabled={busy}>
+            <button className="sg-btn sg-btn--outline" disabled={busy || (name === 'name' && !rules.data)}>
                 {t(name === 'name' ? 'profile.saveName' : 'profile.savePhone')}
             </button>
             {saved && <p role="status">{t(`profile.${name}Saved`)}</p>}
@@ -314,10 +328,7 @@ export default function ProfilePage() {
                                     <p className="sg-hint">{t('profileUi.layoutHint')}</p>
                                     <LayoutSwitch />
                                 </div>
-                                <Link className="sg-inline-action" to="/forgot-password.html">
-                                    {t('profileUi.passwordReset')}
-                                    <Icon name="chevron-right" size={18} />
-                                </Link>
+                                <PasswordSettings email={account.email} />
                             </div>
                         </details>
                         <Action

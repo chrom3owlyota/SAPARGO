@@ -3,7 +3,9 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, request, resetCsrf } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
-import { Field, FormError, Icon, State } from '../components/ui';
+import { Field, FormError, State } from '../components/ui';
+import { passwordErrors } from '../accountRules';
+import { AccountRulesNotice, NewPasswordFields, useAccountRules } from '../components/AccountRulesFields';
 
 function isInvalidResetLink(error: unknown) {
     return (
@@ -31,6 +33,7 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
     const lock = useRef(false);
+    const rules = useAccountRules(reset);
     useEffect(() => {
         if (!reset || done) return;
         const controller = new AbortController();
@@ -58,13 +61,12 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
     const checkFailed = !!error && !isInvalidResetLink(error);
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (lock.current) return;
+        if (lock.current || (reset && !rules.data)) return;
         const invalid: Record<string, string> = {};
         if (reset) {
-            if (password.length < 8 || password.length > 64 || new TextEncoder().encode(password).length > 72)
-                invalid.password = 'invalid_length';
-            if (password !== confirmation) invalid.passwordConfirmation = 'password_mismatch';
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) invalid.email = 'invalid';
+            Object.assign(invalid, passwordErrors(password, confirmation, rules.data!));
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.trim().length > 254)
+            invalid.email = email.trim() ? 'invalid_email' : 'required';
         setErrors(invalid);
         setError(undefined);
         if (Object.keys(invalid).length) return;
@@ -127,54 +129,23 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
                         </State>
                     </>
                 ) : (
-                    <form className="sg-card account-form__card" onSubmit={submit}>
+                    <form className="sg-card account-form__card" noValidate onSubmit={submit}>
                         <FormError error={error} />
                         {reset ? (
                             <>
-                                <Field
-                                    id="new-password"
-                                    name="password"
-                                    label="future.password.newPassword"
-                                    error={errors.password}
-                                >
-                                    <input
-                                        id="new-password"
-                                        className="sg-input"
-                                        type={visible ? 'text' : 'password'}
-                                        autoComplete="new-password"
-                                        required
-                                        minLength={8}
-                                        maxLength={64}
-                                        value={password}
-                                        onChange={(event) => setPassword(event.target.value)}
-                                    />
-                                </Field>
-                                <Field
-                                    id="confirm-password"
-                                    name="passwordConfirmation"
-                                    label="future.password.confirmPassword"
-                                    error={errors.passwordConfirmation}
-                                >
-                                    <input
-                                        id="confirm-password"
-                                        className="sg-input"
-                                        type={visible ? 'text' : 'password'}
-                                        autoComplete="new-password"
-                                        required
-                                        minLength={8}
-                                        maxLength={64}
-                                        value={confirmation}
-                                        onChange={(event) => setConfirmation(event.target.value)}
-                                    />
-                                </Field>
-                                <button
-                                    type="button"
-                                    className="sg-inline-action"
-                                    onClick={() => setVisible(!visible)}
-                                >
-                                    <Icon name="eye" />
-                                    {t(visible ? 'future.password.hide' : 'future.password.show')}
-                                </button>
+                                <AccountRulesNotice query={rules} />
+                                <NewPasswordFields
+                                    id="reset"
+                                    password={password}
+                                    confirmation={confirmation}
+                                    onChange={(name, value) =>
+                                        name === 'password' ? setPassword(value) : setConfirmation(value)
+                                    }
+                                    errors={errors}
+                                    rules={rules.data}
+                                    visible={visible}
+                                    onToggle={() => setVisible(!visible)}
+                                />
                             </>
                         ) : (
                             <Field id="reset-email" name="email" label="fields.email" error={errors.email}>
@@ -186,11 +157,13 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
                                     required
                                     maxLength={254}
                                     value={email}
+                                    aria-invalid={!!errors.email}
+                                    aria-describedby={errors.email ? 'reset-email-error' : undefined}
                                     onChange={(event) => setEmail(event.target.value)}
                                 />
                             </Field>
                         )}
-                        <button className="sg-btn sg-btn--primary" disabled={busy}>
+                        <button className="sg-btn sg-btn--primary" disabled={busy || (reset && !rules.data)}>
                             {t(reset ? 'future.password.save' : 'future.password.send')}
                         </button>
                     </form>

@@ -123,6 +123,7 @@ export function Field({
     label,
     error,
     hint,
+    params,
     children,
     className = '',
 }: {
@@ -131,6 +132,7 @@ export function Field({
     label: string;
     error?: string;
     hint?: string;
+    params?: Record<string, string | number>;
     children: ReactNode;
     className?: string;
 }) {
@@ -145,10 +147,14 @@ export function Field({
                 {t(label)}
             </label>
             {children}
-            {hint && <p className="sg-hint">{t(hint)}</p>}
+            {hint && (
+                <p className="sg-hint" id={`${id}-hint`}>
+                    {t(hint, params)}
+                </p>
+            )}
             {error && (
                 <p className="sg-field-error" id={`${id}-error`} role="alert">
-                    {t(hasTranslation(key) ? key : 'fieldErrors.invalid')}
+                    {t(hasTranslation(key) ? key : 'fieldErrors.invalid', params)}
                 </p>
             )}
         </div>

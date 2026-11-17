@@ -5,6 +5,8 @@ import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { PhoneInput, usePhoneNumber } from '../components/PhoneField';
 import { Action, Field, FormError, Icon, State } from '../components/ui';
+import { nameError, normalizeName, passwordErrors } from '../accountRules';
+import { AccountRulesNotice, useAccountRules } from '../components/AccountRulesFields';
 
 export function safeNext(value: string | null) {
     try {
@@ -32,24 +34,18 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
     const lock = useRef(false);
     const page = register ? 'register' : 'login';
     const phone = usePhoneNumber();
+    const rules = useAccountRules(register);
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (lock.current) return;
+        if (lock.current || (register && !rules.data)) return;
         const invalid: Record<string, string> = {};
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim()) || values.email.length > 254)
             invalid.email = values.email ? 'invalid_email' : 'required';
         if (!values.password) invalid.password = 'required';
         if (register) {
-            if (!values.name.trim()) invalid.name = 'required';
-            else if (values.name.trim().length > 100) invalid.name = 'too_long';
-            if (
-                values.password.length < 8 ||
-                values.password.length > 64 ||
-                new TextEncoder().encode(values.password).length > 72
-            )
-                invalid.password = 'invalid_length';
-            if (values.passwordConfirmation !== values.password)
-                invalid.passwordConfirmation = 'password_mismatch';
+            const invalidName = nameError(values.name, rules.data!);
+            if (invalidName) invalid.name = invalidName;
+            Object.assign(invalid, passwordErrors(values.password, values.passwordConfirmation, rules.data!));
         }
         if (register && phone.validationError(true)) invalid.phone = phone.validationError(true);
         setErrors(invalid);
@@ -66,7 +62,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                 body: register
                     ? {
                           ...values,
-                          name: values.name.trim(),
+                          name: normalizeName(values.name),
                           email: values.email.trim().toLowerCase(),
                           language,
                           phone: phone.value.national ? phone.body.phone : null,
@@ -127,6 +123,10 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                 ) : (
                     <section className="sg-card auth-card" id="auth-card">
                         <form className="sg-form" id={`${page}-form`} noValidate onSubmit={submit}>
+                            {register && <AccountRulesNotice query={rules} />}
+                            {!register && params.get('passwordChanged') === '1' && (
+                                <p role="status">{t('password.saved')}</p>
+                            )}
                             <FormError error={error} />
                             {(register
                                 ? (['name', 'email', 'password', 'passwordConfirmation'] as const)
@@ -159,7 +159,16 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                                         required
                                         value={values[name]}
                                         aria-invalid={!!errors[name]}
-                                        aria-describedby={errors[name] ? `${page}-${name}-error` : undefined}
+                                        aria-describedby={
+                                            [
+                                                register && rules.data && ['name', 'password'].includes(name)
+                                                    ? `${page}-${name}-hint`
+                                                    : '',
+                                                errors[name] ? `${page}-${name}-error` : '',
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' ') || undefined
+                                        }
                                         onChange={(event) =>
                                             setValues({ ...values, [name]: event.target.value })
                                         }
@@ -173,6 +182,12 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                                         name={name}
                                         label={`fields.${name}`}
                                         error={errors[name]}
+                                        hint={
+                                            register && rules.data && ['name', 'password'].includes(name)
+                                                ? `accountRules.${name}Hint`
+                                                : undefined
+                                        }
+                                        params={rules.data ? { ...rules.data } : undefined}
                                     >
                                         {password ? (
                                             <div className="auth-password">
@@ -216,7 +231,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                             <button
                                 type="submit"
                                 className="sg-btn sg-btn--primary sg-btn--block"
-                                disabled={busy}
+                                disabled={busy || (register && !rules.data)}
                                 aria-busy={busy}
                             >
                                 {t(`auth.${page}.submit`)}
