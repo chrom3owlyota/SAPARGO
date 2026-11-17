@@ -127,6 +127,12 @@ export async function run(countries: PhoneCountry[]) {
     await mount();
     await settle(() => country().options.length === 11);
     assert.equal(country().value, 'KG');
+    assert.ok(country().classList.contains('sg-select'));
+    const frame = document.querySelector('.phone-input__number')!;
+    assert.ok(frame.classList.contains('sg-input'));
+    assert.ok(frame.contains(number()));
+    assert.ok(frame.querySelector('.phone-input__prefix'));
+    assert.equal(frame.querySelector('.phone-input__prefix')!.getAttribute('contenteditable'), null);
     const flags: Record<string, string> = {
         AZ: '🇦🇿',
         AM: '🇦🇲',

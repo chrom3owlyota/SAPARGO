@@ -328,9 +328,9 @@ export default function ProfilePage() {
                                     <p className="sg-hint">{t('profileUi.layoutHint')}</p>
                                     <LayoutSwitch />
                                 </div>
-                                <PasswordSettings email={account.email} />
                             </div>
                         </details>
+                        <PasswordSettings email={account.email} />
                         <Action
                             label="nav.logout"
                             variant="ghost"

@@ -51,10 +51,13 @@ export default function CreatePage() {
             <div className="sg-container create">
                 <div className="create-page__head">
                     {type && (
-                        <button className="sg-inline-action" onClick={() => setParams({})}>
+                        <Link
+                            className="sg-btn sg-btn--soft create-back"
+                            to={params.get('back') === 'home' ? '/' : '/create.html'}
+                        >
                             <Icon name="arrow-left" />
                             {t('common.back')}
-                        </button>
+                        </Link>
                     )}
                     <h1>{t(known ? `create.${type}.title` : 'create.choose.title')}</h1>
                     <p className="sg-muted">
@@ -67,7 +70,7 @@ export default function CreatePage() {
                             <button
                                 className="create-choice"
                                 key={value}
-                                onClick={() => setParams({ type: value })}
+                                onClick={() => setParams({ type: value, back: 'create' })}
                             >
                                 <span className="create-choice__icon">
                                     <Icon

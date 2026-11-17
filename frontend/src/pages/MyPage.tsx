@@ -56,9 +56,11 @@ export default function MyPage() {
                     </Link>
                 </div>
                 {account && !publications && (
-                    <Link className="sg-inline-action" to="/complaints.html">
-                        {t('complaints.mine')}
-                    </Link>
+                    <div className="my-secondary-actions">
+                        <Link className="sg-inline-action" to="/complaints.html">
+                            {t('complaints.mine')}
+                        </Link>
+                    </div>
                 )}
                 <Orders
                     key={`${account?.id}:${role}:${scope}:${publications}`}

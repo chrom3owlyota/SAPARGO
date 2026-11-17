@@ -384,3 +384,19 @@ html[data-layout='mobile'] .create-chooser {
     padding-top: 15px;
     min-width: 0;
 }
+
+.create-page__head .create-back,
+.search-page .search-back {
+    justify-self: start;
+    gap: 8px;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 10px 16px;
+    background: var(--sg-primary-soft, #fff0e5);
+    border: 1px solid var(--sg-border-strong);
+    color: var(--sg-ink);
+}
+.create-page__head .create-back:hover,
+.search-page .search-back:hover {
+    background: var(--sg-peach-gradient);
+}

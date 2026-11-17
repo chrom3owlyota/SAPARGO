@@ -76,51 +76,51 @@ export function TripActions({ trip }: { trip: Trip }) {
                                             available: trip.availableSeats,
                                         })}
                                     </p>
-                                    {cargoSeats ? (
-                                        trip.offeredSeats === 0 ? (
-                                            trip.pricePerPassenger != null &&
-                                            trip.vehicle.passengerCapacity > 0 && (
-                                                <Action
-                                                    label="details.manage.allowPassenger"
-                                                    action={() => changeSeats(1)}
-                                                />
-                                            )
-                                        ) : (
-                                            trip.allowsParcels &&
-                                            trip.availableSeats > 0 && (
-                                                <Action
-                                                    label="details.manage.disallowPassenger"
-                                                    action={() => changeSeats(0)}
-                                                />
-                                            )
-                                        )
-                                    ) : occupied <= maxSeats && (
-                                        <ActionForm
-                                            fields={[
-                                                {
-                                                    name: 'offeredSeats',
-                                                    label: 'fields.offeredSeats',
-                                                    initial: String(Math.min(trip.offeredSeats, maxSeats)),
-                                                    validate: (value) =>
-                                                        value === '0' && !trip.allowsParcels
-                                                            ? 'trip_needs_capability'
-                                                            : /^\d+$/.test(value) &&
-                                                                Number(value) >= occupied &&
-                                                                Number(value) <= maxSeats
-                                                              ? ''
-                                                              : 'out_of_range',
-                                                },
-                                            ]}
-                                            label="details.manage.saveSeats"
-                                            submit={(values) =>
-                                                act(
-                                                    `/api/trips/${trip.id}/seats`,
-                                                    { offeredSeats: Number(values.offeredSeats) },
-                                                    'PATCH',
-                                                )
-                                            }
-                                        />
-                                    )}
+                                    {cargoSeats
+                                        ? trip.offeredSeats === 0
+                                            ? trip.pricePerPassenger != null &&
+                                              trip.vehicle.passengerCapacity > 0 && (
+                                                  <Action
+                                                      label="details.manage.allowPassenger"
+                                                      action={() => changeSeats(1)}
+                                                  />
+                                              )
+                                            : trip.allowsParcels &&
+                                              trip.availableSeats > 0 && (
+                                                  <Action
+                                                      label="details.manage.disallowPassenger"
+                                                      action={() => changeSeats(0)}
+                                                  />
+                                              )
+                                        : occupied <= maxSeats && (
+                                              <ActionForm
+                                                  fields={[
+                                                      {
+                                                          name: 'offeredSeats',
+                                                          label: 'fields.offeredSeats',
+                                                          initial: String(
+                                                              Math.min(trip.offeredSeats, maxSeats),
+                                                          ),
+                                                          validate: (value) =>
+                                                              value === '0' && !trip.allowsParcels
+                                                                  ? 'trip_needs_capability'
+                                                                  : /^\d+$/.test(value) &&
+                                                                      Number(value) >= occupied &&
+                                                                      Number(value) <= maxSeats
+                                                                    ? ''
+                                                                    : 'out_of_range',
+                                                      },
+                                                  ]}
+                                                  label="details.manage.saveSeats"
+                                                  submit={(values) =>
+                                                      act(
+                                                          `/api/trips/${trip.id}/seats`,
+                                                          { offeredSeats: Number(values.offeredSeats) },
+                                                          'PATCH',
+                                                      )
+                                                  }
+                                              />
+                                          )}
                                 </>
                             )}
                             <Action
@@ -137,7 +137,11 @@ export function TripActions({ trip }: { trip: Trip }) {
                     )}
                 </Panel>
             )}
-            <Panel title={owner ? 'details.manage.passengersTitle' : 'details.passenger.title'}>
+            <Panel
+                title={owner ? 'details.manage.passengersTitle' : 'details.passenger.title'}
+                collapsible={owner}
+                count={owner ? requests.data.passengers.length : undefined}
+            >
                 {requests.data.passengers.map((entry) => (
                     <article className="details-item" key={entry.id} id={`request-${entry.id}`}>
                         <PublicId value={entry.publicId} />
@@ -222,7 +226,11 @@ export function TripActions({ trip }: { trip: Trip }) {
                 )}
             </Panel>
             {(trip.allowsParcels || requests.data.parcels.length > 0) && (
-                <Panel title={owner ? 'details.manage.parcelsTitle' : 'details.parcel.title'}>
+                <Panel
+                    title={owner ? 'details.manage.parcelsTitle' : 'details.parcel.title'}
+                    collapsible={owner}
+                    count={owner ? requests.data.parcels.length : undefined}
+                >
                     {requests.data.parcels.map((entry) => (
                         <article className="details-item" key={entry.id} id={`request-${entry.id}`}>
                             <PublicId value={entry.publicId} />

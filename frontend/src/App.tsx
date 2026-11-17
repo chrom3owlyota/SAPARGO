@@ -93,6 +93,9 @@ function NavigationEffects() {
                 const target = document.getElementById(id);
                 if (!target) return false;
                 if (target instanceof HTMLDetailsElement) target.open = true;
+                for (let ancestor = target.parentElement; ancestor; ancestor = ancestor.parentElement) {
+                    if (ancestor instanceof HTMLDetailsElement) ancestor.open = true;
+                }
                 target.scrollIntoView({ block: 'start' });
             } else window.scrollTo(0, type === 'POP' ? positions.current.get(key) || 0 : 0);
             return true;

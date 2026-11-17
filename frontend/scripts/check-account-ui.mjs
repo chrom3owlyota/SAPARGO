@@ -17,10 +17,19 @@ for (const key of [
     'HTMLTextAreaElement',
     'Event',
     'MouseEvent',
+    'FormData',
 ])
     globalThis[key] = dom.window[key];
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
+globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
+// JSDOM has no layout engine; navigation checks do not simulate element resizing.
+globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+};
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 const server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' });
 try {
@@ -64,7 +73,7 @@ try {
     const checks = await server.ssrLoadModule('/scripts/account-ui-checks.tsx');
     await checks.run(rules, countries);
     console.log(
-        'Account UI checks passed: shared policy, registration, names, phones, current password, confirmation, recovery, failed saves, RU/KY.',
+        'Account UI checks passed: home/create navigation, separate password card, shared policy, registration, recovery, failed saves, RU/KY.',
     );
 } finally {
     await server.close();

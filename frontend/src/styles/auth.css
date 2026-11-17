@@ -216,5 +216,34 @@ html[data-layout='mobile'] .auth-card {
     color: #176339;
 }
 #password-change-toggle {
-    justify-self: start;
+    justify-self: stretch;
+    width: 100%;
+    min-width: 0;
+}
+#password-change-toggle > .sg-icon:last-child {
+    justify-self: end;
+}
+
+.password-settings__panel {
+    display: grid;
+    gap: 16px;
+}
+.password-settings__panel[hidden] {
+    display: none;
+}
+#password-settings .profile-form {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+.password-settings__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+}
+.password-settings__actions .sg-btn {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }

@@ -4,12 +4,11 @@ import { ListingBadges } from '../promotions/PromotionCard';
 import { OwnerPromotions } from '../promotions/PromotionPanels';
 import { DateInput } from '../components/DateInput';
 import { useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { allPages, ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
-import { Action, Avatar, DateTime, Field, FormError, Guest, State, Status, today } from '../components/ui';
+import { Action, DateTime, Field, FormError, Guest, State, Status, today } from '../components/ui';
 import { Contacts } from '../components/Contacts';
 import { ChatLink } from '../chat/ChatLink';
 import { RouteMap } from '../components/RouteMap';
@@ -21,6 +20,7 @@ import { OrderHistory } from '../components/OrderHistory';
 import { OrderReview } from '../components/Reviews';
 import { FavoriteButton } from '../components/Favorites';
 import { Photos } from '../components/Photos';
+import { Panel, PersonLink } from '../publications/actions';
 
 export default function FreeTransportDetails({ item }: { item: FreeTransport }) {
     const { account, role, setRole } = useSession();
@@ -117,10 +117,32 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                         <p className="details-comment">{item.conditions}</p>
                     </section>
                 )}
+            </div>
+            <aside className="details-aside">
                 <section className="sg-card details-panel">
-                    <h2 className="details-panel__title">
-                        {t(author ? 'freeTransport.requests.incoming' : 'freeTransport.requests.title')}
-                    </h2>
+                    <h2 className="details-panel__title">{t('freeTransport.state')}</h2>
+                    <p className="details-hint">
+                        {t(item.active ? 'freeTransport.activeHint' : 'freeTransport.closedHint')}
+                    </p>
+                    {author && (item.active || item.status === 'BOOKED') && (
+                        <Action
+                            label="freeTransport.withdraw"
+                            confirm="freeTransport.withdrawConfirm"
+                            variant="danger"
+                            className="sg-btn--block"
+                            action={() => changed(`/api/free-transports/${item.id}/withdraw`)}
+                        />
+                    )}
+                </section>
+                <section className="sg-card details-panel">
+                    <h2 className="details-panel__title">{t('freeTransport.driver')}</h2>
+                    <PersonLink person={item.driver} />
+                </section>
+                <Panel
+                    title={author ? 'freeTransport.requests.incoming' : 'freeTransport.requests.title'}
+                    collapsible={author}
+                    count={author ? requests.data?.length : undefined}
+                >
                     {!account ? (
                         <Guest next={`/details.html?type=free-transport&id=${item.id}`} />
                     ) : requests.isPending ? (
@@ -135,16 +157,11 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                             {requests.data.map((entry) => (
                                 <article
                                     key={entry.id}
-                                    className="free-transport-request"
+                                    className="details-item free-transport-request"
                                     id={`request-${entry.id}`}
                                 >
                                     <div className="free-transport-request-head">
-                                        <Link
-                                            to={`/user.html?id=${entry.client.id}`}
-                                            className="sg-person-link"
-                                        >
-                                            {entry.client.name}
-                                        </Link>
+                                        <PersonLink person={author ? entry.client : item.driver} />
                                         <Status kind="freeTransportRequest" status={entry.status} />
                                     </div>
                                     <p>
@@ -176,7 +193,8 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                                 }
                                             />
                                         ))}
-                                        {['PENDING', 'ACCEPTED'].includes(entry.status) && (
+                                        {(entry.status === 'ACCEPTED' ||
+                                            (!author && entry.status === 'PENDING')) && (
                                             <Action
                                                 label="freeTransport.requests.cancel"
                                                 confirm="freeTransport.requests.cancelConfirm"
@@ -218,33 +236,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                 ))}
                         </>
                     )}
-                </section>
-            </div>
-            <aside className="details-aside">
-                <section className="sg-card details-panel">
-                    <h2 className="details-panel__title">{t('freeTransport.state')}</h2>
-                    <p className="details-hint">
-                        {t(item.active ? 'freeTransport.activeHint' : 'freeTransport.closedHint')}
-                    </p>
-                    {author && (item.active || item.status === 'BOOKED') && (
-                        <Action
-                            label="freeTransport.withdraw"
-                            confirm="freeTransport.withdrawConfirm"
-                            variant="danger"
-                            className="sg-btn--block"
-                            action={() => changed(`/api/free-transports/${item.id}/withdraw`)}
-                        />
-                    )}
-                </section>
-                <section className="sg-card details-panel">
-                    <h2 className="details-panel__title">{t('freeTransport.driver')}</h2>
-                    <div className="details-person">
-                        <Avatar name={item.driver.name} userId={item.driver.id} />
-                        <Link className="sg-person-link" to={`/user.html?id=${item.driver.id}`}>
-                            {item.driver.name}
-                        </Link>
-                    </div>
-                </section>
+                </Panel>
             </aside>
         </div>
     );

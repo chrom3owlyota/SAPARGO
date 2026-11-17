@@ -132,7 +132,7 @@ export function PhoneInput({
         <Field id={id} name={name} label={label} error={invalid}>
             <div className="phone-input">
                 <select
-                    className="sg-input phone-input__country"
+                    className="sg-input sg-select phone-input__country"
                     aria-label={t('phone.country')}
                     value={phone.value.country}
                     disabled={!phone.catalog.data}
@@ -150,7 +150,7 @@ export function PhoneInput({
                         </option>
                     ))}
                 </select>
-                <div className="phone-input__number">
+                <div className="sg-input phone-input__number">
                     <span className="phone-input__prefix" aria-hidden="true">
                         {selected?.callingCode}
                     </span>
