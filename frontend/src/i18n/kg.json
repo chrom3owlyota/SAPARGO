@@ -20,6 +20,26 @@
         "mobile": "Телефон"
     },
     "adminWorkspace": {
+        "records": {
+            "users": "Колдонуучу",
+            "listings": "Жарыя",
+            "orders": "Буйрутманын карточкасы",
+            "complaints": "Кайрылуу",
+            "cancellations": "Баш тартууларды көзөмөлдөө",
+            "reviews": "Пикир",
+            "balances": "Айдоочунун балансы",
+            "commissions": "Комиссия эрежеси",
+            "promotions": "Илгерилетүү",
+            "catalog": "Маалымдаманын жазуусу",
+            "actions": "Журналдын жазуусу"
+        },
+        "clearFilter": "«{name}» чыпкасын тазалоо",
+        "term": "Мөөнөтү",
+        "untilDate": "Күнгө чейин",
+        "blockLogin": "Кирүүнү бөгөттөө",
+        "restrictActions": "Аракеттерди чектөө",
+        "recordActions": "Аракеттер",
+        "metrics": "Көрсөткүчтөр",
         "customDay": "Башка күн",
         "toComplaint": "№{id} даттанууга",
         "toOrder": "№{id} буйрутмага",
@@ -1850,6 +1870,8 @@
             "ADJUSTMENT": "Оңдоо"
         },
         "changeFields": {
+            "removed": "Администратор алып салды",
+            "closedPending": "Жабылган күтүүдөгү өтүнмөлөр",
             "status": "Абал",
             "from": "Мурда",
             "to": "Азыр",

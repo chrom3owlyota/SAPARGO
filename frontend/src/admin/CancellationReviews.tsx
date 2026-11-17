@@ -1,3 +1,4 @@
+import { RecordHeading } from './RecordHeading';
 import { useRef, useState, type FormEvent } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
@@ -70,14 +71,17 @@ function ReviewSummary({ review }: { review: CancellationReviewRow }) {
     const { t } = useLanguage();
     return (
         <>
-            <div className="integration-row">
-                <h2>
+            <RecordHeading
+                kind="cancellations"
+                icon="history"
+                reference={'ID ' + review.id}
+                title={
                     <AdminLink to={`/admin.html?tab=users&id=${review.user.id}`}>
                         {review.user.name}
                     </AdminLink>
-                </h2>
-                <span className="sg-chip">{t(`cancellations.statuses.${review.status}`)}</span>
-            </div>
+                }
+                status={<span className="sg-chip">{t('cancellations.statuses.' + review.status)}</span>}
+            />
             <p>
                 {review.user.email} · {review.user.phone || t('admin.noPhone')}
             </p>

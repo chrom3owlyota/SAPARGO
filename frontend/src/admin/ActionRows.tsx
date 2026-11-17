@@ -1,19 +1,10 @@
+import { RecordHeading } from './RecordHeading';
 import { useLanguage, hasTranslation } from '../i18n';
 import { AdminLink } from './Workspace';
 import { listingTypes } from '../promotions/api';
 import { DateTime } from '../components/ui';
 
 import type { AdminAction } from './types';
-
-function orderedChanges(value: object): [string, unknown][] {
-    if ('from' in value && 'to' in value && Object.keys(value).length === 2) {
-        return [
-            ['from', value.from],
-            ['to', value.to],
-        ];
-    }
-    return Object.entries(value);
-}
 
 function targetUrl(item: AdminAction) {
     const id = encodeURIComponent(item.targetId);
@@ -42,17 +33,41 @@ function targetUrl(item: AdminAction) {
             return null;
     }
 }
-export function ActionRows({ items }: { items: AdminAction[] }) {
+export function ActionRows({ items, record = false }: { items: AdminAction[]; record?: boolean }) {
     const { t } = useLanguage();
     return (
         <>
             {items.map((item) => {
                 const href = targetUrl(item);
-                const statusKey =
-                    item.targetType === 'REVIEW' ? 'adminReviews.status' : 'moderation.statuses';
+                function display(key: string, value: unknown): string {
+                    if (typeof value === 'boolean') return t(value ? 'common.yes' : 'common.no');
+                    if (typeof value !== 'string') return String(value ?? '');
+                    const group =
+                        key === 'result' && item.targetType === 'COMPLAINT'
+                            ? 'complaints.results'
+                            : key === 'status'
+                              ? item.targetType === 'REVIEW'
+                                  ? 'adminReviews.status'
+                                  : item.targetType === 'COMPLAINT'
+                                    ? 'complaints.status'
+                                    : 'moderation.statuses'
+                              : key === 'type' && item.targetType === 'RESTRICTION'
+                                ? 'moderation.types'
+                                : '';
+                    return group && hasTranslation(group + '.' + value) ? t(group + '.' + value) : value;
+                }
                 return (
                     <article className="admin-history" key={item.id}>
-                        <h3>{t(`admin.actions.${item.action}`)}</h3>
+                        {record ? (
+                            <RecordHeading
+                                kind="actions"
+                                icon="history"
+                                reference={'ID ' + item.id}
+                                title={t('admin.actions.' + item.action)}
+                            />
+                        ) : (
+                            <h3>{t('admin.actions.' + item.action)}</h3>
+                        )}
                         <p>
                             {item.admin.name} · <DateTime value={item.createdAt} />
                         </p>
@@ -77,23 +92,36 @@ export function ActionRows({ items }: { items: AdminAction[] }) {
                                     <div key={key}>
                                         <dt>{t(`admin.changeFields.${key}`)}</dt>
                                         <dd>
-                                            {value && typeof value === 'object'
-                                                ? orderedChanges(value).map(([name, entry]) => (
-                                                      <span className="aw-history-value" key={name}>
-                                                          {t(`admin.changeFields.${name}`)}:{' '}
-                                                          {typeof entry === 'string' &&
-                                                          hasTranslation(`${statusKey}.${entry}`)
-                                                              ? t(`${statusKey}.${entry}`)
-                                                              : typeof entry === 'boolean'
-                                                                ? t(entry ? 'common.yes' : 'common.no')
-                                                                : String(entry)}{' '}
-                                                      </span>
-                                                  ))
-                                                : key === 'result' && item.targetKind === 'COMPLAINT'
-                                                  ? t('complaints.results.' + value)
-                                                  : key === 'status' && item.targetKind === 'COMPLAINT'
-                                                    ? t('complaints.status.' + value)
-                                                    : String(value ?? '')}
+                                            {value &&
+                                            typeof value === 'object' &&
+                                            'from' in value &&
+                                            'to' in value ? (
+                                                <span
+                                                    className="aw-transition"
+                                                    role="img"
+                                                    aria-label={
+                                                        t('admin.changeFields.from') +
+                                                        ': ' +
+                                                        display(key, value.from) +
+                                                        '. ' +
+                                                        t('admin.changeFields.to') +
+                                                        ': ' +
+                                                        display(key, value.to)
+                                                    }
+                                                >
+                                                    <span>{display(key, value.from)}</span>
+                                                    <span>→ {display(key, value.to)}</span>
+                                                </span>
+                                            ) : value && typeof value === 'object' ? (
+                                                Object.entries(value).map(([name, entry]) => (
+                                                    <span className="aw-history-value" key={name}>
+                                                        {t('admin.changeFields.' + name)}:{' '}
+                                                        {display(key, entry)}
+                                                    </span>
+                                                ))
+                                            ) : (
+                                                display(key, value)
+                                            )}
                                         </dd>
                                     </div>
                                 ))}

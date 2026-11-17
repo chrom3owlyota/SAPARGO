@@ -1,3 +1,4 @@
+import { RecordHeading } from './RecordHeading';
 import { DateFilter } from './DateFilter';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
@@ -157,11 +158,16 @@ function BalanceDetails({ id }: { id: string }) {
             {(balance) => (
                 <section className="admin-settings">
                     <article className="sg-card integration-card">
-                        <h2>
-                            <AdminLink to={`/admin.html?tab=users&id=${balance.driver.id}`}>
-                                {balance.driver.name}
-                            </AdminLink>
-                        </h2>
+                        <RecordHeading
+                            kind="balances"
+                            icon="wallet"
+                            reference={'ID ' + balance.driver.id}
+                            title={
+                                <AdminLink to={`/admin.html?tab=users&id=${balance.driver.id}`}>
+                                    {balance.driver.name}
+                                </AdminLink>
+                            }
+                        />
                         <p className="sg-muted">
                             {balance.driver.email} · {balance.driver.phone || t('admin.noPhone')}
                         </p>

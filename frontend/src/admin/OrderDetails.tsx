@@ -1,3 +1,4 @@
+import { RecordHeading } from './RecordHeading';
 import { PublicId } from '../components/PublicId';
 import { AdminLink } from './Workspace';
 import { Link } from 'react-router';
@@ -30,15 +31,19 @@ export function OrderDetails({ type, id }: { type: string; id: string }) {
             {(order) => (
                 <div className="integration-list">
                     <section className="sg-card integration-card">
-                        <small>{t(`admin.kinds.${order.type}`)}</small>
-                        <h2>
-                            {order.conditions.from?.label ||
-                                order.conditions.area?.label ||
-                                t('admin.tabs.orders')}
-                            {order.conditions.to && ' → ' + order.conditions.to.label}
-                        </h2>
-                        <PublicId value={order.publicId} />
-                        <AdminStatus value={order.status} />
+                        <RecordHeading
+                            kind="orders"
+                            icon="inbox"
+                            reference={<PublicId value={order.publicId} />}
+                            title={
+                                (order.conditions.from?.label ||
+                                    order.conditions.area?.label ||
+                                    t('admin.tabs.orders')) +
+                                (order.conditions.to ? ' → ' + order.conditions.to.label : '')
+                            }
+                            status={<AdminStatus value={order.status} />}
+                        />
+                        <p>{t('admin.kinds.' + order.type)}</p>
                         {(order.conditions.departureAt || order.conditions.date) && (
                             <p>
                                 <DateTime value={(order.conditions.departureAt || order.conditions.date)!} />
@@ -47,9 +52,8 @@ export function OrderDetails({ type, id }: { type: string; id: string }) {
                         <p>
                             <Money value={order.conditions.price} />
                         </p>
-                        <p>{order.conditions.description}</p>
-                        <p>{order.conditions.comment}</p>
-                        <Link to={order.link}>{t('my.open')}</Link>
+                        {order.conditions.description && <p>{order.conditions.description}</p>}
+                        {order.conditions.comment && <p>{order.conditions.comment}</p>}
                     </section>
                     <section className="sg-card integration-card">
                         <h2>{t('admin.participants')}</h2>
@@ -69,6 +73,10 @@ export function OrderDetails({ type, id }: { type: string; id: string }) {
                                 ))}
                             </div>
                         ))}
+                    </section>
+                    <section className="sg-card integration-card">
+                        <h3>{t('adminWorkspace.recordActions')}</h3>
+                        <Link to={order.link}>{t('my.open')}</Link>
                         {order.cancellable && (
                             <ReasonAction
                                 label="admin.cancelOrder"

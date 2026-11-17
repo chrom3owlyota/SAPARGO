@@ -1,3 +1,4 @@
+import { RecordHeading } from './RecordHeading';
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
@@ -79,10 +80,12 @@ export function Catalogs() {
                 detail={(_, item) =>
                     item ? (
                         <article className="sg-card integration-card">
-                            <h2>{language === 'ky' ? item.nameKy : item.nameRu}</h2>
-                            <p>
-                                {t('catalogs.code')}: {item.code}
-                            </p>
+                            <RecordHeading
+                                kind="catalog"
+                                icon="catalog"
+                                reference={t('catalogs.code') + ' · ' + item.code}
+                                title={language === 'ky' ? item.nameKy : item.nameRu}
+                            />
                             <p>
                                 <span className="sg-chip">
                                     {t(item.active ? 'catalogs.active' : 'catalogs.inactive')}

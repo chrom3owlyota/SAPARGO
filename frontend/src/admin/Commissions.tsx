@@ -1,3 +1,4 @@
+import { RecordHeading } from './RecordHeading';
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
@@ -80,7 +81,12 @@ export function Commissions() {
             detail={(id, item) =>
                 item || id === 'new' ? (
                     <article className="sg-card integration-card">
-                        <h2>{item ? title(item) : t('commissions.add')}</h2>
+                        <RecordHeading
+                            kind="commissions"
+                            icon="percent"
+                            reference={item && 'ID ' + item.id}
+                            title={item ? title(item) : t('commissions.add')}
+                        />
                         {item && (
                             <p>
                                 {t('commissions.scopes.' + item.scope)} · <DateTime value={item.updatedAt} />
