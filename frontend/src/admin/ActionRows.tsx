@@ -5,6 +5,16 @@ import { DateTime } from '../components/ui';
 
 import type { AdminAction } from './types';
 
+function orderedChanges(value: object): [string, unknown][] {
+    if ('from' in value && 'to' in value && Object.keys(value).length === 2) {
+        return [
+            ['from', value.from],
+            ['to', value.to],
+        ];
+    }
+    return Object.entries(value);
+}
+
 function targetUrl(item: AdminAction) {
     const id = encodeURIComponent(item.targetId);
     switch (item.targetType) {
@@ -38,6 +48,8 @@ export function ActionRows({ items }: { items: AdminAction[] }) {
         <>
             {items.map((item) => {
                 const href = targetUrl(item);
+                const statusKey =
+                    item.targetType === 'REVIEW' ? 'adminReviews.status' : 'moderation.statuses';
                 return (
                     <article className="admin-history" key={item.id}>
                         <h3>{t(`admin.actions.${item.action}`)}</h3>
@@ -66,12 +78,12 @@ export function ActionRows({ items }: { items: AdminAction[] }) {
                                         <dt>{t(`admin.changeFields.${key}`)}</dt>
                                         <dd>
                                             {value && typeof value === 'object'
-                                                ? Object.entries(value).map(([name, entry]) => (
+                                                ? orderedChanges(value).map(([name, entry]) => (
                                                       <span className="aw-history-value" key={name}>
                                                           {t(`admin.changeFields.${name}`)}:{' '}
                                                           {typeof entry === 'string' &&
-                                                          hasTranslation(`moderation.statuses.${entry}`)
-                                                              ? t(`moderation.statuses.${entry}`)
+                                                          hasTranslation(`${statusKey}.${entry}`)
+                                                              ? t(`${statusKey}.${entry}`)
                                                               : typeof entry === 'boolean'
                                                                 ? t(entry ? 'common.yes' : 'common.no')
                                                                 : String(entry)}{' '}

@@ -158,9 +158,7 @@ export function Statistics() {
                             ))}
                         </div>
                         {!types.length &&
-                        !data.daily.some(
-                            (row) => Number(row.created) || Number(row.completed) || Number(row.commission),
-                        ) ? (
+                        !Object.values(data.metrics).some((value) => Number(value) !== 0) ? (
                             <State state="empty" />
                         ) : (
                             <div className="statistics-charts">

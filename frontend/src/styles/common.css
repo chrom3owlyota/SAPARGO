@@ -217,11 +217,16 @@ a {
     color: var(--sg-ink);
     text-decoration: none;
 }
-.sg-logo__text {
-    font-family: var(--sg-heading-font);
-    font-size: 1.4rem;
-    font-weight: 600;
-    letter-spacing: -0.055em;
+.sg-logo__image {
+    display: block;
+    width: clamp(145px, 14vw, 198px);
+    height: auto;
+}
+@media (max-width: 540px) {
+    .sg-logo__image {
+        width: 40px;
+        height: 40px;
+    }
 }
 .sg-logo:hover {
     color: var(--sg-ink);

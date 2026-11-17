@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate } from 'react-router';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { Action, DateTime, Field, FormError, State } from '../components/ui';
@@ -25,7 +26,9 @@ export function Commissions() {
     const client = useQueryClient();
     const result = useAdmin<Setting[]>('commissions');
     const { params, update } = useListParams('', ['id']);
-    const scope = params.get('scope') || '';
+    const scope = scopes.find((value) => value === params.get('scope')) || '';
+    const navigate = useNavigate();
+    const location = useLocation();
     const notice = useAdminNotice();
     async function refresh() {
         await client.invalidateQueries({ queryKey: ['admin'] });
@@ -86,15 +89,19 @@ export function Commissions() {
                         <CommissionEditor
                             key={id}
                             item={item}
+                            initialScope={item?.scope || scope || 'GENERAL'}
                             settings={result.data || []}
                             onSaved={async (saved) => {
                                 await refresh();
-                                if (
-                                    !item &&
-                                    new URLSearchParams(window.location.search).get('id') === 'new' &&
-                                    new URLSearchParams(window.location.search).get('tab') === 'commissions'
-                                )
-                                    update('id', saved.id);
+                                if (item) return;
+                                const next = new URLSearchParams(window.location.search);
+                                if (next.get('tab') !== 'commissions' || next.get('id') !== 'new') return;
+                                if (next.get('scope')) next.set('scope', saved.scope);
+                                next.set('id', saved.id);
+                                navigate(
+                                    { search: next.toString() },
+                                    { replace: true, state: location.state },
+                                );
                             }}
                         />
                         <p className="sg-hint">{t('commissions.priority')}</p>
@@ -121,15 +128,17 @@ export function Commissions() {
 }
 function CommissionEditor({
     item,
+    initialScope,
     settings,
     onSaved,
 }: {
     item?: Setting;
+    initialScope: Scope;
     settings: Setting[];
     onSaved: (setting: Setting) => Promise<void>;
 }) {
     const { t } = useLanguage();
-    const [scope, setScope] = useState<Scope>(item?.scope ?? 'GENERAL');
+    const [scope, setScope] = useState<Scope>(initialScope);
     const [target, setTarget] = useState(item?.serviceType ?? item?.vehicleType ?? '');
     const [enabled, setEnabled] = useState(item?.enabled ?? true);
     const [percent, setPercent] = useState(String(item?.percent ?? ''));
