@@ -39,6 +39,16 @@ export function useListParams(prefix = '', reset: string[] = []) {
         apply(next);
         setParams(next, { replace: location.pathname === '/admin.html', state: location.state });
     }
+    function updateMany(values: Record<string, string>) {
+        change((next) => {
+            next.delete(`${prefix}page`);
+            reset.forEach((key) => next.delete(key));
+            for (const [key, value] of Object.entries(values)) {
+                if (value) next.set(key, value);
+                else next.delete(key);
+            }
+        });
+    }
     return {
         params,
         page,
@@ -56,12 +66,8 @@ export function useListParams(prefix = '', reset: string[] = []) {
                     ? next.delete(`${prefix}size`)
                     : next.set(`${prefix}size`, String(value));
             }),
-        update: (name: string, value: string) =>
-            change((next) => {
-                next.delete(`${prefix}page`);
-                reset.forEach((key) => next.delete(key));
-                value ? next.set(name, value) : next.delete(name);
-            }),
+        updateMany,
+        update: (name: string, value: string) => updateMany({ [name]: value }),
     };
 }
 

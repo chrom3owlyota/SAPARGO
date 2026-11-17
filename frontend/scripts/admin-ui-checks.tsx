@@ -69,6 +69,13 @@ export function run() {
     assert.equal(statisticsDate('2026-12-31T18:00:00.000Z', true), '01.01.2027');
     assert.equal(statisticsDate('2026-11-07', true), '07.11.2026');
     for (language of ['ru', 'ky']) {
+        for (const tab of ['complaints', 'reviews', 'balances', 'orders', 'listings', 'actions']) {
+            const markup = render('/admin.html?tab=' + tab, admin, () => {});
+            assert.doesNotMatch(markup, /<select|<summary>/, tab);
+            assert.match(markup, /class="aw-tabs" role="group"/, tab);
+        }
+        const customDay = render('/admin.html?tab=complaints&date=2020-01-08', admin, () => {});
+        assert.match(customDay, /type="date"[^>]*value="2020-01-08"/);
         const statistics = render('/admin.html?tab=statistics', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
                 currency: 'KGS',
@@ -179,7 +186,10 @@ export function run() {
         const newServiceRule = render('/admin.html?tab=commissions&scope=SERVICE&id=new', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'commissions', {}], []),
         );
-        assert.match(newServiceRule, /value="SERVICE" selected/);
+        assert.match(
+            newServiceRule,
+            language === 'ru' ? /aria-pressed="true">Комиссии по услугам/ : /aria-pressed="true">Кызмат/,
+        );
         assert.match(newServiceRule, /id="commission-target"/);
         assert.match(commission, language === 'ru' ? /Комиссия отключена/ : /Комиссия өчүрүлгөн/);
         const catalog = render('/admin.html?tab=catalog', admin, (client) =>

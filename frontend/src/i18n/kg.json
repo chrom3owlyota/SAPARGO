@@ -20,6 +20,7 @@
         "mobile": "Телефон"
     },
     "adminWorkspace": {
+        "customDay": "Башка күн",
         "toComplaint": "№{id} даттанууга",
         "toOrder": "№{id} буйрутмага",
         "clearParticipant": "Катышуучу боюнча чыпканы алып салуу",

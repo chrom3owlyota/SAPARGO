@@ -21,7 +21,7 @@ import '../admin/workspace.css';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { Page } from '../types';
-import { DateTime, Field, Guest, State } from '../components/ui';
+import { DateTime, Guest, State } from '../components/ui';
 
 import type { UserRow, Listing, OrderRow, AdminAction } from '../admin/types';
 import {
@@ -51,18 +51,17 @@ const listingStatuses = [
     'WITHDRAWN',
 ];
 const orderStatuses = [
-    'PENDING',
-    'WAITING_PRICE',
-    'PRICE_OFFERED',
     'CONFIRMED',
+    'COMPLETED',
+    'WAITING_PRICE',
+    'CANCELLED',
+    'PENDING',
+    'PRICE_OFFERED',
     'DRIVER_SELECTED',
     'ACCEPTED',
-    'COMPLETED',
-    'CANCELLED',
     'REJECTED',
     'CLOSED',
 ];
-const quickOrderStatuses = ['CONFIRMED', 'COMPLETED', 'WAITING_PRICE', 'CANCELLED'];
 const actionTypes = [
     'RESTRICTION_APPLIED',
     'RESTRICTION_LIFTED',
@@ -152,7 +151,7 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                         onChange={(value) => update('status', value)}
                         options={[
                             ['', t('admin.all')],
-                            ...(tab === 'orders' ? quickOrderStatuses : listingStatuses).map(
+                            ...(tab === 'orders' ? orderStatuses : listingStatuses).map(
                                 (value) =>
                                     [
                                         value,
@@ -165,82 +164,44 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                             ),
                         ]}
                     />
-                    <details
-                        className="aw-more"
-                        open={
-                            filter.type ||
-                            filter.removed ||
-                            (tab === 'orders' && filter.status && !quickOrderStatuses.includes(filter.status))
-                                ? true
-                                : undefined
-                        }
-                    >
-                        <summary>{t('adminWorkspace.filters')}</summary>
-                        {tab === 'orders' && (
-                            <Field id="admin-order-status" label="admin.status">
-                                <select
-                                    id="admin-order-status"
-                                    className="sg-select"
-                                    value={filter.status || ''}
-                                    onChange={(e) => update('status', e.target.value)}
-                                >
-                                    <option value="">{t('admin.all')}</option>
-                                    {orderStatuses.map((status) => (
-                                        <option key={status} value={status}>
-                                            {t('moderation.statuses.' + status)}
-                                        </option>
-                                    ))}
-                                </select>
-                            </Field>
-                        )}
-                        <Field id="admin-kind" label="admin.kind">
-                            <select
-                                className="sg-select"
-                                id="admin-kind"
-                                value={filter.type || ''}
-                                onChange={(e) => update('type', e.target.value)}
-                            >
-                                <option value="">{t('admin.all')}</option>
-                                {(tab === 'orders' ? orderTypes : listingTypes).map((x) => (
-                                    <option key={x} value={x}>
-                                        {t('admin.kinds.' + x)}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
-                        {tab === 'listings' && (
-                            <Field id="admin-removed" label="admin.visibility">
-                                <select
-                                    className="sg-select"
-                                    id="admin-removed"
-                                    value={filter.removed || ''}
-                                    onChange={(e) => update('removed', e.target.value)}
-                                >
-                                    <option value="">{t('admin.all')}</option>
-                                    <option value="false">{t('admin.notRemoved')}</option>
-                                    <option value="true">{t('admin.removed')}</option>
-                                </select>
-                            </Field>
-                        )}
-                    </details>
+                    <FilterTabs
+                        caption
+                        label={t('admin.kind')}
+                        value={filter.type || ''}
+                        onChange={(v) => update('type', v)}
+                        options={[
+                            ['', t('admin.all')],
+                            ...(tab === 'orders' ? orderTypes : listingTypes).map(
+                                (v) => [v, t('admin.kinds.' + v)] as const,
+                            ),
+                        ]}
+                    />
+                    {tab === 'listings' && (
+                        <FilterTabs
+                            caption
+                            label={t('admin.visibility')}
+                            value={filter.removed || ''}
+                            onChange={(v) => update('removed', v)}
+                            options={[
+                                ['', t('admin.all')],
+                                ['false', t('admin.notRemoved')],
+                                ['true', t('admin.removed')],
+                            ]}
+                        />
+                    )}
                 </>
             )}
             {tab === 'actions' && (
-                <Field id="admin-action" label="admin.action">
-                    <select
-                        className="sg-select"
-                        id="admin-action"
-                        value={filter.action || ''}
-                        onChange={(e) => update('action', e.target.value)}
-                    >
-                        <option value="">{t('admin.all')}</option>
-                        {actionTypes.map((x) => (
-                            <option key={x} value={x}>
-                                {t('admin.actions.' + x)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
+                <FilterTabs
+                    caption
+                    label={t('admin.action')}
+                    value={filter.action || ''}
+                    onChange={(v) => update('action', v)}
+                    options={[
+                        ['', t('admin.all')],
+                        ...actionTypes.map((v) => [v, t('admin.actions.' + v)] as const),
+                    ]}
+                />
             )}
             {(filter.participantId || filter.authorId || filter.userId) && (
                 <ParticipantFilter

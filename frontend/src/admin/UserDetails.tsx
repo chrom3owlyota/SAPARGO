@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { AdminLink as Link } from './Workspace';
+import { AdminLink as Link, FilterTabs } from './Workspace';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -69,20 +69,16 @@ function RestrictionForm({ user }: { user: UserRow }) {
                         <p>
                             {user.name} · {user.email}
                         </p>
-                        <Field id="restriction-type" label="moderation.type">
-                            <select
-                                id="restriction-type"
-                                className="sg-select"
-                                value={type}
-                                onChange={(event) => setType(event.target.value)}
-                            >
-                                {['ACTIONS', 'LOGIN'].map((value) => (
-                                    <option key={value} value={value}>
-                                        {t(`moderation.types.${value}`)}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
+                        <FilterTabs
+                            caption
+                            label={t('moderation.type')}
+                            value={type}
+                            onChange={setType}
+                            options={[
+                                ...['ACTIONS', 'LOGIN'].map((v) => [v, t('moderation.types.' + v)] as const),
+                            ]}
+                            disabled={busy}
+                        />
                         <p className="sg-hint">{t(`moderation.hints.${type}`)}</p>
                         <label className="sg-check">
                             <input

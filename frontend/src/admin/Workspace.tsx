@@ -87,15 +87,24 @@ export function AdminLink(props: LinkProps) {
 }
 export function FilterTabs({
     label,
+    caption = false,
+    id,
+    disabled,
+    error,
     options,
     value,
     onChange,
 }: {
     label: string;
+    caption?: boolean;
+    id?: string;
+    disabled?: boolean;
+    error?: string;
     options: readonly (readonly [string, string])[];
     value: string;
     onChange: (value: string) => void;
 }) {
+    const { t } = useLanguage();
     const strip = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const node = strip.current;
@@ -124,12 +133,33 @@ export function FilterTabs({
         return () => observer.disconnect();
     }, [value, options]);
     return (
-        <div ref={strip} className="aw-tabs" role="group" aria-label={label}>
-            {options.map(([key, text]) => (
-                <button key={key} type="button" aria-pressed={key === value} onClick={() => onChange(key)}>
-                    {text}
-                </button>
-            ))}
+        <div className="aw-filter">
+            {caption && <span className="aw-filter-label">{label}</span>}
+            <div
+                id={id}
+                aria-describedby={error && id ? id + '-error' : undefined}
+                ref={strip}
+                className="aw-tabs"
+                role="group"
+                aria-label={label}
+            >
+                {options.map(([key, text]) => (
+                    <button
+                        key={key}
+                        type="button"
+                        disabled={disabled}
+                        aria-pressed={key === value}
+                        onClick={() => onChange(key)}
+                    >
+                        {text}
+                    </button>
+                ))}
+            </div>
+            {error && (
+                <span role="alert" id={id && id + '-error'} className="sg-field-error">
+                    {t('fieldErrors.' + error)}
+                </span>
+            )}
         </div>
     );
 }
