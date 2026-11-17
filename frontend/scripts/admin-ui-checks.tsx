@@ -56,7 +56,7 @@ export function run() {
         );
         assert.doesNotMatch(
             html,
-            /(?:commissions|catalogs|adminReviews|adminSettings|notifications\.types|notifications\.reasons|admin\.kinds)\.[a-zA-Z_]+/,
+            /(?:adminWorkspace|commissions|catalogs|adminReviews|adminSettings|notifications\.types|notifications\.reasons|admin\.kinds)\.[a-zA-Z_]+/,
         );
         client.clear();
         checked++;
@@ -273,7 +273,14 @@ export function run() {
         );
         assert.match(users, language === 'ru' ? /Всего записей: 25/ : /Бардык жазуулар: 25/);
         assert.match(users, /1 \/ 2/);
-        assert.match(users, /<option value="50">50<\/option>/);
+        for (const size of [10, 20, 50]) {
+            assert.match(
+                users,
+                new RegExp(
+                    '<button type="button" aria-pressed="' + (size === 20) + '">' + size + '</button>',
+                ),
+            );
+        }
         assert.match(users, /href="\/admin.html\?tab=users&amp;q=abc&amp;id=u"/);
         const nothing = render('/admin.html?tab=users&q=zzz&size=10', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'users', { q: 'zzz', page: 0, size: 10 }], {
@@ -370,9 +377,16 @@ export function run() {
     assert.equal(notificationLink('/api/admin/users', 'http://localhost'), null);
     assert.equal(notificationLink('http://[bad', 'http://localhost'), null);
     for (const type of ['ride', 'animals', 'cargo', 'parcel', 'trip', 'free-transport'] as const) {
-        const values = { ...newDraft(), contactMethod: 'TELEGRAM', telegramContact: 'https://t.me/demo_sender' };
+        const values = {
+            ...newDraft(),
+            contactMethod: 'TELEGRAM',
+            telegramContact: 'https://t.me/demo_sender',
+        };
         assert.equal(collectPublication(type, values, admin).body.telegramContact, '@demo_sender');
-        assert.equal(collectPublication(type, { ...values, telegramContact: '?' }, admin).errors.telegramContact, 'invalid');
+        assert.equal(
+            collectPublication(type, { ...values, telegramContact: '?' }, admin).errors.telegramContact,
+            'invalid',
+        );
         const whatsapp = collectPublication(type, { ...values, contactMethod: 'WHATSAPP' }, admin);
         assert.equal(whatsapp.body.contactMethod, 'WHATSAPP');
         assert.equal(whatsapp.body.telegramContact, undefined);

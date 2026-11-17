@@ -93,7 +93,7 @@ class AdminUserControllerTest {
     void adminSearchesUsersWithoutSecrets() throws Exception {
         UUID id = UUID.randomUUID();
         OffsetDateTime created = OffsetDateTime.of(2026, 10, 20, 10, 0, 0, 0, ZoneOffset.ofHours(6));
-        when(adminUsers.search("Асан", 1, 10)).thenReturn(new PageResponse<>(List.of(
+        when(adminUsers.search("Асан", null, 1, 10)).thenReturn(new PageResponse<>(List.of(
                 new AdminUserSummaryResponse(id, "Асан", "asan@example.com", "+996700123456",
                         List.of(RoleName.CLIENT, RoleName.DRIVER), true, created)), 1, 10, 11));
 
@@ -106,7 +106,7 @@ class AdminUserControllerTest {
                 .andExpect(jsonPath("$.items[0].hasVehicle").value(true))
                 .andExpect(jsonPath("$.items[0].password").doesNotExist())
                 .andExpect(jsonPath("$.totalElements").value(11));
-        verify(adminUsers).search("Асан", 1, 10);
+        verify(adminUsers).search("Асан", null, 1, 10);
     }
 
     @Test

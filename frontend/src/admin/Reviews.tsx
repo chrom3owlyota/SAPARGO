@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useSearchParams, useLocation } from 'react-router';
 import { query, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
@@ -8,7 +8,9 @@ import { DateTime, Field, State } from '../components/ui';
 import type { Page, Person } from '../types';
 import type { AdminAction, UserRow } from './types';
 import { ActionRows } from './ActionRows';
-import { ListEmpty, Pager, ReasonAction, Results, useAdmin, useListParams, withoutKeys } from './common';
+import { ListEmpty, Pager, ReasonAction, Results, useAdmin, useListParams } from './common';
+
+import { AdminLink, FilterTabs, RecordWorkspace } from './Workspace';
 
 interface Review {
     id: string;
@@ -28,7 +30,7 @@ interface Review {
 export function AdminReviews() {
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
-    const id = params.get('id');
+    const location = useLocation();
     const rating = /^[1-5]$/.test(params.get('rating') ?? '') ? params.get('rating')! : '';
     const status = ['PUBLISHED', 'HIDDEN'].includes(params.get('status') ?? '') ? params.get('status')! : '';
     function update(name: string, value: string, label?: string) {
@@ -37,112 +39,96 @@ export function AdminReviews() {
         next.delete('id');
         value ? next.set(name, value) : next.delete(name);
         if (label !== undefined) value ? next.set(`${name}Label`, label) : next.delete(`${name}Label`);
-        setParams(next);
+        setParams(next, { replace: true, state: location.state });
     }
-    if (id) {
-        return (
-            <>
-                <Link className="sg-inline-action" to={`/admin.html?${withoutKeys(params, ['id'])}`}>
-                    {t('common.back')}
-                </Link>
-                <ReviewDetails key={id} id={id} />
-            </>
-        );
-    }
-    return (
-        <section className="admin-settings">
-            <div className="sg-card integration-card admin-review-filters">
-                {(['authorId', 'recipientId'] as const).map((name) => (
-                    <UserFilter
-                        key={name}
-                        label={`adminReviews.${name}`}
-                        id={`review-${name}`}
-                        value={params.get(name) || ''}
-                        selectedLabel={params.get(`${name}Label`) || ''}
-                        onChange={(value, label) => update(name, value, label)}
-                    />
-                ))}
-                <Field id="review-rating" label="reviews.rating">
-                    <select
-                        id="review-rating"
-                        className="sg-select"
-                        value={rating}
-                        onChange={(event) => update('rating', event.target.value)}
-                    >
-                        <option value="">{t('admin.all')}</option>
-                        {[1, 2, 3, 4, 5].map((value) => (
-                            <option key={value} value={value}>
-                                {value}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Field id="review-status" label="admin.status">
-                    <select
-                        id="review-status"
-                        className="sg-select"
-                        value={status}
-                        onChange={(event) => update('status', event.target.value)}
-                    >
-                        <option value="">{t('admin.all')}</option>
-                        {['PUBLISHED', 'HIDDEN'].map((value) => (
-                            <option key={value} value={value}>
-                                {t(`adminReviews.status.${value}`)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Link to="/admin.html?tab=reviews">{t('admin.resetFilters')}</Link>
-            </div>
-            <ReviewResults
-                filters={{
-                    authorId: params.get('authorId') || '',
-                    recipientId: params.get('recipientId') || '',
-                    rating,
-                    status,
-                }}
-            />
-        </section>
-    );
-}
-
-function ReviewResults({ filters }: { filters: Record<string, string> }) {
-    const { t } = useLanguage();
-    const { params, page, size, setPage, setSize } = useListParams('', ['id']);
+    const filters = {
+        authorId: params.get('authorId') || '',
+        recipientId: params.get('recipientId') || '',
+        rating,
+        status,
+    };
+    const { page, size, setPage, setSize } = useListParams('', ['id']);
     const result = useAdmin<Page<Review>>('reviews', { ...filters, page, size });
     return (
-        <>
-            <Results result={result}>
-                {(data) =>
-                    !data.items.length ? (
+        <RecordWorkspace
+            tab="reviews"
+            items={result.data?.items}
+            row={(r) => ({
+                id: r.id,
+                title: r.author.name + ' → ' + r.recipient.name,
+                meta: t('reviews.score', { rating: r.rating }),
+                value: t('adminReviews.status.' + r.status),
+                icon: 'star',
+            })}
+            detail={(id) => <ReviewDetails id={id} />}
+            footer={<Pager data={result.data} page={page} setPage={setPage} setSize={setSize} />}
+            listState={
+                <Results result={result}>
+                    {(data) => (
                         <ListEmpty
                             data={data}
                             filtered={Object.values(filters).some(Boolean)}
                             onFirstPage={() => setPage(0)}
                         />
-                    ) : (
-                        <div className="integration-list">
-                            {data.items.map((item) => {
-                                const details = new URLSearchParams(params);
-                                details.set('id', item.id);
-                                return (
-                                    <article className="sg-card integration-card" key={item.id}>
-                                        <ReviewContent review={item} />
-                                        <Link className="sg-inline-action" to={`/admin.html?${details}`}>
-                                            {t('my.open')}
-                                        </Link>
-                                    </article>
-                                );
-                            })}
+                    )}
+                </Results>
+            }
+            filters={
+                <>
+                    <FilterTabs
+                        label={t('admin.status')}
+                        value={status}
+                        onChange={(value) => update('status', value)}
+                        options={[
+                            ['', t('admin.all')],
+                            ...['PUBLISHED', 'HIDDEN'].map(
+                                (v) => [v, t('adminReviews.status.' + v)] as const,
+                            ),
+                        ]}
+                    />
+                    <details
+                        className="aw-more"
+                        open={rating || filters.authorId || filters.recipientId ? true : undefined}
+                    >
+                        <summary>{t('adminWorkspace.filters')}</summary>
+                        <div className="admin-review-filters">
+                            {(['authorId', 'recipientId'] as const).map((name) => (
+                                <UserFilter
+                                    key={name}
+                                    label={`adminReviews.${name}`}
+                                    id={`review-${name}`}
+                                    value={params.get(name) || ''}
+                                    selectedLabel={params.get(`${name}Label`) || ''}
+                                    onChange={(value, label) => update(name, value, label)}
+                                />
+                            ))}
+                            <Field id="review-rating" label="reviews.rating">
+                                <select
+                                    id="review-rating"
+                                    className="sg-select"
+                                    value={rating}
+                                    onChange={(event) => update('rating', event.target.value)}
+                                >
+                                    <option value="">{t('admin.all')}</option>
+                                    {[1, 2, 3, 4, 5].map((value) => (
+                                        <option key={value} value={value}>
+                                            {value}
+                                        </option>
+                                    ))}
+                                </select>
+                            </Field>
                         </div>
-                    )
-                }
-            </Results>
-            <Pager page={page} data={result.data} setPage={setPage} setSize={setSize} />
-        </>
+                    </details>
+                    {Object.values(filters).some(Boolean) && (
+                        <Link className="aw-reset" to="/admin.html?tab=reviews">
+                            {t('admin.resetFilters')}
+                        </Link>
+                    )}
+                </>
+            }
+        />
     );
 }
-
 function ReviewContent({ review }: { review: Review }) {
     const { t } = useLanguage();
     return (
@@ -159,13 +145,17 @@ function ReviewContent({ review }: { review: Review }) {
             {review.text && <p className="review-text">{review.text}</p>}
             <p>
                 {t('adminReviews.authorId')}:{' '}
-                <Link to={`/admin.html?tab=users&id=${review.author.id}`}>{review.author.name}</Link> ·{' '}
-                {review.author.email}
+                <AdminLink to={`/admin.html?tab=users&id=${review.author.id}`}>
+                    {review.author.name}
+                </AdminLink>{' '}
+                · {review.author.email}
             </p>
             <p>
                 {t('adminReviews.recipientId')}:{' '}
-                <Link to={`/admin.html?tab=users&id=${review.recipient.id}`}>{review.recipient.name}</Link> ·{' '}
-                {review.recipient.email}
+                <AdminLink to={`/admin.html?tab=users&id=${review.recipient.id}`}>
+                    {review.recipient.name}
+                </AdminLink>{' '}
+                · {review.recipient.email}
             </p>
             {review.hiddenAt && (
                 <div className="sg-alert">
@@ -190,12 +180,12 @@ function ReviewDetails({ id }: { id: string }) {
                 <section className="sg-card integration-card">
                     <ReviewContent review={review} />
                     {review.orderId && review.orderType && (
-                        <Link
+                        <AdminLink
                             className="sg-inline-action"
                             to={`/admin.html?tab=orders&detailType=${review.orderType}&id=${review.orderId}`}
                         >
                             {t('adminReviews.order')}
-                        </Link>
+                        </AdminLink>
                     )}
                     {review.status === 'PUBLISHED' && (
                         <ReasonAction

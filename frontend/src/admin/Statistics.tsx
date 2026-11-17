@@ -14,11 +14,23 @@ import {
 } from 'recharts';
 import { locales, useLanguage } from '../i18n';
 import { statisticsDate } from './statisticsDate';
+import { FilterTabs } from './Workspace';
+import { useSearchParams } from 'react-router';
 import { Results, useAdmin } from './common';
 import { State } from '../components/ui';
 import './statistics.css';
 
-type Daily = { day: string; created: number; completed: number; commission: number };
+type Daily = {
+    day: string;
+    created: number;
+    completed: number;
+    commission: number;
+    users?: number;
+    drivers?: number;
+    vehicles?: number;
+    cancelled?: number;
+    turnover?: number;
+};
 type Data = {
     currency: string;
     metrics: Record<string, number>;
@@ -26,6 +38,7 @@ type Data = {
     types: { type: string; count: number }[];
 };
 const colors = ['#176b54', '#3366cc', '#be681b'];
+const serviceColors: Record<string, string> = { CARGO: colors[0], PARCEL: colors[1], PASSENGER: colors[2] };
 
 function StatisticsLegend({ items }: { items: { name: string; color: string }[] }) {
     return (
@@ -42,78 +55,106 @@ function StatisticsLegend({ items }: { items: { name: string; color: string }[] 
 
 export function Statistics() {
     const { t, language } = useLanguage();
-    const [period, setPeriod] = useState('30d');
-    const [start, setStart] = useState('');
-    const [end, setEnd] = useState('');
-    const [custom, setCustom] = useState({ start: '', end: '' });
-    const result = useAdmin<Data>('statistics', { period, ...(period === 'custom' ? custom : {}) });
+    const [params, setParams] = useSearchParams();
+    const periods = ['today', '7d', '30d', 'all', 'custom'];
+    const period = periods.includes(params.get('period') || '') ? params.get('period')! : '30d';
+    const [editingDates, setEditingDates] = useState(false);
+    const [start, setStart] = useState(params.get('start') || ''),
+        [end, setEnd] = useState(params.get('end') || '');
+    function apply(value: string) {
+        const next = new URLSearchParams(params);
+        next.set('period', value);
+        if (value === 'custom') {
+            next.set('start', start);
+            next.set('end', end);
+        } else {
+            next.delete('start');
+            next.delete('end');
+        }
+        setEditingDates(false);
+        setParams(next, { replace: true });
+    }
+    const result = useAdmin<Data>('statistics', {
+        period,
+        ...(period === 'custom' ? { start: params.get('start') || '', end: params.get('end') || '' } : {}),
+    });
+    const chosen = params.get('metric') || 'users';
+    const dayKey = chosen === 'commissions' ? 'commission' : chosen;
+    const isMoney = (key: string) => ['turnover', 'commissions'].includes(key);
+    const format = (value: number, key: string) =>
+        Number(value).toLocaleString(locales[language]) +
+        (isMoney(key) ? ' ' + t('statistics.currency') : '');
     const types =
         result.data?.types.filter((row) => Number.isFinite(Number(row.count)) && Number(row.count) > 0) ?? [];
+    const totalOrders = types.reduce((total, row) => total + Number(row.count), 0);
+    const percent = new Intl.NumberFormat(locales[language], { style: 'percent', maximumFractionDigits: 1 });
     return (
-        <>
-            <form
-                className="sg-card integration-card statistics-filters"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    setCustom({ start, end });
-                    setPeriod('custom');
-                }}
-            >
-                <label>
-                    {t('statistics.period')}{' '}
-                    <select
-                        className="sg-select"
-                        value={period}
-                        onChange={(event) => {
-                            if (event.target.value !== 'custom') setPeriod(event.target.value);
+        <div className="aw-statistics">
+            <section className="sg-card integration-card statistics-filters">
+                <FilterTabs
+                    label={t('statistics.period')}
+                    options={periods.map((v) => [v, t('statistics.' + v)])}
+                    value={editingDates ? 'custom' : period}
+                    onChange={(v) => (v === 'custom' ? setEditingDates(true) : apply(v))}
+                />
+                {(editingDates || period === 'custom') && (
+                    <form
+                        className="aw-dates"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            apply('custom');
                         }}
                     >
-                        {['today', '7d', '30d', 'all'].map((value) => (
-                            <option key={value} value={value}>
-                                {t(`statistics.${value}`)}
-                            </option>
-                        ))}
-                        {period === 'custom' && <option value="custom">{t('statistics.custom')}</option>}
-                    </select>
-                </label>
-                <label>
-                    {t('statistics.start')}{' '}
-                    <input
-                        className="sg-input"
-                        type="date"
-                        required
-                        value={start}
-                        onChange={(e) => setStart(e.target.value)}
-                    />
-                </label>
-                <label>
-                    {t('statistics.end')}{' '}
-                    <input
-                        className="sg-input"
-                        type="date"
-                        required
-                        min={start}
-                        value={end}
-                        onChange={(e) => setEnd(e.target.value)}
-                    />
-                </label>
-                <button className="sg-btn sg-btn--outline">{t('statistics.apply')}</button>
-            </form>
-            <p>{t('statistics.explanation')}</p>
+                        <label>
+                            {t('statistics.start')}
+                            <input
+                                className="sg-input"
+                                required
+                                type="date"
+                                min="1970-01-01"
+                                max={end || undefined}
+                                value={start}
+                                onChange={(e) => setStart(e.target.value)}
+                            />
+                        </label>
+                        <label>
+                            {t('statistics.end')}
+                            <input
+                                className="sg-input"
+                                required
+                                type="date"
+                                min={start || '1970-01-01'}
+                                value={end}
+                                onChange={(e) => setEnd(e.target.value)}
+                            />
+                        </label>
+                        <button className="sg-btn sg-btn--outline">{t('statistics.apply')}</button>
+                    </form>
+                )}
+                <details className="aw-more">
+                    <summary>{t('adminWorkspace.metricInfo')}</summary>
+                    <p>{t('statistics.explanation')}</p>
+                </details>
+            </section>
             <Results result={result}>
                 {(data) => (
                     <>
                         <div className="statistics-metrics">
                             {Object.entries(data.metrics).map(([key, value]) => (
-                                <article className="sg-card integration-card" key={key}>
-                                    <h2>{t(`statistics.${key}`)}</h2>
-                                    <strong>
-                                        {Number(value).toLocaleString(locales[language])}{' '}
-                                        {['turnover', 'commissions'].includes(key)
-                                            ? t('statistics.currency')
-                                            : ''}
-                                    </strong>
-                                </article>
+                                <button
+                                    key={key}
+                                    type="button"
+                                    className={'sg-card integration-card' + (isMoney(key) ? ' aw-money' : '')}
+                                    aria-pressed={key === chosen}
+                                    onClick={() => {
+                                        const next = new URLSearchParams(params);
+                                        next.set('metric', key);
+                                        setParams(next, { replace: true });
+                                    }}
+                                >
+                                    <span>{t('statistics.' + key)}</span>
+                                    <strong>{format(value, key)}</strong>
+                                </button>
                             ))}
                         </div>
                         {!types.length &&
@@ -172,13 +213,16 @@ export function Statistics() {
                                                             name: t(`statistics.types.${row.type}`),
                                                             count: Number(row.count),
                                                         }))}
+                                                        startAngle={90}
+                                                        endAngle={-270}
+                                                        outerRadius="83%"
                                                         dataKey="count"
                                                         nameKey="name"
                                                     >
-                                                        {types.map((row, index) => (
+                                                        {types.map((row) => (
                                                             <Cell
                                                                 key={row.type}
-                                                                fill={colors[index % colors.length]}
+                                                                fill={serviceColors[row.type] || '#786b60'}
                                                             />
                                                         ))}
                                                     </Pie>
@@ -186,9 +230,14 @@ export function Statistics() {
                                                 </PieChart>
                                             </ResponsiveContainer>
                                             <StatisticsLegend
-                                                items={types.map((row, index) => ({
-                                                    name: t(`statistics.types.${row.type}`),
-                                                    color: colors[index % colors.length],
+                                                items={types.map((row) => ({
+                                                    name:
+                                                        t('statistics.types.' + row.type) +
+                                                        ' · ' +
+                                                        Number(row.count).toLocaleString(locales[language]) +
+                                                        ' · ' +
+                                                        percent.format(row.count / totalOrders),
+                                                    color: serviceColors[row.type] || '#786b60',
                                                 }))}
                                             />
                                         </>
@@ -227,9 +276,35 @@ export function Statistics() {
                                 </section>
                             </div>
                         )}
+                        {Object.hasOwn(data.metrics, chosen) && (
+                            <section className="sg-card integration-card aw-stat-detail">
+                                <h2>{t('statistics.' + chosen)}</h2>
+                                <strong>{format(data.metrics[chosen], chosen)}</strong>
+                                {data.daily.some((day) => Object.hasOwn(day, dayKey)) && (
+                                    <ResponsiveContainer width="100%" height={175}>
+                                        <BarChart data={data.daily}>
+                                            <XAxis
+                                                dataKey="day"
+                                                tickFormatter={(day) => statisticsDate(day)}
+                                                minTickGap={24}
+                                            />
+                                            <YAxis width={45} />
+                                            <Tooltip
+                                                labelFormatter={(day) => statisticsDate(String(day), true)}
+                                            />
+                                            <Bar
+                                                dataKey={dayKey}
+                                                name={t('statistics.' + chosen)}
+                                                fill="#ee883c"
+                                            />
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                )}
+                            </section>
+                        )}
                     </>
                 )}
             </Results>
-        </>
+        </div>
     );
 }

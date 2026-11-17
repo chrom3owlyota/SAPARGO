@@ -140,7 +140,10 @@ class AdminStatisticsIntegrationTest {
         assertEquals(List.of(),empty.get("daily")); assertEquals(List.of(),empty.get("types"));
         var data=all();
         @SuppressWarnings("unchecked") var daily=(List<Map<String,Object>>)data.get("daily");
-        for(String key:List.of("created","completed")) assertEquals(number(metrics(data),key),
-                daily.stream().mapToLong(row->((Number)row.get(key)).longValue()).sum());
+        for (String key : metrics(data).keySet()) {
+            String dailyKey = key.equals("commissions") ? "commission" : key;
+            BigDecimal sum = daily.stream().map(row -> amount(row, dailyKey)).reduce(BigDecimal.ZERO, BigDecimal::add);
+            assertEquals(0, amount(metrics(data), key).compareTo(sum), key);
+        }
     }
 }

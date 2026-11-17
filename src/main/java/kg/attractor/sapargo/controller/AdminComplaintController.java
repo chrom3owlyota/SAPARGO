@@ -21,8 +21,8 @@ public class AdminComplaintController {
     @GetMapping
     public PageResponse<ComplaintResponse> queue(@RequestParam(required = false) ComplaintStatus status,
             @RequestParam(required = false) ComplaintReason reason, @RequestParam(required = false) LocalDate date,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return complaints.queue(status, reason, date, page, size);
+            @RequestParam(required = false) String q, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return complaints.queue(status, reason, date, q, page, size);
     }
 
     @GetMapping("/{id}")

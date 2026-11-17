@@ -175,9 +175,13 @@ export function Shell({ children }: { children: ReactNode }) {
                     <Link className="sg-logo" to="/">
                         <span className="sg-logo__text">SaparGo</span>
                     </Link>
-                    <nav className="sg-nav" aria-label={t('nav.main')}>
-                        {navigation('sg-nav__link', topLinks)}
-                    </nav>
+                    {active === 'admin' && isAdmin ? (
+                        <span className="sg-admin-heading">{t('profileUi.admin')}</span>
+                    ) : (
+                        <nav className="sg-nav" aria-label={t('nav.main')}>
+                            {navigation('sg-nav__link', topLinks)}
+                        </nav>
+                    )}
                     <div className="sg-header__actions">
                         <LanguageSwitch className="sg-header__lang" />
                         {account && (
@@ -231,7 +235,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         </button>
                     </div>
                 </div>
-                {isAdmin && (
+                {isAdmin && active !== 'admin' && (
                     <div className="sg-container sg-header__admin-mobile">
                         <Link
                             className="sg-nav__link"
@@ -243,7 +247,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         </Link>
                     </div>
                 )}
-                {account?.vehicle && active !== 'my' && (
+                {account?.vehicle && active !== 'my' && active !== 'admin' && (
                     <div className="sg-container sg-header__role">
                         <div className="sg-role" id="sg-role">
                             <div

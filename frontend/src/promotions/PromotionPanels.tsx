@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { Action, DateTime, FormError, Money, State } from '../components/ui';
-import { ListEmpty, Pager, Results, useAdmin, useAdminNotice, useListParams } from '../admin/common';
+import { ListEmpty, Pager, useAdmin, useAdminNotice, useListParams } from '../admin/common';
+import { FilterTabs, RecordWorkspace } from '../admin/Workspace';
 import type { Page } from '../types';
 import {
     listingTypes,
@@ -178,10 +179,13 @@ function TariffField({ tariff }: { tariff: Tariff }) {
     const [draft, setDraft] = useState(String(tariff.price));
     const [error, setError] = useState<unknown>();
     const [saving, setSaving] = useState(false);
+    const lock = useRef(false);
     const change = usePromotionAction();
     const notice = useAdminNotice();
     async function save(event: FormEvent) {
         event.preventDefault();
+        if (lock.current) return;
+        lock.current = true;
         setSaving(true);
         setError(undefined);
         try {
@@ -190,6 +194,7 @@ function TariffField({ tariff }: { tariff: Tariff }) {
         } catch (caught) {
             setError(caught);
         } finally {
+            lock.current = false;
             setSaving(false);
         }
     }
@@ -222,36 +227,82 @@ function TariffField({ tariff }: { tariff: Tariff }) {
 
 export function AdminPromotions() {
     const { t } = useLanguage();
-    const { page, size, setPage, setSize } = useListParams();
+    const { params, update, page, size, setPage, setSize } = useListParams('', ['id']);
     const tariffs = useTariffs();
     const list = useAdmin<Page<Promotion>>('promotions', { page, size }, (data) =>
         nextActiveExpiry(data.items),
     );
+    const view = params.get('view') || '';
+    const items: (Promotion | Tariff)[] = [
+        ...(view === 'requests' ? [] : tariffs.data || []),
+        ...(view === 'tariffs' ? [] : list.data?.items || []),
+    ];
     return (
-        <div className="promo-panel">
-            <section className="sg-card promo-panel">
-                <h2>{t('promotion.tariffs')}</h2>
-                {tariffs.isError ? (
-                    <State state="error" retry={() => void tariffs.refetch()} />
+        <RecordWorkspace
+            tab="promotions"
+            items={items}
+            filters={
+                <>
+                    <FilterTabs
+                        label={t('admin.tabs.promotions')}
+                        value={view}
+                        onChange={(v) => update('view', v)}
+                        options={[
+                            ['', t('admin.all')],
+                            ['tariffs', t('promotion.tariffs')],
+                            ['requests', t('promotion.requests')],
+                        ]}
+                    />
+                    {view !== 'requests' && tariffs.isError && (
+                        <State state="error" retry={() => void tariffs.refetch()} />
+                    )}
+                    {view !== 'tariffs' && list.isError && (
+                        <State state="error" retry={() => void list.refetch()} />
+                    )}
+                </>
+            }
+            row={(item) =>
+                'id' in item
+                    ? {
+                          id: item.id,
+                          title: t('promotion.kinds.' + item.kind),
+                          meta: item.ownerName,
+                          value: t('promotion.status.' + item.status),
+                          icon: 'promo',
+                      }
+                    : {
+                          id: item.kind,
+                          title: t('promotion.kinds.' + item.kind),
+                          meta: t('promotion.tariffs'),
+                          value: <Money value={item.price} />,
+                          icon: 'promo',
+                      }
+            }
+            listState={
+                (view !== 'tariffs' && list.isPending) || (view !== 'requests' && tariffs.isPending) ? (
+                    <State />
+                ) : list.data && view !== 'tariffs' ? (
+                    <ListEmpty data={list.data} filtered={false} onFirstPage={() => setPage(0)} />
                 ) : (
-                    tariffs.data?.map((tariff) => (
-                        <TariffField key={tariff.kind + ':' + tariff.price} tariff={tariff} />
-                    ))
-                )}
-            </section>
-            <section className="sg-card promo-panel">
-                <h2>{t('promotion.requests')}</h2>
-                <Results result={list}>
-                    {(data) =>
-                        data.items.length ? (
-                            data.items.map((item) => <PromotionRow item={item} admin key={item.id} />)
-                        ) : (
-                            <ListEmpty data={data} filtered={false} onFirstPage={() => setPage(0)} />
-                        )
-                    }
-                </Results>
-                <Pager page={page} data={list.data} setPage={setPage} setSize={setSize} />
-            </section>
-        </div>
+                    <State state="empty" />
+                )
+            }
+            detail={(_, item) =>
+                item ? (
+                    'id' in item ? (
+                        <PromotionRow item={item} admin />
+                    ) : (
+                        <TariffField key={item.kind + ':' + item.price} tariff={item} />
+                    )
+                ) : (
+                    <p>{t('adminWorkspace.absent')}</p>
+                )
+            }
+            footer={
+                view !== 'tariffs' && (
+                    <Pager page={page} data={list.data} setPage={setPage} setSize={setSize} />
+                )
+            }
+        />
     );
 }

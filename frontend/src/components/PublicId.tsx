@@ -1,9 +1,17 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState, type ComponentType } from 'react';
+import { Link, type LinkProps } from 'react-router';
 import { useLanguage } from '../i18n';
 import { Icon } from './ui';
 
-export function PublicId({ value, href }: { value?: string | null; href?: string }) {
+export function PublicId({
+    value,
+    href,
+    linkComponent: ValueLink = Link,
+}: {
+    value?: string | null;
+    href?: string;
+    linkComponent?: ComponentType<LinkProps>;
+}) {
     const { t } = useLanguage();
     const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
     useEffect(() => {
@@ -48,9 +56,9 @@ export function PublicId({ value, href }: { value?: string | null; href?: string
     return (
         <div className="public-id">
             {href ? (
-                <Link to={href} className="public-id__value">
+                <ValueLink to={href} className="public-id__value">
                     {text}
-                </Link>
+                </ValueLink>
             ) : (
                 <span className="public-id__value">{text}</span>
             )}

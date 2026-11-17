@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -7,8 +7,10 @@ import { DateTime, Field, FormError, Modal, Money } from '../components/ui';
 import type { Page } from '../types';
 import type { AdminAction, RestrictionRow } from './types';
 import { ActionRows } from './ActionRows';
-import { ListEmpty, Pager, Results, useAdmin, useListParams, withoutKeys } from './common';
+import { ListEmpty, Pager, Results, useAdmin, useListParams } from './common';
 import { toCents, fromCents, amountCents } from './balanceMoney';
+import { AdminLink, AdminSearch, FilterTabs, RecordWorkspace } from './Workspace';
+import { useSession } from '../session';
 import { keepsRequest } from './balanceRequest';
 
 const signs = ['NEGATIVE', 'ZERO', 'POSITIVE'];
@@ -57,152 +59,98 @@ interface Operation {
     correctsOperationId: string | null;
     createdAt: string;
 }
-type Mode = { kind: 'TOP_UP' } | { kind: 'ADJUSTMENT'; corrects?: Operation };
 
 export function AdminBalances() {
     const { t } = useLanguage();
-    const { params, update } = useListParams('', ['id']);
-    const id = params.get('id');
-    const sign = signs.includes(params.get('sign') ?? '') ? params.get('sign')! : '';
+    const { params, page, size, setPage, setSize, update } = useListParams('', [
+        'id',
+        'operation',
+        'oppage',
+        'opsize',
+        'opType',
+        'from',
+        'to',
+    ]);
+    const q = params.get('q') || '',
+        sign = signs.find((x) => x === params.get('sign')) || '';
     const sort = params.get('sort') === 'amount,desc' ? 'amount,desc' : 'amount,asc';
-    if (id) {
-        const back = withoutKeys(params, ['id', 'opType', 'from', 'to', 'oppage', 'opsize', 'operation']);
-        return (
-            <>
-                <Link className="sg-inline-action" to={`/admin.html?${back}`}>
-                    {t('common.back')}
-                </Link>
-                <BalanceDetails key={id} id={id} />
-            </>
-        );
-    }
+    const result = useAdmin<BalancePage>('balances', { q, sign, sort, page, size });
     return (
-        <section className="admin-settings">
-            <form
-                className="sg-card integration-card admin-review-filters admin-balance-filters"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    update('q', String(new FormData(event.currentTarget).get('q') || '').trim());
-                }}
-            >
-                <Field id="balance-search" label="adminBalances.search">
-                    <input
-                        key={params.get('q') || ''}
-                        id="balance-search"
-                        name="q"
-                        type="search"
-                        className="sg-input"
-                        maxLength={100}
-                        defaultValue={params.get('q') || ''}
+        <RecordWorkspace
+            tab="balances"
+            items={result.data?.items}
+            filters={
+                <>
+                    <AdminSearch
+                        label={t('adminBalances.search')}
+                        value={q}
+                        onSubmit={(v) => update('q', v)}
                     />
-                </Field>
-                <Field id="balance-sign" label="adminBalances.sign">
-                    <select
-                        id="balance-sign"
-                        className="sg-select"
+                    <FilterTabs
+                        label={t('adminBalances.sign')}
                         value={sign}
-                        onChange={(event) => update('sign', event.target.value)}
-                    >
-                        <option value="">{t('admin.all')}</option>
-                        {signs.map((value) => (
-                            <option key={value} value={value}>
-                                {t(`adminBalances.signs.${value}`)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Field id="balance-sort" label="adminBalances.sort">
-                    <select
-                        id="balance-sort"
-                        className="sg-select"
-                        value={sort}
-                        onChange={(event) => update('sort', event.target.value)}
-                    >
-                        <option value="amount,asc">{t('adminBalances.sortAsc')}</option>
-                        <option value="amount,desc">{t('adminBalances.sortDesc')}</option>
-                    </select>
-                </Field>
-                <div className="admin-balance-filters__actions">
-                    <button type="submit" className="sg-btn sg-btn--outline">
-                        {t('search.submit')}
-                    </button>
-                    <Link to="/admin.html?tab=balances">{t('admin.resetFilters')}</Link>
-                </div>
-            </form>
-            <BalanceList filters={{ q: params.get('q') || '', sign, sort }} />
-        </section>
+                        options={[
+                            ['', t('admin.all')],
+                            ...signs.map((v) => [v, t('adminBalances.signs.' + v)] as const),
+                        ]}
+                        onChange={(v) => update('sign', v)}
+                    />
+                    <Field id="balance-sort" label="adminBalances.sort">
+                        <select
+                            id="balance-sort"
+                            className="sg-select"
+                            value={sort}
+                            onChange={(e) => update('sort', e.target.value)}
+                        >
+                            <option value="amount,asc">{t('adminBalances.sortAsc')}</option>
+                            <option value="amount,desc">{t('adminBalances.sortDesc')}</option>
+                        </select>
+                    </Field>
+                    {result.data && (
+                        <small>
+                            {t('adminBalances.negativeCount', { count: result.data.negativeCount })}
+                        </small>
+                    )}
+                    {(q || sign || params.has('sort')) && (
+                        <Link className="aw-reset" to="/admin.html?tab=balances">
+                            {t('admin.resetFilters')}
+                        </Link>
+                    )}
+                </>
+            }
+            row={(r) => ({
+                id: r.driver.id,
+                title: r.driver.name,
+                meta: r.driver.email,
+                value: (
+                    <span className={r.negative ? 'balance-amount--negative' : ''}>
+                        <Money value={r.amount} />
+                    </span>
+                ),
+                icon: 'wallet',
+            })}
+            detail={(id) => <BalanceDetails id={id} />}
+            listState={
+                <Results result={result}>
+                    {(data) => (
+                        <ListEmpty
+                            data={data}
+                            filtered={!!(q || sign)}
+                            title="adminBalances.empty"
+                            onFirstPage={() => setPage(0)}
+                        />
+                    )}
+                </Results>
+            }
+            footer={<Pager page={page} data={result.data} setPage={setPage} setSize={setSize} />}
+        />
     );
 }
-
-function BalanceList({ filters }: { filters: Record<string, string> }) {
-    const { t } = useLanguage();
-    const { params, page, size, setPage, setSize } = useListParams('', ['id']);
-    const result = useAdmin<BalancePage>('balances', { ...filters, page, size });
-    return (
-        <>
-            <Results result={result}>
-                {(data) => (
-                    <>
-                        <p className="sg-hint" role="status">
-                            {t('adminBalances.negativeCount', { count: data.negativeCount })}
-                        </p>
-                        {!data.items.length ? (
-                            <ListEmpty
-                                data={data}
-                                filtered={!!filters.q || !!filters.sign}
-                                title="adminBalances.empty"
-                                onFirstPage={() => setPage(0)}
-                            />
-                        ) : (
-                            <div className="integration-list">
-                                {data.items.map((item) => {
-                                    const details = new URLSearchParams(params);
-                                    details.set('id', item.driver.id);
-                                    const amountClass = item.negative
-                                        ? 'balance-amount balance-amount--negative'
-                                        : 'balance-amount';
-                                    return (
-                                        <article className="sg-card integration-card" key={item.driver.id}>
-                                            <div className="balance-operation-heading">
-                                                <h2>
-                                                    <Link to={`/admin.html?${details}`}>
-                                                        {item.driver.name}
-                                                    </Link>
-                                                </h2>
-                                                <strong className={amountClass}>
-                                                    <Money value={item.amount} />
-                                                </strong>
-                                            </div>
-                                            <p className="sg-muted">
-                                                {item.driver.email} ·{' '}
-                                                {item.driver.phone || t('admin.noPhone')}
-                                            </p>
-                                            <p className="sg-muted">ID: {item.driver.id}</p>
-                                            <p className="sg-muted">
-                                                {t('adminBalances.lastChanged')}:{' '}
-                                                {item.lastChangedAt ? (
-                                                    <DateTime value={item.lastChangedAt} />
-                                                ) : (
-                                                    t('adminBalances.never')
-                                                )}
-                                            </p>
-                                        </article>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </>
-                )}
-            </Results>
-            <Pager page={page} data={result.data} setPage={setPage} setSize={setSize} />
-        </>
-    );
-}
-
 function BalanceDetails({ id }: { id: string }) {
     const { t } = useLanguage();
     const result = useAdmin<DriverBalance>(`balances/${id}`);
-    const [mode, setMode] = useState<Mode | null>(null);
+    const [corrects, setCorrects] = useState<Operation>();
+    const [revision, setRevision] = useState(0);
     const [notice, setNotice] = useState<{ amount: string; balance: string } | null>(null);
     return (
         <Results result={result}>
@@ -210,9 +158,9 @@ function BalanceDetails({ id }: { id: string }) {
                 <section className="admin-settings">
                     <article className="sg-card integration-card">
                         <h2>
-                            <Link to={`/admin.html?tab=users&id=${balance.driver.id}`}>
+                            <AdminLink to={`/admin.html?tab=users&id=${balance.driver.id}`}>
                                 {balance.driver.name}
-                            </Link>
+                            </AdminLink>
                         </h2>
                         <p className="sg-muted">
                             {balance.driver.email} · {balance.driver.phone || t('admin.noPhone')}
@@ -244,20 +192,17 @@ function BalanceDetails({ id }: { id: string }) {
                             )}{' '}
                             · {t('adminBalances.operationsCount', { count: balance.operationsCount })}
                         </p>
-                        <div className="integration-row">
-                            <button
-                                className="sg-btn sg-btn--primary"
-                                onClick={() => setMode({ kind: 'TOP_UP' })}
-                            >
-                                {t('adminBalances.topUp')}
-                            </button>
-                            <button
-                                className="sg-btn sg-btn--outline"
-                                onClick={() => setMode({ kind: 'ADJUSTMENT' })}
-                            >
-                                {t('adminBalances.adjust')}
-                            </button>
-                        </div>
+                        <BalanceForm
+                            key={revision + ':' + (corrects?.id || '')}
+                            balance={balance}
+                            corrects={corrects}
+                            onCancelCorrection={() => setCorrects(undefined)}
+                            onDone={(operation) => {
+                                setNotice({ amount: operation.amount, balance: operation.balanceAfter });
+                                setCorrects(undefined);
+                                setRevision((n) => n + 1);
+                            }}
+                        />
                         {notice && (
                             <p className="sg-alert sg-alert--success" role="status">
                                 {t('adminBalances.done', notice)}
@@ -266,20 +211,11 @@ function BalanceDetails({ id }: { id: string }) {
                     </article>
                     <Operations
                         driverId={id}
-                        onCorrect={(operation) => setMode({ kind: 'ADJUSTMENT', corrects: operation })}
+                        onCorrect={(operation) => {
+                            setCorrects(operation);
+                            requestAnimationFrame(() => document.getElementById('balance-amount')?.focus());
+                        }}
                     />
-                    {mode && (
-                        <BalanceForm
-                            key={`${mode.kind}:${mode.kind === 'ADJUSTMENT' ? (mode.corrects?.id ?? '') : ''}`}
-                            mode={mode}
-                            balance={balance}
-                            onClose={() => setMode(null)}
-                            onDone={(operation) => {
-                                setNotice({ amount: operation.amount, balance: operation.balanceAfter });
-                                setMode(null);
-                            }}
-                        />
-                    )}
                 </section>
             )}
         </Results>
@@ -295,6 +231,7 @@ function Operations({
 }) {
     const { t } = useLanguage();
     const [, setParams] = useSearchParams();
+    const location = useLocation();
     const { params, page, size, setPage, setSize, update } = useListParams('op', ['operation']);
     const type = operationTypes.includes(params.get('opType') ?? '') ? params.get('opType')! : '';
     const from = params.get('from') || '';
@@ -369,7 +306,7 @@ function Operations({
                                     onOpen={() => {
                                         const next = new URLSearchParams(params);
                                         next.set('operation', operation.id);
-                                        setParams(next);
+                                        setParams(next, { replace: true, state: location.state });
                                     }}
                                     onCorrect={
                                         operation.type === 'TOP_UP' || operation.type === 'ADJUSTMENT'
@@ -396,7 +333,7 @@ function Operations({
                     onClose={() => {
                         const next = new URLSearchParams(params);
                         next.delete('operation');
-                        setParams(next);
+                        setParams(next, { replace: true, state: location.state });
                     }}
                 />
             )}
@@ -463,6 +400,7 @@ function OperationDetails({ driverId, id, onClose }: { driverId: string; id: str
             <Results result={result}>
                 {({ operation, adminActions }) => (
                     <div className="admin-settings">
+                        <small className="aw-id">ID {operation.id}</small>
                         <OperationCard operation={operation} />
                         <dl className="balance-details">
                             <div>
@@ -504,217 +442,205 @@ function OperationDetails({ driverId, id, onClose }: { driverId: string; id: str
     );
 }
 
+type BalanceIntent = {
+    action: 'top-ups' | 'adjustments';
+    amount: string;
+    reason: string;
+    requestId: string;
+    correctsOperationId?: string | null;
+};
+function readIntent(key: string): BalanceIntent | null {
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+        if (
+            saved &&
+            ['top-ups', 'adjustments'].includes(saved.action) &&
+            typeof saved.amount === 'string' &&
+            /^-?\d{1,10}(\.\d{2})?$/.test(saved.amount) &&
+            typeof saved.requestId === 'string' &&
+            typeof saved.reason === 'string'
+        )
+            return saved;
+    } catch {
+        /* The current tab can also keep the intent in memory. */
+    }
+    return null;
+}
+function persistIntent(key: string, value: BalanceIntent | null) {
+    try {
+        if (value) sessionStorage.setItem(key, JSON.stringify(value));
+        else sessionStorage.removeItem(key);
+    } catch {
+        /* Storage is optional. */
+    }
+}
 function BalanceForm({
-    mode,
     balance,
-    onClose,
+    corrects,
+    onCancelCorrection,
     onDone,
 }: {
-    mode: Mode;
     balance: DriverBalance;
-    onClose: () => void;
+    corrects?: Operation;
+    onCancelCorrection: () => void;
     onDone: (operation: Operation) => void;
 }) {
-    const { t } = useLanguage();
-    const client = useQueryClient();
-    const corrects = mode.kind === 'ADJUSTMENT' ? mode.corrects : undefined;
+    const { t } = useLanguage(),
+        client = useQueryClient(),
+        { account } = useSession();
+    const key = 'sapargo.admin.balance:' + account?.id + ':' + balance.driver.id;
+    const [pending, setPending] = useState(() => readIntent(key));
     const suggested = corrects ? -amountCents(corrects.amount) : 0n;
-    const [direction, setDirection] = useState<'INCREASE' | 'DECREASE'>(
-        suggested < 0 ? 'DECREASE' : 'INCREASE',
+    const [decrease, setDecrease] = useState(pending ? pending.amount.startsWith('-') : suggested < 0n);
+    const [adjustment, setAdjustment] = useState(pending?.action === 'adjustments' || !!corrects);
+    const [amount, setAmount] = useState(
+        pending?.amount.replace(/^-/, '') ||
+            (suggested ? fromCents(suggested < 0n ? -suggested : suggested) : ''),
     );
-    const [amount, setAmount] = useState(suggested ? fromCents(suggested < 0n ? -suggested : suggested) : '');
-    const [reason, setReason] = useState('');
+    const [reason, setReason] = useState(pending?.reason || '');
+    const [busy, setBusy] = useState(false),
+        [error, setError] = useState<unknown>();
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [error, setError] = useState<unknown>();
-    const [confirming, setConfirming] = useState(false);
-    const [busy, setBusy] = useState(false);
-    const [pending, setPending] = useState(false);
     const lock = useRef(false);
-    const requestId = useRef(crypto.randomUUID());
-    const sent = useRef<Record<string, unknown> | undefined>(undefined);
-    const title = mode.kind === 'TOP_UP' ? 'adminBalances.topUp' : 'adminBalances.adjust';
-    const cents = toCents(amount);
-    const decrease = mode.kind === 'ADJUSTMENT' && direction === 'DECREASE';
-    const signed = cents == null ? 0n : decrease ? -cents : cents;
-    const current = amountCents(balance.amount);
-    function review(event: FormEvent) {
+    const cents = toCents(amount),
+        valid = cents !== null && cents > 0n && cents <= MAX_CENTS;
+    const signed = cents === null ? 0n : decrease ? -cents : cents;
+    const expected = amountCents(balance.amount) + signed;
+    const correctionId = pending ? pending.correctsOperationId : corrects?.id;
+    async function submit(event: FormEvent) {
         event.preventDefault();
-        const invalid: Record<string, string> = {};
-        if (cents == null || cents <= 0 || cents > MAX_CENTS) invalid.amount = 'invalid_money';
-        if (!reason.trim()) invalid.reason = 'required';
-        setErrors(invalid);
-        setError(undefined);
-        if (!Object.keys(invalid).length) setConfirming(true);
-    }
-    async function submit() {
-        if (lock.current) return;
+        if (lock.current || !valid || !reason.trim()) return;
         lock.current = true;
         setBusy(true);
         setError(undefined);
-        const body = sent.current ?? {
+        setErrors({});
+        const intent: BalanceIntent = pending || {
+            action: decrease || adjustment || correctionId ? 'adjustments' : 'top-ups',
             amount: fromCents(signed),
             reason: reason.trim(),
-            requestId: requestId.current,
-            ...(mode.kind === 'ADJUSTMENT' ? { correctsOperationId: corrects?.id ?? null } : {}),
+            requestId: crypto.randomUUID(),
+            correctsOperationId: correctionId,
         };
-        sent.current = body;
-        setPending(true);
+        persistIntent(key, intent);
+        setPending(intent);
+        const { action, correctsOperationId, ...data } = intent;
         try {
-            const action = mode.kind === 'TOP_UP' ? 'top-ups' : 'adjustments';
-            const result = await request<{ operation: Operation }>(
-                `/api/admin/balances/${balance.driver.id}/${action}`,
-                { method: 'POST', body },
+            const { operation } = await request<{ operation: Operation }>(
+                '/api/admin/balances/' + balance.driver.id + '/' + action,
+                {
+                    method: 'POST',
+                    body:
+                        action === 'adjustments'
+                            ? { ...data, correctsOperationId: correctsOperationId ?? null }
+                            : data,
+                },
             );
+            persistIntent(key, null);
             await Promise.all(
-                ['admin', 'balance', 'balance-operations'].map((key) =>
-                    client.invalidateQueries({ queryKey: [key] }),
+                ['admin', 'balance', 'balance-operations'].map((k) =>
+                    client.invalidateQueries({ queryKey: [k] }),
                 ),
             );
-            onDone(result.operation);
+            onDone(operation);
         } catch (caught) {
             setError(caught);
             if (!keepsRequest(caught)) {
-                sent.current = undefined;
-                setPending(false);
+                setPending(null);
+                persistIntent(key, null);
             }
-            if (caught instanceof ApiError && Object.keys(caught.fieldErrors).length) {
-                setErrors(caught.fieldErrors);
-                setConfirming(false);
-            }
+            if (caught instanceof ApiError) setErrors(caught.fieldErrors);
         } finally {
             lock.current = false;
             setBusy(false);
         }
     }
     return (
-        <Modal title={title} dismissible={!busy} onClose={onClose}>
-            {confirming ? (
-                <div className="sg-form admin-settings-form">
-                    <p>{t('adminBalances.confirmTitle')}</p>
-                    <dl className="balance-details">
-                        <div>
-                            <dt>{t('adminBalances.driver')}</dt>
-                            <dd>
-                                {balance.driver.name} · {balance.driver.email}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>{t('adminBalances.amount')}</dt>
-                            <dd>
-                                <Money value={fromCents(signed)} />
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>{t('balance.current')}</dt>
-                            <dd>
-                                <Money value={balance.amount} />
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>{t('adminBalances.expected')}</dt>
-                            <dd>
-                                <Money value={fromCents(current + signed)} />
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>{t('moderation.reason')}</dt>
-                            <dd className="review-text">{reason.trim()}</dd>
-                        </div>
-                    </dl>
-                    {current + signed < 0 && (
-                        <p className="sg-alert sg-alert--warning">{t('adminBalances.stillNegative')}</p>
-                    )}
-                    <FormError error={error} />
-                    {pending && !busy && <p className="sg-hint">{t('adminBalances.retryHint')}</p>}
-                    <div className="integration-row">
-                        <button
-                            type="button"
-                            className="sg-btn sg-btn--outline"
-                            disabled={busy}
-                            onClick={() => setConfirming(false)}
-                        >
-                            {t('common.back')}
+        <form className="sg-form aw-block" onSubmit={submit}>
+            <h3>{t('adminWorkspace.changeBalance')}</h3>
+            {correctionId && (
+                <p className="sg-hint">
+                    {t('adminBalances.correcting')} · {correctionId}
+                    {!pending && (
+                        <button className="sg-btn sg-btn--outline" type="button" onClick={onCancelCorrection}>
+                            {t('common.cancel')}
                         </button>
-                        <button
-                            type="button"
-                            className="sg-btn sg-btn--primary"
-                            disabled={busy}
-                            aria-busy={busy}
-                            onClick={() => void submit()}
-                        >
-                            {t('adminBalances.confirm')}
-                        </button>
-                    </div>
-                </div>
-            ) : (
-                <form className="sg-form admin-settings-form" onSubmit={review} noValidate>
-                    <p>
-                        {balance.driver.name} · <Money value={balance.amount} />
-                    </p>
-                    {corrects && (
-                        <p className="sg-hint">
-                            {t('adminBalances.correcting')}: {t(`balance.types.${corrects.type}`)}{' '}
-                            <Money value={corrects.amount} /> · <DateTime value={corrects.createdAt} />
-                        </p>
                     )}
-                    {mode.kind === 'ADJUSTMENT' && (
-                        <Field id="balance-direction" label="adminBalances.direction">
-                            <select
-                                id="balance-direction"
-                                className="sg-select"
-                                value={direction}
-                                disabled={pending}
-                                onChange={(event) =>
-                                    setDirection(event.target.value as 'INCREASE' | 'DECREASE')
-                                }
-                            >
-                                <option value="INCREASE">{t('adminBalances.increase')}</option>
-                                <option value="DECREASE">{t('adminBalances.decrease')}</option>
-                            </select>
-                        </Field>
-                    )}
-                    <Field
-                        id="balance-amount"
-                        name="amount"
-                        label="adminBalances.amount"
-                        error={errors.amount}
-                        hint="adminBalances.amountHint"
-                    >
-                        <input
-                            id="balance-amount"
-                            className="sg-input"
-                            inputMode="decimal"
-                            maxLength={13}
-                            value={amount}
-                            readOnly={pending}
-                            aria-invalid={!!errors.amount}
-                            onChange={(event) => setAmount(event.target.value)}
-                        />
-                    </Field>
-                    <Field
-                        id="balance-reason"
-                        name="reason"
-                        label={mode.kind === 'TOP_UP' ? 'adminBalances.basis' : 'moderation.reason'}
-                        error={errors.reason}
-                    >
-                        <textarea
-                            id="balance-reason"
-                            className="sg-textarea"
-                            maxLength={1000}
-                            value={reason}
-                            readOnly={pending}
-                            aria-invalid={!!errors.reason}
-                            onChange={(event) => setReason(event.target.value)}
-                        />
-                    </Field>
-                    <p className="sg-hint">
-                        {t(mode.kind === 'TOP_UP' ? 'adminBalances.topUpHint' : 'adminBalances.adjustHint')}
-                    </p>
-                    <FormError error={error} />
-                    {pending && <p className="sg-hint">{t('adminBalances.retryHint')}</p>}
-                    <button className="sg-btn sg-btn--primary">{t('adminBalances.review')}</button>
-                </form>
+                </p>
             )}
-        </Modal>
+            <div className="aw-segment" role="group" aria-label={t('adminBalances.direction')}>
+                {[false, true].map((minus) => (
+                    <button
+                        key={String(minus)}
+                        type="button"
+                        className="sg-btn sg-btn--outline"
+                        disabled={busy || !!pending}
+                        aria-pressed={decrease === minus}
+                        onClick={() => setDecrease(minus)}
+                    >
+                        {minus ? '− ' : '+ '}
+                        {t(minus ? 'adminWorkspace.decrease' : 'adminWorkspace.increase')}
+                    </button>
+                ))}
+            </div>
+            <Field
+                id="balance-amount"
+                name="amount"
+                label="adminBalances.amount"
+                error={errors.amount || (amount && !valid ? 'invalid_money' : undefined)}
+            >
+                <input
+                    id="balance-amount"
+                    className="sg-input"
+                    required
+                    inputMode="decimal"
+                    maxLength={13}
+                    value={amount}
+                    readOnly={!!pending || busy}
+                    onChange={(e) => setAmount(e.target.value)}
+                />
+            </Field>
+            <Field id="balance-reason" name="reason" label="adminBalances.basis" error={errors.reason}>
+                <textarea
+                    id="balance-reason"
+                    className="sg-textarea"
+                    required
+                    maxLength={1000}
+                    value={reason}
+                    readOnly={!!pending || busy}
+                    onChange={(e) => setReason(e.target.value)}
+                />
+            </Field>
+            {!decrease && !correctionId && (
+                <label className="sg-check">
+                    <input
+                        type="checkbox"
+                        checked={adjustment}
+                        disabled={!!pending || busy}
+                        onChange={(e) => setAdjustment(e.target.checked)}
+                    />
+                    {t('adminWorkspace.bookAdjustment')}
+                </label>
+            )}
+            {valid && (
+                <p>
+                    {t('adminBalances.expected')} ·{' '}
+                    <strong>
+                        <Money value={fromCents(expected)} />
+                    </strong>
+                </p>
+            )}
+            {valid && expected < 0n && (
+                <p className="sg-alert sg-alert--warning">{t('adminBalances.stillNegative')}</p>
+            )}
+            <FormError error={error} />
+            {pending && !busy && <p className="sg-hint">{t('adminBalances.retryHint')}</p>}
+            <button
+                className="sg-btn sg-btn--primary"
+                disabled={busy || !valid || !reason.trim()}
+                aria-busy={busy}
+            >
+                {t('adminWorkspace.apply')}
+            </button>
+        </form>
     );
 }

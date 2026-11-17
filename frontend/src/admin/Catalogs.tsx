@@ -5,6 +5,7 @@ import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { Action, DateTime, Field, FormError, Modal, State } from '../components/ui';
 import type { Person } from '../types';
+import { FilterTabs, RecordWorkspace } from './Workspace';
 import { Results, useAdmin, useAdminNotice } from './common';
 
 const kinds = ['PARCEL_CATEGORY', 'ANIMAL_TYPE', 'SERVICE_TYPE', 'VEHICLE_TYPE', 'BODY_TYPE'];
@@ -41,97 +42,104 @@ export function Catalogs() {
         notice();
     }
     return (
-        <section className="admin-settings">
-            <Field id="catalog-kind" label="catalogs.kind">
-                <select
-                    id="catalog-kind"
-                    className="sg-select"
-                    value={kind}
-                    onChange={(event) => {
-                        setEditing(null);
-                        setParams({ tab: 'catalog', kind: event.target.value });
-                    }}
-                >
-                    {kinds.map((value) => (
-                        <option value={value} key={value}>
-                            {t(`admin.kinds.${value}`)}
-                        </option>
-                    ))}
-                </select>
-            </Field>
-            <p className="sg-hint">{t(editable ? 'catalogs.editHint' : 'catalogs.readOnly')}</p>
-            <Results result={result}>
-                {(items) => (
+        <>
+            <RecordWorkspace
+                tab="catalog"
+                items={result.data}
+                filters={
                     <>
+                        <FilterTabs
+                            label={t('catalogs.kind')}
+                            value={kind}
+                            options={kinds.map((k) => [k, t('admin.kinds.' + k)])}
+                            onChange={(value) => {
+                                setEditing(null);
+                                setParams({ tab: 'catalog', kind: value }, { replace: true });
+                            }}
+                        />
                         {editable && (
-                            <button className="sg-btn sg-btn--primary" onClick={() => setEditing('new')}>
+                            <button
+                                type="button"
+                                className="sg-btn sg-btn--outline"
+                                onClick={() => setEditing('new')}
+                            >
                                 {t('catalogs.add')}
                             </button>
                         )}
-                        {!items.length && <State state="empty" />}
-                        <div className="integration-list">
-                            {items.map((item) => (
-                                <article className="sg-card integration-card" key={item.id}>
-                                    <h2>{language === 'ky' ? item.nameKy : item.nameRu}</h2>
-                                    <p>
-                                        {t('catalogs.code')}: {item.code}
-                                    </p>
-                                    <p>
-                                        <span className="sg-chip">
-                                            {t(item.active ? 'catalogs.active' : 'catalogs.inactive')}
-                                        </span>{' '}
-                                        {item.system && (
-                                            <span className="sg-chip">{t('catalogs.system')}</span>
-                                        )}
-                                    </p>
-                                    <p>{t('catalogs.usage', { count: item.usageCount })}</p>
-                                    <p className="sg-muted">
-                                        {t('adminSettings.updated')} <DateTime value={item.updatedAt} />
-                                        {item.updatedBy && ` · ${item.updatedBy.name}`}
-                                    </p>
-                                    {item.editable && (
-                                        <div className="integration-row">
-                                            <button
-                                                className="sg-btn sg-btn--outline"
-                                                onClick={() => setEditing(item)}
-                                            >
-                                                {t('adminSettings.edit')}
-                                            </button>
-                                            {item.deletable ? (
-                                                <Action
-                                                    label="adminSettings.delete"
-                                                    confirm="catalogs.deleteTitle"
-                                                    confirmDetails={
-                                                        <p>{language === 'ky' ? item.nameKy : item.nameRu}</p>
-                                                    }
-                                                    action={async () => {
-                                                        await request(`/api/admin/catalog/${item.id}`, {
-                                                            method: 'DELETE',
-                                                        });
-                                                        await refresh();
-                                                    }}
-                                                />
-                                            ) : (
-                                                <span className="sg-hint">{t('catalogs.cannotDelete')}</span>
-                                            )}
-                                        </div>
-                                    )}
-                                </article>
-                            ))}
-                        </div>
-                        {editing && (
-                            <CatalogEditor
-                                key={editing === 'new' ? kind : editing.id}
-                                kind={kind}
-                                item={editing === 'new' ? undefined : editing}
-                                onClose={() => setEditing(null)}
-                                onSaved={refresh}
-                            />
-                        )}
                     </>
-                )}
-            </Results>
-        </section>
+                }
+                row={(item) => ({
+                    id: item.id,
+                    title: language === 'ky' ? item.nameKy : item.nameRu,
+                    meta: item.code,
+                    value: t(item.active ? 'catalogs.active' : 'catalogs.inactive'),
+                    icon: 'catalog',
+                })}
+                listState={<Results result={result}>{() => <State state="empty" />}</Results>}
+                detail={(_, item) =>
+                    item ? (
+                        <article className="sg-card integration-card">
+                            <h2>{language === 'ky' ? item.nameKy : item.nameRu}</h2>
+                            <p>
+                                {t('catalogs.code')}: {item.code}
+                            </p>
+                            <p>
+                                <span className="sg-chip">
+                                    {t(item.active ? 'catalogs.active' : 'catalogs.inactive')}
+                                </span>{' '}
+                                {item.system && <span className="sg-chip">{t('catalogs.system')}</span>}
+                            </p>
+                            <p>{t('catalogs.usage', { count: item.usageCount })}</p>
+                            <p className="sg-muted">
+                                {t('adminSettings.updated')} <DateTime value={item.updatedAt} />
+                                {item.updatedBy && ` · ${item.updatedBy.name}`}
+                            </p>
+                            {item.editable && (
+                                <div className="integration-row">
+                                    <button
+                                        className="sg-btn sg-btn--outline"
+                                        onClick={() => setEditing(item)}
+                                    >
+                                        {t('adminSettings.edit')}
+                                    </button>
+                                    {item.deletable ? (
+                                        <Action
+                                            label="adminSettings.delete"
+                                            confirm="catalogs.deleteTitle"
+                                            confirmDetails={
+                                                <p>{language === 'ky' ? item.nameKy : item.nameRu}</p>
+                                            }
+                                            action={async () => {
+                                                await request(`/api/admin/catalog/${item.id}`, {
+                                                    method: 'DELETE',
+                                                });
+                                                await refresh();
+                                            }}
+                                        />
+                                    ) : (
+                                        <span className="sg-hint">{t('catalogs.cannotDelete')}</span>
+                                    )}
+                                </div>
+                            )}
+                            <p className="sg-hint">
+                                {t(editable ? 'catalogs.editHint' : 'catalogs.readOnly')}
+                            </p>
+                        </article>
+                    ) : (
+                        <p>{t('adminWorkspace.absent')}</p>
+                    )
+                }
+            />
+            {editing && (
+                <CatalogEditor
+                    key={editing === 'new' ? kind : editing.id}
+                    kind={kind}
+                    item={editing === 'new' ? undefined : editing}
+                    onClose={() => setEditing(null)}
+                    onSaved={refresh}
+                />
+            )}
+        </>
     );
 }
 

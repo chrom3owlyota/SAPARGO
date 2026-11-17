@@ -70,11 +70,14 @@ public class ComplaintService {
                 .orElseThrow(OfferMapper::notFound));
     }
 
-    public PageResponse<ComplaintResponse> queue(ComplaintStatus status, ComplaintReason reason, LocalDate date,
+    public PageResponse<ComplaintResponse> queue(ComplaintStatus status, ComplaintReason reason, LocalDate date, String query,
                                                  int page, int size) {
         OffsetDateTime since = date == null ? null : date.atStartOfDay(BISHKEK).toOffsetDateTime();
         OffsetDateTime until = date == null ? null : date.plusDays(1).atStartOfDay(BISHKEK).toOffsetDateTime();
-        return toPage(complaints.queue(status, reason, since, until, pageRequest(page, size)), this::response);
+        String text = query == null ? "" : query.strip().toLowerCase(java.util.Locale.ROOT);
+        if (text.length() > 100) throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+        String pattern = "%" + text.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        return toPage(complaints.queue(status, reason, since, until, pattern, pageRequest(page, size)), this::response);
     }
 
     public ComplaintResponse details(UUID id) {

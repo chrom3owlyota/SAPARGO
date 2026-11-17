@@ -56,6 +56,7 @@ export interface AdminAction {
     createdAt: string;
     targetType: string;
     targetKind: string;
+    userId?: string | null;
     targetId: string;
     changes: Record<string, unknown>;
 }

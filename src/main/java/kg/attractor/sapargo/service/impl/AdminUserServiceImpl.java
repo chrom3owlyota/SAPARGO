@@ -43,21 +43,22 @@ public class AdminUserServiceImpl implements AdminUserService {
     }
 
     @Override
-    public PageResponse<AdminUserSummaryResponse> search(String query, int page, int size) {
+    public PageResponse<AdminUserSummaryResponse> search(String query, RoleName role, int page, int size) {
         Pageable pageable = pageRequest(page, size);
         String text = trimToNull(query);
         if (text != null && text.length() > MAX_QUERY_LENGTH) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
         Page<User> result;
-        if (text == null) {
+        if (text == null && role == null) {
             result = users.findAll(pageable);
         } else {
-            String digits = text.matches("[+()0-9\\s-]+")
+            String digits = text != null && text.matches("[+()0-9\\s-]+")
                     ? text.replaceAll("[^0-9]", "")
                     : "";
             String phone = digits.isEmpty() ? "" : "%" + digits + "%";
-            result = users.searchForAdmin("%" + escape(text.toLowerCase(Locale.ROOT)) + "%", phone,
+            result = users.searchForAdmin(text == null ? "%" : "%" + escape(text.toLowerCase(Locale.ROOT)) + "%", phone,
+                    role == null ? "" : role.name(),
                     PageRequest.of(page, size));
         }
         return toPage(result, this::summary);

@@ -32,7 +32,9 @@ public interface ComplaintRepository extends JpaRepository<Complaint, UUID> {
         where c.status = coalesce(:status, c.status) and c.reason = coalesce(:reason, c.reason)
           and c.createdAt >= coalesce(:since, c.createdAt)
           and (cast(:until as OffsetDateTime) is null or c.createdAt < :until)
+          and (lower(c.author.name) like :pattern escape '!' or lower(c.subject.name) like :pattern escape '!'
+               or lower(c.description) like :pattern escape '!' or cast(c.id as String) like :pattern escape '!')
         """)
     Page<Complaint> queue(ComplaintStatus status, ComplaintReason reason, OffsetDateTime since,
-                          OffsetDateTime until, Pageable page);
+                          OffsetDateTime until, String pattern, Pageable page);
 }
