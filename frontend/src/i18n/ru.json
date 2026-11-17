@@ -20,6 +20,7 @@
         "mobile": "Телефон"
     },
     "adminWorkspace": {
+        "customDay": "Своя дата",
         "toComplaint": "К жалобе №{id}",
         "toOrder": "К заказу №{id}",
         "clearParticipant": "Снять фильтр по участнику",

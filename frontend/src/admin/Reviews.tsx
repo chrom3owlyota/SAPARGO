@@ -86,39 +86,28 @@ export function AdminReviews() {
                             ),
                         ]}
                     />
-                    <details
-                        className="aw-more"
-                        open={rating || filters.authorId || filters.recipientId ? true : undefined}
-                    >
-                        <summary>{t('adminWorkspace.filters')}</summary>
-                        <div className="admin-review-filters">
-                            {(['authorId', 'recipientId'] as const).map((name) => (
-                                <UserFilter
-                                    key={name}
-                                    label={`adminReviews.${name}`}
-                                    id={`review-${name}`}
-                                    value={params.get(name) || ''}
-                                    selectedLabel={params.get(`${name}Label`) || ''}
-                                    onChange={(value, label) => update(name, value, label)}
-                                />
-                            ))}
-                            <Field id="review-rating" label="reviews.rating">
-                                <select
-                                    id="review-rating"
-                                    className="sg-select"
-                                    value={rating}
-                                    onChange={(event) => update('rating', event.target.value)}
-                                >
-                                    <option value="">{t('admin.all')}</option>
-                                    {[1, 2, 3, 4, 5].map((value) => (
-                                        <option key={value} value={value}>
-                                            {value}
-                                        </option>
-                                    ))}
-                                </select>
-                            </Field>
-                        </div>
-                    </details>
+                    <div className="admin-review-filters">
+                        {(['authorId', 'recipientId'] as const).map((name) => (
+                            <UserFilter
+                                key={name}
+                                label={`adminReviews.${name}`}
+                                id={`review-${name}`}
+                                value={params.get(name) || ''}
+                                selectedLabel={params.get(`${name}Label`) || ''}
+                                onChange={(value, label) => update(name, value, label)}
+                            />
+                        ))}
+                    </div>
+                    <FilterTabs
+                        caption
+                        label={t('reviews.rating')}
+                        value={rating}
+                        onChange={(v) => update('rating', v)}
+                        options={[
+                            ['', t('admin.all')],
+                            ...['1', '2', '3', '4', '5'].map((v) => [v, v] as const),
+                        ]}
+                    />
                     {Object.values(filters).some(Boolean) && (
                         <Link className="aw-reset" to="/admin.html?tab=reviews">
                             {t('admin.resetFilters')}

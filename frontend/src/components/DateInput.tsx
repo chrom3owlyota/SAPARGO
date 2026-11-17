@@ -19,7 +19,7 @@ export function bishkekNow() {
     return new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(11, 16);
 }
 
-function addDays(value: string, offset: number) {
+export function addDays(value: string, offset: number) {
     const day = new Date(`${value}T12:00:00Z`);
     day.setUTCDate(day.getUTCDate() + offset);
     return day.toISOString().slice(0, 10);

@@ -298,20 +298,14 @@ function DecisionForm({ review }: { review: CancellationReviewRow }) {
     return (
         <form className="sg-form admin-decision" onSubmit={submit}>
             <h2>{t('cancellations.decide')}</h2>
-            <Field id="cancellation-decision" label="cancellations.decision">
-                <select
-                    id="cancellation-decision"
-                    className="sg-select"
-                    value={decision}
-                    onChange={(event) => setDecision(event.target.value as (typeof decisions)[number])}
-                >
-                    {decisions.map((value) => (
-                        <option key={value} value={value}>
-                            {t(`cancellations.decisions.${value}`)}
-                        </option>
-                    ))}
-                </select>
-            </Field>
+            <FilterTabs
+                caption
+                label={t('cancellations.decision')}
+                value={decision}
+                onChange={(v) => setDecision(v as (typeof decisions)[number])}
+                options={[...decisions.map((v) => [v, t('cancellations.decisions.' + v)] as const)]}
+                disabled={busy}
+            />
             <p className="sg-hint">{t(`cancellations.decisionHints.${decision}`)}</p>
             {restricting && (
                 <>

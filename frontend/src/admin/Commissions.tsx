@@ -190,48 +190,35 @@ function CommissionEditor({
         <>
             <form className="sg-form admin-settings-form" onSubmit={submit} noValidate>
                 {!item && (
-                    <Field id="commission-scope" label="commissions.scope" error={errors.scope}>
-                        <select
-                            id="commission-scope"
-                            className="sg-select"
-                            value={scope}
-                            disabled={!!item || busy}
-                            onChange={(event) => {
-                                setScope(event.target.value as Scope);
-                                setTarget('');
-                                setErrors({});
-                            }}
-                        >
-                            {scopes.map((value) => (
-                                <option key={value} value={value}>
-                                    {t(`commissions.scopes.${value}`)}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
+                    <FilterTabs
+                        caption
+                        label={t('commissions.scope')}
+                        value={scope}
+                        onChange={(v) => {
+                            setScope(v as Scope);
+                            setTarget('');
+                            setErrors({});
+                        }}
+                        options={[...scopes.map((v) => [v, t('commissions.scopes.' + v)] as const)]}
+                        id="commission-scope"
+                        disabled={busy}
+                        error={errors.scope}
+                    />
                 )}
                 {!item && scope !== 'GENERAL' && (
-                    <Field
+                    <FilterTabs
+                        caption
                         id="commission-target"
-                        label={scope === 'SERVICE' ? 'commissions.service' : 'vehicle.fields.type'}
+                        label={t(scope === 'SERVICE' ? 'commissions.service' : 'vehicle.fields.type')}
+                        value={target}
+                        disabled={busy}
                         error={errors.target || errors.serviceType || errors.vehicleType}
-                    >
-                        <select
-                            id="commission-target"
-                            className="sg-select"
-                            required
-                            value={target}
-                            disabled={!!item || busy}
-                            onChange={(event) => setTarget(event.target.value)}
-                        >
-                            <option value="">{t('common.choose')}</option>
-                            {options.map((value) => (
-                                <option key={value} value={value}>
-                                    {t(`${scope === 'SERVICE' ? 'admin.kinds' : 'vehicleType'}.${value}`)}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
+                        onChange={setTarget}
+                        options={options.map((v) => [
+                            v,
+                            t((scope === 'SERVICE' ? 'admin.kinds.' : 'vehicleType.') + v),
+                        ])}
+                    />
                 )}
                 {duplicate && (
                     <p className="sg-field-error" role="alert">

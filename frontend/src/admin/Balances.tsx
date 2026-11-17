@@ -1,3 +1,4 @@
+import { DateFilter } from './DateFilter';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -95,17 +96,16 @@ export function AdminBalances() {
                         ]}
                         onChange={(v) => update('sign', v)}
                     />
-                    <Field id="balance-sort" label="adminBalances.sort">
-                        <select
-                            id="balance-sort"
-                            className="sg-select"
-                            value={sort}
-                            onChange={(e) => update('sort', e.target.value)}
-                        >
-                            <option value="amount,asc">{t('adminBalances.sortAsc')}</option>
-                            <option value="amount,desc">{t('adminBalances.sortDesc')}</option>
-                        </select>
-                    </Field>
+                    <FilterTabs
+                        caption
+                        label={t('adminBalances.sort')}
+                        value={sort}
+                        onChange={(v) => update('sort', v)}
+                        options={[
+                            ['amount,asc', t('adminBalances.sortAsc')],
+                            ['amount,desc', t('adminBalances.sortDesc')],
+                        ]}
+                    />
                     {result.data && (
                         <small>
                             {t('adminBalances.negativeCount', { count: result.data.negativeCount })}
@@ -232,7 +232,7 @@ function Operations({
     const { t } = useLanguage();
     const [, setParams] = useSearchParams();
     const location = useLocation();
-    const { params, page, size, setPage, setSize, update } = useListParams('op', ['operation']);
+    const { params, page, size, setPage, setSize, update, updateMany } = useListParams('op', ['operation']);
     const type = operationTypes.includes(params.get('opType') ?? '') ? params.get('opType')! : '';
     const from = params.get('from') || '';
     const to = params.get('to') || '';
@@ -248,45 +248,23 @@ function Operations({
     return (
         <section className="admin-settings-group">
             <h2>{t('balance.history')}</h2>
-            <div className="sg-card integration-card admin-review-filters">
-                <Field id="operation-type" label="adminBalances.operationType">
-                    <select
-                        id="operation-type"
-                        className="sg-select"
-                        value={type}
-                        onChange={(event) => update('opType', event.target.value)}
-                    >
-                        <option value="">{t('admin.all')}</option>
-                        {operationTypes.map((value) => (
-                            <option key={value} value={value}>
-                                {t(`balance.types.${value}`)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Field id="operation-from" label="adminBalances.from">
-                    <input
-                        id="operation-from"
-                        type="date"
-                        className="sg-input"
-                        value={from}
-                        onChange={(event) => update('from', event.target.value)}
-                    />
-                </Field>
-                <Field
-                    id="operation-to"
-                    label="adminBalances.to"
-                    error={invalidPeriod ? 'invalid' : undefined}
-                >
-                    <input
-                        id="operation-to"
-                        type="date"
-                        className="sg-input"
-                        value={to}
-                        aria-invalid={invalidPeriod}
-                        onChange={(event) => update('to', event.target.value)}
-                    />
-                </Field>
+            <div className="aw-operation-filters">
+                <FilterTabs
+                    caption
+                    label={t('adminBalances.operationType')}
+                    value={type}
+                    onChange={(v) => update('opType', v)}
+                    options={[
+                        ['', t('admin.all')],
+                        ...operationTypes.map((v) => [v, t('balance.types.' + v)] as const),
+                    ]}
+                />
+                <DateFilter
+                    label={t('statistics.period')}
+                    start={from}
+                    end={to}
+                    onChange={(from, to) => updateMany({ from, to })}
+                />
             </div>
             <Results result={result}>
                 {(data) =>

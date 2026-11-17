@@ -1,9 +1,10 @@
+import { DateFilter } from './DateFilter';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { query, request } from '../api';
-import { DateTime, Field } from '../components/ui';
+import { DateTime } from '../components/ui';
 import { ComplaintDetails, reasons, type Complaint } from '../complaints/ComplaintDetails';
 import type { Page } from '../types';
 import { AdminSearch, FilterTabs, RecordWorkspace } from './Workspace';
@@ -44,33 +45,21 @@ export function AdminComplaints() {
                             ),
                         ]}
                     />
-                    <details className="aw-more" open={reason || date ? true : undefined}>
-                        <summary>{t('adminWorkspace.filters')}</summary>
-                        <Field id="complaint-filter-reason" label="complaints.reason">
-                            <select
-                                id="complaint-filter-reason"
-                                className="sg-select"
-                                value={reason}
-                                onChange={(e) => update('reason', e.target.value)}
-                            >
-                                <option value="">{t('admin.all')}</option>
-                                {reasons.map((r) => (
-                                    <option key={r} value={r}>
-                                        {t('complaints.reasons.' + r)}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
-                        <Field id="complaint-date" label="complaints.date">
-                            <input
-                                id="complaint-date"
-                                className="sg-input"
-                                type="date"
-                                value={date}
-                                onChange={(e) => update('date', e.target.value)}
-                            />
-                        </Field>
-                    </details>
+                    <FilterTabs
+                        caption
+                        label={t('complaints.reason')}
+                        value={reason}
+                        onChange={(v) => update('reason', v)}
+                        options={[
+                            ['', t('admin.all')],
+                            ...reasons.map((v) => [v, t('complaints.reasons.' + v)] as const),
+                        ]}
+                    />
+                    <DateFilter
+                        label={t('complaints.date')}
+                        start={date}
+                        onChange={(v) => update('date', v)}
+                    />
                     {(reason || date || status || q) && (
                         <Link className="aw-reset" to="/admin.html?tab=complaints">
                             {t('admin.resetFilters')}
