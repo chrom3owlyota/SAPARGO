@@ -920,3 +920,24 @@ html[data-view='admin'] .sg-bottom {
 .aw-statistics .statistics-chart-empty {
     min-height: 120px;
 }
+.aw-restriction .aw-filter-label {
+    text-align: start;
+}
+.aw-restriction .aw-tabs {
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.aw-restriction .aw-tabs button {
+    flex: 0 1 auto;
+    max-width: 100%;
+    white-space: normal;
+    padding: 6px 10px;
+    color: inherit;
+    border: 1px solid var(--aw-border);
+    border-radius: 8px;
+}
+.aw-restriction .aw-tabs button[aria-pressed='true'] {
+    border-color: #ba5a18;
+    background: #fff0e1;
+    color: #703400;
+}

@@ -6,6 +6,7 @@ import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { DateTime, Field, FormError } from '../components/ui';
 import { Photos } from '../components/Photos';
+import { nextExpiry } from '../promotions/api';
 
 import type { UserRow, RestrictionRow } from './types';
 import { AdminStatus, useAdmin, useAdminNotice, Results, ReasonAction } from './common';
@@ -141,6 +142,11 @@ export function UserDetails({ id }: { id: string }) {
     const result = useAdmin<UserRow>(`users/${encodeURIComponent(id)}`);
     const restrictions = useAdmin<{ active: RestrictionRow[]; history: RestrictionRow[] }>(
         `users/${encodeURIComponent(id)}/restrictions`,
+        {},
+        ({ active }) => {
+            const delay = nextExpiry(active.flatMap((entry) => (entry.endsAt ? [entry.endsAt] : [])));
+            return delay && Math.min(delay, 24 * 60 * 60 * 1000);
+        },
     );
     return (
         <Results result={result}>
