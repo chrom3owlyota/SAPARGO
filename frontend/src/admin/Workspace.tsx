@@ -1,0 +1,329 @@
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams, type LinkProps } from 'react-router';
+import { Icon } from '../components/ui';
+import { useLanguage } from '../i18n';
+import { withoutKeys } from './common';
+
+const groups = [
+    {
+        label: 'work',
+        items: [
+            ['users', 'users'],
+            ['listings', 'megaphone'],
+            ['orders', 'inbox'],
+            ['statistics', 'stats'],
+        ],
+    },
+    {
+        label: 'moderation',
+        items: [
+            ['complaints', 'warning'],
+            ['cancellations', 'history'],
+            ['reviews', 'star'],
+        ],
+    },
+    {
+        label: 'finance',
+        items: [
+            ['balances', 'wallet'],
+            ['commissions', 'percent'],
+            ['promotions', 'promo'],
+        ],
+    },
+    {
+        label: 'system',
+        items: [
+            ['catalog', 'catalog'],
+            ['actions', 'list'],
+        ],
+    },
+] as const;
+export type AdminTab = (typeof groups)[number]['items'][number][0];
+export const adminTabs: readonly AdminTab[] = groups.flatMap((group) => group.items.map(([key]) => key));
+
+export function AdminNavigation({ tab }: { tab: AdminTab }) {
+    const { t } = useLanguage();
+    const [expanded, setExpanded] = useState(false);
+    return (
+        <nav className="aw-nav" aria-label={t('profileUi.admin')}>
+            <button
+                type="button"
+                className="aw-menu"
+                aria-expanded={expanded}
+                aria-controls="admin-sections"
+                onClick={() => setExpanded(!expanded)}
+            >
+                <Icon name="menu" size={18} />
+                {t('admin.tabs.' + tab)}
+                <Icon name="chevron-down" size={16} />
+            </button>
+            <div id="admin-sections" className={expanded ? 'is-open' : ''}>
+                {groups.map((group) => (
+                    <div key={group.label} className="aw-nav-group">
+                        <p>{t('adminWorkspace.' + group.label)}</p>
+                        {group.items.map(([key, icon]) => (
+                            <Link
+                                key={key}
+                                to={'/admin.html?tab=' + key}
+                                aria-current={key === tab ? 'page' : undefined}
+                                onClick={() => setExpanded(false)}
+                            >
+                                <Icon name={icon} size={17} />
+                                {t('admin.tabs.' + key)}
+                            </Link>
+                        ))}
+                    </div>
+                ))}
+            </div>
+        </nav>
+    );
+}
+
+type Origin = { href: string; label: string; previous?: Origin };
+const OriginContext = createContext<Origin | undefined>(undefined);
+export function AdminLink(props: LinkProps) {
+    const origin = useContext(OriginContext);
+    return <Link {...props} state={origin ? { adminOrigin: origin } : props.state} />;
+}
+export function FilterTabs({
+    label,
+    options,
+    value,
+    onChange,
+}: {
+    label: string;
+    options: readonly (readonly [string, string])[];
+    value: string;
+    onChange: (value: string) => void;
+}) {
+    const strip = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const node = strip.current;
+        if (!node) return;
+        function fit() {
+            if (!node || !node.clientWidth) return;
+            node.style.removeProperty('--tab-space');
+            const overflow = node.scrollWidth - node.clientWidth;
+            if (overflow > 1 && node.children.length) {
+                const space = 9 - overflow / (2 * node.children.length);
+                node.style.setProperty('--tab-space', (space >= 3 ? Math.floor(space) : 6) + 'px');
+            }
+            node.style.overflowX = node.scrollWidth - node.clientWidth > 1 ? 'auto' : 'hidden';
+            const button = node.querySelector<HTMLElement>('[aria-pressed="true"]');
+            if (!button || node.scrollWidth <= node.clientWidth) return;
+            const rect = node.getBoundingClientRect(),
+                active = button.getBoundingClientRect();
+            if (active.right > rect.right) node.scrollLeft += active.right - rect.right;
+            if (active.left < rect.left) node.scrollLeft -= rect.left - active.left;
+        }
+        fit();
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(fit);
+        observer.observe(node);
+        void document.fonts?.ready.then(fit);
+        return () => observer.disconnect();
+    }, [value, options]);
+    return (
+        <div ref={strip} className="aw-tabs" role="group" aria-label={label}>
+            {options.map(([key, text]) => (
+                <button key={key} type="button" aria-pressed={key === value} onClick={() => onChange(key)}>
+                    {text}
+                </button>
+            ))}
+        </div>
+    );
+}
+export function AdminSearch({
+    value,
+    label,
+    onSubmit,
+}: {
+    value: string;
+    label: string;
+    onSubmit: (value: string) => void;
+}) {
+    const [draft, setDraft] = useState(value);
+    const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const submit = useRef(onSubmit);
+    useEffect(() => {
+        submit.current = onSubmit;
+    }, [onSubmit]);
+    useEffect(() => {
+        setDraft(value);
+        return () => clearTimeout(timer.current);
+    }, [value]);
+    function commit(next: string) {
+        clearTimeout(timer.current);
+        if (next.trim() !== value) submit.current(next.trim());
+    }
+    return (
+        <form
+            className="aw-search"
+            role="search"
+            onSubmit={(event) => {
+                event.preventDefault();
+                commit(draft);
+            }}
+        >
+            <button type="submit" aria-label={label}>
+                <Icon name="search" size={17} />
+            </button>
+            <input
+                type="search"
+                name="q"
+                aria-label={label}
+                placeholder={label}
+                value={draft}
+                maxLength={100}
+                onChange={(event) => {
+                    const next = event.target.value;
+                    setDraft(next);
+                    clearTimeout(timer.current);
+                    timer.current = setTimeout(() => commit(next), 300);
+                }}
+            />
+        </form>
+    );
+}
+
+type Row = { id: string; kind?: string; title: string; meta?: ReactNode; value?: ReactNode; icon?: string };
+const selectionKeys = ['id', 'detailType', 'operation', 'oppage', 'opsize', 'opType', 'from', 'to'];
+export function RecordWorkspace<T>({
+    tab,
+    items,
+    row,
+    filters,
+    footer,
+    listState,
+    detail,
+}: {
+    tab: AdminTab;
+    items?: T[];
+    row: (item: T) => Row;
+    filters?: ReactNode;
+    footer?: ReactNode;
+    listState?: ReactNode;
+    detail: (id: string, item: T | undefined, kind: string) => ReactNode;
+}) {
+    const { t } = useLanguage();
+    const [params, setParams] = useSearchParams();
+    const navigate = useNavigate();
+    const location = useLocation();
+    const origin: Origin | undefined = location.state?.adminOrigin;
+    const requested = params.get('id');
+    const rows = (items ?? []).map((item) => ({ item, ...row(item) }));
+    const kind = params.get('detailType') || params.get('type') || '';
+    const selected = requested
+        ? rows.find((r) => r.id === requested && (!r.kind || !kind || r.kind === kind))
+        : rows[0];
+    const id = requested || selected?.id;
+    const listParams = withoutKeys(params, tab === 'balances' ? selectionKeys : ['id', 'detailType']);
+    const listUrl = '/admin.html?' + listParams;
+    function url(id: string, kind?: string) {
+        const next = new URLSearchParams(listParams);
+        next.set('id', id);
+        if (kind) next.set('detailType', kind);
+        return '/admin.html?' + next;
+    }
+    const label = t('admin.tabs.' + tab);
+    const selectedUrl = selected ? url(selected.id, selected.kind) : '';
+    useEffect(() => {
+        if (!requested && selectedUrl && window.matchMedia('(min-width:761px)').matches) {
+            setParams(new URL(selectedUrl, window.location.href).searchParams, {
+                replace: true,
+                state: location.state,
+            });
+        }
+    }, [requested, selectedUrl, location.state, setParams]);
+    const backLabel =
+        tab === 'complaints'
+            ? t('adminWorkspace.toComplaint', { id: id?.slice(0, 8) || '' })
+            : tab === 'orders' &&
+                selected?.item &&
+                typeof selected.item === 'object' &&
+                'publicId' in selected.item
+              ? t('adminWorkspace.toOrder', { id: String(selected.item.publicId) })
+              : t('adminWorkspace.returnTo', { name: selected?.title || label });
+    const here = id
+        ? {
+              href: requested ? location.pathname + location.search : selectedUrl,
+              label: backLabel,
+              previous: origin,
+          }
+        : undefined;
+    const back = origin && (
+        <Link
+            className="aw-back"
+            to={origin.href}
+            state={origin.previous ? { adminOrigin: origin.previous } : null}
+            onClick={(event) => {
+                if (
+                    !event.ctrlKey &&
+                    !event.metaKey &&
+                    !event.shiftKey &&
+                    !event.altKey &&
+                    event.button === 0
+                ) {
+                    event.preventDefault();
+                    navigate(-1);
+                }
+            }}
+        >
+            <Icon name="arrow-left" size={15} />
+            {origin.label}
+        </Link>
+    );
+    return (
+        <div className={'aw-split' + (requested ? ' has-selection' : '')}>
+            <section className="aw-panel aw-list" aria-label={label}>
+                {!id && back}
+                {filters && <div className="aw-tools">{filters}</div>}
+                <h1 className="aw-section-title">{label}</h1>
+                {rows.length > 0 ? (
+                    <div className="aw-rows">
+                        {rows.map((r) => (
+                            <Link
+                                key={(r.kind || '') + ':' + r.id}
+                                className="aw-row"
+                                aria-current={selected === r ? 'true' : undefined}
+                                to={url(r.id, r.kind)}
+                                state={location.state}
+                                replace={!!requested || !!origin}
+                            >
+                                <span className="aw-avatar" aria-hidden="true">
+                                    <Icon name={r.icon || 'list'} size={17} />
+                                </span>
+                                <span className="aw-row-copy">
+                                    <strong>{r.title}</strong>
+                                    {r.meta && <small>{r.meta}</small>}
+                                </span>
+                                {r.value && <span className="aw-row-value">{r.value}</span>}
+                            </Link>
+                        ))}
+                    </div>
+                ) : (
+                    listState
+                )}
+                {footer}
+            </section>
+            {id && (
+                <section className="aw-panel aw-detail" aria-label={t('adminWorkspace.detail')}>
+                    {back}
+                    {requested && (
+                        <Link className="aw-back aw-list-back" to={listUrl} replace state={location.state}>
+                            <Icon name="arrow-left" size={15} />
+                            {t('adminWorkspace.toList')}
+                        </Link>
+                    )}
+                    {id && (
+                        <OriginContext.Provider value={here}>
+                            <div key={(selected?.kind || kind) + ':' + id} className="aw-detail-body">
+                                {detail(id, selected?.item, selected?.kind || kind)}
+                            </div>
+                        </OriginContext.Provider>
+                    )}
+                </section>
+            )}
+        </div>
+    );
+}

@@ -8,6 +8,8 @@ import { Action, Avatar, DateTime, Icon, Modal } from './ui';
 import { NotificationCount } from './NotificationCount';
 import { ChatCount } from '../chat/ChatCount';
 import { PageScrolling } from './PageScrolling';
+import logo from '../assets/SaparGo-logo-v5.png';
+import icon from '../assets/SaparGo-icon-v5.png';
 
 const links = [
     { key: 'home', to: '/', icon: 'home' },
@@ -173,11 +175,24 @@ export function Shell({ children }: { children: ReactNode }) {
             <header className="sg-header">
                 <div className="sg-container sg-header__inner">
                     <Link className="sg-logo" to="/">
-                        <span className="sg-logo__text">SaparGo</span>
+                        <picture>
+                            <source media="(max-width: 540px)" srcSet={icon} width={1024} height={1024} />
+                            <img
+                                className="sg-logo__image"
+                                src={logo}
+                                width={1960}
+                                height={520}
+                                alt="SaparGo"
+                            />
+                        </picture>
                     </Link>
-                    <nav className="sg-nav" aria-label={t('nav.main')}>
-                        {navigation('sg-nav__link', topLinks)}
-                    </nav>
+                    {active === 'admin' && isAdmin ? (
+                        <span className="sg-admin-heading">{t('profileUi.admin')}</span>
+                    ) : (
+                        <nav className="sg-nav" aria-label={t('nav.main')}>
+                            {navigation('sg-nav__link', topLinks)}
+                        </nav>
+                    )}
                     <div className="sg-header__actions">
                         <LanguageSwitch className="sg-header__lang" />
                         {account && (
@@ -231,7 +246,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         </button>
                     </div>
                 </div>
-                {isAdmin && (
+                {isAdmin && active !== 'admin' && (
                     <div className="sg-container sg-header__admin-mobile">
                         <Link
                             className="sg-nav__link"
@@ -243,7 +258,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         </Link>
                     </div>
                 )}
-                {account?.vehicle && active !== 'my' && (
+                {account?.vehicle && active !== 'my' && active !== 'admin' && (
                     <div className="sg-container sg-header__role">
                         <div className="sg-role" id="sg-role">
                             <div

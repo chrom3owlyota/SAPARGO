@@ -56,7 +56,7 @@ export function run() {
         );
         assert.doesNotMatch(
             html,
-            /(?:commissions|catalogs|adminReviews|adminSettings|notifications\.types|notifications\.reasons|admin\.kinds)\.[a-zA-Z_]+/,
+            /(?:adminWorkspace|commissions|catalogs|adminReviews|adminSettings|notifications\.types|notifications\.reasons|admin\.kinds)\.[a-zA-Z_]+/,
         );
         client.clear();
         checked++;
@@ -99,6 +99,16 @@ export function run() {
             }),
         );
         assert.doesNotMatch(emptyStatistics, /statistics\.[a-zA-Z]+/);
+        const registrationsOnly = render('/admin.html?tab=statistics&metric=users', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
+                currency: 'KGS',
+                metrics: { users: 1, created: 0, completed: 0, commissions: 0 },
+                types: [],
+                daily: [{ day: '2026-11-12', users: 1, created: 0, completed: 0, commission: 0 }],
+            }),
+        );
+        assert.match(registrationsOnly, /class="statistics-charts"/);
+        assert.doesNotMatch(emptyStatistics, /class="statistics-charts"/);
         for (const types of [[], [{ type: 'PASSENGER', count: 0 }]]) {
             const completedOnly = render('/admin.html?tab=statistics', admin, (client) =>
                 client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
@@ -125,6 +135,7 @@ export function run() {
                 </Shell>,
             );
             assert.equal(shell.includes('data-nav="admin"'), roles.includes('ADMIN'));
+            assert.match(shell, /<img[^>]*alt="SaparGo"/);
             assert.match(
                 shell,
                 /href="\/profile.html" class="sg-account__profile"|class="sg-account__profile"[^>]*href="\/profile.html"/,
@@ -165,6 +176,11 @@ export function run() {
             ),
         );
         assert.match(commission, /0%/);
+        const newServiceRule = render('/admin.html?tab=commissions&scope=SERVICE&id=new', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'commissions', {}], []),
+        );
+        assert.match(newServiceRule, /value="SERVICE" selected/);
+        assert.match(newServiceRule, /id="commission-target"/);
         assert.match(commission, language === 'ru' ? /Комиссия отключена/ : /Комиссия өчүрүлгөн/);
         const catalog = render('/admin.html?tab=catalog', admin, (client) =>
             client.setQueryData(
@@ -247,10 +263,23 @@ export function run() {
                     hiddenBy: admin,
                     hiddenReason: 'Спам',
                 },
-                adminActions: [],
+                adminActions: [
+                    {
+                        id: 'action',
+                        admin,
+                        action: 'REVIEW_HIDDEN',
+                        reason: 'Спам',
+                        createdAt: date,
+                        targetType: 'REVIEW',
+                        targetKind: null,
+                        targetId: 'r',
+                        changes: { status: { to: 'HIDDEN', from: 'PUBLISHED' } },
+                    },
+                ],
             }),
         );
         assert.match(details, /Спам/);
+        if (language === 'ru') assert.match(details, /Было: Опубликован[\s\S]*Стало: Снят с публикации/);
         assert.doesNotMatch(
             details,
             language === 'ru' ? />Снять отзыв с публикации</ : />Пикирди жарыялоодон алуу</,
@@ -273,7 +302,14 @@ export function run() {
         );
         assert.match(users, language === 'ru' ? /Всего записей: 25/ : /Бардык жазуулар: 25/);
         assert.match(users, /1 \/ 2/);
-        assert.match(users, /<option value="50">50<\/option>/);
+        for (const size of [10, 20, 50]) {
+            assert.match(
+                users,
+                new RegExp(
+                    '<button type="button" aria-pressed="' + (size === 20) + '">' + size + '</button>',
+                ),
+            );
+        }
         assert.match(users, /href="\/admin.html\?tab=users&amp;q=abc&amp;id=u"/);
         const nothing = render('/admin.html?tab=users&q=zzz&size=10', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'users', { q: 'zzz', page: 0, size: 10 }], {
@@ -370,9 +406,16 @@ export function run() {
     assert.equal(notificationLink('/api/admin/users', 'http://localhost'), null);
     assert.equal(notificationLink('http://[bad', 'http://localhost'), null);
     for (const type of ['ride', 'animals', 'cargo', 'parcel', 'trip', 'free-transport'] as const) {
-        const values = { ...newDraft(), contactMethod: 'TELEGRAM', telegramContact: 'https://t.me/demo_sender' };
+        const values = {
+            ...newDraft(),
+            contactMethod: 'TELEGRAM',
+            telegramContact: 'https://t.me/demo_sender',
+        };
         assert.equal(collectPublication(type, values, admin).body.telegramContact, '@demo_sender');
-        assert.equal(collectPublication(type, { ...values, telegramContact: '?' }, admin).errors.telegramContact, 'invalid');
+        assert.equal(
+            collectPublication(type, { ...values, telegramContact: '?' }, admin).errors.telegramContact,
+            'invalid',
+        );
         const whatsapp = collectPublication(type, { ...values, contactMethod: 'WHATSAPP' }, admin);
         assert.equal(whatsapp.body.contactMethod, 'WHATSAPP');
         assert.equal(whatsapp.body.telegramContact, undefined);

@@ -1,4 +1,8 @@
 export const iconPaths: Record<string, string[]> = {
+    stats: ['M3 20h18M6 16v-5m6 5V4m6 12V8'],
+    percent: ['M5 19 19 5', 'M9 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M19 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0'],
+    promo: ['M6 14c2-6 6-10 14-11-1 8-5 12-11 14l-3-3Z', 'm6 14-3 1v4l5-2'],
+    catalog: ['M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3z', 'M12 7v13'],
     wallet: ['M3 5h16v4H3a2 2 0 0 1 0-4Zm0 4v11h18V9H3', 'M16 12h5v5h-5ZM18 14v1'],
     swap: ['M4 8h16m-4-4 4 4-4 4', 'M20 16H4m4-4-4 4 4 4'],
     home: ['M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z'],

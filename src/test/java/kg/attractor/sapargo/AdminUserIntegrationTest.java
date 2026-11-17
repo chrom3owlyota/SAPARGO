@@ -77,6 +77,20 @@ class AdminUserIntegrationTest {
     }
 
     @Test
+    void roleFilterAndIdSearchApplyBeforePagination() throws Exception {
+        User admin = account("Admin " + marker, null, RoleName.ADMIN);
+        User driver = account("Участник " + marker, null, RoleName.DRIVER);
+        account("Участник " + marker, null);
+        mvc.perform(get("/api/admin/users").param("q", marker).param("role", "DRIVER")
+                        .param("size", "1").with(user(admin.getEmail()).roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(driver.getId().toString()));
+        search(admin, driver.getId().toString())
+                .andExpect(jsonPath("$.items[0].id").value(driver.getId().toString()));
+    }
+
+    @Test
     void searchFindsUsersByNameEmailAndPhoneDigits() throws Exception {
         User admin = account("Admin " + marker, "+996555000001", RoleName.ADMIN);
         User asan = account("Асан " + marker, "+996700123456");

@@ -1,4 +1,5 @@
 import { PublicId } from '../components/PublicId';
+import { AdminLink } from './Workspace';
 import { Link } from 'react-router';
 import { useLanguage } from '../i18n';
 import { DateTime, Money } from '../components/ui';
@@ -29,13 +30,15 @@ export function OrderDetails({ type, id }: { type: string; id: string }) {
             {(order) => (
                 <div className="integration-list">
                     <section className="sg-card integration-card">
-                        <h2>{t(`admin.kinds.${order.type}`)}</h2>
+                        <small>{t(`admin.kinds.${order.type}`)}</small>
+                        <h2>
+                            {order.conditions.from?.label ||
+                                order.conditions.area?.label ||
+                                t('admin.tabs.orders')}
+                            {order.conditions.to && ' → ' + order.conditions.to.label}
+                        </h2>
                         <PublicId value={order.publicId} />
                         <AdminStatus value={order.status} />
-                        <p>
-                            {order.conditions.from?.label || order.conditions.area?.label}{' '}
-                            {order.conditions.to && `→ ${order.conditions.to.label}`}
-                        </p>
                         {(order.conditions.departureAt || order.conditions.date) && (
                             <p>
                                 <DateTime value={(order.conditions.departureAt || order.conditions.date)!} />
@@ -52,7 +55,9 @@ export function OrderDetails({ type, id }: { type: string; id: string }) {
                         <h2>{t('admin.participants')}</h2>
                         {order.participants.map((person) => (
                             <div className="admin-history" key={person.id}>
-                                <Link to={`/admin.html?tab=users&id=${person.id}`}>{person.name}</Link>
+                                <AdminLink to={`/admin.html?tab=users&id=${person.id}`}>
+                                    {person.name}
+                                </AdminLink>
                                 <p>
                                     {t(`admin.participantRoles.${person.role}`)} · {person.email} ·{' '}
                                     {person.phone}

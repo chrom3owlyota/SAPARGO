@@ -895,7 +895,7 @@ TripMatchesResponse:
 
 | Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
 | --- | --- | --- | --- |
-| GET `/api/admin/users` | Только ADMIN; q, page, size | 200 страница AdminUserSummaryResponse | 401 authentication_required; 403 forbidden; 400 invalid_request |
+| GET `/api/admin/users` | Только ADMIN; q (имя, контакт или ID), role (CLIENT или DRIVER), page, size | 200 страница AdminUserSummaryResponse | 401 authentication_required; 403 forbidden; 400 invalid_request |
 | GET `/api/admin/users/{id}` | Только ADMIN | 200 AdminUserResponse | 401 authentication_required; 403 forbidden; 404 not_found; 400 invalid_request |
 | GET `/admin.html`, `/admin-user.html` | Только ADMIN | Страница раздела | Без входа - переадресация на `/auth.html?mode=login&next=…`; без роли ADMIN - переадресация на главную |
 
@@ -1245,7 +1245,7 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 | POST `/api/complaints` | Подать жалобу. При успехе возвращает 201 и созданную запись. |
 | GET `/api/complaints` | Свои жалобы, начиная с новых. |
 | GET `/api/complaints/{id}` | Обращение автора, статус, результат и пояснение. |
-| GET `/api/admin/complaints` | Очередь. Необязательные фильтры `status`, `reason` и `date` (YYYY-MM-DD, дата подачи по Бишкеку). |
+| GET `/api/admin/complaints` | Очередь. Поиск `q` по именам участников, тексту или ID жалобы. Необязательные фильтры `status`, `reason` и `date` (YYYY-MM-DD, дата подачи по Бишкеку). |
 | GET `/api/admin/complaints/{id}` | Подробности, идентификаторы заказа и обоих участников. |
 | POST `/api/admin/complaints/{id}/review` | Взять новую жалобу на рассмотрение. |
 | POST `/api/admin/complaints/{id}/close` | Закрыть с результатом и пояснением. |
@@ -1732,7 +1732,7 @@ Push-канала нет, интерфейс опрашивает сервер:
     "turnover": 1500.00, "commissions": 150.00
   },
   "types": [{"type": "PASSENGER", "count": 3}],
-  "daily": [{"day": "2026-11-07", "created": 3, "completed": 1, "commission": 150.00}]
+  "daily": [{"day": "2026-11-07", "users": 2, "drivers": 1, "vehicles": 1, "created": 3, "completed": 1, "cancelled": 1, "turnover": 1500.00, "commission": 150.00}]
 }
 ```
 

@@ -8,7 +8,7 @@ import {
     type FormEvent,
     type ReactNode,
 } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, query, request } from '../api';
 import { useSession } from '../session';
@@ -32,23 +32,26 @@ export function readPaging(params: URLSearchParams, prefix = '') {
 
 export function useListParams(prefix = '', reset: string[] = []) {
     const [params, setParams] = useSearchParams();
+    const location = useLocation();
     const { page, size } = readPaging(params, prefix);
     function change(apply: (next: URLSearchParams) => void) {
         const next = new URLSearchParams(params);
         apply(next);
-        setParams(next);
+        setParams(next, { replace: location.pathname === '/admin.html', state: location.state });
     }
     return {
         params,
         page,
         size,
         setPage: (value: number) =>
-            change((next) =>
-                value ? next.set(`${prefix}page`, String(value)) : next.delete(`${prefix}page`),
-            ),
+            change((next) => {
+                reset.forEach((key) => next.delete(key));
+                value ? next.set(`${prefix}page`, String(value)) : next.delete(`${prefix}page`);
+            }),
         setSize: (value: number) =>
             change((next) => {
                 next.delete(`${prefix}page`);
+                reset.forEach((key) => next.delete(key));
                 value === DEFAULT_PAGE_SIZE
                     ? next.delete(`${prefix}size`)
                     : next.set(`${prefix}size`, String(value));
@@ -68,9 +71,24 @@ export function withoutKeys(params: URLSearchParams, keys: string[]) {
     return next;
 }
 
+const DraftContext = createContext<Map<string, string> | null>(null);
+export function useAdminDraft(key: string): [string, (value: string) => void] {
+    const store = useContext(DraftContext);
+    const [value, setValue] = useState(() => store?.get(key) || '');
+    return [
+        value,
+        (next) => {
+            if (next) store?.set(key, next);
+            else store?.delete(key);
+            setValue(next);
+        },
+    ];
+}
+
 const NoticeContext = createContext<(message: string) => void>(() => {});
 
 export function AdminNoticeProvider({ children }: { children: ReactNode }) {
+    const drafts = useRef(new Map<string, string>());
     const [message, setMessage] = useState('');
     useEffect(() => {
         if (!message) return;
@@ -79,10 +97,12 @@ export function AdminNoticeProvider({ children }: { children: ReactNode }) {
     }, [message]);
     return (
         <NoticeContext.Provider value={setMessage}>
-            <div className="admin-notice" role="status" aria-live="polite">
-                {message && <p className="sg-alert sg-alert--success">{message}</p>}
-            </div>
-            {children}
+            <DraftContext.Provider value={drafts.current}>
+                <div className="admin-notice" role="status" aria-live="polite">
+                    {message && <p className="sg-alert sg-alert--success">{message}</p>}
+                </div>
+                {children}
+            </DraftContext.Provider>
         </NoticeContext.Provider>
     );
 }
@@ -96,7 +116,7 @@ export function useAdminNotice() {
 export function AdminStatus({ value }: { value: string }) {
     const { t } = useLanguage();
     return (
-        <span className="sg-chip">
+        <span className="sg-chip" data-status={value}>
             {t(
                 hasTranslation(`moderation.statuses.${value}`)
                     ? `moderation.statuses.${value}`
@@ -213,21 +233,21 @@ export function Pager({
                 </div>
             )}
             {setSize && (
-                <label className="admin-pager__size" htmlFor={id}>
-                    <span>{t('admin.pageSize')}</span>
-                    <select
-                        id={id}
-                        className="sg-select"
-                        value={data.size}
-                        onChange={(event) => setSize(Number(event.target.value))}
-                    >
-                        {PAGE_SIZES.map((value) => (
-                            <option key={value} value={value}>
-                                {value}
-                            </option>
-                        ))}
-                    </select>
-                </label>
+                <div className="admin-pager__size" role="group" aria-labelledby={id}>
+                    <span id={id}>{t('admin.pageSize')}</span>
+                    {PAGE_SIZES.map((value) => (
+                        <button
+                            key={value}
+                            type="button"
+                            aria-pressed={data.size === value}
+                            onClick={() => {
+                                if (value !== data.size) setSize(value);
+                            }}
+                        >
+                            {value}
+                        </button>
+                    ))}
+                </div>
             )}
         </div>
     );

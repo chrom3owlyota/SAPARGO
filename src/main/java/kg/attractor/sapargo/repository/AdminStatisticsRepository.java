@@ -75,21 +75,43 @@ public class AdminStatisticsRepository {
           from orders where created_at>=:from and created_at<:to group by 1 order by 1
           """,p));
         result.put("daily",jdbc.queryForList(DATA + """
-          , events as (
-            select (created_at at time zone 'Asia/Bishkek')::date as day,1 as created,0 as completed,0::numeric as commission
+          , events(day, metric, value) as (
+            select (created_at at time zone 'Asia/Bishkek')::date, 'created', 1::numeric
               from orders where created_at>=:from and created_at<:to
             union all
-            select (completed_at at time zone 'Asia/Bishkek')::date,0,1,0 from orders
+            select (completed_at at time zone 'Asia/Bishkek')::date, v.metric, v.value
+              from orders cross join lateral (values ('completed',1),('turnover',final_price)) v(metric,value)
               where status='COMPLETED' and completed_at>=:from and completed_at<:to
             union all
-            select (created_at at time zone 'Asia/Bishkek')::date,0,0,-amount from commissions
+            select (cancelled_at at time zone 'Asia/Bishkek')::date, 'cancelled', 1 from orders
+              where status='CANCELLED' and cancelled_at>=:from and cancelled_at<:to
+            union all
+            select (created_at at time zone 'Asia/Bishkek')::date, 'commission', -amount from commissions
+              where created_at>=:from and created_at<:to
+            union all
+            select (u.created_at at time zone 'Asia/Bishkek')::date, 'users', 1 from users u
+              where u.created_at>=:from and u.created_at<:to
+            union all
+            select (u.created_at at time zone 'Asia/Bishkek')::date, 'drivers', 1 from users u
+              where u.created_at>=:from and u.created_at<:to and exists
+              (select 1 from user_roles ur join roles r on r.id=ur.role_id where ur.user_id=u.id and r.role_name='DRIVER')
+            union all
+            select (created_at at time zone 'Asia/Bishkek')::date, 'vehicles', 1 from vehicles
               where created_at>=:from and created_at<:to
           ), days as (
             select generate_series(case when :allTime then coalesce((select min(day) from events),(cast(:to as timestamptz) at time zone 'Asia/Bishkek')::date)
               else (cast(:from as timestamptz) at time zone 'Asia/Bishkek')::date end,
               (cast(:to as timestamptz) at time zone 'Asia/Bishkek')::date-1,interval '1 day')::date as day
-          ) select to_char(d.day, 'YYYY-MM-DD') as day,sum(coalesce(e.created,0)) as created,sum(coalesce(e.completed,0)) as completed,
-              sum(coalesce(e.commission,0)) as commission from days d left join events e on e.day=d.day
+          ) select to_char(d.day, 'YYYY-MM-DD') as day,
+              coalesce(sum(e.value) filter (where e.metric='created'),0) as created,
+              coalesce(sum(e.value) filter (where e.metric='completed'),0) as completed,
+              coalesce(sum(e.value) filter (where e.metric='commission'),0) as commission,
+              coalesce(sum(e.value) filter (where e.metric='users'),0) as users,
+              coalesce(sum(e.value) filter (where e.metric='drivers'),0) as drivers,
+              coalesce(sum(e.value) filter (where e.metric='vehicles'),0) as vehicles,
+              coalesce(sum(e.value) filter (where e.metric='cancelled'),0) as cancelled,
+              coalesce(sum(e.value) filter (where e.metric='turnover'),0) as turnover
+              from days d left join events e on e.day=d.day
               where exists(select 1 from events) group by d.day order by d.day
           """,p));
         return result;

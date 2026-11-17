@@ -79,9 +79,6 @@
     padding-top: 0;
     padding-bottom: 0;
 }
-[data-layout='mobile'] .sg-logo__text {
-    font-size: 1.35rem;
-}
 [data-layout='mobile'] .sg-nav,
 [data-layout='mobile'] .sg-header__lang,
 [data-layout='mobile'] .sg-header__actions > .sg-account:not(.sg-account--authenticated) {

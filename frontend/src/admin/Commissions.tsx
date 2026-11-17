@@ -1,10 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate } from 'react-router';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
-import { Action, DateTime, Field, FormError, Modal } from '../components/ui';
-import { Results, useAdmin, useAdminNotice } from './common';
+import { Action, DateTime, Field, FormError, State } from '../components/ui';
+import { Results, useAdmin, useAdminNotice, useListParams } from './common';
 
+import { FilterTabs, RecordWorkspace } from './Workspace';
 const scopes = ['GENERAL', 'SERVICE', 'VEHICLE'] as const;
 const services = ['PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'];
 const vehicles = ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'];
@@ -23,102 +25,120 @@ export function Commissions() {
     const { t } = useLanguage();
     const client = useQueryClient();
     const result = useAdmin<Setting[]>('commissions');
-    const [editing, setEditing] = useState<Setting | 'new' | null>(null);
+    const { params, update } = useListParams('', ['id']);
+    const scope = scopes.find((value) => value === params.get('scope')) || '';
+    const navigate = useNavigate();
+    const location = useLocation();
     const notice = useAdminNotice();
     async function refresh() {
         await client.invalidateQueries({ queryKey: ['admin'] });
         notice();
     }
+    function title(item: Setting) {
+        return t(
+            item.vehicleType
+                ? 'vehicleType.' + item.vehicleType
+                : item.serviceType
+                  ? 'admin.kinds.' + item.serviceType
+                  : 'commissions.scopes.GENERAL',
+        );
+    }
     return (
-        <section className="admin-settings">
-            <p className="sg-hint">{t('commissions.priority')}</p>
-            <p className="sg-hint">{t('commissions.statesHint')}</p>
-            <Results result={result}>
-                {(settings) => (
-                    <>
-                        <button className="sg-btn sg-btn--primary" onClick={() => setEditing('new')}>
-                            {t('commissions.add')}
-                        </button>
-                        {scopes.map((scope) => (
-                            <section key={scope} className="admin-settings-group">
-                                <h2>{t(`commissions.scopes.${scope}`)}</h2>
-                                {!settings.some((item) => item.scope === scope) && (
-                                    <p className="sg-muted">{t('commissions.notSet')}</p>
-                                )}
-                                {settings
-                                    .filter((item) => item.scope === scope)
-                                    .map((item) => (
-                                        <article className="sg-card integration-card" key={item.id}>
-                                            <h3>
-                                                {t(
-                                                    item.vehicleType
-                                                        ? `vehicleType.${item.vehicleType}`
-                                                        : item.serviceType
-                                                          ? `admin.kinds.${item.serviceType}`
-                                                          : 'commissions.scopes.GENERAL',
-                                                )}
-                                            </h3>
-                                            <p className="admin-setting-value">
-                                                {item.enabled
-                                                    ? `${item.percent}%`
-                                                    : t('commissions.disabled')}
-                                            </p>
-                                            <p className="sg-muted">
-                                                {t('adminSettings.updated')}{' '}
-                                                <DateTime value={item.updatedAt} />
-                                            </p>
-                                            <div className="integration-row">
-                                                <button
-                                                    className="sg-btn sg-btn--outline"
-                                                    onClick={() => setEditing(item)}
-                                                >
-                                                    {t('adminSettings.edit')}
-                                                </button>
-                                                <Action
-                                                    label="adminSettings.delete"
-                                                    confirm="commissions.deleteTitle"
-                                                    confirmDetails={<p>{t('commissions.deleteHint')}</p>}
-                                                    action={async () => {
-                                                        await request(`/api/admin/commissions/${item.id}`, {
-                                                            method: 'DELETE',
-                                                        });
-                                                        await refresh();
-                                                    }}
-                                                />
-                                            </div>
-                                        </article>
-                                    ))}
-                            </section>
-                        ))}
-                        {editing && (
-                            <CommissionEditor
-                                key={editing === 'new' ? 'new' : editing.id}
-                                item={editing === 'new' ? undefined : editing}
-                                settings={settings}
-                                onClose={() => setEditing(null)}
-                                onSaved={refresh}
+        <RecordWorkspace
+            tab="commissions"
+            items={result.data?.filter((s) => !scope || s.scope === scope)}
+            filters={
+                <>
+                    <FilterTabs
+                        label={t('commissions.scope')}
+                        value={scope}
+                        onChange={(v) => update('scope', v)}
+                        options={[
+                            ['', t('admin.all')],
+                            ...scopes.map((v) => [v, t('commissions.scopes.' + v)] as const),
+                        ]}
+                    />
+                    <button
+                        type="button"
+                        className="sg-btn sg-btn--outline"
+                        onClick={() => update('id', 'new')}
+                    >
+                        {t('commissions.add')}
+                    </button>
+                </>
+            }
+            row={(item) => ({
+                id: item.id,
+                title: title(item),
+                meta: t('commissions.scopes.' + item.scope),
+                value: item.enabled ? item.percent + '%' : t('commissions.disabled'),
+                icon: 'percent',
+            })}
+            listState={
+                <Results result={result}>{() => <State state="empty" title="commissions.notSet" />}</Results>
+            }
+            detail={(id, item) =>
+                item || id === 'new' ? (
+                    <article className="sg-card integration-card">
+                        <h2>{item ? title(item) : t('commissions.add')}</h2>
+                        {item && (
+                            <p>
+                                {t('commissions.scopes.' + item.scope)} · <DateTime value={item.updatedAt} />
+                            </p>
+                        )}
+                        <CommissionEditor
+                            key={id}
+                            item={item}
+                            initialScope={item?.scope || scope || 'GENERAL'}
+                            settings={result.data || []}
+                            onSaved={async (saved) => {
+                                await refresh();
+                                if (item) return;
+                                const next = new URLSearchParams(window.location.search);
+                                if (next.get('tab') !== 'commissions' || next.get('id') !== 'new') return;
+                                if (next.get('scope')) next.set('scope', saved.scope);
+                                next.set('id', saved.id);
+                                navigate(
+                                    { search: next.toString() },
+                                    { replace: true, state: location.state },
+                                );
+                            }}
+                        />
+                        <p className="sg-hint">{t('commissions.priority')}</p>
+                        <p className="sg-hint">{t('commissions.statesHint')}</p>
+                        {item && (
+                            <Action
+                                label="adminSettings.delete"
+                                confirm="commissions.deleteTitle"
+                                confirmDetails={<p>{t('commissions.deleteHint')}</p>}
+                                action={async () => {
+                                    await request('/api/admin/commissions/' + item.id, { method: 'DELETE' });
+                                    await refresh();
+                                    update('id', '');
+                                }}
                             />
                         )}
-                    </>
-                )}
-            </Results>
-        </section>
+                    </article>
+                ) : (
+                    <p>{t('adminWorkspace.absent')}</p>
+                )
+            }
+        />
     );
 }
-
 function CommissionEditor({
     item,
+    initialScope,
     settings,
-    onClose,
     onSaved,
 }: {
     item?: Setting;
+    initialScope: Scope;
     settings: Setting[];
-    onClose: () => void;
-    onSaved: () => Promise<void>;
+    onSaved: (setting: Setting) => Promise<void>;
 }) {
     const { t } = useLanguage();
-    const [scope, setScope] = useState<Scope>(item?.scope ?? 'GENERAL');
+    const [scope, setScope] = useState<Scope>(initialScope);
     const [target, setTarget] = useState(item?.serviceType ?? item?.vehicleType ?? '');
     const [enabled, setEnabled] = useState(item?.enabled ?? true);
     const [percent, setPercent] = useState(String(item?.percent ?? ''));
@@ -147,7 +167,7 @@ function CommissionEditor({
         lock.current = true;
         setBusy(true);
         try {
-            await request('/api/admin/commissions', {
+            const saved = await request<Setting>('/api/admin/commissions', {
                 method: 'PUT',
                 body: {
                     scope,
@@ -157,8 +177,7 @@ function CommissionEditor({
                     percent: enabled ? amount : null,
                 },
             });
-            await onSaved();
-            onClose();
+            await onSaved(saved);
         } catch (caught) {
             setError(caught);
             if (caught instanceof ApiError) setErrors(caught.fieldErrors);
@@ -168,28 +187,30 @@ function CommissionEditor({
         }
     }
     return (
-        <Modal title={item ? 'commissions.edit' : 'commissions.add'} dismissible={!busy} onClose={onClose}>
+        <>
             <form className="sg-form admin-settings-form" onSubmit={submit} noValidate>
-                <Field id="commission-scope" label="commissions.scope" error={errors.scope}>
-                    <select
-                        id="commission-scope"
-                        className="sg-select"
-                        value={scope}
-                        disabled={!!item || busy}
-                        onChange={(event) => {
-                            setScope(event.target.value as Scope);
-                            setTarget('');
-                            setErrors({});
-                        }}
-                    >
-                        {scopes.map((value) => (
-                            <option key={value} value={value}>
-                                {t(`commissions.scopes.${value}`)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                {scope !== 'GENERAL' && (
+                {!item && (
+                    <Field id="commission-scope" label="commissions.scope" error={errors.scope}>
+                        <select
+                            id="commission-scope"
+                            className="sg-select"
+                            value={scope}
+                            disabled={!!item || busy}
+                            onChange={(event) => {
+                                setScope(event.target.value as Scope);
+                                setTarget('');
+                                setErrors({});
+                            }}
+                        >
+                            {scopes.map((value) => (
+                                <option key={value} value={value}>
+                                    {t(`commissions.scopes.${value}`)}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                )}
+                {!item && scope !== 'GENERAL' && (
                     <Field
                         id="commission-target"
                         label={scope === 'SERVICE' ? 'commissions.service' : 'vehicle.fields.type'}
@@ -252,6 +273,6 @@ function CommissionEditor({
                     {t('adminSettings.save')}
                 </button>
             </form>
-        </Modal>
+        </>
     );
 }

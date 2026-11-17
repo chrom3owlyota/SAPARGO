@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { AdminLink as Link } from './Workspace';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -136,6 +136,7 @@ export function UserDetails({ id }: { id: string }) {
                 <div className="integration-list">
                     <section className="sg-card integration-card">
                         <h2>{user.name}</h2>
+                        <small className="aw-id">ID {user.id}</small>
                         <p>
                             {user.email} · {user.phone || t('admin.noPhone')}
                         </p>
@@ -164,6 +165,11 @@ export function UserDetails({ id }: { id: string }) {
                             <Link to={`/admin.html?tab=orders&participantId=${user.id}`}>
                                 {t('admin.tabs.orders')}
                             </Link>
+                            {user.roles.includes('DRIVER') && (
+                                <Link to={`/admin.html?tab=balances&id=${user.id}`}>
+                                    {t('balance.current')}
+                                </Link>
+                            )}
                             <Link to={`/admin.html?tab=actions&userId=${user.id}`}>
                                 {t('admin.tabs.actions')}
                             </Link>

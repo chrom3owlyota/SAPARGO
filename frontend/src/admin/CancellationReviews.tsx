@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -11,102 +11,58 @@ import type {
     CancellationRow,
     UserCancellationStats,
 } from './types';
-import {
-    ListEmpty,
-    Pager,
-    ReasonAction,
-    Results,
-    useAdmin,
-    useAdminNotice,
-    useListParams,
-    withoutKeys,
-} from './common';
+import { ListEmpty, Pager, ReasonAction, Results, useAdmin, useAdminNotice, useListParams } from './common';
 
+import { FilterTabs, RecordWorkspace, AdminLink } from './Workspace';
 const statuses = ['OPEN', 'CLOSED'] as const;
 const decisions = ['NO_ACTION', 'RESTRICT', 'BLOCK'] as const;
 
 export function CancellationReviews() {
     const { t } = useLanguage();
-    const [params, setParams] = useSearchParams();
-    const id = params.get('id');
-    const status = statuses.find((value) => value === params.get('status')) ?? '';
-    if (id) {
-        return (
-            <>
-                <Link className="sg-inline-action" to={`/admin.html?${withoutKeys(params, ['id'])}`}>
-                    {t('common.back')}
-                </Link>
-                <ReviewDetails key={id} id={id} />
-            </>
-        );
-    }
-    return (
-        <section className="admin-settings">
-            <div className="sg-card integration-card admin-filters">
-                <Field id="cancellation-status" label="admin.status">
-                    <select
-                        id="cancellation-status"
-                        className="sg-select"
-                        value={status}
-                        onChange={(event) => {
-                            const next = new URLSearchParams(params);
-                            next.delete('page');
-                            event.target.value
-                                ? next.set('status', event.target.value)
-                                : next.delete('status');
-                            setParams(next);
-                        }}
-                    >
-                        <option value="">{t('admin.all')}</option>
-                        {statuses.map((value) => (
-                            <option key={value} value={value}>
-                                {t(`cancellations.statuses.${value}`)}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Link to="/admin.html?tab=cancellations">{t('admin.resetFilters')}</Link>
-            </div>
-            <ReviewList status={status} />
-        </section>
-    );
-}
-
-function ReviewList({ status }: { status: string }) {
-    const { t } = useLanguage();
-    const { params, page, size, setPage, setSize } = useListParams('', ['id']);
+    const { params, page, size, setPage, setSize, update } = useListParams('', ['id']);
+    const status = statuses.find((v) => v === params.get('status')) || '';
     const result = useAdmin<Page<CancellationReviewRow>>('cancellation-reviews', { status, page, size });
     return (
-        <>
-            <Results result={result}>
-                {(data) =>
-                    !data.items.length ? (
+        <RecordWorkspace
+            tab="cancellations"
+            items={result.data?.items}
+            filters={
+                <FilterTabs
+                    label={t('admin.status')}
+                    value={status}
+                    onChange={(v) => update('status', v)}
+                    options={[
+                        ['', t('admin.all')],
+                        ...statuses.map((v) => [v, t('cancellations.statuses.' + v)] as const),
+                    ]}
+                />
+            }
+            row={(r) => ({
+                id: r.id,
+                title: r.user.name,
+                meta: t('cancellations.counts', {
+                    cancelled: r.cancelledOrders,
+                    agreed: r.agreedOrders,
+                    share: r.sharePercent,
+                }),
+                value: t('cancellations.statuses.' + r.status),
+                icon: 'history',
+            })}
+            detail={(id) => <ReviewDetails id={id} />}
+            listState={
+                <Results result={result}>
+                    {(data) => (
                         <ListEmpty
                             data={data}
                             filtered={!!status}
                             title="cancellations.empty"
                             onFirstPage={() => setPage(0)}
                         />
-                    ) : (
-                        <div className="integration-list">
-                            {data.items.map((item) => {
-                                const details = new URLSearchParams(params);
-                                details.set('id', item.id);
-                                return (
-                                    <article className="sg-card integration-card" key={item.id}>
-                                        <ReviewSummary review={item} />
-                                        <Link className="sg-inline-action" to={`/admin.html?${details}`}>
-                                            {t('my.open')}
-                                        </Link>
-                                    </article>
-                                );
-                            })}
-                        </div>
-                    )
-                }
-            </Results>
-            <Pager page={page} data={result.data} setPage={setPage} setSize={setSize} />
-        </>
+                    )}
+                </Results>
+            }
+            footer={<Pager data={result.data} page={page} setPage={setPage} setSize={setSize} />}
+        />
     );
 }
 
@@ -116,7 +72,9 @@ function ReviewSummary({ review }: { review: CancellationReviewRow }) {
         <>
             <div className="integration-row">
                 <h2>
-                    <Link to={`/admin.html?tab=users&id=${review.user.id}`}>{review.user.name}</Link>
+                    <AdminLink to={`/admin.html?tab=users&id=${review.user.id}`}>
+                        {review.user.name}
+                    </AdminLink>
                 </h2>
                 <span className="sg-chip">{t(`cancellations.statuses.${review.status}`)}</span>
             </div>
@@ -271,9 +229,9 @@ function CancellationEntry({
                 </p>
             )}
             <div className="integration-row">
-                <Link to={`/admin.html?tab=orders&detailType=${entry.orderType}&id=${entry.orderId}`}>
+                <AdminLink to={`/admin.html?tab=orders&detailType=${entry.orderType}&id=${entry.orderId}`}>
                     {t('cancellations.openOrder')}
-                </Link>
+                </AdminLink>
                 {editable && !entry.excused && (
                     <ReasonAction
                         label="cancellations.excuse"
@@ -430,12 +388,12 @@ export function UserCancellations({ id }: { id: string }) {
                             ))}
                         </dl>
                         {data.openReviewId && (
-                            <Link
+                            <AdminLink
                                 className="sg-inline-action"
                                 to={`/admin.html?tab=cancellations&id=${data.openReviewId}`}
                             >
                                 {t('cancellations.openReview')}
-                            </Link>
+                            </AdminLink>
                         )}
                         <p className="sg-hint">{t('cancellations.ratingHint')}</p>
                     </>
