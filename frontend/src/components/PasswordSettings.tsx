@@ -1,22 +1,26 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
-import { ApiError, request, resetCsrf } from '../api';
+import { ApiError, request } from '../api';
 import { passwordErrors } from '../accountRules';
-import { useSession } from '../session';
 import { useLanguage } from '../i18n';
-import { AccountRulesNotice, NewPasswordFields, useAccountRules } from './AccountRulesFields';
+import {
+    AccountRulesNotice,
+    NewPasswordFields,
+    PasswordVisibilityButton,
+    useAccountRules,
+} from './AccountRulesFields';
 import { Field, FormError } from './ui';
 
 export function PasswordSettings({ email }: { email: string }) {
     const { t } = useLanguage();
-    const { refresh } = useSession();
-    const navigate = useNavigate();
     const rules = useAccountRules();
     const [values, setValues] = useState({ currentPassword: '', password: '', passwordConfirmation: '' });
     const [visible, setVisible] = useState(false);
+    const [currentVisible, setCurrentVisible] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<unknown>();
     const [busy, setBusy] = useState(false);
+    const [changed, setChanged] = useState(false);
+    const [open, setOpen] = useState(false);
     const lock = useRef(false);
     const [recoveryError, setRecoveryError] = useState<unknown>();
     const [recovering, setRecovering] = useState(false);
@@ -32,6 +36,7 @@ export function PasswordSettings({ email }: { email: string }) {
             invalid.password = 'password_unchanged';
         setErrors(invalid);
         setError(undefined);
+        setChanged(false);
         if (Object.keys(invalid).length) {
             document.getElementById(`change-${Object.keys(invalid)[0]}`)?.focus();
             return;
@@ -41,9 +46,10 @@ export function PasswordSettings({ email }: { email: string }) {
         try {
             await request('/api/account/password', { method: 'POST', body: values });
             setValues({ currentPassword: '', password: '', passwordConfirmation: '' });
-            resetCsrf();
-            await refresh().catch(() => undefined);
-            navigate('/login.html?passwordChanged=1', { replace: true });
+            setVisible(false);
+            setCurrentVisible(false);
+            setChanged(true);
+            setOpen(false);
         } catch (caught) {
             setError(caught);
             if (caught instanceof ApiError) setErrors(caught.fieldErrors);
@@ -73,44 +79,86 @@ export function PasswordSettings({ email }: { email: string }) {
 
     return (
         <section className="profile-setting" id="password-settings">
-            <h3>{t('password.changeTitle')}</h3>
-            <form id="password-change-form" className="sg-form profile-form" noValidate onSubmit={change}>
-                <AccountRulesNotice query={rules} />
-                <FormError error={error} />
-                <Field
-                    id="change-currentPassword"
-                    name="currentPassword"
-                    label="password.current"
-                    error={errors.currentPassword}
-                >
-                    <input
+            <button
+                type="button"
+                id="password-change-toggle"
+                className="sg-btn credential-action"
+                aria-expanded={open}
+                aria-controls="password-change-form"
+                onClick={() => {
+                    setOpen(!open);
+                    setValues({ currentPassword: '', password: '', passwordConfirmation: '' });
+                    setVisible(false);
+                    setCurrentVisible(false);
+                    setErrors({});
+                    setError(undefined);
+                }}
+                disabled={busy}
+            >
+                {t('password.changeTitle')}
+            </button>
+            {changed && (
+                <p className="auth-success" role="status">
+                    {t('password.changed')}
+                </p>
+            )}
+            {open && (
+                <form id="password-change-form" className="sg-form profile-form" noValidate onSubmit={change}>
+                    <AccountRulesNotice query={rules} />
+                    <FormError error={error} />
+                    <Field
                         id="change-currentPassword"
                         name="currentPassword"
-                        className="sg-input"
-                        type={visible ? 'text' : 'password'}
-                        autoComplete="current-password"
-                        required
-                        value={values.currentPassword}
-                        aria-invalid={!!errors.currentPassword}
-                        aria-describedby={errors.currentPassword ? 'change-currentPassword-error' : undefined}
-                        onChange={(event) => setValues({ ...values, currentPassword: event.target.value })}
+                        label="password.current"
+                        error={errors.currentPassword}
+                    >
+                        <div className="auth-password">
+                            <input
+                                id="change-currentPassword"
+                                name="currentPassword"
+                                className="sg-input"
+                                type={currentVisible ? 'text' : 'password'}
+                                autoComplete="current-password"
+                                required
+                                value={values.currentPassword}
+                                aria-invalid={!!errors.currentPassword}
+                                aria-describedby={
+                                    errors.currentPassword ? 'change-currentPassword-error' : undefined
+                                }
+                                onChange={(event) => {
+                                    setValues({ ...values, currentPassword: event.target.value });
+                                    setChanged(false);
+                                }}
+                            />
+                            <PasswordVisibilityButton
+                                visible={currentVisible}
+                                onToggle={() => setCurrentVisible(!currentVisible)}
+                            />
+                        </div>
+                    </Field>
+                    <NewPasswordFields
+                        id="change"
+                        password={values.password}
+                        confirmation={values.passwordConfirmation}
+                        onChange={(name, value) => {
+                            setValues({ ...values, [name]: value });
+                            setChanged(false);
+                        }}
+                        errors={errors}
+                        rules={rules.data}
+                        visible={visible}
+                        onToggle={() => setVisible(!visible)}
                     />
-                </Field>
-                <NewPasswordFields
-                    id="change"
-                    password={values.password}
-                    confirmation={values.passwordConfirmation}
-                    onChange={(name, value) => setValues({ ...values, [name]: value })}
-                    errors={errors}
-                    rules={rules.data}
-                    visible={visible}
-                    onToggle={() => setVisible(!visible)}
-                />
-                <p className="sg-hint">{t('password.sessionsHint')}</p>
-                <button className="sg-btn sg-btn--outline" disabled={busy || !rules.data} aria-busy={busy}>
-                    {t('password.changeTitle')}
-                </button>
-            </form>
+                    <p className="sg-hint">{t('password.sessionsHint')}</p>
+                    <button
+                        className="sg-btn credential-action"
+                        disabled={busy || !rules.data}
+                        aria-busy={busy}
+                    >
+                        {t('password.save')}
+                    </button>
+                </form>
+            )}
             <form
                 id="account-password-reset-form"
                 className="sg-form profile-form"
@@ -123,7 +171,11 @@ export function PasswordSettings({ email }: { email: string }) {
                 <button className="sg-btn sg-btn--outline" disabled={recovering} aria-busy={recovering}>
                     {t('future.password.send')}
                 </button>
-                {sent && <p role="status">{t('password.ownSent', { email })}</p>}
+                {sent && (
+                    <p className="auth-success" role="status">
+                        {t('password.ownSent', { email })}
+                    </p>
+                )}
             </form>
         </section>
     );

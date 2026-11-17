@@ -12,7 +12,10 @@ export function safeNext(value: string | null) {
     try {
         if (!value) return '/';
         const url = new URL(value, window.location.origin);
-        if (url.origin !== window.location.origin || /\/(login|register|auth)\.html$/.test(url.pathname))
+        if (
+            url.origin !== window.location.origin ||
+            /\/(login|register|auth|profile|reset-password|forgot-password)\.html$/.test(url.pathname)
+        )
             return '/';
         return url.pathname + url.search + url.hash;
     } catch {
@@ -115,7 +118,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                     <section className="sg-card auth-signed" id="signed-in">
                         <h2>{t('auth.signedIn.title', { name: account.name })}</h2>
                         <p>{t('auth.signedIn.text')}</p>
-                        <Link className="sg-btn sg-btn--primary" to={next}>
+                        <Link className="sg-btn sg-btn--primary credential-action" to={next}>
                             {t('authUi.continue')}
                         </Link>
                         <Action label="authUi.switchAccount" action={logout} />
@@ -124,9 +127,13 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                     <section className="sg-card auth-card" id="auth-card">
                         <form className="sg-form" id={`${page}-form`} noValidate onSubmit={submit}>
                             {register && <AccountRulesNotice query={rules} />}
-                            {!register && params.get('passwordChanged') === '1' && (
-                                <p role="status">{t('password.saved')}</p>
-                            )}
+                            {!register &&
+                                (params.get('passwordChanged') === '1' ||
+                                    params.get('passwordReset') === '1') && (
+                                    <p className="auth-success" role="status">
+                                        {t('password.saved')}
+                                    </p>
+                                )}
                             <FormError error={error} />
                             {(register
                                 ? (['name', 'email', 'password', 'passwordConfirmation'] as const)
@@ -230,7 +237,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                             )}
                             <button
                                 type="submit"
-                                className="sg-btn sg-btn--primary sg-btn--block"
+                                className="sg-btn sg-btn--primary credential-action sg-btn--block"
                                 disabled={busy || (register && !rules.data)}
                                 aria-busy={busy}
                             >

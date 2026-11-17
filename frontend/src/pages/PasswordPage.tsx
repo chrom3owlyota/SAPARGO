@@ -15,7 +15,7 @@ function isInvalidResetLink(error: unknown) {
 }
 
 export default function PasswordPage({ reset = false }: { reset?: boolean }) {
-    const { account, refresh } = useSession();
+    const { account, logout } = useSession();
     const { t } = useLanguage();
     const [params] = useSearchParams();
     const location = useLocation();
@@ -59,6 +59,19 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
         return () => controller.abort();
     }, [reset, token, done, attempt]);
     const checkFailed = !!error && !isInvalidResetLink(error);
+    async function finishReset() {
+        setBusy(true);
+        setError(undefined);
+        try {
+            resetCsrf();
+            await logout();
+            navigate('/login.html?passwordReset=1', { replace: true });
+        } catch (caught) {
+            setError(caught);
+        } finally {
+            setBusy(false);
+        }
+    }
     async function submit(event: FormEvent) {
         event.preventDefault();
         if (lock.current || (reset && !rules.data)) return;
@@ -83,9 +96,7 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
             setPassword('');
             setConfirmation('');
             if (reset) {
-                navigate('/reset-password.html', { replace: true });
-                resetCsrf();
-                await refresh();
+                await finishReset();
             }
         } catch (caught) {
             setError(caught);
@@ -105,10 +116,24 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
                 <h1>{t(reset ? 'future.password.resetTitle' : 'future.password.forgotTitle')}</h1>
                 {done ? (
                     <section className="sg-card integration-card" role="status">
-                        <p>{t(reset ? 'password.saved' : 'password.sent')}</p>
-                        <Link className="sg-btn sg-btn--primary" to="/login.html">
-                            {t('nav.login')}
-                        </Link>
+                        <FormError error={error} />
+                        <p className={reset ? 'auth-success' : undefined}>
+                            {t(reset ? 'password.saved' : 'password.sent')}
+                        </p>
+                        {reset ? (
+                            <button
+                                type="button"
+                                className="sg-btn credential-action"
+                                disabled={busy}
+                                onClick={() => void finishReset()}
+                            >
+                                {t('nav.login')}
+                            </button>
+                        ) : (
+                            <Link className="sg-btn sg-btn--primary credential-action" to="/login.html">
+                                {t('nav.login')}
+                            </Link>
+                        )}
                     </section>
                 ) : checking ? (
                     <State />
@@ -163,7 +188,10 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
                                 />
                             </Field>
                         )}
-                        <button className="sg-btn sg-btn--primary" disabled={busy || (reset && !rules.data)}>
+                        <button
+                            className="sg-btn sg-btn--primary credential-action"
+                            disabled={busy || (reset && !rules.data)}
+                        >
                             {t(reset ? 'future.password.save' : 'future.password.send')}
                         </button>
                     </form>

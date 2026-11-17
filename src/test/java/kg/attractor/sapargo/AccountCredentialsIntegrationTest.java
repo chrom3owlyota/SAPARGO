@@ -78,21 +78,38 @@ class AccountCredentialsIntegrationTest {
     }
 
     @Test
-    void changesPasswordEndsSessionsAndInvalidatesEarlierRecoveryLinks() throws Exception {
+    void changesPasswordKeepsCurrentSessionAndInvalidatesOtherSessionsAndRecoveryLinks() throws Exception {
         MockHttpSession session = new MockHttpSession();
         String email = register(session);
         MockHttpSession other = new MockHttpSession();
         login(other, email, OLD_PASSWORD).andExpect(status().isNoContent());
         String token = tokenFor(email);
+        String previousSessionId = session.getId();
 
         change(session, OLD_PASSWORD, NEW_PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
 
-        assertTrue(session.isInvalid());
+        assertFalse(session.isInvalid());
+        assertNotEquals(previousSessionId, session.getId());
+        mvc.perform(get("/api/account").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(email));
+        json(patch("/api/account/name"), session, Map.of("name", "Still signed in"))
+                .andExpect(status().isOk());
         mvc.perform(get("/api/account").session(other)).andExpect(status().isUnauthorized());
         login(new MockHttpSession(), email, OLD_PASSWORD).andExpect(status().isUnauthorized());
         login(new MockHttpSession(), email, NEW_PASSWORD).andExpect(status().isNoContent());
         assertEquals(1, users.findByEmailIgnoreCase(email).orElseThrow().getSessionVersion());
         check(token).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("reset_link_used"));
+    }
+
+    @Test
+    void currentSessionSurvivesRepeatedPasswordChanges() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String email = register(session);
+        change(session, OLD_PASSWORD, NEW_PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
+        change(session, NEW_PASSWORD, OLD_PASSWORD, OLD_PASSWORD).andExpect(status().isNoContent());
+        mvc.perform(get("/api/account").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(email));
+        assertEquals(2, users.findByEmailIgnoreCase(email).orElseThrow().getSessionVersion());
     }
 
     @Test

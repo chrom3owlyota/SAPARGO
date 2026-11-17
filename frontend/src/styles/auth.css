@@ -197,3 +197,24 @@ html[data-layout='mobile'] .auth__welcome {
 html[data-layout='mobile'] .auth-card {
     padding: 24px 20px;
 }
+
+/* Account actions follow the site's peach accent instead of the dark primary. */
+.sg-btn.credential-action {
+    background: var(--sg-accent, #ed9b60);
+    border-color: var(--sg-accent, #ed9b60);
+    color: var(--sg-ink, #202027);
+}
+.sg-btn.credential-action:hover:not(:disabled) {
+    background: var(--sg-primary-soft, #ffead8);
+    border-color: var(--sg-accent-dark, #a85122);
+}
+.auth-success {
+    padding: 12px 16px;
+    border: 1px solid #b4dabd;
+    border-radius: 16px;
+    background: #edf8ef;
+    color: #176339;
+}
+#password-change-toggle {
+    justify-self: start;
+}

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import type { AccountRules } from '../accountRules';
@@ -28,6 +29,21 @@ export function AccountRulesNotice({ query }: { query: ReturnType<typeof useAcco
     return query.data ? null : <p role="status">{t('accountRules.loading')}</p>;
 }
 
+export function PasswordVisibilityButton({ visible, onToggle }: { visible: boolean; onToggle: () => void }) {
+    const { t } = useLanguage();
+    return (
+        <button
+            type="button"
+            className="auth-password__toggle"
+            aria-label={t(visible ? 'authUi.hidePassword' : 'authUi.showPassword')}
+            aria-pressed={visible}
+            onClick={onToggle}
+        >
+            <Icon name="eye" size={20} />
+        </button>
+    );
+}
+
 export function NewPasswordFields({
     id,
     password,
@@ -47,7 +63,7 @@ export function NewPasswordFields({
     visible: boolean;
     onToggle: () => void;
 }) {
-    const { t } = useLanguage();
+    const [confirmationVisible, setConfirmationVisible] = useState(false);
     return (
         <>
             {(['password', 'passwordConfirmation'] as const).map((name) => (
@@ -64,31 +80,37 @@ export function NewPasswordFields({
                     hint={name === 'password' && rules ? 'accountRules.passwordHint' : undefined}
                     params={rules ? { ...rules } : undefined}
                 >
-                    <input
-                        id={`${id}-${name}`}
-                        name={name}
-                        className="sg-input"
-                        type={visible ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        required
-                        value={name === 'password' ? password : confirmation}
-                        aria-invalid={!!errors[name]}
-                        aria-describedby={
-                            [
-                                name === 'password' && rules ? `${id}-${name}-hint` : '',
-                                errors[name] ? `${id}-${name}-error` : '',
-                            ]
-                                .filter(Boolean)
-                                .join(' ') || undefined
-                        }
-                        onChange={(event) => onChange(name, event.target.value)}
-                    />
+                    <div className="auth-password">
+                        <input
+                            id={`${id}-${name}`}
+                            name={name}
+                            className="sg-input"
+                            type={(name === 'password' ? visible : confirmationVisible) ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            required
+                            value={name === 'password' ? password : confirmation}
+                            aria-invalid={!!errors[name]}
+                            aria-describedby={
+                                [
+                                    name === 'password' && rules ? `${id}-${name}-hint` : '',
+                                    errors[name] ? `${id}-${name}-error` : '',
+                                ]
+                                    .filter(Boolean)
+                                    .join(' ') || undefined
+                            }
+                            onChange={(event) => onChange(name, event.target.value)}
+                        />
+                        <PasswordVisibilityButton
+                            visible={name === 'password' ? visible : confirmationVisible}
+                            onToggle={
+                                name === 'password'
+                                    ? onToggle
+                                    : () => setConfirmationVisible(!confirmationVisible)
+                            }
+                        />
+                    </div>
                 </Field>
             ))}
-            <button type="button" className="sg-inline-action" aria-pressed={visible} onClick={onToggle}>
-                <Icon name="eye" />
-                {t(visible ? 'future.password.hide' : 'future.password.show')}
-            </button>
         </>
     );
 }

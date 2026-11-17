@@ -79,6 +79,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
     let failRules = false;
     let failChange = true;
     let failReset = true;
+    let failLogout = false;
     const writes: { path: string; body: Record<string, string> | undefined }[] = [];
     globalThis.fetch = async (value, options) => {
         const path = new URL(String(value), 'http://localhost').pathname;
@@ -98,14 +99,29 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             throw new Error(`Unexpected account UI read: ${path}`);
         }
         if (path === '/api/auth/password-reset/check') return new Response(null, { status: 204 });
-        writes.push({ path, body: options.body ? JSON.parse(String(options.body)) : undefined });
+        writes.push({
+            path,
+            body: options.body
+                ? path === '/api/auth/login'
+                    ? Object.fromEntries(new URLSearchParams(String(options.body)))
+                    : JSON.parse(String(options.body))
+                : undefined,
+        });
+        if (path === '/api/auth/login') {
+            current = { ...account };
+            return new Response(null, { status: 204 });
+        }
+        if (path === '/api/auth/logout') {
+            if (failLogout) return Response.json({ code: 'request_failed' }, { status: 503 });
+            current = null;
+            return new Response(null, { status: 204 });
+        }
         if (path === '/api/account/password') {
             if (failChange)
                 return Response.json(
                     { code: 'validation_failed', fieldErrors: { currentPassword: 'incorrect_password' } },
                     { status: 400 },
                 );
-            current = null;
             return new Response(null, { status: 204 });
         }
         if (path === '/api/auth/password-reset/confirm')
@@ -148,6 +164,11 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
                             <SessionProvider>
                                 <MemoryRouter initialEntries={[path]}>
                                     <Routes>
+                                        <Route path="/" element={<p data-testid="home">Home</p>} />
+                                        <Route
+                                            path="/create.html"
+                                            element={<p data-testid="create">Create</p>}
+                                        />
                                         <Route path="/register.html" element={<AuthPage register />} />
                                         <Route path="/login.html" element={<AuthPage />} />
                                         <Route path="/profile.html" element={<ProfilePage />} />
@@ -208,6 +229,14 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
 
         for (const language of ['ru', 'ky'] as const) {
             await mount('/profile.html#settings', true, language);
+            assert.equal(document.querySelector('#password-change-form'), null);
+            assert.equal(
+                document.querySelector('#password-change-toggle')!.getAttribute('aria-expanded'),
+                'false',
+            );
+            await act(async () =>
+                document.querySelector<HTMLButtonElement>('#password-change-toggle')!.click(),
+            );
             await settle(() => !!document.querySelector('#change-password-hint'));
             await change('#profile-name-input', 'n'.repeat(101));
             await submit('#name-form');
@@ -261,10 +290,32 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             assert.ok(!document.querySelector('#change-password-error'));
         }
         failChange = false;
+        const visibilityButton =
+            input('#change-password').parentElement!.querySelector<HTMLButtonElement>(
+                '.auth-password__toggle',
+            )!;
+        assert.ok(visibilityButton);
+        assert.ok(visibilityButton.getAttribute('aria-label'));
+        await act(async () => visibilityButton.click());
+        assert.equal(input('#change-password').getAttribute('type'), 'text');
+        assert.equal(input('#change-currentPassword').getAttribute('type'), 'password');
+        assert.equal(input('#change-passwordConfirmation').getAttribute('type'), 'password');
+        assert.equal(visibilityButton.getAttribute('aria-pressed'), 'true');
         await submit('#password-change-form');
-        await settle(() => !!document.querySelector('#login-form'));
-        assert.ok(document.body.textContent!.includes(translate('ky', 'password.saved')));
-        assert.equal(input('#login-password').value, '');
+        await settle(() => !!document.querySelector('#password-settings .auth-success'));
+        assert.ok(document.body.textContent!.includes(translate('ky', 'password.changed')));
+        assert.equal(document.querySelector('#password-change-form'), null);
+        assert.equal(document.querySelector('#login-form'), null);
+        assert.equal(
+            document.querySelector('#password-change-toggle')!.getAttribute('aria-expanded'),
+            'false',
+        );
+        await act(async () => document.querySelector<HTMLButtonElement>('#password-change-toggle')!.click());
+        assert.equal(input('#change-currentPassword').value, '');
+        assert.equal(input('#change-password').value, '');
+        assert.equal(input('#change-passwordConfirmation').value, '');
+        assert.equal(input('#change-password').getAttribute('type'), 'password');
+        assert.ok((current as Account | null)?.email === account.email);
 
         await mount('/forgot-password.html', true);
         await change('#reset-email', 'other@example.com');
@@ -272,7 +323,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         await settle(() => writes.some((w) => w.path === '/api/auth/password-reset'));
         assert.equal(writes.at(-1)!.body?.email, 'other@example.com');
 
-        await mount('/reset-password.html#token=valid-test-token');
+        await mount('/reset-password.html#token=valid-test-token', true);
         await settle(() => !!document.querySelector('#reset-password-hint'));
         await change('#reset-password', 'short');
         await change('#reset-passwordConfirmation', 'short');
@@ -287,9 +338,33 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         assert.equal(input('#reset-passwordConfirmation').value, 'valid-new-123');
         assert.equal(writes.at(-1)!.body?.token, 'valid-test-token');
         failReset = false;
+        failLogout = true;
         await submit('form');
+        await settle(() => !!document.querySelector('.integration-card .sg-form-alert'));
+        const confirmedCount = writes.filter((w) => w.path === '/api/auth/password-reset/confirm').length;
+        failLogout = false;
+        await act(async () => document.querySelector<HTMLButtonElement>('.integration-card button')!.click());
+        await settle(() => !!document.querySelector('#login-form'));
         await settle(() => document.body.textContent!.includes(translate('ru', 'password.saved')));
-        assert.equal(document.querySelector('input[type="password"]'), null);
+        assert.ok(document.querySelector('#login-form .auth-success'));
+        assert.equal(document.querySelector('#reset-password'), null);
+        assert.equal(input('#login-password').value, '');
+        assert.equal(current as Account | null, null);
+        assert.equal(
+            writes.filter((w) => w.path === '/api/auth/password-reset/confirm').length,
+            confirmedCount,
+        );
+        for (const [path, destination] of [
+            ['/login.html', 'home'],
+            ['/login.html?next=%2Fprofile.html%23settings', 'home'],
+            ['/login.html?next=%2Fcreate.html', 'create'],
+        ]) {
+            await mount(path);
+            await change('#login-email', 'owner@example.com');
+            await change('#login-password', 'valid-new-123');
+            await submit('#login-form');
+            await settle(() => !!document.querySelector(`[data-testid="${destination}"]`));
+        }
         for (const lang of ['ru', 'ky'] as const)
             for (const key of [
                 'accountRules.passwordHint',

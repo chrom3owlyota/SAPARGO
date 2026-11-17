@@ -8,7 +8,7 @@ import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.service.AccountService;
 import kg.attractor.sapargo.service.PasswordResetService;
 import kg.attractor.sapargo.service.UserService;
-import org.springframework.security.core.context.SecurityContextHolder;
+import kg.attractor.sapargo.security.SessionVersionFilter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -48,13 +48,15 @@ public class AccountController {
     }
 
     @PostMapping("/password")
-    @ApiResponse(responseCode = "204", description = "Пароль изменён; все сессии и прежние ссылки восстановления завершены")
+    @ApiResponse(responseCode = "204", description = "Пароль изменён; текущая сессия сохранена, остальные сессии и прежние ссылки завершены")
     public ResponseEntity<Void> changePassword(@Valid @RequestBody PasswordChangeRequest request,
                                              HttpServletRequest httpRequest) {
-        accountService.changePassword(request);
+        int sessionVersion = accountService.changePassword(request);
         var session = httpRequest.getSession(false);
-        if (session != null) session.invalidate();
-        SecurityContextHolder.clearContext();
+        if (session != null) {
+            httpRequest.changeSessionId();
+            session.setAttribute(SessionVersionFilter.SESSION_VERSION, sessionVersion);
+        }
         return ResponseEntity.noContent().build();
     }
 

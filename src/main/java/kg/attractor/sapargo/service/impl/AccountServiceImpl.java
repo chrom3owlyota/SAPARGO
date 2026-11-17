@@ -92,7 +92,7 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional
-    public void changePassword(PasswordChangeRequest request) {
+    public int changePassword(PasswordChangeRequest request) {
         AccountRules.validatePassword(request.password(), request.passwordConfirmation());
         User user = userService.getCurrentUserForUpdate();
         if (request.currentPassword().getBytes(StandardCharsets.UTF_8).length > AccountRules.PASSWORD_MAX_UTF8_BYTES
@@ -108,6 +108,7 @@ public class AccountServiceImpl implements AccountService {
         user.setSessionVersion(user.getSessionVersion() + 1);
         userService.save(user);
         passwordResetTokens.invalidateActive(user.getId(), OffsetDateTime.now());
+        return user.getSessionVersion();
     }
 
     @Override
