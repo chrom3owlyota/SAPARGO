@@ -173,7 +173,7 @@
     "fieldErrors": {
         "required": "Заполните это поле.",
         "invalid_email": "Введите корректный email.",
-        "invalid_length": "Недопустимая длина. Пароль: от 8 до 64 символов.",
+        "invalid_length": "Недопустимая длина значения.",
         "out_of_range": "Значение вне допустимого диапазона.",
         "invalid_precision": "Слишком много знаков после запятой.",
         "must_be_future": "Укажите дату и время в будущем.",
@@ -216,6 +216,19 @@
         "passenger_capacity": "В автомобиле не указаны пассажирские места.",
         "onePassenger": {
             "trip_needs_capability": "Возьмите пассажира или разрешите посылки."
+        },
+        "name": {
+            "required": "Укажите имя.",
+            "invalid_length": "Имя должно содержать от {nameMinLength} до {nameMaxLength} символов."
+        },
+        "password": {
+            "required": "Укажите пароль.",
+            "invalid_length": "Пароль должен содержать от {passwordMinLength} до {passwordMaxLength} символов и не более {passwordMaxUtf8Bytes} байт UTF-8.",
+            "password_unchanged": "Новый пароль должен отличаться от текущего."
+        },
+        "currentPassword": {
+            "required": "Введите текущий пароль.",
+            "incorrect_password": "Текущий пароль неверен."
         }
     },
     "errors": {
@@ -1724,7 +1737,12 @@
     },
     "password": {
         "sent": "Если аккаунт с таким email существует, письмо со ссылкой отправлено. Проверьте входящие и спам.",
-        "saved": "Пароль изменён. Войдите с новым паролем."
+        "saved": "Пароль изменён. Войдите с новым паролем.",
+        "changeTitle": "Сменить пароль",
+        "current": "Текущий пароль",
+        "sessionsHint": "После смены пароля потребуется войти заново на всех устройствах. Прежние ссылки восстановления перестанут действовать.",
+        "ownRecovery": "Ссылка будет отправлена на email вашего аккаунта: {email}.",
+        "ownSent": "Запрос обработан для {email}. Проверьте входящие и спам."
     },
     "animalType": {
         "HORSES": "Лошади",
@@ -2270,5 +2288,11 @@
             "PARTICIPANT_CANCELLED": "Участник отменил заказ",
             "PUBLICATION_CANCELLED": "Водитель отменил поездку"
         }
+    },
+    "accountRules": {
+        "loading": "Загружаем правила полей…",
+        "retry": "Загрузить правила снова",
+        "nameHint": "От {nameMinLength} до {nameMaxLength} символов. Пробелы по краям не учитываются.",
+        "passwordHint": "От {passwordMinLength} до {passwordMaxLength} символов и не более {passwordMaxUtf8Bytes} байт UTF-8. Пробелы учитываются."
     }
 }
