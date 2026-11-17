@@ -9,6 +9,7 @@ import kg.attractor.sapargo.models.enums.PhoneCountry;
 import kg.attractor.sapargo.service.*;
 import kg.attractor.sapargo.service.impl.AccountServiceImpl;
 import kg.attractor.sapargo.service.impl.AuthServiceImpl;
+import kg.attractor.sapargo.repository.PasswordResetTokenRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,6 +41,8 @@ class PhoneCountryControllerTest {
     @MockitoBean VehicleService vehicles;
     @MockitoBean RestrictionService restrictions;
     @MockitoBean TransactionTemplate transactions;
+    @MockitoBean PasswordResetService passwordResetService;
+    @MockitoBean PasswordResetTokenRepository passwordResetTokens;
     private User account;
 
     @BeforeEach
