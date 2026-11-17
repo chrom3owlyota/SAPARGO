@@ -224,7 +224,8 @@
         "password": {
             "required": "Сырсөздү жазыңыз.",
             "invalid_length": "Сырсөз {passwordMinLength}–{passwordMaxLength} белгиден турушу жана UTF-8 форматында {passwordMaxUtf8Bytes} байттан ашпашы керек.",
-            "password_unchanged": "Жаңы сырсөз учурдагы сырсөздөн айырмаланышы керек."
+            "password_unchanged": "Жаңы сырсөз учурдагы сырсөздөн айырмаланышы керек.",
+            "password_whitespace": "Сырсөздө боштук болбошу керек."
         },
         "currentPassword": {
             "required": "Учурдагы сырсөздү жазыңыз.",
@@ -2288,6 +2289,6 @@
         "loading": "Талаалардын эрежелери жүктөлүүдө…",
         "retry": "Эрежелерди кайра жүктөө",
         "nameHint": "{nameMinLength}–{nameMaxLength} белги. Башындагы жана аягындагы боштуктар эсептелбейт.",
-        "passwordHint": "{passwordMinLength}–{passwordMaxLength} белги жана UTF-8 форматында {passwordMaxUtf8Bytes} байттан ашпашы керек. Боштуктар эсептелет."
+        "passwordHint": "{passwordMinLength}–{passwordMaxLength} белги."
     }
 }

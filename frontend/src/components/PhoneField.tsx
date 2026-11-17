@@ -19,6 +19,12 @@ import '../styles/phone.css';
 export const normalizePhone = compactPhone;
 export const validPhone = (value: string) => /^\+[1-9]\d{7,14}$/.test(normalizePhone(value));
 
+function countryFlag(id: string) {
+    return /^[A-Z]{2}$/.test(id)
+        ? String.fromCodePoint(...Array.from(id, (letter) => letter.charCodeAt(0) + 127397))
+        : '';
+}
+
 export function usePhoneNumber(initial = '') {
     const catalog = useQuery({
         queryKey: ['phone-countries'],
@@ -140,7 +146,7 @@ export function PhoneInput({
                     </option>
                     {phone.countries.map((entry) => (
                         <option key={entry.id} value={entry.id}>
-                            {language === 'ky' ? entry.nameKy : entry.nameRu} ({entry.callingCode})
+                            {countryFlag(entry.id)} {language === 'ky' ? entry.nameKy : entry.nameRu}
                         </option>
                     ))}
                 </select>

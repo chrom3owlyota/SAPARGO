@@ -127,6 +127,24 @@ export async function run(countries: PhoneCountry[]) {
     await mount();
     await settle(() => country().options.length === 11);
     assert.equal(country().value, 'KG');
+    const flags: Record<string, string> = {
+        AZ: '🇦🇿',
+        AM: '🇦🇲',
+        BY: '🇧🇾',
+        KZ: '🇰🇿',
+        KG: '🇰🇬',
+        RU: '🇷🇺',
+        TJ: '🇹🇯',
+        TM: '🇹🇲',
+        UZ: '🇺🇿',
+        MD: '🇲🇩',
+    };
+    for (const entry of countries) {
+        const option = [...country().options].find((item) => item.value === entry.id)!;
+        assert.equal(option.textContent, `${flags[entry.id]} ${entry.nameRu}`);
+        assert.ok(!option.textContent!.includes(entry.callingCode));
+    }
+    assert.equal(document.querySelector('.phone-input__prefix')!.textContent, '+996');
     assert.equal(number().inputMode, 'numeric');
     assert.ok(country().getAttribute('aria-label'));
     await change('#test-phone', '700123456');

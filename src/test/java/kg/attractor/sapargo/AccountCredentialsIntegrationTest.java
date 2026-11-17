@@ -7,6 +7,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.Arguments;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -118,37 +119,42 @@ class AccountCredentialsIntegrationTest {
         login(new MockHttpSession(), email, NEW_PASSWORD).andExpect(status().isUnauthorized());
     }
 
-    static Stream<String> invalidPasswords() {
-        return Stream.of("1234567", "a".repeat(65), "я".repeat(37), "😀".repeat(19));
+    static Stream<Arguments> invalidPasswords() {
+        return Stream.concat(
+                Stream.of("1234567", "a".repeat(65), "я".repeat(37), "😀".repeat(19))
+                        .map(password -> Arguments.of(password, "invalid_length")),
+                Stream.of(" password123", "password123 ", "pass word123", "pass\tword123",
+                                "pass\nword123", "pass\u00a0word123", "pass\ufeffword123")
+                        .map(password -> Arguments.of(password, "password_whitespace")));
     }
 
     @ParameterizedTest
     @MethodSource("invalidPasswords")
-    void samePasswordPolicyRejectsDirectRequestsInAllThreeFlows(String password) throws Exception {
+    void samePasswordPolicyRejectsDirectRequestsInAllThreeFlows(String password, String error) throws Exception {
         String newEmail = email();
         json(post("/api/auth/register"), new MockHttpSession(), registration(newEmail, password))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors.password").value("invalid_length"));
+                .andExpect(jsonPath("$.fieldErrors.password").value(error));
         assertFalse(users.existsByEmailIgnoreCase(newEmail));
         MockHttpSession session = new MockHttpSession();
         String email = register(session);
         String token = tokenFor(email);
         change(session, OLD_PASSWORD, password, password).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors.password").value("invalid_length"));
+                .andExpect(jsonPath("$.fieldErrors.password").value(error));
         confirm(new MockHttpSession(), token, password, password).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors.password").value("invalid_length"));
+                .andExpect(jsonPath("$.fieldErrors.password").value(error));
         check(token).andExpect(status().isNoContent());
         assertEquals(0, users.findByEmailIgnoreCase(email).orElseThrow().getSessionVersion());
         login(new MockHttpSession(), email, OLD_PASSWORD).andExpect(status().isNoContent());
     }
 
     static Stream<String> validPasswords() {
-        return Stream.of("12345678", "a".repeat(64), "я".repeat(36), "😀".repeat(18), " spaced password ");
+        return Stream.of("12345678", "a".repeat(64), "я".repeat(36), "😀".repeat(18));
     }
 
     @ParameterizedTest
     @MethodSource("validPasswords")
-    void samePasswordBoundariesAreAcceptedWithoutTrimmingInAllThreeFlows(String password) throws Exception {
+    void samePasswordBoundariesAreAcceptedInAllThreeFlows(String password) throws Exception {
         MockHttpSession session = new MockHttpSession();
         String email = email();
         json(post("/api/auth/register"), session, registration(email, password)).andExpect(status().isCreated());
@@ -157,9 +163,6 @@ class AccountCredentialsIntegrationTest {
         String token = tokenFor(email);
         confirm(new MockHttpSession(), token, password, password).andExpect(status().isNoContent());
         login(new MockHttpSession(), email, password).andExpect(status().isNoContent());
-        if (!password.equals(password.trim())) {
-            login(new MockHttpSession(), email, password.trim()).andExpect(status().isUnauthorized());
-        }
     }
 
     @Test
@@ -183,7 +186,7 @@ class AccountCredentialsIntegrationTest {
 
     @Test
     void legacyCurrentPasswordIsNotValidatedAsANewPassword() throws Exception {
-        for (String old : List.of("old", "\u00a0".repeat(8))) {
+        for (String old : List.of("old", "legacy password", "\u00a0".repeat(8))) {
             MockHttpSession session = new MockHttpSession();
             String email = register(session);
             jdbc.update("update users set password = ? where email = ?", encoder.encode(old), email);

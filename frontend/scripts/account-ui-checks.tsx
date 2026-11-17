@@ -48,8 +48,18 @@ async function submit(selector: string) {
 export async function run(rules: AccountRules, countries: PhoneCountry[]) {
     for (const password of ['1234567', 'a'.repeat(65), 'я'.repeat(37), '😀'.repeat(19)])
         assert.equal(passwordErrors(password, password, rules).password, 'invalid_length');
-    for (const password of ['12345678', 'a'.repeat(64), 'я'.repeat(36), '😀'.repeat(18), ' spaced password '])
+    for (const password of ['12345678', 'a'.repeat(64), 'я'.repeat(36), '😀'.repeat(18)])
         assert.deepEqual(passwordErrors(password, password, rules), {});
+    for (const password of [
+        ' password123',
+        'password123 ',
+        'pass word123',
+        'pass\tword123',
+        'pass\nword123',
+        'pass\u00a0word123',
+        'pass\ufeffword123',
+    ])
+        assert.equal(passwordErrors(password, password, rules).password, 'password_whitespace');
     assert.equal(passwordErrors('        ', '        ', rules).password, 'required');
     assert.equal(passwordErrors('\u00a0'.repeat(8), '\u00a0'.repeat(8), rules).password, 'required');
     assert.equal(nameError('\u00a0\ufeff', rules), 'required');
@@ -156,6 +166,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         await mount('/register.html');
         await settle(() => !!document.querySelector('#register-password-hint'));
         assert.ok(document.querySelector('#register-name-hint')!.textContent!.includes('100'));
+        assert.equal(document.querySelector('#register-password-hint')!.textContent, 'От 8 до 64 символов.');
         await change('#register-name', 'x'.repeat(101));
         await change('#register-email', 'new@example.com');
         await change('#register-password', 'short');

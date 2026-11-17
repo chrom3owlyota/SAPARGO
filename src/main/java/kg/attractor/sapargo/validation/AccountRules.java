@@ -17,6 +17,7 @@ public final class AccountRules {
     public static final int PASSWORD_MAX_UTF8_BYTES = 72;
     private static final Pattern EDGE_WHITESPACE = Pattern.compile(
             "^[\\x00-\\x20\\p{Z}\\uFEFF]+|[\\x00-\\x20\\p{Z}\\uFEFF]+$");
+    private static final Pattern PASSWORD_WHITESPACE = Pattern.compile("[\\s\\p{Z}\\u001c-\\u001f\\uFEFF]");
 
     private AccountRules() {}
 
@@ -28,6 +29,8 @@ public final class AccountRules {
         Map<String, String> errors = new LinkedHashMap<>();
         if (password == null || normalizeName(password).isEmpty()) {
             errors.put("password", "required");
+        } else if (PASSWORD_WHITESPACE.matcher(password).find()) {
+            errors.put("password", "password_whitespace");
         } else if (password.length() < PASSWORD_MIN_LENGTH || password.length() > PASSWORD_MAX_LENGTH
                 || password.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_UTF8_BYTES) {
             errors.put("password", "invalid_length");

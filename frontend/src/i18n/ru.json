@@ -224,7 +224,8 @@
         "password": {
             "required": "Укажите пароль.",
             "invalid_length": "Пароль должен содержать от {passwordMinLength} до {passwordMaxLength} символов и не более {passwordMaxUtf8Bytes} байт UTF-8.",
-            "password_unchanged": "Новый пароль должен отличаться от текущего."
+            "password_unchanged": "Новый пароль должен отличаться от текущего.",
+            "password_whitespace": "Пароль не должен содержать пробелы."
         },
         "currentPassword": {
             "required": "Введите текущий пароль.",
@@ -2293,6 +2294,6 @@
         "loading": "Загружаем правила полей…",
         "retry": "Загрузить правила снова",
         "nameHint": "От {nameMinLength} до {nameMaxLength} символов. Пробелы по краям не учитываются.",
-        "passwordHint": "От {passwordMinLength} до {passwordMaxLength} символов и не более {passwordMaxUtf8Bytes} байт UTF-8. Пробелы учитываются."
+        "passwordHint": "От {passwordMinLength} до {passwordMaxLength} символов."
     }
 }
