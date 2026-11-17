@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useId, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams, type LinkProps } from 'react-router';
 import { Icon } from '../components/ui';
 import { useLanguage } from '../i18n';
+import { bindFilterStrip } from './filterStrip';
 import { withoutKeys } from './common';
 
 const groups = [
@@ -108,52 +109,32 @@ export function FilterTabs({
     const strip = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const node = strip.current;
-        if (!node) return;
-        function fit() {
-            if (!node || !node.clientWidth) return;
-            node.style.removeProperty('--tab-space');
-            const overflow = node.scrollWidth - node.clientWidth;
-            if (overflow > 1 && node.children.length) {
-                const space = 9 - overflow / (2 * node.children.length);
-                node.style.setProperty('--tab-space', (space >= 3 ? Math.floor(space) : 6) + 'px');
-            }
-            node.style.overflowX = node.scrollWidth - node.clientWidth > 1 ? 'auto' : 'hidden';
-            const button = node.querySelector<HTMLElement>('[aria-pressed="true"]');
-            if (!button || node.scrollWidth <= node.clientWidth) return;
-            const rect = node.getBoundingClientRect(),
-                active = button.getBoundingClientRect();
-            if (active.right > rect.right) node.scrollLeft += active.right - rect.right;
-            if (active.left < rect.left) node.scrollLeft -= rect.left - active.left;
-        }
-        fit();
-        if (typeof ResizeObserver === 'undefined') return;
-        const observer = new ResizeObserver(fit);
-        observer.observe(node);
-        void document.fonts?.ready.then(fit);
-        return () => observer.disconnect();
+        if (node) return bindFilterStrip(node);
     }, [value, options]);
     return (
         <div className="aw-filter">
             {caption && <span className="aw-filter-label">{label}</span>}
-            <div
-                id={id}
-                aria-describedby={error && id ? id + '-error' : undefined}
-                ref={strip}
-                className="aw-tabs"
-                role="group"
-                aria-label={label}
-            >
-                {options.map(([key, text]) => (
-                    <button
-                        key={key}
-                        type="button"
-                        disabled={disabled}
-                        aria-pressed={key === value}
-                        onClick={() => onChange(key)}
-                    >
-                        {text}
-                    </button>
-                ))}
+            <div className="aw-tab-frame">
+                <div
+                    id={id}
+                    aria-describedby={error && id ? id + '-error' : undefined}
+                    ref={strip}
+                    className="aw-tabs"
+                    role="group"
+                    aria-label={label}
+                >
+                    {options.map(([key, text]) => (
+                        <button
+                            key={key}
+                            type="button"
+                            disabled={disabled}
+                            aria-pressed={key === value}
+                            onClick={() => onChange(key)}
+                        >
+                            {text}
+                        </button>
+                    ))}
+                </div>
             </div>
             {error && (
                 <span role="alert" id={id && id + '-error'} className="sg-field-error">
@@ -163,6 +144,84 @@ export function FilterTabs({
         </div>
     );
 }
+type Facet = {
+    key: string;
+    label: string;
+    value: string;
+    options: readonly (readonly [string, string])[];
+};
+
+export function FilterFacets({
+    groups,
+    onChange,
+}: {
+    groups: Facet[];
+    onChange: (key: string, value: string) => void;
+}) {
+    const { t } = useLanguage();
+    const [open, setOpen] = useState('');
+    const panelId = useId();
+    const toggles = useRef(new Map<string, HTMLButtonElement>());
+    const active = groups.find((group) => group.key === open);
+    function close(key: string) {
+        setOpen('');
+        toggles.current.get(key)?.focus({ preventScroll: true });
+    }
+    return (
+        <div
+            className="aw-facets"
+            onKeyDown={(event) => {
+                if (event.key === 'Escape' && open) close(open);
+            }}
+        >
+            <div className="aw-facet-buttons">
+                {groups.map((group) => (
+                    <div key={group.key} className="aw-facet-group" data-active={Boolean(group.value)}>
+                        <button
+                            type="button"
+                            ref={(element) => {
+                                if (element) toggles.current.set(group.key, element);
+                                else toggles.current.delete(group.key);
+                            }}
+                            aria-controls={panelId}
+                            aria-expanded={open === group.key}
+                            onClick={() => setOpen(open === group.key ? '' : group.key)}
+                        >
+                            <strong>{group.label}</strong> ·{' '}
+                            {group.options.find(([v]) => v === group.value)?.[1] ?? group.value}
+                        </button>
+                        {group.value && (
+                            <button
+                                type="button"
+                                aria-label={t('adminWorkspace.clearFilter', { name: group.label })}
+                                onClick={() => {
+                                    close(group.key);
+                                    onChange(group.key, '');
+                                }}
+                            >
+                                ×
+                            </button>
+                        )}
+                    </div>
+                ))}
+            </div>
+            <div id={panelId} hidden={!active}>
+                {active && (
+                    <FilterTabs
+                        label={active.label}
+                        options={active.options}
+                        value={active.value}
+                        onChange={(v) => {
+                            close(active.key);
+                            onChange(active.key, v);
+                        }}
+                    />
+                )}
+            </div>
+        </div>
+    );
+}
+
 export function AdminSearch({
     value,
     label,

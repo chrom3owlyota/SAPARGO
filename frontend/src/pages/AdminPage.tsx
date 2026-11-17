@@ -1,3 +1,4 @@
+import { RecordHeading } from '../admin/RecordHeading';
 import { PublicId } from '../components/PublicId';
 import { AdminPromotions } from '../promotions/PromotionPanels';
 import { Statistics } from '../admin/Statistics';
@@ -14,6 +15,7 @@ import {
     AdminSearch,
     RecordWorkspace,
     FilterTabs,
+    FilterFacets,
     adminTabs,
     type AdminTab,
 } from '../admin/Workspace';
@@ -164,31 +166,37 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                             ),
                         ]}
                     />
-                    <FilterTabs
-                        caption
-                        label={t('admin.kind')}
-                        value={filter.type || ''}
-                        onChange={(v) => update('type', v)}
-                        options={[
-                            ['', t('admin.all')],
-                            ...(tab === 'orders' ? orderTypes : listingTypes).map(
-                                (v) => [v, t('admin.kinds.' + v)] as const,
-                            ),
+                    <FilterFacets
+                        key={tab}
+                        onChange={update}
+                        groups={[
+                            {
+                                key: 'type',
+                                label: t('admin.kind'),
+                                value: filter.type || '',
+                                options: [
+                                    ['', t('admin.all')],
+                                    ...(tab === 'orders' ? orderTypes : listingTypes).map(
+                                        (v) => [v, t('admin.kinds.' + v)] as const,
+                                    ),
+                                ],
+                            },
+                            ...(tab === 'listings'
+                                ? [
+                                      {
+                                          key: 'removed',
+                                          label: t('admin.visibility'),
+                                          value: filter.removed || '',
+                                          options: [
+                                              ['', t('admin.all')],
+                                              ['false', t('admin.notRemoved')],
+                                              ['true', t('admin.removed')],
+                                          ] as const,
+                                      },
+                                  ]
+                                : []),
                         ]}
                     />
-                    {tab === 'listings' && (
-                        <FilterTabs
-                            caption
-                            label={t('admin.visibility')}
-                            value={filter.removed || ''}
-                            onChange={(v) => update('removed', v)}
-                            options={[
-                                ['', t('admin.all')],
-                                ['false', t('admin.notRemoved')],
-                                ['true', t('admin.removed')],
-                            ]}
-                        />
-                    )}
                 </>
             )}
             {tab === 'actions' && (
@@ -270,7 +278,7 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                 if (tab === 'users') return <UserDetails id={id} />;
                 if (tab === 'orders' && kind) return <OrderDetails type={kind} id={id} />;
                 if (item && 'author' in item) return <ListingDetails item={item} />;
-                if (item && 'action' in item) return <ActionRows items={[item]} />;
+                if (item && 'action' in item) return <ActionRows items={[item]} record />;
                 return <p>{t('adminWorkspace.absent')}</p>;
             }}
         />
@@ -294,12 +302,14 @@ function ListingDetails({ item }: { item: Listing }) {
     const { t } = useLanguage();
     return (
         <article className="sg-card integration-card">
-            <small>{t('admin.kinds.' + item.type)}</small>
-            <h2>
-                {item.from} → {item.to}
-            </h2>
-            <PublicId value={item.publicId} href={item.link} />
-            <AdminStatus value={item.status} />
+            <RecordHeading
+                kind="listings"
+                icon="megaphone"
+                reference={<PublicId value={item.publicId} href={item.link} />}
+                title={item.from + ' → ' + item.to}
+                status={<AdminStatus value={item.status} />}
+            />
+            <p>{t('admin.kinds.' + item.type)}</p>
             <AdminLink to={'/admin.html?tab=users&id=' + item.author.id}>{item.author.name}</AdminLink>
             <p>
                 {t(item.removed ? 'admin.removed' : item.visibleInSearch ? 'admin.visible' : 'admin.hidden')}

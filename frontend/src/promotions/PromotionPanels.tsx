@@ -1,3 +1,4 @@
+import { RecordHeading } from '../admin/RecordHeading';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -237,6 +238,18 @@ export function AdminPromotions() {
         ...(view === 'requests' ? [] : tariffs.data || []),
         ...(view === 'tariffs' ? [] : list.data?.items || []),
     ];
+    const failedSources = [
+        ...(view !== 'requests' && tariffs.isError ? [tariffs] : []),
+        ...(view !== 'tariffs' && list.isError ? [list] : []),
+    ];
+    const failure = failedSources.length ? (
+        <State
+            state="error"
+            retry={() => {
+                for (const source of failedSources) void source.refetch();
+            }}
+        />
+    ) : null;
     return (
         <RecordWorkspace
             tab="promotions"
@@ -253,12 +266,7 @@ export function AdminPromotions() {
                             ['requests', t('promotion.requests')],
                         ]}
                     />
-                    {view !== 'requests' && tariffs.isError && (
-                        <State state="error" retry={() => void tariffs.refetch()} />
-                    )}
-                    {view !== 'tariffs' && list.isError && (
-                        <State state="error" retry={() => void list.refetch()} />
-                    )}
+                    {items.length > 0 && failure}
                 </>
             }
             row={(item) =>
@@ -279,21 +287,30 @@ export function AdminPromotions() {
                       }
             }
             listState={
-                (view !== 'tariffs' && list.isPending) || (view !== 'requests' && tariffs.isPending) ? (
+                failure ??
+                ((view !== 'tariffs' && list.isPending) || (view !== 'requests' && tariffs.isPending) ? (
                     <State />
                 ) : list.data && view !== 'tariffs' ? (
                     <ListEmpty data={list.data} filtered={false} onFirstPage={() => setPage(0)} />
                 ) : (
                     <State state="empty" />
-                )
+                ))
             }
             detail={(_, item) =>
                 item ? (
-                    'id' in item ? (
-                        <PromotionRow item={item} admin />
-                    ) : (
-                        <TariffField key={item.kind + ':' + item.price} tariff={item} />
-                    )
+                    <>
+                        <RecordHeading
+                            kind="promotions"
+                            icon="promo"
+                            reference={'id' in item ? 'ID ' + item.id : undefined}
+                            title={t('promotion.kinds.' + item.kind)}
+                        />
+                        {'id' in item ? (
+                            <PromotionRow item={item} admin />
+                        ) : (
+                            <TariffField key={item.kind + ':' + item.price} tariff={item} />
+                        )}
+                    </>
                 ) : (
                     <p>{t('adminWorkspace.absent')}</p>
                 )
