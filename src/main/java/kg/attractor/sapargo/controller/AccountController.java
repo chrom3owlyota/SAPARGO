@@ -6,6 +6,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.service.AccountService;
+import kg.attractor.sapargo.service.PasswordResetService;
+import kg.attractor.sapargo.service.UserService;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -14,9 +17,14 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/account")
 public class AccountController {
     private final AccountService accountService;
+    private final PasswordResetService passwordResetService;
+    private final UserService userService;
 
-    public AccountController(AccountService accountService) {
+    public AccountController(AccountService accountService, PasswordResetService passwordResetService,
+                             UserService userService) {
         this.accountService = accountService;
+        this.passwordResetService = passwordResetService;
+        this.userService = userService;
     }
 
     @GetMapping
@@ -37,6 +45,24 @@ public class AccountController {
     @PatchMapping("/name")
     public AccountResponse updateName(@Valid @RequestBody NameUpdateRequest request) {
         return accountService.updateName(request);
+    }
+
+    @PostMapping("/password")
+    @ApiResponse(responseCode = "204", description = "Пароль изменён; все сессии и прежние ссылки восстановления завершены")
+    public ResponseEntity<Void> changePassword(@Valid @RequestBody PasswordChangeRequest request,
+                                             HttpServletRequest httpRequest) {
+        accountService.changePassword(request);
+        var session = httpRequest.getSession(false);
+        if (session != null) session.invalidate();
+        SecurityContextHolder.clearContext();
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/password-reset")
+    @ApiResponse(responseCode = "204", description = "Ссылка восстановления запрошена на email текущего аккаунта")
+    public ResponseEntity<Void> requestOwnPasswordReset() {
+        passwordResetService.requestReset(userService.getCurrentUser().getEmail());
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/vehicle")

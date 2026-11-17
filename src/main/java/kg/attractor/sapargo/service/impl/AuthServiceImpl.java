@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import kg.attractor.sapargo.dto.AccountResponse;
 import kg.attractor.sapargo.dto.RegisterRequest;
 import kg.attractor.sapargo.validation.PhoneNumbers;
+import kg.attractor.sapargo.validation.AccountRules;
 import kg.attractor.sapargo.dto.VehicleResponse;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
@@ -28,7 +29,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -105,14 +105,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private void validateRegistration(RegisterRequest request) {
-        if (!request.password().equals(request.passwordConfirmation())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "password_mismatch",
-                    Map.of("passwordConfirmation", "password_mismatch"));
-        }
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed",
-                    Map.of("password", "invalid_length"));
-        }
+        AccountRules.validatePassword(request.password(), request.passwordConfirmation());
         if (userService.existsByEmail(request.email())) {
             throw emailTaken();
         }

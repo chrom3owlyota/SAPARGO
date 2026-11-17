@@ -18,4 +18,5 @@ public interface UserService {
     void addRole(User user, RoleName role);
     User save(User user);
     User getCurrentUser();
+    User getCurrentUserForUpdate();
 }
