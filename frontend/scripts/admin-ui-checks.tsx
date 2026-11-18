@@ -298,6 +298,31 @@ export function run() {
             details,
             language === 'ru' ? />Снять отзыв с публикации</ : />Пикирди жарыялоодон алуу</,
         );
+        const balanceAction = {
+            id: 'payment',
+            admin,
+            createdAt: date,
+            action: 'BALANCE_TOPPED_UP',
+            targetType: 'BALANCE_OPERATION',
+            targetKind: 'TOP_UP',
+            targetId: 'operation',
+            userId: 'driver',
+            changes: { amount: 10000, balance: { from: -61.9, to: 9938.1 } },
+        };
+        const journal = render('/admin.html?tab=actions', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'actions', { page: 0, size: 20 }], {
+                items: [balanceAction],
+                page: 0,
+                size: 20,
+                totalElements: 1,
+            }),
+        );
+        assert.match(journal, /class="aw-changes"/);
+        assert.doesNotMatch(journal, /<summary>/);
+        if (language === 'ru') {
+            assert.match(journal, /10\s000 сом/);
+            assert.match(journal, /9\s938,1 сом/);
+        }
         const user = {
             id: 'u',
             name: 'Пользователь',
