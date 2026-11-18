@@ -1,3 +1,4 @@
+import { RestrictionTerm, validDeadline } from './RestrictionTerm';
 import { RecordHeading } from './RecordHeading';
 import { useRef, useState, type FormEvent } from 'react';
 import { AdminLink as Link, FilterTabs } from './Workspace';
@@ -24,17 +25,12 @@ function RestrictionForm({ user, active }: { user: UserRow; active: RestrictionR
     const [error, setError] = useState<unknown>();
     const lock = useRef(false);
     const duplicate = active.some((entry) => entry.type === type);
-    const expired = Boolean(until) && !(Date.parse(until + ':00+06:00') > Date.now());
     async function submit(event: FormEvent) {
         event.preventDefault();
         if (lock.current || duplicate) return;
         setError(undefined);
         const endsAt = permanent ? null : `${until}:00+06:00`;
-        if (
-            !reason.trim() ||
-            (!permanent &&
-                (!until || !Number.isFinite(Date.parse(endsAt!)) || Date.parse(endsAt!) <= Date.now()))
-        ) {
+        if (!reason.trim() || (!permanent && !validDeadline(until))) {
             setError(new ApiError(400, 'validation_failed'));
             return;
         }
@@ -80,30 +76,14 @@ function RestrictionForm({ user, active }: { user: UserRow; active: RestrictionR
                     disabled={busy}
                 />
                 <p className="sg-hint">{t(`moderation.hints.${type}`)}</p>
-                <FilterTabs
-                    caption
-                    label={t('adminWorkspace.term')}
-                    value={permanent ? 'permanent' : 'until'}
-                    onChange={(v) => setPermanent(v === 'permanent')}
+                <RestrictionTerm
+                    id="restriction-until"
+                    until={until}
+                    permanent={permanent}
                     disabled={busy}
-                    options={[
-                        ['until', t('adminWorkspace.untilDate')],
-                        ['permanent', t('moderation.permanent')],
-                    ]}
+                    onUntil={setUntil}
+                    onPermanent={setPermanent}
                 />
-                {!permanent && (
-                    <Field id="restriction-until" label="moderation.until">
-                        <input
-                            id="restriction-until"
-                            className="sg-input"
-                            type="datetime-local"
-                            required
-                            disabled={busy}
-                            value={until}
-                            onChange={(event) => setUntil(event.target.value)}
-                        />
-                    </Field>
-                )}
                 <Field id="restriction-reason" label="moderation.reason">
                     <textarea
                         id="restriction-reason"
@@ -120,16 +100,11 @@ function RestrictionForm({ user, active }: { user: UserRow; active: RestrictionR
                         {t('errors.restriction_already_active')}
                     </p>
                 )}
-                {!permanent && expired && (
-                    <p className="sg-field-error" role="alert">
-                        {t('fieldErrors.must_be_future')}
-                    </p>
-                )}
                 <FormError error={error} />
                 <button
                     type="submit"
                     className="sg-btn sg-btn--primary"
-                    disabled={busy || duplicate || !reason.trim() || (!permanent && (!until || expired))}
+                    disabled={busy || duplicate || !reason.trim() || (!permanent && !validDeadline(until))}
                 >
                     {t(type === 'LOGIN' ? 'adminWorkspace.blockLogin' : 'adminWorkspace.restrictActions')}
                 </button>

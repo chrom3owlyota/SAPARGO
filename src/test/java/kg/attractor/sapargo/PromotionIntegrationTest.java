@@ -72,6 +72,26 @@ class PromotionIntegrationTest {
     }
 
     @Test
+    void queueFiltersComputedStatusAndCountsMatchesBeforePagination() throws Exception {
+        String first = field(submit(OWNER, "BOOST", 50).andExpect(status().isCreated()), "id");
+        pay(first, OWNER).andExpect(status().isOk());
+        manage(first, "activate").andExpect(status().isOk());
+        jdbc.update("update listing_promotions set starts_at = now() - interval '25 hours', ends_at = now() - interval '1 hour' where id = ?", UUID.fromString(first));
+        submit(OWNER, "BOOST", 50).andExpect(status().isCreated());
+        submit(OWNER, "URGENT", 50).andExpect(status().isCreated());
+        String queue = "/api/admin/promotions?kind=BOOST&size=1";
+        mvc.perform(get(queue + "&page=1").with(user(ADMIN).roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].kind").value("BOOST"));
+        mvc.perform(get(queue + "&status=EXPIRED").with(user(ADMIN).roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(first));
+        mvc.perform(get(queue + "&status=ACTIVE").with(user(ADMIN).roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
     void boostMovesAcrossPagesAndExpiresWithoutLosingHistory() throws Exception {
         firstTrip(EARLIER);
         String id = field(submit(OWNER, "BOOST", 50).andExpect(status().isCreated()), "id");

@@ -4,6 +4,7 @@ import kg.attractor.sapargo.dto.PromotionResponse;
 import kg.attractor.sapargo.dto.PromotionTariff;
 import kg.attractor.sapargo.models.enums.ListingType;
 import kg.attractor.sapargo.models.enums.PromotionKind;
+import kg.attractor.sapargo.models.enums.PromotionStatus;
 import org.springframework.jdbc.core.DataClassRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -52,13 +53,21 @@ public class PromotionRepository {
                 .params(type.name(), id).query(ROW).list();
     }
 
-    public List<PromotionResponse> queue(int size, long offset) {
-        return jdbc.sql(DETAILS + " order by p.created_at desc, p.id desc limit ? offset ?")
-                .params(size, offset).query(ROW).list();
+    private JdbcClient.StatementSpec filtered(String select, String suffix, PromotionKind kind, PromotionStatus status) {
+        return jdbc.sql(select + """
+                 where p.kind = coalesce(:kind, p.kind) and p.status = coalesce(:status, p.status)
+                """ + suffix)
+                .param("kind", kind == null ? null : kind.name(), java.sql.Types.VARCHAR)
+                .param("status", status == null ? null : status.name(), java.sql.Types.VARCHAR);
     }
 
-    public long count() {
-        return jdbc.sql("select count(*) from listing_promotions").query(Long.class).single();
+    public List<PromotionResponse> queue(PromotionKind kind, PromotionStatus status, int size, long offset) {
+        return filtered(DETAILS, " order by p.created_at desc, p.id desc limit :size offset :offset", kind, status)
+                .param("size", size).param("offset", offset).query(ROW).list();
+    }
+
+    public long count(PromotionKind kind, PromotionStatus status) {
+        return filtered("select count(*) from promotion_history p ", "", kind, status).query(Long.class).single();
     }
 
     public List<Effect> active(ListingType type, Collection<UUID> ids) {

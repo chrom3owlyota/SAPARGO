@@ -6,6 +6,7 @@ import kg.attractor.sapargo.dto.PromotionTariff;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.enums.ListingType;
 import kg.attractor.sapargo.models.enums.PromotionKind;
+import kg.attractor.sapargo.models.enums.PromotionStatus;
 import kg.attractor.sapargo.repository.PromotionRepository;
 import kg.attractor.sapargo.repository.AdminListingQueryRepository.Row;
 import kg.attractor.sapargo.service.ListingAvailabilityService;
@@ -49,9 +50,10 @@ public class PromotionService {
         return new OwnerView(listings.available(row), promotions.forListing(type, id));
     }
 
-    public PageResponse<PromotionResponse> queue(int page, int size) {
+    public PageResponse<PromotionResponse> queue(int page, int size, PromotionKind kind, PromotionStatus status) {
         pageRequest(page, size);
-        return new PageResponse<>(promotions.queue(size, (long) page * size), page, size, promotions.count());
+        return new PageResponse<>(promotions.queue(kind, status, size, (long) page * size),
+                page, size, promotions.count(kind, status));
     }
 
     public List<PromotionRepository.Effect> active(ListingType type, List<UUID> ids) {

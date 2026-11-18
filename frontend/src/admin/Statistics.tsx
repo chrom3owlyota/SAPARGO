@@ -1,3 +1,5 @@
+import { AdminDate } from './AdminDate';
+import { validDate } from '../components/DateInput';
 import { useState } from 'react';
 import {
     ResponsiveContainer,
@@ -61,7 +63,9 @@ export function Statistics() {
     const [editingDates, setEditingDates] = useState(false);
     const [start, setStart] = useState(params.get('start') || ''),
         [end, setEnd] = useState(params.get('end') || '');
+    const validRange = validDate(start) && validDate(end) && start >= '1970-01-01' && end >= start;
     function apply(value: string) {
+        if (value === 'custom' && !validRange) return;
         const next = new URLSearchParams(params);
         next.set('period', value);
         if (value === 'custom') {
@@ -115,30 +119,24 @@ export function Statistics() {
                                     apply('custom');
                                 }}
                             >
-                                <label>
-                                    {t('statistics.start')}
-                                    <input
-                                        className="sg-input"
-                                        required
-                                        type="date"
-                                        min="1970-01-01"
-                                        max={end || undefined}
-                                        value={start}
-                                        onChange={(e) => setStart(e.target.value)}
-                                    />
-                                </label>
-                                <label>
-                                    {t('statistics.end')}
-                                    <input
-                                        className="sg-input"
-                                        required
-                                        type="date"
-                                        min={start || '1970-01-01'}
-                                        value={end}
-                                        onChange={(e) => setEnd(e.target.value)}
-                                    />
-                                </label>
-                                <button className="sg-btn sg-btn--outline">{t('statistics.apply')}</button>
+                                <AdminDate
+                                    id="stats-start"
+                                    label={t('statistics.start')}
+                                    min="1970-01-01"
+                                    max={validDate(end) ? end : undefined}
+                                    value={start}
+                                    onChange={setStart}
+                                />
+                                <AdminDate
+                                    id="stats-end"
+                                    label={t('statistics.end')}
+                                    min={validDate(start) ? start : '1970-01-01'}
+                                    value={end}
+                                    onChange={setEnd}
+                                />
+                                <button disabled={!validRange} className="sg-btn sg-btn--outline">
+                                    {t('statistics.apply')}
+                                </button>
                             </form>
                         )}
                         <details className="aw-more">

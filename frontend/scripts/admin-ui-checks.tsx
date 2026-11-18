@@ -72,10 +72,14 @@ export function run() {
         for (const tab of ['complaints', 'reviews', 'balances', 'orders', 'listings', 'actions']) {
             const markup = render('/admin.html?tab=' + tab, admin, () => {});
             assert.doesNotMatch(markup, /<select|<summary>/, tab);
-            assert.match(markup, /class="aw-tabs" role="group"/, tab);
+            if (tab === 'actions') {
+                assert.match(markup, /class="aw-action-filters" role="group"/);
+                assert.equal((markup.match(/type="button" title="[^"]+" aria-pressed=/g) || []).length, 13);
+            } else assert.match(markup, /class="aw-tabs" role="group"/, tab);
         }
         const customDay = render('/admin.html?tab=complaints&date=2020-01-08', admin, () => {});
-        assert.match(customDay, /type="date"[^>]*value="2020-01-08"/);
+        assert.match(customDay, /type="text"[^>]*value="08.01.2020"/);
+        assert.match(customDay, /popover="auto"/);
         const statistics = render('/admin.html?tab=statistics', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
                 currency: 'KGS',
@@ -294,6 +298,31 @@ export function run() {
             details,
             language === 'ru' ? />Снять отзыв с публикации</ : />Пикирди жарыялоодон алуу</,
         );
+        const balanceAction = {
+            id: 'payment',
+            admin,
+            createdAt: date,
+            action: 'BALANCE_TOPPED_UP',
+            targetType: 'BALANCE_OPERATION',
+            targetKind: 'TOP_UP',
+            targetId: 'operation',
+            userId: 'driver',
+            changes: { amount: 10000, balance: { from: -61.9, to: 9938.1 } },
+        };
+        const journal = render('/admin.html?tab=actions', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'actions', { page: 0, size: 20 }], {
+                items: [balanceAction],
+                page: 0,
+                size: 20,
+                totalElements: 1,
+            }),
+        );
+        assert.match(journal, /class="aw-changes"/);
+        assert.doesNotMatch(journal, /<summary>/);
+        if (language === 'ru') {
+            assert.match(journal, /10\s000 сом/);
+            assert.match(journal, /9\s938,1 сом/);
+        }
         const user = {
             id: 'u',
             name: 'Пользователь',
