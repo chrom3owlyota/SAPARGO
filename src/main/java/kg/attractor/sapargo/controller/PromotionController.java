@@ -9,6 +9,7 @@ import kg.attractor.sapargo.dto.PromotionResponse;
 import kg.attractor.sapargo.dto.PromotionTariff;
 import kg.attractor.sapargo.models.enums.ListingType;
 import kg.attractor.sapargo.models.enums.PromotionKind;
+import kg.attractor.sapargo.models.enums.PromotionStatus;
 import kg.attractor.sapargo.repository.PromotionRepository.Effect;
 import kg.attractor.sapargo.service.impl.PromotionService;
 import org.springframework.http.HttpStatus;
@@ -52,8 +53,10 @@ public class PromotionController {
 
     @GetMapping("/admin/promotions")
     public PageResponse<PromotionResponse> queue(@RequestParam(defaultValue = "0") int page,
-                                                @RequestParam(defaultValue = "20") int size) {
-        return service.queue(page, size);
+                                                @RequestParam(defaultValue = "20") int size,
+                                                @RequestParam(required = false) PromotionKind kind,
+                                                @RequestParam(required = false) PromotionStatus status) {
+        return service.queue(page, size, kind, status);
     }
 
     @PutMapping("/admin/promotions/tariffs/{kind}")

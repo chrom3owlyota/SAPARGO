@@ -72,10 +72,14 @@ export function run() {
         for (const tab of ['complaints', 'reviews', 'balances', 'orders', 'listings', 'actions']) {
             const markup = render('/admin.html?tab=' + tab, admin, () => {});
             assert.doesNotMatch(markup, /<select|<summary>/, tab);
-            assert.match(markup, /class="aw-tabs" role="group"/, tab);
+            if (tab === 'actions') {
+                assert.match(markup, /class="aw-action-filters" role="group"/);
+                assert.equal((markup.match(/type="button" title="[^"]+" aria-pressed=/g) || []).length, 13);
+            } else assert.match(markup, /class="aw-tabs" role="group"/, tab);
         }
         const customDay = render('/admin.html?tab=complaints&date=2020-01-08', admin, () => {});
-        assert.match(customDay, /type="date"[^>]*value="2020-01-08"/);
+        assert.match(customDay, /type="text"[^>]*value="08.01.2020"/);
+        assert.match(customDay, /popover="auto"/);
         const statistics = render('/admin.html?tab=statistics', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'statistics', { period: '30d' }], {
                 currency: 'KGS',

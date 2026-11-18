@@ -244,21 +244,25 @@ function CommissionEditor({
                     <Field
                         id="commission-percent"
                         name="percent"
-                        label="commissions.percent"
+                        label="adminWorkspace.rate"
                         error={errors.percent}
                         hint="commissions.percentHint"
                     >
-                        <input
-                            id="commission-percent"
-                            className="sg-input"
-                            inputMode="decimal"
-                            required
-                            value={percent}
-                            disabled={busy}
-                            maxLength={6}
-                            aria-invalid={!!errors.percent}
-                            onChange={(event) => setPercent(event.target.value)}
-                        />
+                        <div className="aw-percent">
+                            <input
+                                id="commission-percent"
+                                className="sg-input"
+                                inputMode="decimal"
+                                aria-label={t('commissions.percent')}
+                                required
+                                value={percent}
+                                disabled={busy}
+                                maxLength={6}
+                                aria-invalid={!!errors.percent}
+                                onChange={(event) => setPercent(event.target.value)}
+                            />
+                            <span aria-hidden="true">%</span>
+                        </div>
                     </Field>
                 )}
                 <FormError error={error} />

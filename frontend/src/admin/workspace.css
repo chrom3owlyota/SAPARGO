@@ -929,3 +929,112 @@ html[data-view='admin'] .sg-bottom {
     background: #fff0e1;
     color: #703400;
 }
+
+.aw-date-control,
+.aw-clock {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    align-content: start;
+}
+.aw-date-control {
+    width: min(100%, 174px);
+}
+.aw-clock {
+    width: 84px;
+}
+.aw-date-control .sg-date__input .sg-icon-btn {
+    width: 34px;
+    height: calc(100% - 4px);
+}
+.aw-date-control .sg-date__input input {
+    padding-right: 36px;
+}
+.aw-dates:has(.aw-date-control) {
+    align-items: start;
+}
+.aw-dates > button {
+    align-self: end;
+}
+.aw-calendar {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 12px;
+    width: min(264px, calc(100vw - 8px));
+    max-height: calc(100dvh - 8px);
+    overflow-y: auto;
+    border: 1px solid var(--aw-border);
+    border-radius: 14px;
+    background: white;
+    color: inherit;
+    font: inherit;
+    box-shadow: 0 8px 28px #39261624;
+}
+.aw-calendar .sg-calendar {
+    gap: 6px;
+}
+.aw-calendar .sg-calendar__grid button {
+    height: 31px;
+}
+.aw-percent {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.aw-percent .sg-input {
+    width: 120px;
+    max-width: 100%;
+}
+.aw-action-filters {
+    display: grid;
+    gap: 6px;
+}
+.aw-action-filters > div {
+    display: grid;
+    grid-template-columns: minmax(80px, 0.36fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: baseline;
+}
+.aw-action-filters strong {
+    font-size: 12px;
+    font-weight: 600;
+}
+.aw-action-filters > div > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.aw-action-filters button {
+    justify-self: start;
+    padding: 4px 9px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--aw-muted);
+    background: white;
+    border: 1px solid var(--aw-border);
+    border-radius: 8px;
+    cursor: pointer;
+}
+.aw-action-filters button[aria-pressed='true'] {
+    background: var(--aw-active);
+    border-color: var(--aw-brand);
+    color: #833e13;
+}
+.aw-changes {
+    display: grid;
+    gap: var(--aw-row-gap);
+}
+.aw-detail-body a:not(.sg-btn) {
+    color: #87400e;
+    text-decoration: none;
+}
+.aw-detail-body a:not(.sg-btn):hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.admin-workspace a:focus-visible,
+.aw-action-filters button:focus-visible {
+    outline: 2px solid #924506;
+    outline-offset: 2px;
+}

@@ -64,21 +64,14 @@ const orderStatuses = [
     'REJECTED',
     'CLOSED',
 ];
-const actionTypes = [
-    'RESTRICTION_APPLIED',
-    'RESTRICTION_LIFTED',
-    'LISTING_REMOVED',
-    'ORDER_CANCELLED',
-    'CHAT_VIEWED',
-    'CATALOG_ITEM_CREATED',
-    'CATALOG_ITEM_UPDATED',
-    'CATALOG_ITEM_DELETED',
-    'REVIEW_HIDDEN',
-    'COMPLAINT_REVIEWED',
-    'COMPLAINT_CLOSED',
-    'BALANCE_TOPPED_UP',
-    'BALANCE_ADJUSTED',
-];
+const actionGroups = [
+    ['restrictions', ['RESTRICTION_APPLIED', 'RESTRICTION_LIFTED']],
+    ['records', ['LISTING_REMOVED', 'ORDER_CANCELLED']],
+    ['moderation', ['COMPLAINT_REVIEWED', 'COMPLAINT_CLOSED', 'REVIEW_HIDDEN']],
+    ['balances', ['BALANCE_TOPPED_UP', 'BALANCE_ADJUSTED']],
+    ['catalog', ['CATALOG_ITEM_CREATED', 'CATALOG_ITEM_UPDATED', 'CATALOG_ITEM_DELETED']],
+    ['chat', ['CHAT_VIEWED']],
+] as const;
 const filterKeys = [
     'q',
     'role',
@@ -200,16 +193,31 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                 </>
             )}
             {tab === 'actions' && (
-                <FilterTabs
-                    caption
-                    label={t('admin.action')}
-                    value={filter.action || ''}
-                    onChange={(v) => update('action', v)}
-                    options={[
-                        ['', t('admin.all')],
-                        ...actionTypes.map((v) => [v, t('admin.actions.' + v)] as const),
-                    ]}
-                />
+                <div className="aw-action-filters" role="group" aria-label={t('admin.action')}>
+                    <button type="button" aria-pressed={!filter.action} onClick={() => update('action', '')}>
+                        {t('admin.all')}
+                    </button>
+                    {actionGroups.map(([group, actions]) => (
+                        <div key={group} role="group" aria-label={t('adminWorkspace.actionGroups.' + group)}>
+                            <strong>{t('adminWorkspace.actionGroups.' + group)}</strong>
+                            <div>
+                                {actions.map((action) => (
+                                    <button
+                                        type="button"
+                                        key={action}
+                                        title={t('admin.actions.' + action)}
+                                        aria-pressed={filter.action === action}
+                                        onClick={() =>
+                                            update('action', filter.action === action ? '' : action)
+                                        }
+                                    >
+                                        {t('adminWorkspace.actionButtons.' + action)}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
             )}
             {(filter.participantId || filter.authorId || filter.userId) && (
                 <ParticipantFilter

@@ -20,6 +20,33 @@
         "mobile": "Телефон"
     },
     "adminWorkspace": {
+        "oneDay": "Бир суткага",
+        "oneWeek": "7 күнгө",
+        "rate": "Чен",
+        "allKinds": "Бардык түрлөр",
+        "actionGroups": {
+            "restrictions": "Чектөөлөр",
+            "records": "Жарыялар жана буйрутмалар",
+            "moderation": "Модерация",
+            "balances": "Баланстар",
+            "catalog": "Маалымдамалар",
+            "chat": "Кат алышуу"
+        },
+        "actionButtons": {
+            "RESTRICTION_APPLIED": "Коюлду",
+            "RESTRICTION_LIFTED": "Алынды",
+            "LISTING_REMOVED": "Жарыя алынды",
+            "ORDER_CANCELLED": "Буйрутма жокко чыгарылды",
+            "COMPLAINT_REVIEWED": "Арыз кароодо",
+            "COMPLAINT_CLOSED": "Арыз жабылды",
+            "REVIEW_HIDDEN": "Пикир жашырылды",
+            "BALANCE_TOPPED_UP": "Толуктоо",
+            "BALANCE_ADJUSTED": "Түзөтүү",
+            "CATALOG_ITEM_CREATED": "Түзүү",
+            "CATALOG_ITEM_UPDATED": "Өзгөртүү",
+            "CATALOG_ITEM_DELETED": "Өчүрүү",
+            "CHAT_VIEWED": "Көрүү"
+        },
         "records": {
             "users": "Колдонуучу",
             "listings": "Жарыя",

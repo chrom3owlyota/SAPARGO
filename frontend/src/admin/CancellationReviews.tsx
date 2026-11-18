@@ -1,3 +1,4 @@
+import { RestrictionTerm, validDeadline } from './RestrictionTerm';
 import { RecordHeading } from './RecordHeading';
 import { useRef, useState, type FormEvent } from 'react';
 
@@ -273,8 +274,7 @@ function DecisionForm({ review }: { review: CancellationReviewRow }) {
         if (!reason.trim()) fieldErrors.reason = 'required';
         if (restricting && !permanent) {
             if (!until) fieldErrors.endsAt = 'required';
-            else if (!Number.isFinite(Date.parse(endsAt!)) || Date.parse(endsAt!) <= Date.now())
-                fieldErrors.endsAt = 'must_be_future';
+            else if (!validDeadline(until)) fieldErrors.endsAt = 'must_be_future';
         }
         if (Object.keys(fieldErrors).length) {
             setErrors(fieldErrors);
@@ -312,32 +312,14 @@ function DecisionForm({ review }: { review: CancellationReviewRow }) {
             />
             <p className="sg-hint">{t(`cancellations.decisionHints.${decision}`)}</p>
             {restricting && (
-                <>
-                    <label className="sg-check">
-                        <input
-                            type="checkbox"
-                            checked={permanent}
-                            onChange={(event) => setPermanent(event.target.checked)}
-                        />
-                        <span>{t('moderation.permanent')}</span>
-                    </label>
-                    {!permanent && (
-                        <Field
-                            id="cancellation-until"
-                            name="endsAt"
-                            label="moderation.until"
-                            error={errors.endsAt}
-                        >
-                            <input
-                                id="cancellation-until"
-                                className="sg-input"
-                                type="datetime-local"
-                                value={until}
-                                onChange={(event) => setUntil(event.target.value)}
-                            />
-                        </Field>
-                    )}
-                </>
+                <RestrictionTerm
+                    id="cancellation-until"
+                    until={until}
+                    permanent={permanent}
+                    disabled={busy}
+                    onUntil={setUntil}
+                    onPermanent={setPermanent}
+                />
             )}
             <Field id="cancellation-reason" name="reason" label="cancellations.reason" error={errors.reason}>
                 <textarea
@@ -349,7 +331,11 @@ function DecisionForm({ review }: { review: CancellationReviewRow }) {
                 />
             </Field>
             <FormError error={error} fieldErrors={errors} />
-            <button className="sg-btn sg-btn--primary" disabled={busy} aria-busy={busy}>
+            <button
+                className="sg-btn sg-btn--primary"
+                disabled={busy || (restricting && !permanent && !validDeadline(until))}
+                aria-busy={busy}
+            >
                 {t('cancellations.submit')}
             </button>
         </form>
