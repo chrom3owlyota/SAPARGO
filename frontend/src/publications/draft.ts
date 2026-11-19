@@ -1,6 +1,6 @@
 import { normalizeTelegram, validAnimalCount } from './contactFields';
 import { dateError, validDate } from '../components/DateInput';
-import type { Account, Place, PublicationType, VehicleType } from '../types';
+import type { Account, Place, Publication, PublicationType, VehicleType } from '../types';
 import { bishkekDateTime, today } from '../components/ui';
 import type { PlaceValue } from '../components/PlaceInput';
 
@@ -120,6 +120,88 @@ export function prefillDraft(
     }
     if (type === 'free-transport' && (result.from || result.to)) result.mode = 'ROUTE';
     return Object.keys(result).length ? result : null;
+}
+const placeValue = (place: Place | null | undefined) =>
+    place ? { text: place.label, place } : { text: '', place: null };
+const localDateTime = (value: string) => value.slice(0, 16);
+export function draftFromPublication(
+    type: PublicationType,
+    item: Publication,
+    keepDates: boolean,
+): Partial<PublicationDraft> {
+    const result: Partial<PublicationDraft> = {
+        contactMethod: item.contactMethod ?? '',
+    };
+    if ('mode' in item) {
+        return {
+            ...result,
+            mode: item.mode,
+            from: placeValue(item.from),
+            to: placeValue(item.to),
+            area: placeValue(item.area),
+            availableFrom: keepDates ? localDateTime(item.availableFrom) : '',
+            availableUntil: keepDates ? localDateTime(item.availableUntil) : '',
+            priceUnit: item.priceUnit,
+            price: item.price ?? '',
+            conditions: item.conditions ?? '',
+        };
+    }
+    Object.assign(result, { from: placeValue(item.from), to: placeValue(item.to) });
+    if ('departureAt' in item && keepDates) {
+        result.date = item.departureAt.slice(0, 10);
+        result.time = item.departureAt.slice(11, 16);
+    }
+    if ('sender' in item) {
+        return {
+            ...result,
+            date: keepDates ? item.date : '',
+            category: item.category,
+            description: item.description,
+            weightKg: item.weightKg,
+            dimensions: item.dimensions ?? '',
+            budget: item.budget,
+        };
+    }
+    if ('driver' in item)
+        return {
+            ...result,
+            offeredSeats: String(item.offeredSeats),
+            onePassenger: item.offeredSeats > 0,
+            pricePerPassenger: item.pricePerPassenger ?? '',
+            allowsParcels: item.allowsParcels,
+            allowsBaggage: item.allowsBaggage,
+            allowsSmallCargo: item.allowsSmallCargo,
+            allowsPickupAtAddress: item.allowsPickupAtAddress,
+            pickupArea: item.pickupArea ?? '',
+            comment: item.comment ?? '',
+        };
+    if ('passenger' in item)
+        return {
+            ...result,
+            passengers: String(item.passengers),
+            baggage: item.baggage,
+            desiredPrice: item.desiredPrice ?? '',
+            comment: item.comment ?? '',
+        };
+    if (type === 'animals')
+        return {
+            ...result,
+            animalType: item.animalType ?? '',
+            animalCount: String(item.animalCount ?? 1),
+            vehicleType: item.vehicleType,
+            budget: item.budget,
+            comment: item.comment ?? '',
+        };
+    return {
+        ...result,
+        vehicleType: item.vehicleType,
+        cargoType: item.cargoType,
+        weightKg: item.weightKg,
+        dimensions: item.dimensions ?? '',
+        budget: item.budget,
+        loaders: String(item.loaders),
+        comment: item.comment ?? '',
+    };
 }
 export const cargoVehicle = (type?: VehicleType | string | null) =>
     type === 'PORTER' || type === 'GAZELLE' || type === 'TRUCK';

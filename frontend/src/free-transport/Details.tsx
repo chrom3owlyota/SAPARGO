@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { allPages, ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
-import { Action, DateTime, Field, FormError, Guest, State, Status, today } from '../components/ui';
+import { Action, DateTime, Field, FormError, Guest, Money, State, Status, today } from '../components/ui';
 import { Contacts } from '../components/Contacts';
 import { ChatLink } from '../chat/ChatLink';
 import { RouteMap } from '../components/RouteMap';
@@ -20,7 +20,8 @@ import { OrderHistory } from '../components/OrderHistory';
 import { OrderReview } from '../components/Reviews';
 import { FavoriteButton } from '../components/Favorites';
 import { Photos } from '../components/Photos';
-import { Panel, PersonLink } from '../publications/actions';
+import { ActionForm, Panel, PersonLink, validPrice } from '../publications/actions';
+import { PublicationEditing } from '../publications/PublicationEditing';
 
 export default function FreeTransportDetails({ item }: { item: FreeTransport }) {
     const { account, role, setRole } = useSession();
@@ -37,9 +38,9 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                 signal,
             ),
     });
-    async function changed(path: string) {
+    async function changed(path: string, body?: unknown) {
         try {
-            await request(path, { method: 'POST' });
+            await request(path, { method: 'POST', body });
         } finally {
             client.removeQueries({ queryKey: ['contacts'] });
             await client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'account' });
@@ -133,6 +134,14 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                             action={() => changed(`/api/free-transports/${item.id}/withdraw`)}
                         />
                     )}
+                    {author && (
+                        <PublicationEditing
+                            type="free-transport"
+                            id={item.id}
+                            state={item.status === 'BOOKED' ? 'locked' : item.active ? 'editable' : 'closed'}
+                            lockedText="details.edit.lockedTransport"
+                        />
+                    )}
                 </section>
                 <section className="sg-card details-panel">
                     <h2 className="details-panel__title">{t('freeTransport.driver')}</h2>
@@ -173,12 +182,51 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                     {entry.comment && (
                                         <p className="details-comment sg-muted">{entry.comment}</p>
                                     )}
+                                    {entry.agreedPrice != null && (
+                                        <p>
+                                            {t('freeTransport.requests.agreedPrice')}:{' '}
+                                            <strong>
+                                                <Money value={entry.agreedPrice} />
+                                            </strong>
+                                        </p>
+                                    )}
                                     {entry.status === 'ACCEPTED' && (
                                         <p className="sg-hint">{t('freeTransport.requests.acceptedHint')}</p>
                                     )}
+                                    {author &&
+                                        entry.status === 'PENDING' &&
+                                        item.priceUnit !== 'PER_TRIP' && (
+                                            <ActionForm
+                                                fields={[
+                                                    {
+                                                        name: 'agreedPrice',
+                                                        label: 'freeTransport.requests.agreedPrice',
+                                                        validate: validPrice,
+                                                    },
+                                                ]}
+                                                label="freeTransport.requests.acceptWithPrice"
+                                                submit={(values) =>
+                                                    changed(
+                                                        `/api/free-transport-requests/${entry.id}/accept`,
+                                                        {
+                                                            agreedPrice: values.agreedPrice.replace(',', '.'),
+                                                        },
+                                                    )
+                                                }
+                                            />
+                                        )}
+                                    {author &&
+                                        entry.status === 'PENDING' &&
+                                        item.priceUnit !== 'PER_TRIP' && (
+                                            <p className="sg-hint">
+                                                {t('freeTransport.requests.agreedPriceHint')}
+                                            </p>
+                                        )}
                                     <div className="free-transport-request-actions">
                                         {(author && entry.status === 'PENDING'
-                                            ? ['accept', 'reject']
+                                            ? item.priceUnit === 'PER_TRIP'
+                                                ? ['accept', 'reject']
+                                                : ['reject']
                                             : []
                                         ).map((action) => (
                                             <Action
@@ -205,7 +253,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                             />
                                         )}
                                         {author && entry.status === 'ACCEPTED' && (
-                                            <CompleteTransport id={entry.id} transport={item} />
+                                            <CompleteTransport entry={entry} transport={item} />
                                         )}
                                         {['ACCEPTED', 'COMPLETED'].includes(entry.status) && (
                                             <Contacts

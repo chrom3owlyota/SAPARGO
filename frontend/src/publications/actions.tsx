@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { ApiError, request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
-import { Avatar, Field, FormError, Icon } from '../components/ui';
+import { Avatar, DateTime, Field, FormError, Icon } from '../components/ui';
 import { PhoneField, usePhone } from '../components/PhoneField';
 import type { Person } from '../types';
 
@@ -195,3 +195,12 @@ export function ActionForm({
     );
 }
 export const validPrice = (value: string) => (/^\d{1,10}(\.\d{1,2})?$/.test(value) ? '' : 'invalid_money');
+export const departed = (value?: string | null) => !value || Date.parse(value) <= Date.now();
+export function CompletionWait({ at }: { at?: string | null }) {
+    const { t } = useLanguage();
+    return (
+        <p className="sg-hint" role="note">
+            {t('details.manage.completeAfter')} {at && <DateTime value={at} />}
+        </p>
+    );
+}

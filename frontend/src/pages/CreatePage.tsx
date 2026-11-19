@@ -2,7 +2,7 @@ import { DateInput, TimeInput } from '../components/DateInput';
 import { CatalogLabel, CatalogSelect, useCatalog } from '../components/Catalog';
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDraft } from '../useDraft';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -16,12 +16,13 @@ import { PublicationInput } from '../publications/PublicationContactFields';
 import {
     cargoVehicle,
     collectPublication,
+    draftFromPublication,
     draftSeats,
     newDraft,
     prefillDraft,
     type PublicationDraft,
 } from '../publications/draft';
-import type { PublicationType } from '../types';
+import type { Publication, PublicationType } from '../types';
 import { FormProgress } from '../components/FormProgress';
 import { TripCapabilities } from '../components/TripCapabilities';
 import { PhotoPicker } from '../components/PhotoPicker';
@@ -43,12 +44,17 @@ export default function CreatePage() {
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
     const type = params.get('type') as PublicationType | null;
+    const editId = params.get('edit');
+    const repeatId = params.get('repeat');
+    const sourceId = editId || repeatId;
     const sourceSearch = params.get('fromSearch') || params.get('backSearch');
     const back = sourceSearch
         ? '/?' + new URLSearchParams(sourceSearch).toString()
         : params.get('back') === 'home'
           ? '/'
-          : '/create.html';
+          : sourceId && type
+            ? `/details.html?type=${type}&id=${encodeURIComponent(sourceId)}`
+            : '/create.html';
     const choices: PublicationType[] =
         role === 'driver' ? ['trip', 'free-transport'] : ['ride', 'parcel', 'cargo', 'animals'];
     if (!account) return null;
@@ -63,9 +69,27 @@ export default function CreatePage() {
                             {t('common.back')}
                         </Link>
                     )}
-                    <h1>{t(known ? `create.${type}.title` : 'create.choose.title')}</h1>
+                    <h1>
+                        {t(
+                            known && editId
+                                ? 'create.edit.title'
+                                : known && repeatId
+                                  ? 'create.repeat.title'
+                                  : known
+                                    ? `create.${type}.title`
+                                    : 'create.choose.title',
+                        )}
+                    </h1>
                     <p className="sg-muted">
-                        {t(known ? `create.${type}.lead` : `create.choose.${role}Lead`)}
+                        {t(
+                            known && editId
+                                ? 'create.edit.lead'
+                                : known && repeatId
+                                  ? 'create.repeat.lead'
+                                  : known
+                                    ? `create.${type}.lead`
+                                    : `create.choose.${role}Lead`,
+                        )}
                     </p>
                 </div>
                 {!known ? (
@@ -117,6 +141,13 @@ export default function CreatePage() {
                             </Link>
                         )}
                     </State>
+                ) : sourceId ? (
+                    <SourcedForm
+                        key={`${account.id}:${type}:${sourceId}`}
+                        type={type}
+                        id={sourceId}
+                        mode={editId ? 'edit' : 'repeat'}
+                    />
                 ) : (
                     <PublicationForm key={`${account.id}:${type}`} type={type} />
                 )}
@@ -124,7 +155,35 @@ export default function CreatePage() {
         </div>
     );
 }
-function PublicationForm({ type }: { type: PublicationType }) {
+type FormSource = { mode: 'edit' | 'repeat'; id: string; initial: Partial<PublicationDraft> };
+function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mode: FormSource['mode'] }) {
+    const { account } = useSession();
+    const result = useQuery({
+        queryKey: ['publication', type, id],
+        queryFn: ({ signal }) =>
+            request<Publication>(`/api/${endpoints[type]}/${encodeURIComponent(id)}`, { signal }),
+    });
+    if (result.isPending) return <State />;
+    if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
+    const item = result.data;
+    const author =
+        'driver' in item
+            ? item.driver
+            : 'client' in item
+              ? item.client
+              : 'sender' in item
+                ? item.sender
+                : item.passenger;
+    if (author.id !== account?.id) return <State state="error" title="errors.forbidden" />;
+    return (
+        <PublicationForm
+            type={type}
+            source={{ mode, id, initial: draftFromPublication(type, item, mode === 'edit') }}
+        />
+    );
+}
+function PublicationForm({ type, source }: { type: PublicationType; source?: FormSource }) {
+    const editing = source?.mode === 'edit';
     const { account } = useSession();
     const { t } = useLanguage();
     const navigate = useNavigate();
@@ -135,11 +194,15 @@ function PublicationForm({ type }: { type: PublicationType }) {
         type === 'animals' ? 'ANIMAL_TYPE' : 'PARCEL_CATEGORY',
         type === 'animals' || type === 'parcel',
     );
-    const [draft, setDraft, clearDraft] = useDraft(`sapargo.publicationDraft.${account?.id}.${type}`, () => ({
-        ...newDraft(),
-        contactMethod: type === 'ride' ? '' : 'CALL',
-        telegramContact: account?.phone ?? '',
-    }));
+    const [draft, setDraft, clearDraft] = useDraft(
+        `sapargo.publicationDraft.${account?.id}.${type}${source ? `.${source.mode}.${source.id}` : ''}`,
+        () => ({
+            ...newDraft(),
+            contactMethod: type === 'ride' ? '' : 'CALL',
+            telegramContact: account?.phone ?? '',
+            ...source?.initial,
+        }),
+    );
     const [params, setParams] = useSearchParams();
     useEffect(() => {
         const source = params.get('fromSearch');
@@ -331,7 +394,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
             if (!catalog.data?.some((item) => item.code === draft[name]))
                 result.errors[name] = 'catalog_inactive';
         }
-        if (!createdId && type === 'animals') {
+        if (!createdId && !editing && type === 'animals') {
             const collected = recipient.collect();
             Object.assign(result.errors, collected.errors);
             Object.assign(result.body, { recipient: collected.body });
@@ -350,12 +413,20 @@ function PublicationForm({ type }: { type: PublicationType }) {
             if (!createdId) await phone.save();
             const created = createdId
                 ? { id: createdId }
-                : await request<{ id: string }>(`/api/${endpoints[type]}`, {
-                      method: 'POST',
-                      body: result.body,
-                  });
-            if (!createdId) update('createdId', created.id);
-            if (photoOwner) await uploadPhotos(photoOwner, created.id, files);
+                : editing
+                  ? await request<{ id: string }>(
+                        `/api/${endpoints[type]}/${encodeURIComponent(source.id)}`,
+                        {
+                            method: 'PUT',
+                            body: result.body,
+                        },
+                    )
+                  : await request<{ id: string }>(`/api/${endpoints[type]}`, {
+                        method: 'POST',
+                        body: result.body,
+                    });
+            if (!createdId && !editing) update('createdId', created.id);
+            if (photoOwner && !editing) await uploadPhotos(photoOwner, created.id, files);
             await client.invalidateQueries({ predicate: (entry) => entry.queryKey[0] !== 'account' });
             clearDraft();
             navigate(`/details.html?type=${type}&id=${created.id}`, { replace: true });
@@ -618,7 +689,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                 'textarea',
                                 1000,
                             )}
-                        {photoOwner && (
+                        {photoOwner && !editing && (
                             <div className="create-photo-fields">
                                 <PhotoPicker onChange={setFiles} disabled={busy} />
                             </div>
@@ -646,7 +717,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                     field('price', 'freeTransport.price', 'number')}
                             </>
                         )}
-                        {type === 'animals' && (
+                        {type === 'animals' && !editing && (
                             <AnimalRecipientFields
                                 recipient={recipient}
                                 errors={errors}
@@ -795,7 +866,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             {draft.contactMethod === 'TELEGRAM' &&
                                 summary('fields.telegramContact', draft.telegramContact)}
                             {summary('fields.phone', account?.phone || phone.phone)}
-                            {type === 'animals' && (
+                            {type === 'animals' && !editing && (
                                 <>
                                     {summary(
                                         'animalRecipient.who',
@@ -820,6 +891,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                 draft.conditions &&
                                 summary('freeTransport.conditions', draft.conditions)}
                             {photoOwner &&
+                                !editing &&
                                 summary(
                                     'photos.title',
                                     t('create.review.photoCount', { count: files.length }),
@@ -834,7 +906,13 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             disabled={busy}
                             aria-busy={busy}
                         >
-                            {t(free ? 'freeTransport.publish' : `create.${type}.submit`)}
+                            {t(
+                                editing
+                                    ? 'create.edit.submit'
+                                    : free
+                                      ? 'freeTransport.publish'
+                                      : `create.${type}.submit`,
+                            )}
                         </button>
                     </>,
                 )}
