@@ -69,9 +69,13 @@ export default function HomePage() {
         : ['passenger', 'parcel', 'freeTransport'];
     const choices = [
         ['car', 'trip', `/?view=search&mode=${driver ? 'rides' : 'passenger'}`],
-        ['package', 'parcel', driver ? '/?view=search&mode=parcelOrders' : '/create.html?type=parcel'],
-        ['truck', 'cargo', driver ? '/?view=search&mode=cargo' : '/create.html?type=cargo'],
-        ['paw', 'animals', driver ? '/animals.html?view=search' : '/create.html?type=animals'],
+        [
+            'package',
+            'parcel',
+            driver ? '/?view=search&mode=parcelOrders' : '/create.html?type=parcel&back=home',
+        ],
+        ['truck', 'cargo', driver ? '/?view=search&mode=cargo' : '/create.html?type=cargo&back=home'],
+        ['paw', 'animals', driver ? '/animals.html?view=search' : '/create.html?type=animals&back=home'],
     ];
     return (
         <div className="feed-app">
@@ -108,7 +112,7 @@ export default function HomePage() {
                             className="dashboard-free-link"
                             to={
                                 driver
-                                    ? '/create.html?type=free-transport'
+                                    ? '/create.html?type=free-transport&back=home'
                                     : '/?view=search&mode=freeTransport'
                             }
                         >
@@ -145,7 +149,10 @@ export default function HomePage() {
                     </>
                 )}
                 {driver && (
-                    <Link className="sg-btn sg-btn--primary dashboard-create" to="/create.html?type=trip">
+                    <Link
+                        className="sg-btn sg-btn--primary dashboard-create"
+                        to="/create.html?type=trip&back=home"
+                    >
                         {t('dashboard.createTrip')}
                         <Icon name="plus" size={20} />
                     </Link>

@@ -621,6 +621,34 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             document.querySelector('.search-back')!.textContent?.trim(),
             translate('ky', 'common.back'),
         );
+        const search = new URLSearchParams({
+            view: 'search',
+            mode: 'passenger',
+            fromKey: 'kg:bishkek',
+            fromLabel: 'Бишкек',
+            fromLat: '42.87',
+            fromLon: '74.60',
+            toKey: 'kg:osh',
+            toLabel: 'Ош',
+            toLat: '40.53',
+            toLon: '72.80',
+            date: '2099-11-25',
+            minSeats: '3',
+        });
+        await mount('/?' + search, true);
+        await settle(() => !!document.querySelector('.search-empty__actions a'));
+        await act(async () => document.querySelector<HTMLAnchorElement>('.search-empty__actions a')!.click());
+        await settle(() => input('#ride-passengers').value === '3');
+        assert.equal(input('#ride-from').value, 'Бишкек');
+        assert.equal(input('#ride-to').value, 'Ош');
+        assert.equal(input('#ride-date').value, '25.11.2099');
+        const saved = JSON.parse(sessionStorage.getItem('sapargo.publicationDraft.test-account.ride')!);
+        assert.equal(saved.from.place.latitude, 42.87);
+        assert.equal(saved.to.place.longitude, 72.8);
+        assert.equal(document.querySelector('.create-back')!.getAttribute('href'), '/?' + search);
+        await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+        assert.equal(input('#search-from').value, 'Бишкек');
+        assert.equal(input('#search-to').value, 'Ош');
         // Exercise the actual home cards and create chooser with empty browser history.
         for (const type of ['parcel', 'cargo', 'animals']) {
             await mount('/', true);

@@ -107,6 +107,12 @@ export function prefillDraft(
                   }
                 : { text: label, place: null };
     }
+    const seats = params.get('minSeats');
+    if (type === 'ride' && seats && /^[1-8]$/.test(seats)) result.passengers = seats;
+    const vehicle = params.get('vehicleType');
+    if ((type === 'cargo' || type === 'animals') && vehicle && cargoVehicle(vehicle))
+        result.vehicleType = vehicle;
+    if (type === 'trip' && params.get('mode') === 'parcelOrders') result.allowsParcels = true;
     const date = params.get('date');
     if (date && validDate(date) && date >= today()) {
         if (type === 'free-transport') result.availableFrom = `${date}T09:00`;

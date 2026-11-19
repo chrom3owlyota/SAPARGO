@@ -43,6 +43,12 @@ export default function CreatePage() {
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
     const type = params.get('type') as PublicationType | null;
+    const sourceSearch = params.get('fromSearch') || params.get('backSearch');
+    const back = sourceSearch
+        ? '/?' + new URLSearchParams(sourceSearch).toString()
+        : params.get('back') === 'home'
+          ? '/'
+          : '/create.html';
     const choices: PublicationType[] =
         role === 'driver' ? ['trip', 'free-transport'] : ['ride', 'parcel', 'cargo', 'animals'];
     if (!account) return null;
@@ -52,10 +58,10 @@ export default function CreatePage() {
             <div className="sg-container create">
                 <div className="create-page__head">
                     {type && (
-                        <button className="sg-inline-action" onClick={() => setParams({})}>
+                        <Link className="sg-btn sg-btn--soft create-back" to={back}>
                             <Icon name="arrow-left" />
                             {t('common.back')}
-                        </button>
+                        </Link>
                     )}
                     <h1>{t(known ? `create.${type}.title` : 'create.choose.title')}</h1>
                     <p className="sg-muted">
@@ -68,7 +74,7 @@ export default function CreatePage() {
                             <button
                                 className="create-choice"
                                 key={value}
-                                onClick={() => setParams({ type: value })}
+                                onClick={() => setParams({ type: value, back: 'create' })}
                             >
                                 <span className="create-choice__icon">
                                     <Icon
@@ -136,10 +142,11 @@ function PublicationForm({ type }: { type: PublicationType }) {
     }));
     const [params, setParams] = useSearchParams();
     useEffect(() => {
-        const prefill = prefillDraft(type, params);
-        if (!prefill) return;
-        setDraft((previous) => (previous.createdId ? previous : { ...previous, ...prefill }));
-        setParams({ type }, { replace: true });
+        const source = params.get('fromSearch');
+        if (!source) return;
+        const prefill = prefillDraft(type, new URLSearchParams(source));
+        if (prefill) setDraft((previous) => (previous.createdId ? previous : { ...previous, ...prefill }));
+        setParams({ type, backSearch: source }, { replace: true });
     }, [params, setParams, setDraft, type]);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<unknown>();

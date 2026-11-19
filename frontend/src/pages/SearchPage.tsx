@@ -95,7 +95,10 @@ function EmptyResults({ mode, role, params }: { mode: Mode; role: Role; params: 
     return (
         <State state="empty" text="search.empty.lead">
             <div className="search-empty__actions">
-                <Link className="sg-btn sg-btn--primary" to={`/create.html?${routeParams(params, { type })}`}>
+                <Link
+                    className="sg-btn sg-btn--primary"
+                    to={`/create.html?${new URLSearchParams({ type, fromSearch: params.toString() })}`}
+                >
                     <Icon name="plus" size={20} />
                     {t(`search.empty.create.${type}`)}
                 </Link>
@@ -329,6 +332,10 @@ export default function SearchPage() {
         <div className="feed-app">
             <section className="sg-container search-page" id="search-page">
                 <div className="page-heading">
+                    <Link className="sg-btn sg-btn--soft search-back" to="/">
+                        <Icon name="arrow-left" />
+                        {t('common.back')}
+                    </Link>
                     <p className="page-heading__eyebrow">{t(`dashboard.context.${role}`)}</p>
                     <h1>{t('dashboard.searchTitle')}</h1>
                     <p className="sg-muted">{t('dashboard.searchLead')}</p>
@@ -407,7 +414,7 @@ export default function SearchPage() {
                         <div className="feed-search__filters">
                             <button
                                 type="button"
-                                className="sg-inline-action"
+                                className="sg-btn sg-btn--outline search-filters-toggle"
                                 aria-expanded={moreFilters}
                                 aria-controls="extra-filters"
                                 onClick={() => setMoreFilters(!moreFilters)}
