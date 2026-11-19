@@ -1,6 +1,8 @@
 package kg.attractor.sapargo.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import kg.attractor.sapargo.dto.PhotoResponse;
@@ -66,7 +68,11 @@ public class PhotoController {
 
     @Operation(summary = "Получить изображение",
             description = "Чтение фотографии соответствующего объекта. 200 - байты с серверным `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`, `Cache-Control: no-store`. Прямая ссылка для фото `PARCEL_REQUEST` также проверяется по текущему пользователю.")
-    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "Файл фотографии в сохранённом формате", content = {
+            @Content(mediaType = "image/jpeg", schema = @Schema(type = "string", format = "binary")),
+            @Content(mediaType = "image/png", schema = @Schema(type = "string", format = "binary")),
+            @Content(mediaType = "image/webp", schema = @Schema(type = "string", format = "binary"))
+    })
     @GetMapping("/{photoId}/content")
     public ResponseEntity<Resource> content(@PathVariable UUID photoId) {
         PhotoService.PhotoContent photo = photos.content(photoId);

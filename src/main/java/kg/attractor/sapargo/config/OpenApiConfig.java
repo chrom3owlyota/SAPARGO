@@ -15,7 +15,9 @@ import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import jakarta.validation.constraints.NotBlank;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.customizers.PropertyCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.util.AntPathMatcher;
@@ -49,6 +51,18 @@ public class OpenApiConfig {
     }
 
     @Bean
+    public PropertyCustomizer nonBlankStringDocumentation() {
+        return (schema, type) -> {
+            var annotations = type.getCtxAnnotations();
+            if (annotations != null && Arrays.stream(annotations).anyMatch(NotBlank.class::isInstance)) {
+                // Bean Validation applies @Size after this hook. Finalize the combined minimum in documentModels.
+                schema.addExtension(OpenApiDetails.NON_BLANK, true);
+            }
+            return schema;
+        };
+    }
+
+    @Bean
     public OpenApiCustomizer authenticationDocumentation() {
         return api -> {
             var login = new Operation().operationId("login").tags(List.of("Авторизация"))
@@ -61,7 +75,7 @@ public class OpenApiConfig {
                                     .required(List.of("email", "password"))))))
                     .responses(new ApiResponses()
                             .addApiResponse("204", new ApiResponse().description("Вход выполнен"))
-                            .addApiResponse("401", new ApiResponse().description("Неверный email или пароль"))
+                            .addApiResponse("401", new ApiResponse().description("Неверный email или пароль (invalid_credentials)"))
                             .addApiResponse("403", new ApiResponse().description("Аккаунт заблокирован или неверный CSRF-токен")));
             api.path("/api/auth/login", new PathItem().post(login));
             api.path("/api/auth/logout", new PathItem().post(new Operation().operationId("logout")
@@ -79,7 +93,7 @@ public class OpenApiConfig {
                 boolean publicPost = method == PathItem.HttpMethod.POST && Arrays.stream(SecurityConfig.PUBLIC_API_POST_PATHS)
                         .anyMatch(pattern -> matcher.match(pattern, path));
                 if (publicGet || publicPost) operation.setSecurity(List.of());
-                OpenApiDetails.documentOperation(method, path, operation);
+                OpenApiDetails.documentOperation(api, method, path, operation);
             }));
         };
     }
