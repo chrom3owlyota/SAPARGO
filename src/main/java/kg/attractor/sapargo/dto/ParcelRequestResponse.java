@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
 
@@ -12,7 +14,7 @@ public record ParcelRequestResponse(
         UUID tripId,
         UserSummaryResponse sender,
         String description,
-        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        @Schema(type = "string") @JsonFormat(shape = JsonFormat.Shape.STRING)
         BigDecimal price,
         ParcelRequestStatus status,
         OffsetDateTime createdAt,

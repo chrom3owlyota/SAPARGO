@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
@@ -22,7 +24,7 @@ public record FreeTransportResponse(
         OffsetDateTime availableUntil,
         String conditions,
         FreeTransportPriceUnit priceUnit,
-        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal price,
+        @Schema(type = "string") @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal price,
         FreeTransportStatus status,
         boolean active,
         OffsetDateTime createdAt,

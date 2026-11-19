@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
@@ -16,7 +18,7 @@ public record RideRequestResponse(
         OffsetDateTime departureAt,
         int passengers,
         boolean baggage,
-        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal desiredPrice,
+        @Schema(type = "string") @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal desiredPrice,
         String comment,
         ContactMethod contactMethod,
         RideRequestStatus status,

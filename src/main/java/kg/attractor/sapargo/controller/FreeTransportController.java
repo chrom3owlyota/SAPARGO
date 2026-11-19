@@ -1,5 +1,9 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.FreeTransportCreateRequest;
 import kg.attractor.sapargo.dto.FreeTransportResponse;
@@ -15,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.UUID;
 
+@Tag(name = "Свободный транспорт")
 @RestController
 public class FreeTransportController {
     private final FreeTransportService transports;
@@ -23,12 +28,21 @@ public class FreeTransportController {
         this.transports = transports;
     }
 
+    @Operation(summary = "Опубликовать свободный транспорт",
+            description = "Вошедший с автомобилем и телефоном. FreeTransportCreateRequest. 201 FreeTransportResponse, OPEN.")
+    @ApiResponse(responseCode = "201", description = "Созданная запись", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (validation_failed, invalid_request)")
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (vehicle_required, phone_required)")
     @PostMapping("/api/free-transports")
     @ResponseStatus(HttpStatus.CREATED)
     public FreeTransportResponse create(@Valid @RequestBody FreeTransportCreateRequest request) {
         return transports.create(request);
     }
 
+    @Operation(summary = "Найти свободный транспорт",
+            description = "Все. mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, page, size. 200 страница FreeTransportResponse.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @GetMapping("/api/free-transports")
     public PageResponse<FreeTransportResponse> search(
             @RequestParam(required = false) FreeTransportMode mode,
@@ -43,11 +57,20 @@ public class FreeTransportController {
                 date, vehicleType, page, size);
     }
 
+    @Operation(summary = "Посмотреть объявление о транспорте",
+            description = "Все, включая снятую или просроченную публикацию. 200 FreeTransportResponse.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
     @GetMapping("/api/free-transports/{id}")
     public FreeTransportResponse findById(@PathVariable UUID id) {
         return transports.findById(id);
     }
 
+    @Operation(summary = "Получить свои объявления о транспорте",
+            description = "Вошедший. scope, page, size. 200 страница собственных FreeTransportResponse.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
+    @ApiResponse(responseCode = "401", description = "Требуется вход (authentication_required)")
     @GetMapping("/api/my/free-transports")
     public PageResponse<FreeTransportResponse> mine(@RequestParam(required = false) String scope,
             @RequestParam(defaultValue = "0") int page,
@@ -55,11 +78,21 @@ public class FreeTransportController {
         return transports.findMine(MyScope.parse(scope), page, size);
     }
 
+    @Operation(summary = "Снять свободный транспорт с публикации",
+            description = "Только автор. 200 FreeTransportResponse, WITHDRAWN.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "401", description = "Требуется вход (authentication_required)")
+    @ApiResponse(responseCode = "403", description = "Доступ запрещён (forbidden)")
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (publication_closed)")
     @PostMapping("/api/free-transports/{id}/withdraw")
     public FreeTransportResponse withdraw(@PathVariable UUID id) {
         return transports.withdraw(id);
     }
 
+    @Operation(summary = "Получить объявления водителя о транспорте",
+            description = "Действующие объявления водителя, публичная страница с `page` и `size`.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/api/users/{id}/free-transports")
     public PageResponse<FreeTransportResponse> forDriver(@PathVariable UUID id,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {

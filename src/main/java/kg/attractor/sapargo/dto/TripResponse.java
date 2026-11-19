@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.TripStatus;
@@ -9,7 +11,7 @@ import java.util.UUID;
 public record TripResponse(UUID id, String publicId, UserSummaryResponse driver, PublicVehicleResponse vehicle,
                            LocationResponse from, LocationResponse to, OffsetDateTime departureAt,
                            int offeredSeats, int availableSeats,
-                           @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal pricePerPassenger,
+                           @Schema(type = "string") @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal pricePerPassenger,
                            boolean allowsParcels, boolean allowsBaggage,
                            boolean allowsPickupAtAddress, String pickupArea, boolean allowsSmallCargo,
                            boolean allowsAnimals, String comment, TripStatus status,
