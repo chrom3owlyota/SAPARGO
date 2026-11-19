@@ -35,6 +35,19 @@ export function readDate(value: string) {
     return validDate(iso) ? iso : trimmed;
 }
 
+// Keep incomplete text intact so editing a separator or a digit does not move the caret.
+function manualDate(text: string) {
+    const value = text.trim();
+    return /^(?:\d{8}|\d{2}\.\d{2}\.\d{4})$/.test(value) ? readDate(value) : value;
+}
+
+export function dateError(date: string, required: boolean, min?: string, max?: string) {
+    if (!date) return required ? 'required' : '';
+    if (!validDate(date)) return 'invalid_date';
+    if (min && date < min) return min === today() ? 'date_not_past' : 'date_out_of_range';
+    return max && date > max ? 'date_out_of_range' : '';
+}
+
 export function TimeInput({
     id,
     value,
@@ -104,6 +117,8 @@ export function DateInput({
     id,
     value,
     onChange,
+    required = false,
+    onError,
     withTime = false,
     shortcuts = true,
     notPast = false,
@@ -114,6 +129,8 @@ export function DateInput({
     id: string;
     value: string;
     onChange: (value: string) => void;
+    required?: boolean;
+    onError: (error: string) => void;
     withTime?: boolean;
     shortcuts?: boolean;
     notPast?: boolean;
@@ -125,13 +142,17 @@ export function DateInput({
     const [open, setOpen] = useState(false);
     const [month, setMonth] = useState(() => `${today().slice(0, 7)}-01`);
     const button = useRef<HTMLButtonElement>(null);
-    const [date, time = ''] = withTime ? value.split('T') : [value, ''];
-    const invalid = !!date && !validDate(date);
+    const separator = withTime ? value.lastIndexOf('T') : -1;
+    const date = separator < 0 ? value : value.slice(0, separator);
+    const time = separator < 0 ? '' : value.slice(separator + 1);
     const lowest = notPast ? [min || '', today()].sort().at(-1)! : min;
     const allowed = (day: string) => (!lowest || day >= lowest) && (!max || day <= max);
-    const outOfRange = !!date && validDate(date) && !allowed(date);
-    const selectDate = (next: string) => onChange(withTime ? `${next}T${time}` : next);
-    const selectTime = (next: string) => onChange(`${date}T${next}`);
+    function changeValue(day: string, clock: string) {
+        if (error) onError('');
+        onChange(withTime && (day || clock) ? `${day}T${clock}` : day);
+    }
+    const selectDate = (next: string) => changeValue(next, time);
+    const selectTime = (next: string) => changeValue(date, next);
     function close() {
         setOpen(false);
         button.current?.focus();
@@ -142,7 +163,6 @@ export function DateInput({
         const parsed = new Date(`${day}T12:00:00Z`);
         return `${calendarWeekday((parsed.getUTCDay() + 6) % 7, language)}, ${parsed.getUTCDate()}`;
     }
-    const messageId = invalid || outOfRange ? `${id}-format-error` : error ? `${id}-error` : undefined;
     return (
         <div className="sg-date">
             <div className="sg-date__fields">
@@ -155,9 +175,14 @@ export function DateInput({
                         placeholder={t('calendar.format')}
                         autoComplete="off"
                         value={displayDate(date)}
-                        aria-invalid={!!error || invalid || outOfRange}
-                        aria-describedby={messageId}
-                        onChange={(event) => selectDate(readDate(event.target.value))}
+                        aria-required={required}
+                        aria-invalid={!!error}
+                        aria-describedby={error ? `${id}-error` : undefined}
+                        onChange={(event) => selectDate(manualDate(event.target.value))}
+                        onBlur={() => {
+                            const problem = dateError(date, required, lowest, max);
+                            if (problem) onError(problem);
+                        }}
                     />
                     <button
                         ref={button}
@@ -175,16 +200,6 @@ export function DateInput({
                     </button>
                 </div>
             </div>
-            {invalid && (
-                <p id={`${id}-format-error`} className="sg-field-error">
-                    {t('calendar.invalid')}
-                </p>
-            )}
-            {!invalid && outOfRange && (
-                <p id={`${id}-format-error`} className="sg-field-error">
-                    {t(notPast && date < today() ? 'calendar.pastDate' : 'calendar.outOfRange')}
-                </p>
-            )}
             {shortcuts && (
                 <div className="sg-date__shortcuts" role="group" aria-label={t('calendar.quickDays')}>
                     {Array.from({ length: QUICK_DAYS }, (_, offset) => {
