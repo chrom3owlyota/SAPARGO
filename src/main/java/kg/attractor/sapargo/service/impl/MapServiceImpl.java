@@ -40,11 +40,18 @@ public class MapServiceImpl implements MapService {
 
     private static final Set<String> SETTLEMENT_TYPES = Set.of("city", "town", "village", "hamlet");
 
+    private static final Set<String> SKIPPED_CATEGORIES = Set.of("highway", "railway", "waterway");
+
     record Locality(String key, String nameRu, String nameKy,
                     double latitude, double longitude, double radiusKm) {
 
         String name(String language) {
             return "ky".equals(language) ? nameKy : nameRu;
+        }
+
+        boolean named(String name) {
+            String value = normalize(name);
+            return value.equals(normalize(nameRu)) || value.equals(normalize(nameKy));
         }
     }
 
@@ -77,7 +84,7 @@ public class MapServiceImpl implements MapService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record NominatimPlace(String name, String display_name, String lat, String lon,
-                          String addresstype, String osm_type, Long osm_id) {
+                          String addresstype, String osm_type, Long osm_id, String category) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -91,7 +98,8 @@ public class MapServiceImpl implements MapService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record PhotonProperties(String name, String street, String housenumber, String city,
-                            String countrycode, String osm_value, String osm_type, Long osm_id) { }
+                            String district, String county, String state, String countrycode,
+                            String osm_key, String osm_value, String osm_type, Long osm_id) { }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record OsrmResponse(String code, List<OsrmRoute> routes) {
@@ -225,11 +233,13 @@ public class MapServiceImpl implements MapService {
         List<String> parts = new ArrayList<>();
         String street = place.street() == null ? "" : place.street();
         if (place.housenumber() != null && !street.isBlank()) street += " " + place.housenumber();
-        for (String part : new String[]{place.name(), street, place.city()}) {
+        for (String part : new String[]{place.name(), street, place.city(), place.district(),
+                place.county(), place.state()}) {
             if (part != null && !part.isBlank() && !parts.contains(part)) parts.add(part);
         }
         return toLocation(new NominatimPlace(place.name(), String.join(", ", parts),
-                latitude.toString(), longitude.toString(), place.osm_value(), osmType, place.osm_id()), language);
+                latitude.toString(), longitude.toString(), place.osm_value(), osmType, place.osm_id(),
+                place.osm_key()), language);
     }
 
     private NominatimPlace[] searchInNominatim(String text, String language) {
@@ -254,7 +264,7 @@ public class MapServiceImpl implements MapService {
         }
     }
 
-    private LocationResponse toLocation(NominatimPlace place, String language) {
+    static LocationResponse toLocation(NominatimPlace place, String language) {
         double latitude;
         double longitude;
         try {
@@ -264,15 +274,19 @@ public class MapServiceImpl implements MapService {
             return null;
         }
         if (!isLatitude(latitude) || !isLongitude(longitude)) return null;
+        if (place.category() != null && SKIPPED_CATEGORIES.contains(place.category())) return null;
 
+        boolean settlement = place.addresstype() != null && SETTLEMENT_TYPES.contains(place.addresstype());
         String localityKey;
         String localityName;
         Locality locality = findNearestLocality(latitude, longitude);
+        if (locality != null && settlement && !locality.named(place.name())) {
+            locality = null;
+        }
         if (locality != null) {
             localityKey = locality.key();
             localityName = locality.name(language);
-        } else if (place.addresstype() != null && SETTLEMENT_TYPES.contains(place.addresstype())
-                && place.osm_type() != null && place.osm_id() != null
+        } else if (settlement && place.osm_type() != null && place.osm_id() != null
                 && place.name() != null && !place.name().isBlank()) {
             localityKey = "osm:" + place.osm_type() + ":" + place.osm_id();
             localityName = place.name();
@@ -280,12 +294,22 @@ public class MapServiceImpl implements MapService {
             return null;
         }
 
-        String label = shortLabel(place);
-        if (label.isBlank()) {
-            label = localityName;
-        }
-        return new LocationResponse(cut(label, 255), latitude, longitude,
+        return new LocationResponse(cut(label(place, localityName), 255), latitude, longitude,
                 localityKey, cut(localityName, 100));
+    }
+
+    static String label(NominatimPlace place, String localityName) {
+        String label = shortLabel(place);
+        if (label.isBlank()) return localityName;
+        for (String part : label.split(",")) {
+            if (normalize(part).equals(normalize(localityName))) return label;
+        }
+        return label + ", " + localityName;
+    }
+
+    static String normalize(String text) {
+        return text == null ? "" : text.trim().toLowerCase(Locale.ROOT).replace('ё', 'е')
+                .replaceAll("[\\s\\-‐–—]+", " ");
     }
 
     static String shortLabel(NominatimPlace place) {
