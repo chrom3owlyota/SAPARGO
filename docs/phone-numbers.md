@@ -129,3 +129,5 @@ https://github.com/google/libphonenumber/blob/master/resources/PhoneNumberMetada
 Copyright (C) 2009 The Libphonenumber Authors.
 Лицензия Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0.
 Данные предоставлены «как есть», без гарантий, согласно условиям лицензии.
+
+Список стран в общем `PhoneInput` показывает флаг слева от локализованного названия, без телефонного кода внутри списка. Код выбранной страны по-прежнему отображается неизменяемым префиксом рядом с национальной частью номера.

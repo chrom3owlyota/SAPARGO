@@ -630,3 +630,23 @@
         transition: none;
     }
 }
+
+.feed-search__filters > .search-filters-toggle {
+    max-width: 100%;
+    min-height: 44px;
+    padding: 10px 16px;
+    gap: 8px;
+    white-space: normal;
+    text-align: left;
+}
+.my-secondary-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-block: 16px 20px;
+}
+.my-secondary-actions > a {
+    max-width: 100%;
+    min-height: 44px;
+    white-space: normal;
+}

@@ -197,3 +197,53 @@ html[data-layout='mobile'] .auth__welcome {
 html[data-layout='mobile'] .auth-card {
     padding: 24px 20px;
 }
+
+/* Account actions follow the site's peach accent instead of the dark primary. */
+.sg-btn.credential-action {
+    background: var(--sg-accent, #ed9b60);
+    border-color: var(--sg-accent, #ed9b60);
+    color: var(--sg-ink, #202027);
+}
+.sg-btn.credential-action:hover:not(:disabled) {
+    background: var(--sg-primary-soft, #ffead8);
+    border-color: var(--sg-accent-dark, #a85122);
+}
+.auth-success {
+    padding: 12px 16px;
+    border: 1px solid #b4dabd;
+    border-radius: 16px;
+    background: #edf8ef;
+    color: #176339;
+}
+#password-change-toggle {
+    justify-self: stretch;
+    width: 100%;
+    min-width: 0;
+}
+#password-change-toggle > .sg-icon:last-child {
+    justify-self: end;
+}
+
+.password-settings__panel {
+    display: grid;
+    gap: 16px;
+}
+.password-settings__panel[hidden] {
+    display: none;
+}
+#password-settings .profile-form {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+.password-settings__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+}
+.password-settings__actions .sg-btn {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

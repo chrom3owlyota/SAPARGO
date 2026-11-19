@@ -506,3 +506,9 @@ html[data-layout='mobile'] .public-profile__stat {
     flex-wrap: wrap;
     gap: 8px;
 }
+
+.profile-password-block {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}

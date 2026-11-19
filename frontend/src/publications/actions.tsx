@@ -20,8 +20,37 @@ export function useOrderAction() {
         }
     };
 }
-export function Panel({ title, count, children }: { title?: string; count?: number; children: ReactNode }) {
+export function Panel({
+    title,
+    count,
+    children,
+    collapsible = false,
+}: {
+    title?: string;
+    count?: number;
+    children: ReactNode;
+    collapsible?: boolean;
+}) {
     const { t } = useLanguage();
+    if (collapsible && title) {
+        return (
+            <details className="sg-card details-request-panel">
+                <summary>
+                    <span>{t(title)}</span>
+                    {count !== undefined && <span className="details-request-panel__count">{count}</span>}
+                    <Icon name="chevron-down" />
+                </summary>
+                <div
+                    className="details-request-panel__scroll"
+                    role="region"
+                    aria-label={t(title)}
+                    tabIndex={0}
+                >
+                    {children}
+                </div>
+            </details>
+        );
+    }
     return (
         <section className="sg-card details-panel">
             {title && (

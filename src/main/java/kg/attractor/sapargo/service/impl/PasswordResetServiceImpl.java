@@ -7,6 +7,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.repository.PasswordResetTokenRepository;
 import kg.attractor.sapargo.service.UserService;
 import kg.attractor.sapargo.service.PasswordResetService;
+import kg.attractor.sapargo.validation.AccountRules;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -24,7 +25,6 @@ import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -98,7 +98,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     @Override
     @Transactional
     public void resetPassword(PasswordResetConfirmRequest request) {
-        validatePassword(request);
+        AccountRules.validatePassword(request.password(), request.passwordConfirmation());
 
         String tokenHash = hash(request.token());
         UUID userId = tokens.findUserIdByTokenHash(tokenHash)
@@ -123,17 +123,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "reset_link_expired");
         }
         return token;
-    }
-
-    private void validatePassword(PasswordResetConfirmRequest request) {
-        if (!request.password().equals(request.passwordConfirmation())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "password_mismatch",
-                    Map.of("passwordConfirmation", "password_mismatch"));
-        }
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed",
-                    Map.of("password", "invalid_length"));
-        }
     }
 
     private String newToken() {

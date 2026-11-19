@@ -114,7 +114,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <span>{t(`nav.${link.key}`)}</span>
             </Link>
         ));
-    const loginUrl = `/login.html?${new URLSearchParams({ next: location.pathname + location.search + location.hash })}`;
+    const loginUrl = '/login.html';
     const accountLinks = (
         <ul className="sg-menu">
             {account ? (

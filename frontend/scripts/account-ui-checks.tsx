@@ -1,0 +1,866 @@
+import assert from 'node:assert/strict';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LanguageProvider, translate } from '../src/i18n';
+import { SessionProvider } from '../src/session';
+import { LayoutProvider } from '../src/layout';
+import { resetCsrf } from '../src/api';
+import { nameError, passwordErrors, type AccountRules } from '../src/accountRules';
+import type { PhoneCountry } from '../src/phone';
+import type { Account, Trip, TripRequest, FreeTransport, FreeTransportRequest } from '../src/types';
+import AuthPage from '../src/pages/AuthPage';
+import ProfilePage from '../src/pages/ProfilePage';
+import PasswordPage from '../src/pages/PasswordPage';
+import CreatePage from '../src/pages/CreatePage';
+import HomePage from '../src/pages/HomePage';
+import SearchPage from '../src/pages/SearchPage';
+import MyPage from '../src/pages/MyPage';
+import { TripActions } from '../src/publications/TripActions';
+import FreeTransportDetails from '../src/free-transport/Details';
+
+function MainPage() {
+    const [params] = useSearchParams();
+    if (params.get('view') === 'my') return <MyPage />;
+    return params.get('view') === 'search' ? (
+        <div data-testid="search">
+            <SearchPage />
+        </div>
+    ) : (
+        <div data-testid="home">
+            <HomePage />
+        </div>
+    );
+}
+
+async function settle(condition: () => boolean, message = 'Expected account UI state') {
+    for (let i = 0; i < 60 && !condition(); i++)
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+    assert.ok(condition(), message);
+}
+function input(selector: string) {
+    const element = document.querySelector<HTMLInputElement | HTMLSelectElement>(selector);
+    assert.ok(element, selector);
+    return element;
+}
+async function change(selector: string, value: string) {
+    await act(async () => {
+        const element = input(selector);
+        const proto =
+            element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(element, value);
+        element.dispatchEvent(
+            new Event(element instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }),
+        );
+    });
+}
+async function submit(selector: string) {
+    await act(async () => {
+        const form = document.querySelector(selector);
+        assert.ok(form, selector);
+        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+}
+
+export async function run(rules: AccountRules, countries: PhoneCountry[]) {
+    for (const password of ['1234567', 'a'.repeat(65), 'я'.repeat(37), '😀'.repeat(19)])
+        assert.equal(passwordErrors(password, password, rules).password, 'invalid_length');
+    for (const password of ['12345678', 'a'.repeat(64), 'я'.repeat(36), '😀'.repeat(18)])
+        assert.deepEqual(passwordErrors(password, password, rules), {});
+    for (const password of [
+        ' password123',
+        'password123 ',
+        'pass word123',
+        'pass\tword123',
+        'pass\nword123',
+        'pass\u00a0word123',
+        'pass\ufeffword123',
+    ])
+        assert.equal(passwordErrors(password, password, rules).password, 'password_whitespace');
+    assert.equal(passwordErrors('        ', '        ', rules).password, 'required');
+    assert.equal(passwordErrors('\u00a0'.repeat(8), '\u00a0'.repeat(8), rules).password, 'required');
+    assert.equal(nameError('\u00a0\ufeff', rules), 'required');
+    assert.equal(nameError('  ' + 'я'.repeat(100) + '  ', rules), '');
+    assert.equal(nameError('a'.repeat(101), rules), 'invalid_length');
+
+    const account: Account = {
+        id: 'test-account',
+        name: 'Account Name',
+        email: 'owner@example.com',
+        phone: '+996755123456',
+        roles: ['CLIENT'],
+        language: 'ru',
+        vehicle: null,
+    };
+    const trip: Trip = {
+        id: 'test-trip',
+        publicId: 'SGOTRIP01',
+        driver: { id: account.id, name: account.name },
+        vehicle: {
+            id: 'car',
+            type: 'CAR',
+            brand: 'Toyota',
+            model: 'Camry',
+            color: 'White',
+            passengerCapacity: 4,
+            loadCapacityKg: null,
+            bodyType: null,
+        },
+        from: { label: 'Bishkek', localityKey: 'kg:bishkek', localityName: 'Bishkek' },
+        to: { label: 'Karakol', localityKey: 'kg:karakol', localityName: 'Karakol' },
+        departureAt: '2030-01-01T12:00:00+06:00',
+        createdAt: '2026-11-01T00:00:00+06:00',
+        updatedAt: '2026-11-01T00:00:00+06:00',
+        status: 'PUBLISHED',
+        offeredSeats: 4,
+        availableSeats: 4,
+        pricePerPassenger: '100',
+        allowsParcels: true,
+        allowsBaggage: true,
+        allowsPickupAtAddress: false,
+        pickupArea: null,
+        allowsSmallCargo: false,
+        comment: null,
+        acceptingRequests: false,
+    };
+    const freeTransport: FreeTransport = {
+        id: 'test-free',
+        publicId: 'SGOFREE1',
+        driver: trip.driver,
+        vehicle: trip.vehicle,
+        mode: 'ROUTE',
+        from: trip.from,
+        to: trip.to,
+        area: null,
+        availableFrom: '2030-01-01T00:00:00+06:00',
+        availableUntil: '2030-01-05T00:00:00+06:00',
+        conditions: 'Test conditions',
+        priceUnit: 'PER_TRIP',
+        price: '500',
+        status: 'OPEN',
+        active: true,
+        createdAt: trip.createdAt,
+        updatedAt: trip.updatedAt,
+    };
+    let emptyFreeRequests = false;
+    let failFreeRequests = false;
+    let failFreeAction = true;
+    let freeStatus: FreeTransportRequest['status'] = 'PENDING';
+    function freeRequests(): FreeTransportRequest[] {
+        return emptyFreeRequests
+            ? []
+            : Array.from({ length: 20 }, (_, i) => ({
+                  id: `free-request-${i}`,
+                  publicId: `SGOFREEREQ${i}`,
+                  freeTransportId: freeTransport.id,
+                  client: { id: 'free-client', name: 'Client ' + 'Longname'.repeat(8) },
+                  status: i === 0 ? freeStatus : 'PENDING',
+                  date: '2030-01-02',
+                  description: `Transport request ${i}`,
+                  comment: 'Request comment',
+                  createdAt: trip.createdAt,
+                  updatedAt: trip.updatedAt,
+              }));
+    }
+    // JSDOM has no native dialog implementation; keep confirmation interaction testable.
+    window.HTMLDialogElement.prototype.showModal = function () {
+        this.open = true;
+    };
+    window.HTMLDialogElement.prototype.close = function () {
+        this.open = false;
+    };
+    let emptyRequests = false;
+    let quoted = false;
+    function tripRequests(parcel: boolean): TripRequest[] {
+        return emptyRequests
+            ? []
+            : Array.from({ length: 20 }, (_, i) => ({
+                  id: `${parcel ? 'parcel' : 'passenger'}-${i}`,
+                  publicId: `SGOREQ${i}`,
+                  tripId: trip.id,
+                  passenger: { id: 'other-user', name: 'Passenger' },
+                  sender: { id: 'other-user', name: 'Sender' },
+                  status: parcel ? (quoted && i === 0 ? 'PRICE_OFFERED' : 'WAITING_PRICE') : 'PENDING',
+                  description: `Parcel ${i}`,
+                  ...(quoted && i === 0 && parcel ? { price: '500' } : {}),
+                  createdAt: trip.createdAt,
+                  updatedAt: trip.updatedAt,
+                  canReview: false,
+                  myReview: null,
+              }));
+    }
+    let current: Account | null = null;
+    let failRules = false;
+    let failChange = true;
+    let failReset = true;
+    let failLogout = false;
+    const writes: { path: string; body: Record<string, string> | undefined }[] = [];
+    globalThis.fetch = async (value, options) => {
+        const path = new URL(String(value), 'http://localhost').pathname;
+        if (path === '/api/csrf') return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'test' });
+        if (path === '/api/auth/rules')
+            return failRules
+                ? Response.json({ code: 'request_failed' }, { status: 503 })
+                : Response.json(rules);
+        if (path === '/api/phone-countries') return Response.json(countries);
+        if (path === '/api/account')
+            return current
+                ? Response.json(current)
+                : Response.json({ code: 'authentication_required' }, { status: 401 });
+        if (!options?.method || options.method === 'GET') {
+            if (
+                path === '/api/free-transports/test-free/requests' ||
+                path === '/api/my/free-transport-requests'
+            ) {
+                if (failFreeRequests) return Response.json({ code: 'request_failed' }, { status: 503 });
+                const items = freeRequests();
+                return Response.json({ items, page: 0, size: 20, totalElements: items.length });
+            }
+            if (
+                path === '/api/favorites' ||
+                path === '/api/promotions/active' ||
+                path === '/api/promotions/tariffs'
+            )
+                return Response.json([]);
+            if (path === '/api/promotions/listings/FREE_TRANSPORT/test-free')
+                return Response.json({ available: false, requests: [] });
+            if (
+                path === '/api/photos' &&
+                new URL(String(value), 'http://localhost').searchParams.get('ownerId') === 'free-client'
+            )
+                return Response.json([
+                    { id: 'client-photo', url: '/test-client-avatar.png', createdAt: trip.createdAt },
+                ]);
+
+            if (
+                path === '/api/trips/test-trip/passenger-requests' ||
+                path === '/api/trips/test-trip/parcel-requests'
+            ) {
+                const items = tripRequests(path.endsWith('/parcel-requests'));
+                return Response.json({ items, page: 0, size: 20, totalElements: items.length });
+            }
+            if (path === '/api/catalog') return Response.json([]);
+            if (
+                [
+                    '/api/my/activity',
+                    '/api/directions/popular',
+                    '/api/trips',
+                    '/api/free-transports',
+                    '/api/ride-requests',
+                    '/api/parcel-orders',
+                    '/api/cargo-requests',
+                    '/api/animal-requests',
+                ].includes(path)
+            )
+                return Response.json({ items: [], page: 0, size: 20, totalElements: 0 });
+            if (path === '/api/users/test-account') return Response.json({ rating: null, reviewsCount: 0 });
+            if (path.startsWith('/api/photos')) return Response.json([]);
+            throw new Error(`Unexpected account UI read: ${path}`);
+        }
+        if (path === '/api/auth/password-reset/check') return new Response(null, { status: 204 });
+        writes.push({
+            path,
+            body: options.body
+                ? path === '/api/auth/login'
+                    ? Object.fromEntries(new URLSearchParams(String(options.body)))
+                    : JSON.parse(String(options.body))
+                : undefined,
+        });
+        if (path === '/api/free-transport-requests/free-request-0/accept') {
+            if (failFreeAction) return Response.json({ code: 'invalid_state' }, { status: 409 });
+            freeStatus = 'ACCEPTED';
+            return Response.json({});
+        }
+        if (path === '/api/parcel-requests/parcel-0/quote') {
+            quoted = true;
+            return Response.json({});
+        }
+        if (path === '/api/auth/login') {
+            current = { ...account };
+            return new Response(null, { status: 204 });
+        }
+        if (path === '/api/auth/logout') {
+            if (failLogout) return Response.json({ code: 'request_failed' }, { status: 503 });
+            current = null;
+            return new Response(null, { status: 204 });
+        }
+        if (path === '/api/account/password') {
+            if (failChange)
+                return Response.json(
+                    { code: 'validation_failed', fieldErrors: { currentPassword: 'incorrect_password' } },
+                    { status: 400 },
+                );
+            return new Response(null, { status: 204 });
+        }
+        if (path === '/api/auth/password-reset/confirm')
+            return failReset
+                ? Response.json(
+                      { code: 'validation_failed', fieldErrors: { password: 'invalid_length' } },
+                      { status: 400 },
+                  )
+                : new Response(null, { status: 204 });
+        if (path === '/api/account/password-reset' || path === '/api/auth/password-reset')
+            return new Response(null, { status: 204 });
+        if (path === '/api/auth/register')
+            return Response.json(
+                { code: 'email_taken', fieldErrors: { email: 'email_taken' } },
+                { status: 409 },
+            );
+        if (path === '/api/account/phone')
+            return Response.json(
+                { code: 'validation_failed', fieldErrors: { phone: 'invalid_phone' } },
+                { status: 400 },
+            );
+        throw new Error(`Unexpected account UI write: ${path}`);
+    };
+    const root = createRoot(document.querySelector('#root')!);
+    const clients: QueryClient[] = [];
+    let renderKey = 0;
+    async function mount(path: string, signedIn = false, language: 'ru' | 'ky' = 'ru', driver = false) {
+        current = signedIn
+            ? {
+                  ...account,
+                  language,
+                  ...(driver
+                      ? {
+                            roles: ['CLIENT', 'DRIVER'],
+                            vehicle: {
+                                id: 'test-car',
+                                type: 'CAR' as const,
+                                brand: 'Toyota',
+                                model: 'Camry',
+                                color: 'White',
+                                passengerCapacity: 4,
+                                loadCapacityKg: null,
+                                bodyType: null,
+                            },
+                        }
+                      : {}),
+              }
+            : null;
+        localStorage.setItem('sapargo.role.test-account', driver ? 'driver' : 'client');
+        writes.length = 0;
+        resetCsrf();
+        localStorage.setItem('sapargo.language', language);
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+        clients.push(client);
+        client.setQueryData(['account'], current);
+        await act(async () =>
+            root.render(
+                <QueryClientProvider key={++renderKey} client={client}>
+                    <LanguageProvider>
+                        <LayoutProvider>
+                            <SessionProvider>
+                                <MemoryRouter initialEntries={[path]}>
+                                    <Routes>
+                                        <Route path="/" element={<MainPage />} />
+                                        <Route
+                                            path="/create.html"
+                                            element={
+                                                <div data-testid="create">
+                                                    <CreatePage />
+                                                </div>
+                                            }
+                                        />
+                                        <Route
+                                            path="/trip-actions-test"
+                                            element={<TripActions trip={trip} />}
+                                        />
+                                        <Route
+                                            path="/free-details-test"
+                                            element={<FreeTransportDetails item={freeTransport} />}
+                                        />
+                                        <Route path="/register.html" element={<AuthPage register />} />
+                                        <Route path="/login.html" element={<AuthPage />} />
+                                        <Route path="/profile.html" element={<ProfilePage />} />
+                                        <Route path="/forgot-password.html" element={<PasswordPage />} />
+                                        <Route path="/reset-password.html" element={<PasswordPage reset />} />
+                                    </Routes>
+                                </MemoryRouter>
+                            </SessionProvider>
+                        </LayoutProvider>
+                    </LanguageProvider>
+                </QueryClientProvider>,
+            ),
+        );
+    }
+    try {
+        await mount('/register.html');
+        await settle(() => !!document.querySelector('#register-password-hint'));
+        assert.ok(document.querySelector('#register-name-hint')!.textContent!.includes('100'));
+        assert.equal(document.querySelector('#register-password-hint')!.textContent, 'От 8 до 64 символов.');
+        await change('#register-name', 'x'.repeat(101));
+        await change('#register-email', 'new@example.com');
+        await change('#register-password', 'short');
+        await change('#register-passwordConfirmation', 'short');
+        await settle(() => !input('.phone-input__country').disabled);
+        await change('#register-phone', '755123456');
+        await submit('#register-form');
+        assert.equal(writes.length, 0);
+        assert.ok(document.querySelector('#register-name-error')!.textContent!.includes('100'));
+        assert.ok(document.querySelector('#register-password-error')!.textContent!.includes('72'));
+        await change('#register-name', 'Valid Name');
+        await change('#register-password', 'я'.repeat(37));
+        await change('#register-passwordConfirmation', 'я'.repeat(37));
+        await submit('#register-form');
+        assert.equal(writes.length, 0);
+        await change('#register-password', 'я'.repeat(36));
+        await change('#register-passwordConfirmation', 'я'.repeat(36));
+        await submit('#register-form');
+        await settle(() => !!document.querySelector('#register-email-error'));
+        assert.equal(input('#register-name').value, 'Valid Name');
+        assert.equal(input('#register-phone').value, '755123456');
+        assert.equal(input('.phone-input__country').value, 'KG');
+        assert.equal(writes[0].body?.phone, '+996755123456');
+        assert.equal(input('#register-password').value, 'я'.repeat(36));
+
+        failRules = true;
+        await mount('/register.html');
+        await settle(() => !!document.querySelector('.sg-form-alert'));
+        assert.ok(
+            document.querySelector<HTMLButtonElement>('#register-form button[type="submit"]')!.disabled,
+        );
+        failRules = false;
+        await act(async () =>
+            [...document.querySelectorAll<HTMLButtonElement>('button')]
+                .find((b) => b.textContent === 'Загрузить правила снова')!
+                .click(),
+        );
+        await settle(() => !!document.querySelector('#register-password-hint'));
+
+        for (const language of ['ru', 'ky'] as const) {
+            await mount('/profile.html#settings', true, language);
+            assert.equal(document.querySelector('#password-change-form'), null);
+            assert.equal(document.querySelector('#account-password-reset-form'), null);
+            assert.ok(document.querySelector<HTMLDivElement>('#password-change-panel')!.hidden);
+            assert.equal(document.querySelector('#password-settings')!.tagName, 'DETAILS');
+            assert.equal(document.querySelector('#password-settings')!.closest('#settings'), null);
+            assert.equal(
+                document.querySelector('#password-change-toggle span')!.textContent,
+                translate(language, 'fields.password'),
+            );
+            assert.equal(
+                document.querySelector('#password-change-toggle')!.getAttribute('aria-expanded'),
+                'false',
+            );
+            await act(async () =>
+                document.querySelector<HTMLButtonElement>('#password-change-toggle')!.click(),
+            );
+            await settle(() => !!document.querySelector('#change-password-hint'));
+            const actions = [
+                ...document.querySelectorAll<HTMLButtonElement>('.password-settings__actions > button'),
+            ];
+            assert.equal(actions.length, 2);
+            assert.equal(actions[0].form?.id, 'password-change-form');
+            assert.equal(actions[1].form?.id, 'account-password-reset-form');
+            assert.ok(
+                actions.every(
+                    (button) =>
+                        button.classList.contains('sg-btn--outline') &&
+                        !button.classList.contains('credential-action'),
+                ),
+            );
+            assert.equal(document.querySelector('form form'), null);
+            await change('#profile-name-input', 'n'.repeat(101));
+            await submit('#name-form');
+            assert.ok(document.querySelector('#profile-name-input-error')!.textContent!.includes('100'));
+            assert.equal(writes.length, 0);
+            await change('#profile-phone-input', '75512345');
+            await submit('#phone-form');
+            assert.equal(writes.length, 0);
+            await change('#profile-phone-input', '+998912345678');
+            await submit('#phone-form');
+            await settle(() => writes.some((w) => w.path === '/api/account/phone'));
+            assert.equal(input('#profile-phone-input').value, '912345678');
+            assert.equal(input('#phone-form .phone-input__country').value, 'UZ');
+            await act(async () => actions[1].click());
+            await settle(() => !!document.querySelector('#account-password-reset-form [role="status"]'));
+            assert.equal(writes.at(-1)!.path, '/api/account/password-reset');
+            assert.equal(writes.at(-1)!.body, undefined);
+            assert.equal(document.querySelector('#account-password-reset-form input'), null);
+            assert.equal(document.querySelector('#change-currentPassword-error'), null);
+            assert.ok(
+                document.querySelector('#account-password-reset-form')!.textContent!.includes(account.email),
+            );
+            const before: number = writes.length;
+            await change('#change-currentPassword', 'valid-new-123');
+            await change('#change-password', 'valid-new-123');
+            await change('#change-passwordConfirmation', 'valid-new-123');
+            await submit('#password-change-form');
+            assert.equal(writes.length, before);
+            assert.equal(
+                document.querySelector('#change-password-error')!.textContent,
+                translate(language, 'fieldErrors.password.password_unchanged'),
+            );
+            await change('#change-currentPassword', 'wrong-current');
+            await change('#change-password', 'valid-new-123');
+            await change('#change-passwordConfirmation', 'different');
+            await submit('#password-change-form');
+            assert.equal(writes.length, before);
+            assert.equal(
+                document.querySelector('#change-passwordConfirmation-error')!.textContent,
+                translate(language, 'fieldErrors.password_mismatch'),
+            );
+            await change('#change-passwordConfirmation', 'valid-new-123');
+            await submit('#password-change-form');
+            await settle(() => !!document.querySelector('#change-currentPassword-error'));
+            assert.equal(
+                document.querySelector('#change-currentPassword-error')!.textContent,
+                translate(language, 'fieldErrors.currentPassword.incorrect_password'),
+            );
+            assert.equal(input('#change-currentPassword').value, 'wrong-current');
+            assert.equal(input('#change-password').value, 'valid-new-123');
+            assert.equal(input('#change-passwordConfirmation').value, 'valid-new-123');
+            assert.ok(!document.querySelector('#change-password-error'));
+        }
+        failChange = false;
+        const visibilityButton =
+            input('#change-password').parentElement!.querySelector<HTMLButtonElement>(
+                '.auth-password__toggle',
+            )!;
+        assert.ok(visibilityButton);
+        assert.ok(visibilityButton.getAttribute('aria-label'));
+        await act(async () => visibilityButton.click());
+        assert.equal(input('#change-password').getAttribute('type'), 'text');
+        assert.equal(input('#change-currentPassword').getAttribute('type'), 'password');
+        assert.equal(input('#change-passwordConfirmation').getAttribute('type'), 'password');
+        assert.equal(visibilityButton.getAttribute('aria-pressed'), 'true');
+        await act(async () =>
+            document
+                .querySelector<HTMLButtonElement>(
+                    '.password-settings__actions > button[form="password-change-form"]',
+                )!
+                .click(),
+        );
+        await settle(() => !!document.querySelector('.profile-password-block > .auth-success'));
+        assert.ok(document.body.textContent!.includes(translate('ky', 'password.changed')));
+        assert.equal(document.querySelector('#password-change-form'), null);
+        assert.equal(document.querySelector('#account-password-reset-form'), null);
+        assert.equal(document.querySelector('.password-settings__actions'), null);
+        assert.ok(document.querySelector<HTMLDivElement>('#password-change-panel')!.hidden);
+        assert.equal(document.querySelector('#login-form'), null);
+        assert.equal(
+            document.querySelector('#password-change-toggle')!.getAttribute('aria-expanded'),
+            'false',
+        );
+        await act(async () => document.querySelector<HTMLButtonElement>('#password-change-toggle')!.click());
+        assert.equal(input('#change-currentPassword').value, '');
+        assert.equal(input('#change-password').value, '');
+        assert.equal(input('#change-passwordConfirmation').value, '');
+        assert.equal(input('#change-password').getAttribute('type'), 'password');
+        assert.ok((current as Account | null)?.email === account.email);
+
+        await mount('/forgot-password.html', true);
+        await change('#reset-email', 'other@example.com');
+        await submit('form');
+        await settle(() => writes.some((w) => w.path === '/api/auth/password-reset'));
+        assert.equal(writes.at(-1)!.body?.email, 'other@example.com');
+
+        await mount('/reset-password.html#token=valid-test-token', true);
+        await settle(() => !!document.querySelector('#reset-password-hint'));
+        await change('#reset-password', 'short');
+        await change('#reset-passwordConfirmation', 'short');
+        await submit('form');
+        assert.equal(writes.length, 0);
+        assert.ok(document.querySelector('#reset-password-error')!.textContent!.includes('72'));
+        await change('#reset-password', 'valid-new-123');
+        await change('#reset-passwordConfirmation', 'valid-new-123');
+        await submit('form');
+        await settle(() => writes.some((w) => w.path === '/api/auth/password-reset/confirm'));
+        assert.equal(input('#reset-password').value, 'valid-new-123');
+        assert.equal(input('#reset-passwordConfirmation').value, 'valid-new-123');
+        assert.equal(writes.at(-1)!.body?.token, 'valid-test-token');
+        failReset = false;
+        failLogout = true;
+        await submit('form');
+        await settle(() => !!document.querySelector('.integration-card .sg-form-alert'));
+        const confirmedCount = writes.filter((w) => w.path === '/api/auth/password-reset/confirm').length;
+        failLogout = false;
+        await act(async () => document.querySelector<HTMLButtonElement>('.integration-card button')!.click());
+        await settle(() => !!document.querySelector('#login-form'));
+        await settle(() => document.body.textContent!.includes(translate('ru', 'password.saved')));
+        assert.ok(document.querySelector('#login-form .auth-success'));
+        assert.equal(document.querySelector('#reset-password'), null);
+        assert.equal(input('#login-password').value, '');
+        assert.equal(current as Account | null, null);
+        assert.equal(
+            writes.filter((w) => w.path === '/api/auth/password-reset/confirm').length,
+            confirmedCount,
+        );
+        for (const [path, destination] of [
+            ['/login.html', 'home'],
+            ['/login.html?next=%2Fprofile.html%23settings', 'home'],
+            ['/login.html?next=%2Fcreate.html', 'create'],
+        ]) {
+            await mount(path);
+            await change('#login-email', 'owner@example.com');
+            await change('#login-password', 'valid-new-123');
+            await submit('#login-form');
+            await settle(() => !!document.querySelector(`[data-testid="${destination}"]`));
+        }
+        for (const driver of [false, true]) {
+            await mount('/', true, 'ru', driver);
+            const findTrip = document.querySelector<HTMLAnchorElement>('.dashboard-service')!;
+            await act(async () => findTrip.click());
+            await settle(() => !!document.querySelector('#search-page'));
+            assert.equal(
+                document.querySelector<HTMLAnchorElement>('.search-back')!.getAttribute('href'),
+                '/',
+            );
+            await submit('#search-form');
+            assert.ok(document.querySelector('.search-back'));
+            await act(async () => document.querySelector<HTMLAnchorElement>('.search-back')!.click());
+            assert.ok(document.querySelector('#home-sections'));
+            assert.equal(document.querySelector('.create-chooser'), null);
+        }
+        await mount('/?view=search&mode=passenger', true, 'ky');
+        assert.equal(
+            document.querySelector('.search-back')!.textContent?.trim(),
+            translate('ky', 'common.back'),
+        );
+        // Exercise the actual home cards and create chooser with empty browser history.
+        for (const type of ['parcel', 'cargo', 'animals']) {
+            await mount('/', true);
+            assert.equal(document.querySelectorAll('.dashboard-service').length, 4);
+            const card = document.querySelector<HTMLAnchorElement>(
+                `.dashboard-service[href*="type=${type}"]`,
+            )!;
+            assert.ok(card, type);
+            assert.ok(card.getAttribute('href')!.includes('back=home'));
+            await act(async () => card.click());
+            assert.equal(
+                document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'),
+                '/',
+            );
+            await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+            assert.ok(document.querySelector('#home-sections'));
+            assert.equal(document.querySelector('.create-chooser'), null);
+        }
+        for (const [index, type] of ['ride', 'parcel', 'cargo', 'animals'].entries()) {
+            await mount('/create.html', true);
+            await act(async () =>
+                document.querySelectorAll<HTMLButtonElement>('.create-choice')[index].click(),
+            );
+            assert.ok(document.querySelector('.create-back'), type);
+            assert.equal(
+                document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'),
+                '/create.html',
+            );
+            await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+            assert.equal(document.querySelectorAll('.create-choice').length, 4);
+        }
+        for (const type of ['ride', 'parcel', 'cargo', 'animals', 'trip', 'free-transport']) {
+            await mount(`/create.html?type=${type}&back=home`, true);
+            assert.equal(
+                document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'),
+                '/',
+            );
+        }
+        await mount('/', true, 'ru', true);
+        const freeCard = document.querySelector<HTMLAnchorElement>('.dashboard-free-link')!;
+        await act(async () => freeCard.click());
+        assert.equal(document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'), '/');
+        await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+        assert.ok(document.querySelector('#home-sections'));
+        for (const index of [0, 1]) {
+            await mount('/create.html', true, 'ru', true);
+            assert.equal(document.querySelectorAll('.create-choice').length, 2);
+            await act(async () =>
+                document.querySelectorAll<HTMLButtonElement>('.create-choice')[index].click(),
+            );
+            assert.equal(
+                document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'),
+                '/create.html',
+            );
+            await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+            assert.equal(document.querySelectorAll('.create-choice').length, 2);
+        }
+        await mount('/create.html?type=cargo&back=https://outside.test', true);
+        assert.equal(
+            document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'),
+            '/create.html',
+        );
+        for (const [mode, driver] of [
+            ['passenger', false],
+            ['parcel', false],
+            ['freeTransport', false],
+            ['animals', false],
+            ['cargo', true],
+        ] as const) {
+            await mount(`/?view=search&mode=${mode}`, true, 'ru', driver);
+            const toggle = document.querySelector<HTMLButtonElement>('.search-filters-toggle')!;
+            assert.ok(toggle.classList.contains('sg-btn--outline'), mode);
+            assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+            await act(async () => toggle.click());
+            assert.equal(document.querySelector<HTMLDivElement>('#extra-filters')!.hidden, false);
+            await act(async () => toggle.click());
+            assert.equal(document.querySelector<HTMLDivElement>('#extra-filters')!.hidden, true);
+        }
+        await mount('/?view=my', true, 'ru', true);
+        assert.equal(
+            document.querySelector<HTMLAnchorElement>('.my-secondary-actions a')!.getAttribute('href'),
+            '/complaints.html',
+        );
+        assert.ok(document.querySelector('.my-secondary-actions')!.nextElementSibling);
+
+        await mount('/trip-actions-test', true, 'ru', true);
+        await settle(() => document.querySelectorAll('.details-request-panel').length === 2);
+        let panels = [...document.querySelectorAll<HTMLDetailsElement>('.details-request-panel')];
+        for (const panel of panels) {
+            assert.equal(panel.open, false);
+            assert.equal(panel.querySelector('.details-request-panel__count')!.textContent, '20');
+            const region = panel.querySelector<HTMLElement>('[role="region"]')!;
+            assert.equal(region.tabIndex, 0);
+            assert.ok(region.getAttribute('aria-label'));
+            await act(async () => panel.querySelector<HTMLElement>('summary')!.click());
+            assert.equal(panel.open, true);
+            assert.equal(region.querySelectorAll('article.details-item').length, 20);
+        }
+        await change('#request-parcel-0 input', '500');
+        await submit('#request-parcel-0 form.details-inline-form');
+        await settle(() => !document.querySelector('#request-parcel-0 form.details-inline-form'));
+        assert.ok(
+            writes.some((w) => w.path === '/api/parcel-requests/parcel-0/quote' && w.body?.price === '500'),
+        );
+        assert.ok(document.querySelector('#request-parcel-0')!.textContent!.includes('500'));
+        panels = [...document.querySelectorAll<HTMLDetailsElement>('.details-request-panel')];
+        assert.ok(panels[1].open, 'Refreshing requests preserves the expanded panel');
+        emptyRequests = true;
+        await mount('/trip-actions-test', true, 'ky', true);
+        await settle(() => document.querySelectorAll('.details-request-panel').length === 2);
+        for (const panel of document.querySelectorAll<HTMLDetailsElement>('.details-request-panel')) {
+            assert.equal(panel.querySelector('.details-request-panel__count')!.textContent, '0');
+            await act(async () => panel.querySelector<HTMLElement>('summary')!.click());
+            assert.ok(panel.querySelector('[role="region"]')!.textContent!.trim());
+        }
+        for (const language of ['ru', 'ky'] as const) {
+            freeStatus = 'PENDING';
+            await mount('/free-details-test', true, language, true);
+            await settle(
+                () =>
+                    document.querySelector('.details-aside .details-request-panel__count')?.textContent ===
+                    '20',
+            );
+            const panel = document.querySelector<HTMLDetailsElement>(
+                '.details-aside .details-request-panel',
+            )!;
+            assert.equal(document.querySelector('.details-main .free-transport-request'), null);
+            assert.equal(panel.open, false);
+            assert.equal(
+                panel.querySelector('summary > span')!.textContent,
+                translate(language, 'freeTransport.requests.incoming'),
+            );
+            await act(async () => panel.querySelector<HTMLElement>('summary')!.click());
+            assert.equal(panel.open, true);
+            assert.equal(panel.querySelectorAll('.free-transport-request').length, 20);
+            assert.equal(panel.querySelector<HTMLElement>('[role="region"]')!.tabIndex, 0);
+            await settle(() => !!document.querySelector('#request-free-request-0 .sg-avatar img'));
+            const first = document.querySelector('#request-free-request-0')!;
+            const person = first.querySelector<HTMLAnchorElement>('.details-person')!;
+            assert.equal(person.getAttribute('href'), '/user.html?id=free-client');
+            assert.ok(person.querySelector('strong')!.textContent!.includes('Longname'));
+            const image = person.querySelector<HTMLImageElement>('img')!;
+            assert.ok(image.src.includes('/test-client-avatar.png'));
+            await act(async () => image.dispatchEvent(new Event('error')));
+            assert.equal(person.querySelector('img'), null);
+            assert.equal(person.querySelector('.sg-avatar')!.textContent, 'C');
+            const buttons = [
+                ...first.querySelectorAll<HTMLButtonElement>('.free-transport-request-actions > button'),
+            ];
+            assert.deepEqual(
+                buttons.map((b) => b.textContent),
+                [
+                    translate(language, 'freeTransport.requests.accept'),
+                    translate(language, 'freeTransport.requests.reject'),
+                ],
+            );
+        }
+        const firstFree = document.querySelector('#request-free-request-0')!;
+        const confirmAccept = async () => {
+            await act(async () =>
+                firstFree
+                    .querySelector<HTMLButtonElement>('.free-transport-request-actions > button')!
+                    .click(),
+            );
+            assert.ok(document.querySelector('dialog[open]'));
+            await act(async () =>
+                document.querySelector<HTMLButtonElement>('dialog .sg-btn--primary')!.click(),
+            );
+        };
+        await confirmAccept();
+        await settle(() => !!firstFree.querySelector('[role="alert"]'));
+        assert.ok(document.querySelector<HTMLDetailsElement>('.details-request-panel')!.open);
+        failFreeAction = false;
+        await confirmAccept();
+        await settle(() =>
+            firstFree.textContent!.includes(translate('ky', 'status.freeTransportRequest.ACCEPTED')),
+        );
+        assert.ok(writes.some((w) => w.path === '/api/free-transport-requests/free-request-0/accept'));
+        assert.ok(document.querySelector<HTMLDetailsElement>('.details-request-panel')!.open);
+        const acceptedButtons = [
+            ...firstFree.querySelectorAll<HTMLButtonElement>('.free-transport-request-actions button'),
+        ].map((b) => b.textContent);
+        assert.ok(acceptedButtons.includes(translate('ky', 'freeTransport.requests.cancel')));
+        assert.ok(acceptedButtons.includes(translate('ky', 'freeTransport.requests.complete')));
+        assert.ok(!acceptedButtons.includes(translate('ky', 'freeTransport.requests.accept')));
+        freeTransport.driver = { id: 'free-driver', name: 'Another Driver' };
+        freeStatus = 'PENDING';
+        await mount('/free-details-test', true);
+        await settle(() => !!document.querySelector('#request-free-request-0'));
+        assert.equal(document.querySelector('.details-request-panel'), null);
+        const clientRequest = document.querySelector('#request-free-request-0')!;
+        assert.equal(
+            clientRequest.querySelector<HTMLAnchorElement>('.details-person')!.getAttribute('href'),
+            '/user.html?id=free-driver',
+        );
+        assert.deepEqual(
+            [...clientRequest.querySelectorAll('.free-transport-request-actions > button')].map(
+                (b) => b.textContent,
+            ),
+            [translate('ru', 'freeTransport.requests.cancel')],
+        );
+        freeTransport.driver = trip.driver;
+        emptyFreeRequests = true;
+        await mount('/free-details-test', true, 'ru', true);
+        await settle(() => document.querySelector('.details-request-panel__count')?.textContent === '0');
+        assert.ok(
+            document
+                .querySelector('.details-request-panel__scroll')!
+                .textContent!.includes(translate('ru', 'freeTransport.requests.empty')),
+        );
+        failFreeRequests = true;
+        await mount('/free-details-test', true, 'ru', true);
+        await settle(() => !!document.querySelector('.details-request-panel__scroll button'));
+        failFreeRequests = false;
+        await act(async () =>
+            document.querySelector<HTMLButtonElement>('.details-request-panel__scroll button')!.click(),
+        );
+        await settle(() => document.querySelector('.details-request-panel__count')?.textContent === '0');
+        freeTransport.driver = { id: 'free-driver', name: 'Another Driver' };
+        await mount('/free-details-test', true);
+        await settle(() => !!document.querySelector('.free-transport-request-form'));
+        assert.equal(
+            document.querySelector('.details-request-panel'),
+            null,
+            'Client booking form remains visible',
+        );
+        assert.ok(document.querySelector('.details-aside .free-transport-request-form'));
+        for (const lang of ['ru', 'ky'] as const)
+            for (const key of [
+                'accountRules.passwordHint',
+                'accountRules.nameHint',
+                'fieldErrors.name.invalid_length',
+                'fieldErrors.password.invalid_length',
+            ]) {
+                const text = translate(lang, key, { ...rules });
+                assert.notEqual(text, key);
+                assert.ok(!/\{\w+\}/.test(text), text);
+            }
+    } finally {
+        await act(async () => root.unmount());
+        for (const client of clients) client.clear();
+    }
+}

@@ -3,6 +3,7 @@ package kg.attractor.sapargo.service.impl;
 import kg.attractor.sapargo.repository.DriverBalanceRepository;
 
 import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.validation.AccountRules;
 import kg.attractor.sapargo.models.Role;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.Language;
@@ -72,7 +73,7 @@ public class UserServiceImpl implements UserService {
     public User create(String name, String email, String passwordHash, String phone,
                        Language language, RoleName role) {
         User user = new User();
-        user.setName(name.trim());
+        user.setName(AccountRules.normalizeName(name));
         user.setEmail(normalizeEmail(email));
         user.setPassword(passwordHash);
         user.setPhone(phone);
@@ -99,13 +100,23 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User getCurrentUser() {
+        return findByEmail(currentEmail());
+    }
+
+    @Override
+    public User getCurrentUserForUpdate() {
+        return userRepository.findByEmailForUpdate(currentEmail())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "not_found"));
+    }
+
+    private String currentEmail() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()
                 || authentication.getPrincipal() == null
                 || "anonymousUser".equals(authentication.getPrincipal())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "authentication_required");
         }
-        return findByEmail(authentication.getName());
+        return authentication.getName();
     }
 
     private static String normalizeEmail(String email) {

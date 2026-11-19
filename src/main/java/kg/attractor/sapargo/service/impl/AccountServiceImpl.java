@@ -1,10 +1,11 @@
 package kg.attractor.sapargo.service.impl;
 
-import org.springframework.transaction.support.TransactionTemplate;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.validation.PhoneNumbers;
+import kg.attractor.sapargo.validation.AccountRules;
+import kg.attractor.sapargo.repository.PasswordResetTokenRepository;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
@@ -20,12 +21,17 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class AccountServiceImpl implements AccountService {
@@ -34,19 +40,25 @@ public class AccountServiceImpl implements AccountService {
     private final SecurityContextRepository securityContextRepository;
     private final TransactionTemplate transactionTemplate;
     private final RestrictionService restrictionService;
+    private final PasswordEncoder passwordEncoder;
+    private final PasswordResetTokenRepository passwordResetTokens;
 
     public AccountServiceImpl(
             UserService userService,
             VehicleService vehicleService,
             SecurityContextRepository securityContextRepository,
             TransactionTemplate transactionTemplate,
-            RestrictionService restrictionService) {
+            RestrictionService restrictionService,
+            PasswordEncoder passwordEncoder,
+            PasswordResetTokenRepository passwordResetTokens) {
 
         this.userService = userService;
         this.vehicleService = vehicleService;
         this.securityContextRepository = securityContextRepository;
         this.transactionTemplate = transactionTemplate;
         this.restrictionService = restrictionService;
+        this.passwordEncoder = passwordEncoder;
+        this.passwordResetTokens = passwordResetTokens;
     }
 
     @Override
@@ -74,8 +86,29 @@ public class AccountServiceImpl implements AccountService {
     @Transactional
     public AccountResponse updateName(NameUpdateRequest request) {
         User user = userService.getCurrentUser();
-        user.setName(request.name().trim());
+        user.setName(request.name());
         return toResponse(userService.save(user));
+    }
+
+    @Override
+    @Transactional
+    public int changePassword(PasswordChangeRequest request) {
+        AccountRules.validatePassword(request.password(), request.passwordConfirmation());
+        User user = userService.getCurrentUserForUpdate();
+        if (request.currentPassword().getBytes(StandardCharsets.UTF_8).length > AccountRules.PASSWORD_MAX_UTF8_BYTES
+                || !passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed",
+                    Map.of("currentPassword", "incorrect_password"));
+        }
+        if (request.currentPassword().equals(request.password())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed",
+                    Map.of("password", "password_unchanged"));
+        }
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setSessionVersion(user.getSessionVersion() + 1);
+        userService.save(user);
+        passwordResetTokens.invalidateActive(user.getId(), OffsetDateTime.now());
+        return user.getSessionVersion();
     }
 
     @Override

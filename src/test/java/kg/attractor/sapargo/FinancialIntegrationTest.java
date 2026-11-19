@@ -16,6 +16,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -71,6 +72,9 @@ class FinancialIntegrationTest {
         jdbc.update("update parcel_requests set status='WAITING_PRICE',price=null where id='b3893085-6573-51d3-a45c-3098a7fa77fa'");
         postAs(DRIVER, quote, "{\"price\":100}").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("driver_balance_negative"));
+        // Reused demo rows retain their original dates because the seed uses ON CONFLICT DO NOTHING.
+        jdbc.update("update trips set departure_at = ? where id = ?::uuid",
+                OffsetDateTime.now().plusDays(7), "a4688b86-186e-5d79-8a2d-c6d153017bea");
         postAs(DRIVER, "/api/trips/a4688b86-186e-5d79-8a2d-c6d153017bea/passenger-requests", null)
                 .andExpect(status().isCreated());
 
