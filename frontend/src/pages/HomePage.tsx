@@ -65,17 +65,13 @@ export default function HomePage() {
     const driver = role === 'driver';
     const orders = useOrders('active', false, 0, 3);
     const modes: Mode[] = driver
-        ? ['rides', 'parcelOrders', 'cargo']
+        ? ['rides', 'parcelOrders', 'cargo', 'animals']
         : ['passenger', 'parcel', 'freeTransport'];
     const choices = [
         ['car', 'trip', `/?view=search&mode=${driver ? 'rides' : 'passenger'}`],
-        [
-            'package',
-            'parcel',
-            driver ? '/?view=search&mode=parcelOrders' : '/create.html?type=parcel&back=home',
-        ],
-        ['truck', 'cargo', driver ? '/?view=search&mode=cargo' : '/create.html?type=cargo&back=home'],
-        ['paw', 'animals', driver ? '/animals.html?view=search' : '/create.html?type=animals&back=home'],
+        ['package', 'parcel', driver ? '/?view=search&mode=parcelOrders' : '/create.html?type=parcel'],
+        ['truck', 'cargo', driver ? '/?view=search&mode=cargo' : '/create.html?type=cargo'],
+        ['paw', 'animals', driver ? '/animals.html?view=search' : '/create.html?type=animals'],
     ];
     return (
         <div className="feed-app">
@@ -112,7 +108,7 @@ export default function HomePage() {
                             className="dashboard-free-link"
                             to={
                                 driver
-                                    ? '/create.html?type=free-transport&back=home'
+                                    ? '/create.html?type=free-transport'
                                     : '/?view=search&mode=freeTransport'
                             }
                         >
@@ -149,10 +145,7 @@ export default function HomePage() {
                     </>
                 )}
                 {driver && (
-                    <Link
-                        className="sg-btn sg-btn--primary dashboard-create"
-                        to="/create.html?type=trip&back=home"
-                    >
+                    <Link className="sg-btn sg-btn--primary dashboard-create" to="/create.html?type=trip">
                         {t('dashboard.createTrip')}
                         <Icon name="plus" size={20} />
                     </Link>
