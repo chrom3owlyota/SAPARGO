@@ -10,6 +10,7 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -44,6 +45,9 @@ public class FreeTransportRequest {
 
     @Column(length = 1000)
     private String comment;
+
+    @Column(name = "agreed_price", precision = 12, scale = 2)
+    private BigDecimal agreedPrice;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
