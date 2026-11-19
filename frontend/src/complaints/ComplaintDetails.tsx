@@ -1,3 +1,4 @@
+import { RecordHeading } from '../admin/RecordHeading';
 import { PublicId } from '../components/PublicId';
 import { useState, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -48,16 +49,20 @@ export function ComplaintDetails({ id, admin = false }: { id: string; admin?: bo
         const orderUrl = '/admin.html?tab=orders&detailType=' + c.orderType + '&id=' + c.orderId;
         return (
             <article className="sg-card integration-card complaint-card">
-                <div className="aw-record-meta">
-                    <small className="aw-id">ID {c.id}</small>
-                    <small>
-                        <DateTime value={c.createdAt} />
-                    </small>
-                </div>
-                <h2>{t('complaints.reasons.' + c.reason)}</h2>
-                <span className="sg-chip" data-status={c.status}>
-                    {t('complaints.status.' + c.status)}
-                </span>
+                <RecordHeading
+                    kind="complaints"
+                    icon="warning"
+                    reference={'ID ' + c.id}
+                    title={t('complaints.reasons.' + c.reason)}
+                    status={
+                        <span className="sg-chip" data-status={c.status}>
+                            {t('complaints.status.' + c.status)}
+                        </span>
+                    }
+                />
+                <small>
+                    <DateTime value={c.createdAt} />
+                </small>
                 <h3 className="aw-block">{t('admin.participants')}</h3>
                 <dl className="aw-fields">
                     {(

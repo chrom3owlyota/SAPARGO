@@ -1,19 +1,10 @@
-import { useLanguage, hasTranslation } from '../i18n';
+import { RecordHeading } from './RecordHeading';
+import { useLanguage, hasTranslation, locales } from '../i18n';
 import { AdminLink } from './Workspace';
 import { listingTypes } from '../promotions/api';
 import { DateTime } from '../components/ui';
 
 import type { AdminAction } from './types';
-
-function orderedChanges(value: object): [string, unknown][] {
-    if ('from' in value && 'to' in value && Object.keys(value).length === 2) {
-        return [
-            ['from', value.from],
-            ['to', value.to],
-        ];
-    }
-    return Object.entries(value);
-}
 
 function targetUrl(item: AdminAction) {
     const id = encodeURIComponent(item.targetId);
@@ -42,17 +33,54 @@ function targetUrl(item: AdminAction) {
             return null;
     }
 }
-export function ActionRows({ items }: { items: AdminAction[] }) {
-    const { t } = useLanguage();
+export function ActionRows({ items, record = false }: { items: AdminAction[]; record?: boolean }) {
+    const { t, language } = useLanguage();
+    const numbers = new Intl.NumberFormat(locales[language], { maximumFractionDigits: 2 });
     return (
         <>
             {items.map((item) => {
                 const href = targetUrl(item);
-                const statusKey =
-                    item.targetType === 'REVIEW' ? 'adminReviews.status' : 'moderation.statuses';
+                const changes = Object.entries(item.changes ?? {}).filter(
+                    ([, value]) => value != null && value !== '',
+                );
+                function display(key: string, value: unknown, units = true): string {
+                    if (
+                        (key === 'amount' || key === 'balance') &&
+                        value != null &&
+                        value !== '' &&
+                        Number.isFinite(Number(value))
+                    ) {
+                        const amount = numbers.format(Number(value));
+                        return units ? t('money.amount', { amount }) : amount;
+                    }
+                    if (typeof value === 'boolean') return t(value ? 'common.yes' : 'common.no');
+                    if (typeof value !== 'string') return String(value ?? '');
+                    const group =
+                        key === 'result' && item.targetType === 'COMPLAINT'
+                            ? 'complaints.results'
+                            : key === 'status'
+                              ? item.targetType === 'REVIEW'
+                                  ? 'adminReviews.status'
+                                  : item.targetType === 'COMPLAINT'
+                                    ? 'complaints.status'
+                                    : 'moderation.statuses'
+                              : key === 'type' && item.targetType === 'RESTRICTION'
+                                ? 'moderation.types'
+                                : '';
+                    return group && hasTranslation(group + '.' + value) ? t(group + '.' + value) : value;
+                }
                 return (
                     <article className="admin-history" key={item.id}>
-                        <h3>{t(`admin.actions.${item.action}`)}</h3>
+                        {record ? (
+                            <RecordHeading
+                                kind="actions"
+                                icon="history"
+                                reference={'ID ' + item.id}
+                                title={t('admin.actions.' + item.action)}
+                            />
+                        ) : (
+                            <h3>{t('admin.actions.' + item.action)}</h3>
+                        )}
                         <p>
                             {item.admin.name} · <DateTime value={item.createdAt} />
                         </p>
@@ -70,35 +98,50 @@ export function ActionRows({ items }: { items: AdminAction[] }) {
                                 t(`admin.kinds.${item.targetKind || item.targetType}`)
                             )}
                         </p>
-                        <details>
-                            <summary>{t('admin.changes')}</summary>
-                            <dl className="aw-fields">
-                                {Object.entries(item.changes).map(([key, value]) => (
-                                    <div key={key}>
-                                        <dt>{t(`admin.changeFields.${key}`)}</dt>
-                                        <dd>
-                                            {value && typeof value === 'object'
-                                                ? orderedChanges(value).map(([name, entry]) => (
-                                                      <span className="aw-history-value" key={name}>
-                                                          {t(`admin.changeFields.${name}`)}:{' '}
-                                                          {typeof entry === 'string' &&
-                                                          hasTranslation(`${statusKey}.${entry}`)
-                                                              ? t(`${statusKey}.${entry}`)
-                                                              : typeof entry === 'boolean'
-                                                                ? t(entry ? 'common.yes' : 'common.no')
-                                                                : String(entry)}{' '}
-                                                      </span>
-                                                  ))
-                                                : key === 'result' && item.targetKind === 'COMPLAINT'
-                                                  ? t('complaints.results.' + value)
-                                                  : key === 'status' && item.targetKind === 'COMPLAINT'
-                                                    ? t('complaints.status.' + value)
-                                                    : String(value ?? '')}
-                                        </dd>
-                                    </div>
-                                ))}
-                            </dl>
-                        </details>
+                        {changes.length > 0 && (
+                            <section className="aw-changes">
+                                <h3>{t('admin.changes')}</h3>
+                                <dl className="aw-fields">
+                                    {changes.map(([key, value]) => (
+                                        <div key={key}>
+                                            <dt>{t(`admin.changeFields.${key}`)}</dt>
+                                            <dd>
+                                                {value &&
+                                                typeof value === 'object' &&
+                                                'from' in value &&
+                                                'to' in value ? (
+                                                    <span
+                                                        className="aw-transition"
+                                                        role="img"
+                                                        aria-label={
+                                                            t('admin.changeFields.from') +
+                                                            ': ' +
+                                                            display(key, value.from) +
+                                                            '. ' +
+                                                            t('admin.changeFields.to') +
+                                                            ': ' +
+                                                            display(key, value.to)
+                                                        }
+                                                    >
+                                                        <span>{display(key, value.from, false)}</span>
+                                                        <span>→ {display(key, value.to)}</span>
+                                                    </span>
+                                                ) : value && typeof value === 'object' ? (
+                                                    Object.entries(value).map(([name, entry]) => (
+                                                        <span className="aw-history-value" key={name}>
+                                                            {t('admin.changeFields.' + name)}:{' '}
+                                                            {display(key, entry)}
+                                                        </span>
+                                                    ))
+                                                ) : (
+                                                    display(key, value)
+                                                )}
+                                            </dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            </section>
+                        )}
                     </article>
                 );
             })}

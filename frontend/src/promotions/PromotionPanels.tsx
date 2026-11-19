@@ -1,3 +1,4 @@
+import { RecordHeading } from '../admin/RecordHeading';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -227,16 +228,30 @@ function TariffField({ tariff }: { tariff: Tariff }) {
 
 export function AdminPromotions() {
     const { t } = useLanguage();
-    const { params, update, page, size, setPage, setSize } = useListParams('', ['id']);
+    const { params, update, updateMany, page, size, setPage, setSize } = useListParams('', ['id']);
     const tariffs = useTariffs();
-    const list = useAdmin<Page<Promotion>>('promotions', { page, size }, (data) =>
+    const kind = params.get('kind') || '';
+    const status = params.get('status') || '';
+    const list = useAdmin<Page<Promotion>>('promotions', { page, size, kind, status }, (data) =>
         nextActiveExpiry(data.items),
     );
     const view = params.get('view') || '';
     const items: (Promotion | Tariff)[] = [
-        ...(view === 'requests' ? [] : tariffs.data || []),
+        ...(view === 'requests' ? [] : (tariffs.data || []).filter((item) => !kind || item.kind === kind)),
         ...(view === 'tariffs' ? [] : list.data?.items || []),
     ];
+    const failedSources = [
+        ...(view !== 'requests' && tariffs.isError ? [tariffs] : []),
+        ...(view !== 'tariffs' && list.isError ? [list] : []),
+    ];
+    const failure = failedSources.length ? (
+        <State
+            state="error"
+            retry={() => {
+                for (const source of failedSources) void source.refetch();
+            }}
+        />
+    ) : null;
     return (
         <RecordWorkspace
             tab="promotions"
@@ -246,19 +261,44 @@ export function AdminPromotions() {
                     <FilterTabs
                         label={t('admin.tabs.promotions')}
                         value={view}
-                        onChange={(v) => update('view', v)}
+                        onChange={(view) => updateMany(view === 'tariffs' ? { view, status: '' } : { view })}
                         options={[
                             ['', t('admin.all')],
                             ['tariffs', t('promotion.tariffs')],
                             ['requests', t('promotion.requests')],
                         ]}
                     />
-                    {view !== 'requests' && tariffs.isError && (
-                        <State state="error" retry={() => void tariffs.refetch()} />
+                    <FilterTabs
+                        caption
+                        label={t('admin.kind')}
+                        value={kind}
+                        onChange={(value) => update('kind', value)}
+                        options={[
+                            ['', t('adminWorkspace.allKinds')],
+                            ...['BOOST', 'HIGHLIGHT', 'URGENT'].map(
+                                (v) => [v, t('promotion.kinds.' + v)] as const,
+                            ),
+                        ]}
+                    />
+                    {view !== 'tariffs' && (
+                        <FilterTabs
+                            caption
+                            label={t('admin.status')}
+                            value={status}
+                            onChange={(value) => update('status', value)}
+                            options={[
+                                ['', t('admin.all')],
+                                ...[
+                                    'AWAITING_PAYMENT',
+                                    'AWAITING_ACTIVATION',
+                                    'ACTIVE',
+                                    'EXPIRED',
+                                    'DISABLED',
+                                ].map((v) => [v, t('promotion.status.' + v)] as const),
+                            ]}
+                        />
                     )}
-                    {view !== 'tariffs' && list.isError && (
-                        <State state="error" retry={() => void list.refetch()} />
-                    )}
+                    {items.length > 0 && failure}
                 </>
             }
             row={(item) =>
@@ -279,21 +319,34 @@ export function AdminPromotions() {
                       }
             }
             listState={
-                (view !== 'tariffs' && list.isPending) || (view !== 'requests' && tariffs.isPending) ? (
+                failure ??
+                ((view !== 'tariffs' && list.isPending) || (view !== 'requests' && tariffs.isPending) ? (
                     <State />
                 ) : list.data && view !== 'tariffs' ? (
-                    <ListEmpty data={list.data} filtered={false} onFirstPage={() => setPage(0)} />
+                    <ListEmpty
+                        data={list.data}
+                        filtered={!!kind || !!status || !!view}
+                        onFirstPage={() => setPage(0)}
+                    />
                 ) : (
                     <State state="empty" />
-                )
+                ))
             }
             detail={(_, item) =>
                 item ? (
-                    'id' in item ? (
-                        <PromotionRow item={item} admin />
-                    ) : (
-                        <TariffField key={item.kind + ':' + item.price} tariff={item} />
-                    )
+                    <>
+                        <RecordHeading
+                            kind="promotions"
+                            icon="promo"
+                            reference={'id' in item ? 'ID ' + item.id : undefined}
+                            title={t('promotion.kinds.' + item.kind)}
+                        />
+                        {'id' in item ? (
+                            <PromotionRow item={item} admin />
+                        ) : (
+                            <TariffField key={item.kind + ':' + item.price} tariff={item} />
+                        )}
+                    </>
                 ) : (
                     <p>{t('adminWorkspace.absent')}</p>
                 )

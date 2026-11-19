@@ -20,6 +20,53 @@
         "mobile": "Телефон"
     },
     "adminWorkspace": {
+        "oneDay": "На сутки",
+        "oneWeek": "На 7 дней",
+        "rate": "Ставка",
+        "allKinds": "Все виды",
+        "actionGroups": {
+            "restrictions": "Ограничения",
+            "records": "Объявления и заказы",
+            "moderation": "Модерация",
+            "balances": "Балансы",
+            "catalog": "Справочники",
+            "chat": "Переписка"
+        },
+        "actionButtons": {
+            "RESTRICTION_APPLIED": "Применено",
+            "RESTRICTION_LIFTED": "Снято",
+            "LISTING_REMOVED": "Снято объявление",
+            "ORDER_CANCELLED": "Отменён заказ",
+            "COMPLAINT_REVIEWED": "Взята жалоба",
+            "COMPLAINT_CLOSED": "Закрыта жалоба",
+            "REVIEW_HIDDEN": "Скрыт отзыв",
+            "BALANCE_TOPPED_UP": "Пополнение",
+            "BALANCE_ADJUSTED": "Корректировка",
+            "CATALOG_ITEM_CREATED": "Создание",
+            "CATALOG_ITEM_UPDATED": "Изменение",
+            "CATALOG_ITEM_DELETED": "Удаление",
+            "CHAT_VIEWED": "Просмотр"
+        },
+        "records": {
+            "users": "Пользователь",
+            "listings": "Объявление",
+            "orders": "Карточка заказа",
+            "complaints": "Обращение",
+            "cancellations": "Контроль отмен",
+            "reviews": "Отзыв",
+            "balances": "Баланс водителя",
+            "commissions": "Правило комиссии",
+            "promotions": "Продвижение",
+            "catalog": "Запись справочника",
+            "actions": "Запись журнала"
+        },
+        "clearFilter": "Снять фильтр «{name}»",
+        "term": "Срок",
+        "untilDate": "До даты",
+        "blockLogin": "Заблокировать вход",
+        "restrictActions": "Ограничить действия",
+        "recordActions": "Действия",
+        "metrics": "Показатели",
         "customDay": "Своя дата",
         "toComplaint": "К жалобе №{id}",
         "toOrder": "К заказу №{id}",
@@ -1855,6 +1902,7 @@
             "BALANCE_ADJUSTED": "Скорректирован баланс"
         },
         "kinds": {
+            "RESTRICTION": "Ограничение пользователя",
             "TRIP": "Поездка",
             "PASSENGER": "Пассажирская перевозка",
             "PARCEL": "Посылка в поездке",
@@ -1876,6 +1924,8 @@
             "ADJUSTMENT": "Корректировка"
         },
         "changeFields": {
+            "removed": "Снято администратором",
+            "closedPending": "Закрыто ожидающих заявок",
             "status": "Статус",
             "from": "Было",
             "to": "Стало",

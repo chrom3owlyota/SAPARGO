@@ -25,7 +25,7 @@ export function addDays(value: string, offset: number) {
     return day.toISOString().slice(0, 10);
 }
 
-function readDate(value: string) {
+export function readDate(value: string) {
     const text = value.trim();
     const digits = /^[\d.]+$/.test(text) ? text.replace(/\./g, '') : text;
     const trimmed = /^\d{1,8}$/.test(digits)
@@ -136,20 +136,12 @@ export function DateInput({
         setOpen(false);
         button.current?.focus();
     }
-    function moveMonth(offset: number) {
-        const current = new Date(`${month}T12:00:00Z`);
-        current.setUTCMonth(current.getUTCMonth() + offset);
-        setMonth(current.toISOString().slice(0, 10));
-    }
     function dayLabel(day: string, offset: number) {
         if (offset === 0) return t('date.today');
         if (offset === 1) return t('date.tomorrow');
         const parsed = new Date(`${day}T12:00:00Z`);
         return `${calendarWeekday((parsed.getUTCDay() + 6) % 7, language)}, ${parsed.getUTCDate()}`;
     }
-    const first = new Date(`${month}T12:00:00Z`);
-    const padding = (first.getUTCDay() + 6) % 7;
-    const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
     const messageId = invalid || outOfRange ? `${id}-format-error` : error ? `${id}-error` : undefined;
     return (
         <div className="sg-date">
@@ -223,69 +215,101 @@ export function DateInput({
             )}
             {open && (
                 <Modal title="calendar.choose" onClose={close}>
-                    <div className="sg-calendar">
-                        <div className="sg-calendar__month">
-                            <button
-                                type="button"
-                                className="sg-icon-btn"
-                                aria-label={t('calendar.previous')}
-                                onClick={() => moveMonth(-1)}
-                            >
-                                <Icon name="chevron-left" />
-                            </button>
-                            <strong aria-live="polite">{calendarMonth(first, language)}</strong>
-                            <button
-                                type="button"
-                                className="sg-icon-btn"
-                                aria-label={t('calendar.next')}
-                                onClick={() => moveMonth(1)}
-                            >
-                                <Icon name="chevron-right" />
-                            </button>
-                        </div>
-                        <div className="sg-calendar__grid">
-                            {Array.from({ length: 7 }, (_, index) => (
-                                <span className="sg-calendar__weekday" key={`weekday-${index}`}>
-                                    {calendarWeekday(index, language)}
-                                </span>
-                            ))}
-                            {Array.from({ length: padding }, (_, index) => (
-                                <span key={`empty-${index}`} />
-                            ))}
-                            {Array.from({ length: count }, (_, index) => {
-                                const day = `${month.slice(0, 8)}${String(index + 1).padStart(2, '0')}`;
-                                return (
-                                    <button
-                                        type="button"
-                                        key={day}
-                                        disabled={!allowed(day)}
-                                        className={day === date ? 'is-selected' : ''}
-                                        aria-label={displayDate(day)}
-                                        aria-pressed={day === date}
-                                        aria-current={day === today() ? 'date' : undefined}
-                                        onClick={() => {
-                                            selectDate(day);
-                                            close();
-                                        }}
-                                    >
-                                        {index + 1}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        <button
-                            className="sg-btn sg-btn--ghost"
-                            type="button"
-                            onClick={() => {
-                                selectDate('');
-                                close();
-                            }}
-                        >
-                            {t('calendar.clear')}
-                        </button>
-                    </div>
+                    <CalendarGrid
+                        date={date}
+                        initialMonth={month}
+                        allowed={allowed}
+                        onSelect={(day) => {
+                            selectDate(day);
+                            close();
+                        }}
+                    />
                 </Modal>
             )}
+        </div>
+    );
+}
+
+export function CalendarGrid({
+    date,
+    initialMonth,
+    allowed,
+    onSelect,
+}: {
+    date: string;
+    initialMonth: string;
+    allowed: (day: string) => boolean;
+    onSelect: (day: string) => void;
+}) {
+    const { t, language } = useLanguage();
+    const [month, setMonth] = useState(initialMonth);
+    function moveMonth(offset: number) {
+        const current = new Date(`${month}T12:00:00Z`);
+        current.setUTCMonth(current.getUTCMonth() + offset);
+        setMonth(current.toISOString().slice(0, 10));
+    }
+    const first = new Date(`${month}T12:00:00Z`);
+    const padding = (first.getUTCDay() + 6) % 7;
+    const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+    return (
+        <div className="sg-calendar">
+            <div className="sg-calendar__month">
+                <button
+                    type="button"
+                    className="sg-icon-btn"
+                    aria-label={t('calendar.previous')}
+                    onClick={() => moveMonth(-1)}
+                >
+                    <Icon name="chevron-left" />
+                </button>
+                <strong aria-live="polite">{calendarMonth(first, language)}</strong>
+                <button
+                    type="button"
+                    className="sg-icon-btn"
+                    aria-label={t('calendar.next')}
+                    onClick={() => moveMonth(1)}
+                >
+                    <Icon name="chevron-right" />
+                </button>
+            </div>
+            <div className="sg-calendar__grid">
+                {Array.from({ length: 7 }, (_, index) => (
+                    <span className="sg-calendar__weekday" key={`weekday-${index}`}>
+                        {calendarWeekday(index, language)}
+                    </span>
+                ))}
+                {Array.from({ length: padding }, (_, index) => (
+                    <span key={`empty-${index}`} />
+                ))}
+                {Array.from({ length: count }, (_, index) => {
+                    const day = `${month.slice(0, 8)}${String(index + 1).padStart(2, '0')}`;
+                    return (
+                        <button
+                            type="button"
+                            key={day}
+                            disabled={!allowed(day)}
+                            className={day === date ? 'is-selected' : ''}
+                            aria-label={displayDate(day)}
+                            aria-pressed={day === date}
+                            aria-current={day === today() ? 'date' : undefined}
+                            onClick={() => {
+                                onSelect(day);
+                            }}
+                        >
+                            {index + 1}
+                        </button>
+                    );
+                })}
+            </div>
+            <button
+                className="sg-btn sg-btn--ghost"
+                type="button"
+                onClick={() => {
+                    onSelect('');
+                }}
+            >
+                {t('calendar.clear')}
+            </button>
         </div>
     );
 }

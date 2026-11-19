@@ -1,3 +1,4 @@
+import { RecordHeading } from '../admin/RecordHeading';
 import { PublicId } from '../components/PublicId';
 import { AdminPromotions } from '../promotions/PromotionPanels';
 import { Statistics } from '../admin/Statistics';
@@ -14,6 +15,7 @@ import {
     AdminSearch,
     RecordWorkspace,
     FilterTabs,
+    FilterFacets,
     adminTabs,
     type AdminTab,
 } from '../admin/Workspace';
@@ -62,21 +64,14 @@ const orderStatuses = [
     'REJECTED',
     'CLOSED',
 ];
-const actionTypes = [
-    'RESTRICTION_APPLIED',
-    'RESTRICTION_LIFTED',
-    'LISTING_REMOVED',
-    'ORDER_CANCELLED',
-    'CHAT_VIEWED',
-    'CATALOG_ITEM_CREATED',
-    'CATALOG_ITEM_UPDATED',
-    'CATALOG_ITEM_DELETED',
-    'REVIEW_HIDDEN',
-    'COMPLAINT_REVIEWED',
-    'COMPLAINT_CLOSED',
-    'BALANCE_TOPPED_UP',
-    'BALANCE_ADJUSTED',
-];
+const actionGroups = [
+    ['restrictions', ['RESTRICTION_APPLIED', 'RESTRICTION_LIFTED']],
+    ['records', ['LISTING_REMOVED', 'ORDER_CANCELLED']],
+    ['moderation', ['COMPLAINT_REVIEWED', 'COMPLAINT_CLOSED', 'REVIEW_HIDDEN']],
+    ['balances', ['BALANCE_TOPPED_UP', 'BALANCE_ADJUSTED']],
+    ['catalog', ['CATALOG_ITEM_CREATED', 'CATALOG_ITEM_UPDATED', 'CATALOG_ITEM_DELETED']],
+    ['chat', ['CHAT_VIEWED']],
+] as const;
 const filterKeys = [
     'q',
     'role',
@@ -164,44 +159,65 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                             ),
                         ]}
                     />
-                    <FilterTabs
-                        caption
-                        label={t('admin.kind')}
-                        value={filter.type || ''}
-                        onChange={(v) => update('type', v)}
-                        options={[
-                            ['', t('admin.all')],
-                            ...(tab === 'orders' ? orderTypes : listingTypes).map(
-                                (v) => [v, t('admin.kinds.' + v)] as const,
-                            ),
+                    <FilterFacets
+                        key={tab}
+                        onChange={update}
+                        groups={[
+                            {
+                                key: 'type',
+                                label: t('admin.kind'),
+                                value: filter.type || '',
+                                options: [
+                                    ['', t('admin.all')],
+                                    ...(tab === 'orders' ? orderTypes : listingTypes).map(
+                                        (v) => [v, t('admin.kinds.' + v)] as const,
+                                    ),
+                                ],
+                            },
+                            ...(tab === 'listings'
+                                ? [
+                                      {
+                                          key: 'removed',
+                                          label: t('admin.visibility'),
+                                          value: filter.removed || '',
+                                          options: [
+                                              ['', t('admin.all')],
+                                              ['false', t('admin.notRemoved')],
+                                              ['true', t('admin.removed')],
+                                          ] as const,
+                                      },
+                                  ]
+                                : []),
                         ]}
                     />
-                    {tab === 'listings' && (
-                        <FilterTabs
-                            caption
-                            label={t('admin.visibility')}
-                            value={filter.removed || ''}
-                            onChange={(v) => update('removed', v)}
-                            options={[
-                                ['', t('admin.all')],
-                                ['false', t('admin.notRemoved')],
-                                ['true', t('admin.removed')],
-                            ]}
-                        />
-                    )}
                 </>
             )}
             {tab === 'actions' && (
-                <FilterTabs
-                    caption
-                    label={t('admin.action')}
-                    value={filter.action || ''}
-                    onChange={(v) => update('action', v)}
-                    options={[
-                        ['', t('admin.all')],
-                        ...actionTypes.map((v) => [v, t('admin.actions.' + v)] as const),
-                    ]}
-                />
+                <div className="aw-action-filters" role="group" aria-label={t('admin.action')}>
+                    <button type="button" aria-pressed={!filter.action} onClick={() => update('action', '')}>
+                        {t('admin.all')}
+                    </button>
+                    {actionGroups.map(([group, actions]) => (
+                        <div key={group} role="group" aria-label={t('adminWorkspace.actionGroups.' + group)}>
+                            <strong>{t('adminWorkspace.actionGroups.' + group)}</strong>
+                            <div>
+                                {actions.map((action) => (
+                                    <button
+                                        type="button"
+                                        key={action}
+                                        title={t('admin.actions.' + action)}
+                                        aria-pressed={filter.action === action}
+                                        onClick={() =>
+                                            update('action', filter.action === action ? '' : action)
+                                        }
+                                    >
+                                        {t('adminWorkspace.actionButtons.' + action)}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
             )}
             {(filter.participantId || filter.authorId || filter.userId) && (
                 <ParticipantFilter
@@ -270,7 +286,7 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                 if (tab === 'users') return <UserDetails id={id} />;
                 if (tab === 'orders' && kind) return <OrderDetails type={kind} id={id} />;
                 if (item && 'author' in item) return <ListingDetails item={item} />;
-                if (item && 'action' in item) return <ActionRows items={[item]} />;
+                if (item && 'action' in item) return <ActionRows items={[item]} record />;
                 return <p>{t('adminWorkspace.absent')}</p>;
             }}
         />
@@ -294,12 +310,14 @@ function ListingDetails({ item }: { item: Listing }) {
     const { t } = useLanguage();
     return (
         <article className="sg-card integration-card">
-            <small>{t('admin.kinds.' + item.type)}</small>
-            <h2>
-                {item.from} → {item.to}
-            </h2>
-            <PublicId value={item.publicId} href={item.link} />
-            <AdminStatus value={item.status} />
+            <RecordHeading
+                kind="listings"
+                icon="megaphone"
+                reference={<PublicId value={item.publicId} href={item.link} />}
+                title={item.from + ' → ' + item.to}
+                status={<AdminStatus value={item.status} />}
+            />
+            <p>{t('admin.kinds.' + item.type)}</p>
             <AdminLink to={'/admin.html?tab=users&id=' + item.author.id}>{item.author.name}</AdminLink>
             <p>
                 {t(item.removed ? 'admin.removed' : item.visibleInSearch ? 'admin.visible' : 'admin.hidden')}

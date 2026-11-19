@@ -1,3 +1,4 @@
+import { RecordHeading } from './RecordHeading';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams, useLocation } from 'react-router';
@@ -122,12 +123,14 @@ function ReviewContent({ review }: { review: Review }) {
     const { t } = useLanguage();
     return (
         <>
-            <h2>
-                {review.author.name} → {review.recipient.name}
-            </h2>
-            <p>
-                {t('reviews.score', { rating: review.rating })} · {t(`adminReviews.status.${review.status}`)}
-            </p>
+            <RecordHeading
+                kind="reviews"
+                icon="star"
+                reference={'ID ' + review.id}
+                title={review.author.name + ' → ' + review.recipient.name}
+                status={<span className="sg-chip">{t('adminReviews.status.' + review.status)}</span>}
+            />
+            <p>{t('reviews.score', { rating: review.rating })}</p>
             <p className="sg-muted">
                 <DateTime value={review.createdAt} />
             </p>

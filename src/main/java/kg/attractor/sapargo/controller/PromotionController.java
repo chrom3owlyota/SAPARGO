@@ -1,5 +1,9 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -9,6 +13,7 @@ import kg.attractor.sapargo.dto.PromotionResponse;
 import kg.attractor.sapargo.dto.PromotionTariff;
 import kg.attractor.sapargo.models.enums.ListingType;
 import kg.attractor.sapargo.models.enums.PromotionKind;
+import kg.attractor.sapargo.models.enums.PromotionStatus;
 import kg.attractor.sapargo.repository.PromotionRepository.Effect;
 import kg.attractor.sapargo.service.impl.PromotionService;
 import org.springframework.http.HttpStatus;
@@ -18,6 +23,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+@Tag(name = "Продвижение")
 @RestController
 @RequestMapping("/api")
 public class PromotionController {
@@ -27,19 +33,31 @@ public class PromotionController {
         this.service = service;
     }
 
+    @Operation(summary = "Посмотреть тарифы продвижения",
+            description = "Публичный список действующих цен в сомах по видам продвижения.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/promotions/tariffs")
     public List<PromotionTariff> tariffs() { return service.tariffs(); }
 
+    @Operation(summary = "Получить активные эффекты объявлений",
+            description = "Активные эффекты и срок для списка до 50 объявлений одного типа.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/promotions/active")
     public List<Effect> active(@RequestParam ListingType type, @RequestParam List<UUID> ids) {
         return service.active(type, ids);
     }
 
+    @Operation(summary = "Посмотреть продвижение своего объявления",
+            description = "Владелец смотрит историю и доступность услуг.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/promotions/listings/{type}/{id}")
     public PromotionService.OwnerView mine(@PathVariable ListingType type, @PathVariable UUID id) {
         return service.mine(type, id);
     }
 
+    @Operation(summary = "Создать заявку на продвижение",
+            description = "Владелец передаёт `kind` и показанную в интерфейсе цену `expectedPrice`. Ответ 201.")
+    @ApiResponse(responseCode = "201", description = "Созданная запись", useReturnTypeSchema = true)
     @PostMapping("/promotions/listings/{type}/{id}")
     @ResponseStatus(HttpStatus.CREATED)
     public PromotionResponse create(@PathVariable ListingType type, @PathVariable UUID id,
@@ -47,23 +65,40 @@ public class PromotionController {
         return service.create(type, id, body.kind(), body.expectedPrice());
     }
 
+    @Operation(summary = "Подтвердить демонстрационную оплату",
+            description = "Владелец подтверждает демо-оплату. Деньги не списываются.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @PostMapping("/promotions/{id}/demo-payment")
     public PromotionResponse pay(@PathVariable UUID id) { return service.pay(id); }
 
+    @Operation(tags = "Администрирование · Продвижение", summary = "Найти заявки на продвижение",
+            description = "Администратор смотрит заявки и историю.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/admin/promotions")
     public PageResponse<PromotionResponse> queue(@RequestParam(defaultValue = "0") int page,
-                                                @RequestParam(defaultValue = "20") int size) {
-        return service.queue(page, size);
+                                                @RequestParam(defaultValue = "20") int size,
+                                                @RequestParam(required = false) PromotionKind kind,
+                                                @RequestParam(required = false) PromotionStatus status) {
+        return service.queue(page, size, kind, status);
     }
 
+    @Operation(tags = "Администрирование · Продвижение", summary = "Изменить тариф продвижения",
+            description = "Администратор задаёт `price` в сомах. Новая цена действует для следующих заявок.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @PutMapping("/admin/promotions/tariffs/{kind}")
     public PromotionTariff price(@PathVariable PromotionKind kind, @Valid @RequestBody PriceRequest body) {
         return service.changePrice(kind, body.price());
     }
 
+    @Operation(tags = "Администрирование · Продвижение", summary = "Активировать продвижение",
+            description = "Администратор включает оплаченную услугу на 24 часа.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @PostMapping("/admin/promotions/{id}/activate")
     public PromotionResponse activate(@PathVariable UUID id) { return service.activate(id); }
 
+    @Operation(tags = "Администрирование · Продвижение", summary = "Отключить продвижение",
+            description = "Администратор досрочно отключает услугу или отменяет ожидающую заявку.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @PostMapping("/admin/promotions/{id}/disable")
     public PromotionResponse disable(@PathVariable UUID id) { return service.disable(id); }
 

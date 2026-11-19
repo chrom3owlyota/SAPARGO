@@ -1,5 +1,9 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.AdminListingResponse;
 import kg.attractor.sapargo.dto.PageResponse;
@@ -15,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
+@Tag(name = "Администрирование · Объявления")
 @RestController
 public class AdminListingController {
     private final AdminListingService listings;
@@ -23,6 +28,10 @@ public class AdminListingController {
         this.listings = listings;
     }
 
+    @Operation(summary = "Найти объявления",
+            description = "Только ADMIN. type, authorId, status, removed, q, page, size. 200 страница AdminListingResponse.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @GetMapping("/api/admin/listings")
     public PageResponse<AdminListingResponse> search(
             @RequestParam(required = false) ListingType type,
@@ -35,6 +44,11 @@ public class AdminListingController {
         return listings.search(type, authorId, status, removed, q, page, size);
     }
 
+    @Operation(summary = "Снять объявление с публикации",
+            description = "Только ADMIN. `{\"reason\":\"...\"}`. 200 AdminListingResponse.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (validation_failed, invalid_request)")
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
     @PostMapping("/api/admin/listings/{type}/{id}/remove")
     public AdminListingResponse remove(@PathVariable ListingType type, @PathVariable UUID id,
                                        @Valid @RequestBody ReasonRequest request) {
