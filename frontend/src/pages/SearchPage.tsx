@@ -12,7 +12,7 @@ import { useSession } from '../session';
 import { Avatar, DateTime, Field, Icon, Money, RouteTitle, State, today } from '../components/ui';
 import { emptyPlace, PlaceInput, type PlaceValue } from '../components/PlaceInput';
 import { FreeTransportCard } from '../free-transport/components';
-import type { Cargo, FreeTransport, Page, Parcel, Publication, Ride, Trip } from '../types';
+import type { Cargo, FreeTransport, Page, Parcel, Place, Publication, Ride, Role, Trip } from '../types';
 import { FavoriteButton } from '../components/Favorites';
 import { PhotoPreview } from '../components/Photos';
 
@@ -38,13 +38,78 @@ const promotionTypes: Record<Mode, string> = {
     animals: 'ANIMALS',
 };
 
+const placeFields = ['Key', 'Label', 'Name', 'Lat', 'Lon'] as const;
 function readPlace(params: URLSearchParams, name: string): PlaceValue {
     const key = params.get(`${name}Key`);
     const label = params.get(`${name}Label`) || params.get(`${name}Name`) || '';
+    const lat = params.get(`${name}Lat`),
+        lon = params.get(`${name}Lon`);
+    const latitude = Number(lat),
+        longitude = Number(lon);
+    const located = !!lat && !!lon && Number.isFinite(latitude) && Number.isFinite(longitude);
     return {
         text: label,
-        place: key ? { label, localityKey: key, localityName: params.get(`${name}Name`) || label } : null,
+        place: key
+            ? {
+                  label,
+                  localityKey: key,
+                  localityName: params.get(`${name}Name`) || label,
+                  ...(located ? { latitude, longitude } : {}),
+              }
+            : null,
     };
+}
+function writePlace(next: URLSearchParams, name: string, place: Place) {
+    next.set(`${name}Key`, place.localityKey);
+    next.set(`${name}Label`, place.label);
+    next.set(`${name}Name`, place.localityName);
+    if (place.latitude != null && place.longitude != null) {
+        next.set(`${name}Lat`, String(place.latitude));
+        next.set(`${name}Lon`, String(place.longitude));
+    }
+}
+function routeParams(params: URLSearchParams, start: Record<string, string>) {
+    const next = new URLSearchParams(start);
+    for (const name of ['from', 'to'])
+        for (const field of placeFields) {
+            const value = params.get(name + field);
+            if (value) next.set(name + field, value);
+        }
+    const date = params.get('date');
+    if (date) next.set('date', date);
+    return next;
+}
+function createType(mode: Mode, role: Role) {
+    if (role === 'driver') return mode === 'rides' || mode === 'parcelOrders' ? 'trip' : 'free-transport';
+    return mode === 'parcel'
+        ? 'parcel'
+        : mode === 'freeTransport'
+          ? 'cargo'
+          : mode === 'animals'
+            ? 'animals'
+            : 'ride';
+}
+function EmptyResults({ mode, role, params }: { mode: Mode; role: Role; params: URLSearchParams }) {
+    const { t } = useLanguage();
+    const type = createType(mode, role);
+    return (
+        <State state="empty" text="search.empty.lead">
+            <div className="search-empty__actions">
+                <Link className="sg-btn sg-btn--primary" to={`/create.html?${routeParams(params, { type })}`}>
+                    <Icon name="plus" size={20} />
+                    {t(`search.empty.create.${type}`)}
+                </Link>
+                {role === 'client' && (mode === 'passenger' || mode === 'parcel') && (
+                    <Link
+                        className="sg-btn sg-btn--outline"
+                        to={`/?${routeParams(params, { view: 'search', mode: 'freeTransport' })}`}
+                    >
+                        {t('search.freeTransport.open')}
+                    </Link>
+                )}
+            </div>
+        </State>
+    );
 }
 function filters(params: URLSearchParams) {
     return {
@@ -238,11 +303,7 @@ export default function SearchPage() {
         const next = new URLSearchParams({ view: 'search', mode });
         for (const name of area ? (['area'] as const) : (['from', 'to'] as const)) {
             const place = draft[name].place;
-            if (place) {
-                next.set(`${name}Key`, place.localityKey);
-                next.set(`${name}Label`, place.label);
-                next.set(`${name}Name`, place.localityName);
-            }
+            if (place) writePlace(next, name, place);
         }
         for (const name of ['date', 'vehicleType', 'minSeats', 'maxPrice', 'freeMode'] as const)
             if (draft[name]) next.set(name, draft[name]);
@@ -268,10 +329,6 @@ export default function SearchPage() {
         <div className="feed-app">
             <section className="sg-container search-page" id="search-page">
                 <div className="page-heading">
-                    <Link className="sg-btn sg-btn--soft search-back" to="/">
-                        <Icon name="arrow-left" />
-                        {t('common.back')}
-                    </Link>
                     <p className="page-heading__eyebrow">{t(`dashboard.context.${role}`)}</p>
                     <h1>{t('dashboard.searchTitle')}</h1>
                     <p className="sg-muted">{t('dashboard.searchLead')}</p>
@@ -284,7 +341,7 @@ export default function SearchPage() {
                             role="radio"
                             aria-checked={mode === value}
                             data-mode={value}
-                            onClick={() => setParams({ view: 'search', mode: value })}
+                            onClick={() => setParams(routeParams(params, { view: 'search', mode: value }))}
                         >
                             {t(`dashboard.searchModes.${value}`)}
                         </button>
@@ -350,7 +407,7 @@ export default function SearchPage() {
                         <div className="feed-search__filters">
                             <button
                                 type="button"
-                                className="sg-btn sg-btn--outline search-filters-toggle"
+                                className="sg-inline-action"
                                 aria-expanded={moreFilters}
                                 aria-controls="extra-filters"
                                 onClick={() => setMoreFilters(!moreFilters)}
@@ -456,6 +513,16 @@ export default function SearchPage() {
                         <div>
                             <h2>{t(`feed.titles.${mode}`)}</h2>
                             <p className="sg-muted">{t(`feed.subtitles.${mode}`)}</p>
+                            {role === 'client' && (mode === 'passenger' || mode === 'parcel') && (
+                                <p className="search-free-hint">
+                                    {t('search.freeTransport.hint')}{' '}
+                                    <Link
+                                        to={`/?${routeParams(params, { view: 'search', mode: 'freeTransport' })}`}
+                                    >
+                                        {t('search.freeTransport.open')}
+                                    </Link>
+                                </p>
+                            )}
                         </div>
                         <button
                             className="sg-btn sg-btn--ghost sg-btn--sm"
@@ -478,7 +545,7 @@ export default function SearchPage() {
                         ) : results.isError ? (
                             <State state="error" retry={() => void results.refetch()} />
                         ) : results.data.pages[0].totalElements === 0 ? (
-                            <State state="empty" />
+                            <EmptyResults mode={mode} role={role} params={params} />
                         ) : (
                             results.data.pages.flatMap((page) =>
                                 page.items.map((item) => (

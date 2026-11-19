@@ -80,6 +80,41 @@ export const newDraft = (): PublicationDraft => ({
     contactMethod: '',
     telegramContact: '',
 });
+export function prefillDraft(
+    type: PublicationType,
+    params: URLSearchParams,
+): Partial<PublicationDraft> | null {
+    const result: Partial<PublicationDraft> = {};
+    for (const name of ['from', 'to'] as const) {
+        const label = params.get(`${name}Label`) || params.get(`${name}Name`);
+        if (!label) continue;
+        const key = params.get(`${name}Key`),
+            lat = params.get(`${name}Lat`),
+            lon = params.get(`${name}Lon`);
+        const latitude = Number(lat),
+            longitude = Number(lon);
+        result[name] =
+            key && lat && lon && Number.isFinite(latitude) && Number.isFinite(longitude)
+                ? {
+                      text: label,
+                      place: {
+                          label,
+                          localityKey: key,
+                          localityName: params.get(`${name}Name`) || label,
+                          latitude,
+                          longitude,
+                      },
+                  }
+                : { text: label, place: null };
+    }
+    const date = params.get('date');
+    if (date && validDate(date) && date >= today()) {
+        if (type === 'free-transport') result.availableFrom = `${date}T09:00`;
+        else result.date = date;
+    }
+    if (type === 'free-transport' && (result.from || result.to)) result.mode = 'ROUTE';
+    return Object.keys(result).length ? result : null;
+}
 export const cargoVehicle = (type?: VehicleType | string | null) =>
     type === 'PORTER' || type === 'GAZELLE' || type === 'TRUCK';
 export const draftSeats = (draft: PublicationDraft, account?: Account | null) =>
