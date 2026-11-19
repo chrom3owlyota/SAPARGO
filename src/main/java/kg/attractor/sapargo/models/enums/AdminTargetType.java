@@ -7,5 +7,7 @@ public enum AdminTargetType {
     CATALOG_ITEM,
     REVIEW,
     COMPLAINT,
-    BALANCE_OPERATION
+    BALANCE_OPERATION,
+    PROMOTION,
+    PROMOTION_TARIFF
 }
