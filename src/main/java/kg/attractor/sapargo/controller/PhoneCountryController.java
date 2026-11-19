@@ -18,11 +18,14 @@ public class PhoneCountryController {
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/api/phone-countries")
     public List<CountryResponse> countries() {
-        return Arrays.stream(PhoneCountry.values()).map(country -> new CountryResponse(
-                country.name(), country.nameRu(), country.nameKy(), country.callingCode(),
-                country.nationalPattern(), country.nationalLengths(), country.example())).toList();
+        return Arrays.stream(PhoneCountry.values()).map(CountryResponse::from).toList();
     }
 
     public record CountryResponse(String id, String nameRu, String nameKy, String callingCode,
-                                  String nationalPattern, List<Integer> nationalLengths, String example) {}
+                                  String nationalPattern, List<Integer> nationalLengths, String example) {
+        public static CountryResponse from(PhoneCountry country) {
+            return new CountryResponse(country.name(), country.nameRu(), country.nameKy(), country.callingCode(),
+                    country.nationalPattern(), country.nationalLengths(), country.example());
+        }
+    }
 }

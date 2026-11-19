@@ -36,7 +36,7 @@ public record TripCreateRequest(
         @Min(0)
         @Max(Integer.MAX_VALUE)
         @Digits(integer = 10, fraction = 0)
-        @Schema(type = "integer", format = "int32")
+        @Schema(implementation = Integer.class)
         BigDecimal offeredSeats,
 
         boolean allowsParcels,

@@ -1,0 +1,185 @@
+{
+  "AnimalCountRequest": {"animalCount": 2},
+  "AnimalRecipientUpdateRequest": {"recipient": {"type": "SENDER"}},
+  "AnimalRequestCreateRequest": {
+    "from": {
+      "label": "Бишкек",
+      "latitude": 42.8746,
+      "longitude": 74.5698,
+      "localityKey": "example:b:g",
+      "localityName": "Бишкек"
+    },
+    "to": {
+      "label": "Токмок",
+      "latitude": 42.8419,
+      "longitude": 75.3015,
+      "localityKey": "example:tokmok",
+      "localityName": "Токмок"
+    },
+    "departureAt": "2030-05-20T09:00:00+06:00",
+    "animalType": "SHEEP",
+    "animalCount": 2,
+    "vehicleType": "PORTER",
+    "budget": 3000,
+    "recipient": {"type": "SENDER"},
+    "contactMethod": "CALL"
+  },
+  "CancellationDecisionRequest": {"decision": "NO_ACTION", "reason": "Отмена согласована участниками."},
+  "CargoOfferCreateRequest": {"price": 2400, "comment": "Могу забрать утром."},
+  "CargoRequestCreateRequest": {
+    "from": {
+      "label": "Бишкек",
+      "latitude": 42.8746,
+      "longitude": 74.5698,
+      "localityKey": "example:b:g",
+      "localityName": "Бишкек"
+    },
+    "to": {
+      "label": "Токмок",
+      "latitude": 42.8419,
+      "longitude": 75.3015,
+      "localityKey": "example:tokmok",
+      "localityName": "Токмок"
+    },
+    "departureAt": "2030-05-20T09:00:00+06:00",
+    "cargoType": "Мебель",
+    "vehicleType": "PORTER",
+    "weightKg": 85,
+    "dimensions": "120 × 80 × 60 см",
+    "budget": 2500,
+    "loaders": 1,
+    "contactMethod": "CALL"
+  },
+  "CatalogItemCreateRequest": {
+    "kind": "PARCEL_CATEGORY",
+    "code": "SAMPLE_CATEGORY",
+    "nameRu": "Образцы",
+    "nameKy": "Үлгүлөр",
+    "sortOrder": 100,
+    "active": true
+  },
+  "CatalogItemUpdateRequest": {"nameRu": "Образцы", "nameKy": "Үлгүлөр", "sortOrder": 100, "active": true},
+  "ChatAutoReplyRequest": {"enabled": true, "text": "Спасибо за сообщение. Отвечу, когда остановлюсь."},
+  "ChatReadRequest": {"lastMessageId": 12},
+  "ComplaintDecision": {"result": "UPHELD", "explanation": "Обстоятельства подтверждены участниками заказа."},
+  "ComplaintRequest": {
+    "orderType": "PASSENGER",
+    "orderId": "123e4567-e89b-42d3-a456-426614174000",
+    "reason": "NO_SHOW",
+    "description": "Водитель не приехал к согласованному времени."
+  },
+  "CompleteTransportRequest": {"totalPrice": 1600},
+  "CreateRequest": {"kind": "BOOST", "expectedPrice": 100},
+  "FavoriteCreateRequest": {"listingType": "TRIP", "listingId": "123e4567-e89b-42d3-a456-426614174000"},
+  "FreeTransportCreateRequest": {
+    "from": {
+      "label": "Бишкек",
+      "latitude": 42.8746,
+      "longitude": 74.5698,
+      "localityKey": "example:b:g",
+      "localityName": "Бишкек"
+    },
+    "to": {
+      "label": "Токмок",
+      "latitude": 42.8419,
+      "longitude": 75.3015,
+      "localityKey": "example:tokmok",
+      "localityName": "Токмок"
+    },
+    "mode": "ROUTE",
+    "availableFrom": "2030-05-20T09:00:00+06:00",
+    "availableUntil": "2030-05-20T18:00:00+06:00",
+    "priceUnit": "PER_HOUR",
+    "price": 800,
+    "contactMethod": "CALL"
+  },
+  "FreeTransportRequestCreateRequest": {"date": "2030-05-20", "description": "Нужно перевезти два чемодана."},
+  "ParcelCreateRequest": {"description": "Папка с документами, заберу на автовокзале."},
+  "ParcelOfferCreateRequest": {"price": 250, "pickupAt": "2030-05-20T09:00:00+06:00"},
+  "ParcelOrderCreateRequest": {
+    "from": {
+      "label": "Бишкек",
+      "latitude": 42.8746,
+      "longitude": 74.5698,
+      "localityKey": "example:b:g",
+      "localityName": "Бишкек"
+    },
+    "to": {
+      "label": "Токмок",
+      "latitude": 42.8419,
+      "longitude": 75.3015,
+      "localityKey": "example:tokmok",
+      "localityName": "Токмок"
+    },
+    "category": "DOCUMENTS",
+    "description": "Конверт с документами",
+    "weightKg": 0.2,
+    "date": "2030-05-20",
+    "budget": 250,
+    "contactMethod": "CALL"
+  },
+  "PriceRequest": {"price": 450},
+  "ReasonRequest": {"reason": "Участник попросил пересмотреть запись."},
+  "RestrictionCreateRequest": {
+    "type": "ACTIONS",
+    "permanent": false,
+    "endsAt": "2030-05-20T18:00:00+06:00",
+    "reason": "Нарушены условия согласованной перевозки."
+  },
+  "ReviewCreateRequest": {"rating": 5, "text": "Водитель приехал вовремя."},
+  "RideOfferCreateRequest": {"price": 800, "comment": "Два места и багаж."},
+  "RideRequestCreateRequest": {
+    "from": {
+      "label": "Бишкек",
+      "latitude": 42.8746,
+      "longitude": 74.5698,
+      "localityKey": "example:b:g",
+      "localityName": "Бишкек"
+    },
+    "to": {
+      "label": "Токмок",
+      "latitude": 42.8419,
+      "longitude": 75.3015,
+      "localityKey": "example:tokmok",
+      "localityName": "Токмок"
+    },
+    "departureAt": "2030-05-20T09:00:00+06:00",
+    "passengers": 2,
+    "baggage": true,
+    "desiredPrice": 800,
+    "contactMethod": "CALL"
+  },
+  "SeatsUpdateRequest": {"offeredSeats": 3},
+  "TelegramContactRequest": {"telegramContact": "@example_driver"},
+  "TripCreateRequest": {
+    "from": {
+      "label": "Бишкек",
+      "latitude": 42.8746,
+      "longitude": 74.5698,
+      "localityKey": "example:b:g",
+      "localityName": "Бишкек"
+    },
+    "to": {
+      "label": "Токмок",
+      "latitude": 42.8419,
+      "longitude": 75.3015,
+      "localityKey": "example:tokmok",
+      "localityName": "Токмок"
+    },
+    "vehicleId": "123e4567-e89b-42d3-a456-426614174000",
+    "departureAt": "2030-05-20T09:00:00+06:00",
+    "offeredSeats": 2,
+    "pricePerPassenger": 400,
+    "allowsParcels": true,
+    "contactMethod": "CALL"
+  },
+  "VehicleRequest": {
+    "type": "CAR",
+    "brand": "Toyota",
+    "model": "Camry",
+    "licensePlate": "01 KG 123 ABC",
+    "color": "Белый",
+    "passengerCapacity": 4,
+    "supportsAnimalTransport": false
+  }
+}
