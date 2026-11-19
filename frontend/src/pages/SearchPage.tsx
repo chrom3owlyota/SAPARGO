@@ -1,7 +1,7 @@
 import { PublicId } from '../components/PublicId';
 import { PromotionCard } from '../promotions/PromotionCard';
 import { activeEffects, listingTypes, nextExpiry, type Effect } from '../promotions/api';
-import { DateInput, validDate } from '../components/DateInput';
+import { DateInput, dateError } from '../components/DateInput';
 import { RatingBadge } from '../components/RatingBadge';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
@@ -290,8 +290,8 @@ export default function SearchPage() {
         const invalid: Record<string, string> = {};
         for (const name of area ? (['area'] as const) : (['from', 'to'] as const))
             if (draft[name].text.trim() && !draft[name].place) invalid[name] = 'choose_place';
-        if (draft.date && !validDate(draft.date)) invalid.date = 'invalid';
-        else if (draft.date && draft.date < today()) invalid.date = 'must_be_future';
+        const dateProblem = dateError(draft.date, false, today());
+        if (dateProblem) invalid.date = dateProblem;
         if (
             mode === 'passenger' &&
             draft.minSeats &&
@@ -407,6 +407,7 @@ export default function SearchPage() {
                             value={draft.date}
                             min={today()}
                             error={errors.date}
+                            onError={(date) => setErrors((previous) => ({ ...previous, date }))}
                             onChange={(date) => setDraft({ ...draft, date })}
                         />
                     </Field>

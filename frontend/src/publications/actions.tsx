@@ -166,6 +166,10 @@ export function ActionForm({
                             id={`${formId}-${field.name}`}
                             value={values[field.name]}
                             error={errors[field.name]}
+                            required={!field.optional}
+                            onError={(problem) =>
+                                setErrors((previous) => ({ ...previous, [field.name]: problem }))
+                            }
                             withTime
                             notPast
                             onChange={(value) => setValues({ ...values, [field.name]: value })}

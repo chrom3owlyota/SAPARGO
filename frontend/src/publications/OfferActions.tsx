@@ -1,4 +1,4 @@
-import { validDate } from '../components/DateInput';
+import { dateError } from '../components/DateInput';
 import { useQuery } from '@tanstack/react-query';
 import { allPages } from '../api';
 import { useSession } from '../session';
@@ -70,14 +70,13 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
             name: 'pickupAt',
             label: 'details.parcelOffer.pickupAt',
             type: 'datetime-local',
-            validate: (value) =>
-                !validDate(value.split('T')[0]) || !Number.isFinite(Date.parse(bishkekDateTime(value)))
-                    ? 'invalid'
-                    : Date.parse(bishkekDateTime(value)) <= Date.now()
-                      ? 'must_be_future'
-                      : value.slice(0, 10) > (item as Parcel).date
-                        ? 'out_of_range'
-                        : '',
+            validate: (value) => {
+                const problem = dateError(value.split('T')[0], true, undefined, (item as Parcel).date);
+                if (problem) return problem;
+                const time = Date.parse(bishkekDateTime(value));
+                if (!Number.isFinite(time)) return 'invalid';
+                return time <= Date.now() ? 'must_be_future' : '';
+            },
         });
     fields.push({ name: 'comment', label: 'fields.comment', type: 'textarea', optional: true });
     const mismatch = type === 'cargo' && account.vehicle?.type !== (item as Cargo).vehicleType;

@@ -2,7 +2,7 @@ import { PublicId } from '../components/PublicId';
 import { CompleteTransport } from '../balance/CompleteTransport';
 import { ListingBadges } from '../promotions/PromotionCard';
 import { OwnerPromotions } from '../promotions/PromotionPanels';
-import { DateInput } from '../components/DateInput';
+import { DateInput, dateError } from '../components/DateInput';
 import { useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { allPages, ApiError, request } from '../api';
@@ -256,8 +256,8 @@ function RequestForm({ item }: { item: FreeTransport }) {
         if (lock.current) return;
         const invalid: Record<string, string> = {};
         const date = Date.parse(`${values.date}T00:00:00+06:00`);
-        if (!values.date) invalid.date = 'required';
-        else if (values.date < today()) invalid.date = 'date_not_past';
+        const dateProblem = dateError(values.date, true, today());
+        if (dateProblem) invalid.date = dateProblem;
         else if (
             !Number.isFinite(date) ||
             Date.parse(item.availableFrom) >= date + 86400000 ||
@@ -299,6 +299,8 @@ function RequestForm({ item }: { item: FreeTransport }) {
                     id="free-request-date"
                     error={errors.date}
                     value={values.date}
+                    required
+                    onError={(date) => setErrors((previous) => ({ ...previous, date }))}
                     min={[today(), item.availableFrom.slice(0, 10)].sort().at(-1)}
                     max={new Date(Date.parse(item.availableUntil) + 21600000 - 1).toISOString().slice(0, 10)}
                     onChange={(date) => setValues({ ...values, date })}

@@ -182,6 +182,14 @@ function PublicationForm({ type }: { type: PublicationType }) {
         });
     const update = <K extends keyof PublicationDraft>(name: K, value: PublicationDraft[K]) =>
         setDraft((previous) => ({ ...previous, [name]: value }));
+    function fieldError(name: keyof PublicationDraft, problem: string) {
+        setErrors((previous) => {
+            const next = { ...previous };
+            if (problem) next[name] = problem;
+            else delete next[name];
+            return next;
+        });
+    }
     function publicationInput(name: 'animalCount' | 'telegramContact') {
         return (
             <PublicationInput
@@ -190,11 +198,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                 error={errors[name]}
                 onChange={(value) => {
                     update(name, value);
-                    setErrors((previous) => {
-                        const next = { ...previous };
-                        delete next[name];
-                        return next;
-                    });
+                    fieldError(name, '');
                 }}
             />
         );
@@ -232,6 +236,8 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         id={id}
                         value={String(draft[name])}
                         error={errors[name]}
+                        required
+                        onError={(problem) => fieldError(name, problem)}
                         withTime={inputType === 'datetime-local'}
                         notPast={name !== 'availableFrom'}
                         onChange={(value) => update(name, value)}
