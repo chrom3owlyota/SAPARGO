@@ -53,6 +53,7 @@ class FinancialIntegrationTest {
     @Test
     void agreedCargoPriceDebtRepaymentAndCorrectionReconcileWithStatistics() throws Exception {
         var before = statistics();
+        Departures.cargo(jdbc, CARGO);
         // The accepted offer is 2800; the customer's original budget is 3000.
         postAs(DRIVER, "/api/cargo-requests/" + CARGO + "/complete", null).andExpect(status().isOk());
         postAs(DRIVER, "/api/cargo-requests/" + CARGO + "/complete", null).andExpect(status().isOk());
@@ -111,6 +112,7 @@ class FinancialIntegrationTest {
                 + (enabled ? ",\"percent\":" + rate : ""));
         jdbc.update("update free_transports set price_unit='PER_HOUR',price=800 where id=?::uuid", FREE_LISTING);
         var before = statistics();
+        Departures.reach(jdbc);
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":2400}")
                 .andExpect(status().isOk());
         var operation = jdbc.queryForMap("select * from balance_operations where order_id=?::uuid", FREE);
@@ -129,6 +131,7 @@ class FinancialIntegrationTest {
         setting("\"scope\":\"SERVICE\",\"serviceType\":\"FREE_TRANSPORT\",\"enabled\":true,\"percent\":3");
         jdbc.update("update free_transports set price_unit='NEGOTIABLE',price=null where id=?::uuid", FREE_LISTING);
         var before = statistics();
+        Departures.reach(jdbc);
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":10.50}")
                 .andExpect(status().isOk());
         var operation = jdbc.queryForMap("select * from balance_operations where order_id=?::uuid", FREE);

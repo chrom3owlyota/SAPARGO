@@ -160,7 +160,7 @@ class OrderCompletionConcurrencyTest {
                 """, listing, driver.getId(), vehicle, new BigDecimal(amount));
         jdbc.update("""
                 insert into free_transport_requests(id,free_transport_id,client_id,requested_date,description,status)
-                values (?,?,?,current_date+1,'Concurrent completion','ACCEPTED')
+                values (?,?,?,(now() at time zone 'Asia/Bishkek')::date,'Concurrent completion','ACCEPTED')
                 """, order, listing, client.getId());
         return order;
     }

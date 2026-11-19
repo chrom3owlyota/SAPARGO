@@ -141,12 +141,14 @@ class PrototypeFlowIntegrationTest {
         as(driver, () -> passengers.confirm(a));
         as(driver, () -> parcels.quote(parcel, new PriceRequest(new BigDecimal("100"))));
         as(first, () -> parcels.accept(parcel));
+        Departures.trip(jdbc, trip.id());
         as(driver, () -> publications.finishTrip(trip.id(), true));
         assertEquals(PassengerRequestStatus.COMPLETED, as(first, () -> passengers.findById(a)).status());
         assertEquals(PassengerRequestStatus.CLOSED, as(second, () -> passengers.findById(b)).status());
         assertEquals(ParcelRequestStatus.COMPLETED, as(first, () -> parcels.findById(parcel)).status());
         assertEquals(1, publications.getTrip(trip.id()).availableSeats());
         assertNotNull(as(first, () -> passengers.getContacts(a)).licensePlate());
+        Departures.trip(jdbc, trip.id());
         assertEquals(TripStatus.COMPLETED, as(driver, () -> publications.finishTrip(trip.id(), true)).status());
         expect("invalid_state", () -> as(driver, () -> publications.finishTrip(trip.id(), false)));
     }
@@ -231,6 +233,7 @@ class PrototypeFlowIntegrationTest {
         UUID chosen = as(driver, () -> offers.create(cargo.id(), new CargoOfferCreateRequest(new BigDecimal("2500"), null))).id();
         UUID rejected = as(other, () -> offers.create(cargo.id(), new CargoOfferCreateRequest(new BigDecimal("2000"), null))).id();
         as(client, () -> offers.accept(chosen));
+        Departures.cargo(jdbc, cargo.id());
         expect("forbidden", () -> as(client, () -> publications.finishCargo(cargo.id(), true)));
         expect("forbidden", () -> as(other, () -> publications.finishCargo(cargo.id(), true)));
         assertEquals(CargoRequestStatus.COMPLETED, as(driver, () -> publications.finishCargo(cargo.id(), true)).status());
@@ -303,6 +306,7 @@ class PrototypeFlowIntegrationTest {
         TripResponse completed = trip(driver, 2, false, future());
         UUID request = as(passenger, () -> passengers.create(completed.id())).id();
         as(driver, () -> passengers.confirm(request));
+        Departures.trip(jdbc, completed.id());
         as(driver, () -> publications.finishTrip(completed.id(), true));
         trip(other, 3, false, future());
         var history = as(driver, () -> publications.myTrips(null, 0, 20));
