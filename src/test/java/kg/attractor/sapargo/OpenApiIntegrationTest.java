@@ -219,6 +219,12 @@ class OpenApiIntegrationTest {
         JsonNode actual = mapper.readTree(mvc.perform(get("/api/account"))
                 .andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsByteArray());
         assertEquals(actual, documented);
+
+        String absentPhoto = "/api/photos/" + UUID.randomUUID() + "/content";
+        JsonNode missing = mapper.readTree(mvc.perform(get(absentPhoto))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsByteArray());
+        assertEquals(missing, paths.path("/api/photos/{photoId}/content").path("get").path("responses")
+                .path("404").at("/content/application~1json/example"));
     }
 
     private JsonNode getJson(String path) throws Exception {

@@ -83,7 +83,7 @@ final class OpenApiDetails {
         var responses = operation.getResponses();
         if (sessionRequired) responses.putIfAbsent("401", new ApiResponse().description("Требуется действующая сессия (authentication_required)"));
         if (admin || method != PathItem.HttpMethod.GET) {
-            String message = admin ? "Требуется роль ADMIN" : "Проверьте CSRF-токен и права на действие";
+            String message = admin ? "Требуется роль ADMIN (forbidden)" : "Проверьте CSRF-токен и права на действие";
             responses.putIfAbsent("403", new ApiResponse().description(message));
         }
         if (operation.getRequestBody() != null && !path.equals("/api/auth/login")) {
