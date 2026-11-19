@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.OrderType;
 
@@ -18,7 +20,7 @@ public record AdminOrderSummaryResponse(
         String to,
         OffsetDateTime departureAt,
         LocalDate date,
-        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal price,
+        @Schema(type = "string") @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal price,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {

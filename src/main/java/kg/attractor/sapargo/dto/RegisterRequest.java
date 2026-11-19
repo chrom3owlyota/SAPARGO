@@ -8,6 +8,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+@Schema(description = "Новый аккаунт. Автомобиль и телефон можно указать при регистрации.",
+        example = """
+                {"name": "Айдана","email": "aidana@example.test","password": "DemoPass2026!","passwordConfirmation": "DemoPass2026!","language": "ru"}
+                """)
 public record RegisterRequest(
         @NotBlank @Size(max = 100) String name,
         @NotBlank @Email @Size(max = 254) String email,

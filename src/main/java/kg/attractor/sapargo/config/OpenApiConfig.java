@@ -52,6 +52,7 @@ public class OpenApiConfig {
     public OpenApiCustomizer authenticationDocumentation() {
         return api -> {
             var login = new Operation().operationId("login").tags(List.of("Авторизация"))
+                    .description("Вход по email и паролю. При успехе браузер получает сессионную cookie.")
                     .summary("Войти в аккаунт").security(List.of())
                     .requestBody(new RequestBody().required(true).content(new Content()
                             .addMediaType("application/x-www-form-urlencoded", new MediaType().schema(new ObjectSchema()
@@ -64,11 +65,13 @@ public class OpenApiConfig {
                             .addApiResponse("403", new ApiResponse().description("Аккаунт заблокирован или неверный CSRF-токен")));
             api.path("/api/auth/login", new PathItem().post(login));
             api.path("/api/auth/logout", new PathItem().post(new Operation().operationId("logout")
+                    .description("Завершает сессию в этом браузере и сбрасывает авторизацию.")
                     .tags(List.of("Авторизация")).summary("Выйти из текущего аккаунта").security(List.of())
                     .responses(new ApiResponses()
                             .addApiResponse("204", new ApiResponse().description("Сессия завершена"))
                             .addApiResponse("403", new ApiResponse().description("Неверный CSRF-токен")))));
 
+            OpenApiDetails.documentModels(api);
             AntPathMatcher matcher = new AntPathMatcher();
             api.getPaths().forEach((path, item) -> item.readOperationsMap().forEach((method, operation) -> {
                 boolean publicGet = method == PathItem.HttpMethod.GET && Arrays.stream(SecurityConfig.PUBLIC_API_GET_PATHS)
@@ -76,6 +79,7 @@ public class OpenApiConfig {
                 boolean publicPost = method == PathItem.HttpMethod.POST && Arrays.stream(SecurityConfig.PUBLIC_API_POST_PATHS)
                         .anyMatch(pattern -> matcher.match(pattern, path));
                 if (publicGet || publicPost) operation.setSecurity(List.of());
+                OpenApiDetails.documentOperation(method, path, operation);
             }));
         };
     }

@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import java.math.BigDecimal;
@@ -12,7 +14,7 @@ public record OrderConditionsResponse(
         LocationResponse area,
         OffsetDateTime departureAt,
         LocalDate date,
-        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal price,
+        @Schema(type = "string") @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal price,
         String priceUnit,
         Integer passengers,
         String description,

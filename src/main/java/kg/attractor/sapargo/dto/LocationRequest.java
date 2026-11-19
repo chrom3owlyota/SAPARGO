@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -7,6 +9,10 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
+@Schema(description = "Место из поиска карты. Для запроса подставьте действующий ключ из /api/maps/places.",
+        example = """
+                {"label": "Бишкек","latitude": 42.8746,"longitude": 74.5698,"localityKey": "example:b:g","localityName": "Бишкек"}
+                """)
 public record LocationRequest(
         @NotBlank
         @Size(max = 255)

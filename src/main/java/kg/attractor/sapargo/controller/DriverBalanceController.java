@@ -1,5 +1,9 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.service.DriverBalanceService;
 import kg.attractor.sapargo.service.UserService;
@@ -7,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Tag(name = "Мой баланс")
 @RestController
 @RequestMapping("/api/balance")
 public class DriverBalanceController {
@@ -18,17 +23,27 @@ public class DriverBalanceController {
         this.users = users;
     }
 
+    @Operation(summary = "Посмотреть свой баланс",
+            description = "`amount`, `currency`, `restricted` (сумма меньше нуля).")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping
     public DriverBalanceResponse current() {
         return balances.current(users.getCurrentUser());
     }
 
+    @Operation(summary = "Получить историю своего баланса",
+            description = "Страница `items`, `page`, `size`, `totalElements`. размер 1..100.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/operations")
     public PageResponse<BalanceOperationResponse> history(@RequestParam(defaultValue = "0") int page,
                                                           @RequestParam(defaultValue = "20") int size) {
         return balances.history(users.getCurrentUser(), page, size);
     }
 
+    @Operation(summary = "Открыть операцию своего баланса",
+            description = "Операция своего аккаунта. для чужой операции 404.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
     @GetMapping("/operations/{id}")
     public BalanceOperationResponse operation(@PathVariable UUID id) {
         return balances.operation(users.getCurrentUser(), id);

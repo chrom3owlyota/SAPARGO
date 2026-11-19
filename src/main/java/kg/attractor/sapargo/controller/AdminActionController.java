@@ -1,5 +1,9 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import kg.attractor.sapargo.dto.AdminActionResponse;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.models.enums.AdminActionType;
@@ -11,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
+@Tag(name = "Администрирование · Журнал")
 @RestController
 public class AdminActionController {
     private final AdminActionService actions;
@@ -19,6 +24,9 @@ public class AdminActionController {
         this.actions = actions;
     }
 
+    @Operation(summary = "Найти действия администраторов",
+            description = "Только ADMIN. adminId, action, targetType, targetKind, targetId, userId, page, size. 200 страница AdminActionResponse, новые сначала.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/api/admin/actions")
     public PageResponse<AdminActionResponse> search(
             @RequestParam(required = false) UUID adminId,

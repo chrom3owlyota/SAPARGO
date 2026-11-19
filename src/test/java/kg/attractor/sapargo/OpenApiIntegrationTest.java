@@ -120,7 +120,15 @@ class OpenApiIntegrationTest {
         Set<String> documented = new HashSet<>();
         paths.properties().forEach(path -> path.getValue().propertyNames().stream()
                 .filter(List.of("get", "post", "put", "patch", "delete", "head", "options", "trace")::contains)
-                .forEach(method -> documented.add(method.toUpperCase(Locale.ROOT) + " " + path.getKey())));
+                .forEach(method -> {
+                    String endpoint = method.toUpperCase(Locale.ROOT) + " " + path.getKey();
+                    documented.add(endpoint);
+                    JsonNode operation = path.getValue().path(method);
+                    assertFalse(operation.path("summary").asText("").isBlank(), endpoint);
+                    assertFalse(operation.path("description").asText("").isBlank(), endpoint);
+                    assertTrue(operation.path("responses").propertyNames().stream()
+                            .anyMatch(code -> code.startsWith("2")), endpoint);
+                }));
         assertEquals(expected, documented);
     }
 

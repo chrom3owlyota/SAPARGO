@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import kg.attractor.sapargo.models.enums.AdminActionType;
 import kg.attractor.sapargo.models.enums.AdminTargetType;
 import tools.jackson.databind.JsonNode;
@@ -16,7 +17,7 @@ public record AdminActionResponse(
         UUID targetId,
         UUID userId,
         String reason,
-        JsonNode changes,
+        @Schema(implementation = Object.class, description = "Изменённые поля и значения до и после действия") JsonNode changes,
         OffsetDateTime createdAt
 ) {
 }
