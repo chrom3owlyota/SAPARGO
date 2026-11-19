@@ -11,4 +11,6 @@ public interface CargoRequestService {
     CargoRequest create(CargoRequestCreateRequest request);
     void updateAnimalCount(java.util.UUID id, int count);
     CargoRequest createAnimals(AnimalRequestCreateRequest request);
+    CargoRequest update(CargoRequest cargoRequest, CargoRequestCreateRequest request);
+    CargoRequest updateAnimals(CargoRequest animalRequest, AnimalRequestCreateRequest request);
 }

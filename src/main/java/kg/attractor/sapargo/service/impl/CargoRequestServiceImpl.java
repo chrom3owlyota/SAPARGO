@@ -75,24 +75,9 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         }
 
         PublicationService.validateDeparture(request.departureAt());
-        if (request.vehicleType() == kg.attractor.sapargo.models.enums.VehicleType.CAR
-                || request.vehicleType() == kg.attractor.sapargo.models.enums.VehicleType.MINIVAN) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
-        }
         CargoRequest cargoRequest = new CargoRequest();
-        cargoRequest.setContactMethod(request.contactMethod());
-        cargoRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         cargoRequest.setClient(client);
-        cargoRequest.setFrom(toLocation(request.from()));
-        cargoRequest.setTo(toLocation(request.to()));
-        cargoRequest.setDepartureAt(request.departureAt());
-        cargoRequest.setCargoType(request.cargoType().trim());
-        cargoRequest.setVehicleType(request.vehicleType());
-        cargoRequest.setWeightKg(request.weightKg().setScale(3));
-        cargoRequest.setDimensions(request.dimensions().trim());
-        cargoRequest.setBudget(OfferMapper.money(request.budget()));
-        cargoRequest.setComment(OfferMapper.trimToNull(request.comment()));
-        cargoRequest.setLoaders(request.loaders() == null ? 0 : request.loaders());
+        fill(cargoRequest, request);
 
         cargoRequest.setRequestType(CargoRequestKind.CARGO);
         return cargoRequestRepository.save(cargoRequest);
@@ -112,26 +97,10 @@ public class CargoRequestServiceImpl implements CargoRequestService {
             throw new ApiException(HttpStatus.CONFLICT, "phone_required");
         }
         PublicationService.validateDeparture(request.departureAt());
-        if (!request.vehicleType().isCargo()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
-        }
         CargoRequest animalRequest = new CargoRequest();
-        animalRequest.setContactMethod(request.contactMethod());
-        animalRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         animalRequest.setClient(client);
-        animalRequest.setFrom(toLocation(request.from()));
-        animalRequest.setTo(toLocation(request.to()));
-        animalRequest.setDepartureAt(request.departureAt());
         animalRequest.setRequestType(CargoRequestKind.ANIMALS);
-        animalRequest.setCargoType(null);
-        animalRequest.setAnimalType(catalogService.requireActive(CatalogKind.ANIMAL_TYPE, request.animalType(), "animalType"));
-        animalRequest.setAnimalCount(request.animalCount().intValueExact());
-        animalRequest.setVehicleType(request.vehicleType());
-        animalRequest.setWeightKg(null);
-        animalRequest.setDimensions(null);
-        animalRequest.setBudget(OfferMapper.money(request.budget()));
-        animalRequest.setComment(OfferMapper.trimToNull(request.comment()));
-        animalRequest.setLoaders(0);
+        fill(animalRequest, request);
         AnimalRecipientService.initialize(animalRequest, request.recipient());
         return cargoRequestRepository.save(animalRequest);
     }
@@ -146,6 +115,63 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         restrictionService.requireCanAct(owner);
         if (!AnimalRecipientService.editable(request)) throw OfferMapper.conflict("publication_closed");
         request.setAnimalCount(count);
+    }
+
+    @Override
+    @Transactional
+    public CargoRequest update(CargoRequest cargoRequest, CargoRequestCreateRequest request) {
+        restrictionService.requireCanAct(cargoRequest.getClient());
+        PublicationService.validateDeparture(request.departureAt());
+        fill(cargoRequest, request);
+        return cargoRequestRepository.saveAndFlush(cargoRequest);
+    }
+
+    @Override
+    @Transactional
+    public CargoRequest updateAnimals(CargoRequest animalRequest, AnimalRequestCreateRequest request) {
+        restrictionService.requireCanAct(animalRequest.getClient());
+        PublicationService.validateDeparture(request.departureAt());
+        fill(animalRequest, request);
+        return cargoRequestRepository.saveAndFlush(animalRequest);
+    }
+
+    private void fill(CargoRequest cargoRequest, CargoRequestCreateRequest request) {
+        if (request.vehicleType() == kg.attractor.sapargo.models.enums.VehicleType.CAR
+                || request.vehicleType() == kg.attractor.sapargo.models.enums.VehicleType.MINIVAN) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
+        }
+        cargoRequest.setContactMethod(request.contactMethod());
+        cargoRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
+        cargoRequest.setFrom(toLocation(request.from()));
+        cargoRequest.setTo(toLocation(request.to()));
+        cargoRequest.setDepartureAt(request.departureAt());
+        cargoRequest.setCargoType(request.cargoType().trim());
+        cargoRequest.setVehicleType(request.vehicleType());
+        cargoRequest.setWeightKg(request.weightKg().setScale(3));
+        cargoRequest.setDimensions(request.dimensions().trim());
+        cargoRequest.setBudget(OfferMapper.money(request.budget()));
+        cargoRequest.setComment(OfferMapper.trimToNull(request.comment()));
+        cargoRequest.setLoaders(request.loaders() == null ? 0 : request.loaders());
+    }
+
+    private void fill(CargoRequest animalRequest, AnimalRequestCreateRequest request) {
+        if (!request.vehicleType().isCargo()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
+        }
+        animalRequest.setContactMethod(request.contactMethod());
+        animalRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
+        animalRequest.setFrom(toLocation(request.from()));
+        animalRequest.setTo(toLocation(request.to()));
+        animalRequest.setDepartureAt(request.departureAt());
+        animalRequest.setCargoType(null);
+        animalRequest.setAnimalType(catalogService.requireActive(CatalogKind.ANIMAL_TYPE, request.animalType(), "animalType"));
+        animalRequest.setAnimalCount(request.animalCount().intValueExact());
+        animalRequest.setVehicleType(request.vehicleType());
+        animalRequest.setWeightKg(null);
+        animalRequest.setDimensions(null);
+        animalRequest.setBudget(OfferMapper.money(request.budget()));
+        animalRequest.setComment(OfferMapper.trimToNull(request.comment()));
+        animalRequest.setLoaders(0);
     }
 
     private Location toLocation(LocationRequest request) {

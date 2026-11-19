@@ -51,11 +51,14 @@ public class FreeTransportRequestController {
     }
 
     @Operation(summary = "Принять заявку на транспорт",
-            description = "Принять, только водитель.")
+            description = "Принять, только водитель. Для цены за рейс согласованной считается цена объявления. "
+                    + "Для договорной и почасовой цены обязательно `agreedPrice` — сумма, согласованная с клиентом; "
+                    + "без неё 400 `agreedPrice: required`. Сумма фиксируется в заказе и показывается обоим участникам.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @PostMapping("/api/free-transport-requests/{id}/accept")
-    public FreeTransportRequestResponse accept(@PathVariable UUID id) {
-        return requests.accept(id);
+    public FreeTransportRequestResponse accept(@PathVariable UUID id,
+            @Valid @RequestBody(required = false) AcceptTransportRequest body) {
+        return requests.accept(id, body == null ? null : body.agreedPrice());
     }
 
     @Operation(summary = "Отклонить заявку на транспорт",

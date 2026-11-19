@@ -33,7 +33,7 @@ public class AdminStatisticsRepository {
                 from ride_requests q
                 union all
                 select 'FREE_TRANSPORT' as type, q.id, q.status, q.created_at, q.updated_at,
-                    (select case when price_unit='PER_TRIP' then price else null end from free_transports where id=q.free_transport_id) as price
+                    coalesce(q.agreed_price,(select case when price_unit='PER_TRIP' then price else null end from free_transports where id=q.free_transport_id)) as price
                 from free_transport_requests q
 ), orders as (
  select q.*, coalesce(b.order_amount,q.price,0) as final_price,

@@ -142,4 +142,12 @@ public final class OfferMapper {
     static ApiException conflict(String code) {
         return new ApiException(HttpStatus.CONFLICT, code);
     }
+
+    static void requireDeparted(OffsetDateTime departureAt, OffsetDateTime now) {
+        if (departureAt != null && departureAt.isAfter(now)) throw conflict("departure_not_reached");
+    }
+
+    static OffsetDateTime startOfDay(java.time.LocalDate date) {
+        return date.atStartOfDay(BISHKEK).toOffsetDateTime();
+    }
 }

@@ -56,13 +56,17 @@ public class AdminOrderQueryRepository {
             select 'RIDE', r.id, r.public_id, r.status, r.created_at, r.updated_at, r.passenger_id, cu.name, o.driver_id, du.name,
                    r.from_locality_name, r.to_locality_name, r.departure_at, cast(null as date), o.price
             from ride_requests r
-            join ride_offers o on o.ride_request_id = r.id and o.status in ('ACCEPTED', 'CANCELLED')
+            join lateral (
+                select ro.driver_id, ro.price from ride_offers ro
+                where ro.ride_request_id = r.id and ro.status in ('ACCEPTED', 'CANCELLED')
+                order by case when ro.status = 'ACCEPTED' then 0 else 1 end, ro.updated_at desc, ro.id
+                limit 1) o on true
             join users cu on cu.id = r.passenger_id
             join users du on du.id = o.driver_id
             union all
             select 'FREE_TRANSPORT', fr.id, fr.public_id, fr.status, fr.created_at, fr.updated_at, fr.client_id, cu.name,
                    f.driver_id, du.name, coalesce(f.from_locality_name, f.area_locality_name), f.to_locality_name,
-                   cast(null as timestamptz), fr.requested_date, f.price
+                   cast(null as timestamptz), fr.requested_date, coalesce(fr.agreed_price, f.price)
             from free_transport_requests fr
             join free_transports f on f.id = fr.free_transport_id
             join users cu on cu.id = fr.client_id
