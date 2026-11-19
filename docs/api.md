@@ -124,14 +124,14 @@
 | GET `/api/my/trips` | Вошедший; scope/page/size | 200 страница своих TripResponse | 401 authentication_required; 400 invalid_request |
 | PATCH `/api/trips/{id}/seats` | Только водитель этой поездки; SeatsUpdateRequest | 200 TripResponse с новыми offeredSeats/availableSeats | 409 seats_below_confirmed/publication_closed/price_required |
 | POST `/api/trips/{id}/cancel` | Только водитель; без тела | 200 TripResponse, status=CANCELLED | 409 invalid_state |
-| POST `/api/trips/{id}/complete` | Только водитель; без тела | 200 TripResponse, status=COMPLETED | 409 invalid_state |
+| POST `/api/trips/{id}/complete` | Только водитель; без тела; не раньше `departureAt` | 200 TripResponse, status=COMPLETED | 409 invalid_state/departure_not_reached |
 | GET `/api/cargo-requests` | Все; фильтры ниже | 200 страница CargoRequestResponse | 400 invalid_request |
 | GET `/api/cargo-requests/{id}` | Все; ID заявки | 200 CargoRequestResponse | 404 not_found |
 | GET `/api/directions/popular` | Все; role=client или driver, по умолчанию client | 200 PopularDirectionsResponse, до 8 направлений | 400 invalid_request |
 | POST `/api/cargo-requests` | Клиент с телефоном; CargoRequestCreateRequest | 201 CargoRequestResponse | 409 phone_required; 400 validation_failed |
 | GET `/api/my/cargo-requests` | Вошедший; scope/page/size | 200 страница своих CargoRequestResponse | 401 authentication_required; 400 invalid_request |
 | POST `/api/cargo-requests/{id}/cancel` | Автор либо выбранный водитель; без тела | 200 CargoRequestResponse, status=CANCELLED | 409 invalid_state |
-| POST `/api/cargo-requests/{id}/complete` | Только выбранный водитель; без тела | 200 CargoRequestResponse, status=COMPLETED | 409 invalid_state |
+| POST `/api/cargo-requests/{id}/complete` | Только выбранный водитель; без тела; не раньше `departureAt` | 200 CargoRequestResponse, status=COMPLETED | 409 invalid_state/departure_not_reached |
 
 Фильтры поездок: `mode=passenger|parcel` (по умолчанию `passenger`), `fromLocalityKey`, `toLocalityKey`, `date`, `minSeats`, `maxPrice`, `vehicleType`, `allowsAnimals`, `page`, `size`. Фильтры грузовых заявок: `fromLocalityKey`, `toLocalityKey`, `date`, `vehicleType`, `page`, `size`. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи населённых пунктов кодируются через `URLSearchParams`. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
 
@@ -481,7 +481,7 @@ ParcelOrderResponse содержит `id`, `sender: {id, name}`, `from`, `to`, `
 | POST `/api/parcel-offers/{id}/accept` | Автор публикации выбирает водителя | 200 ParcelOfferResponse, `ACCEPTED` | 403 для другого пользователя, 409 при выборе другого водителя или закрытии |
 | POST `/api/parcel-offers/{id}/withdraw` | Водитель отзывает своё ожидающее предложение | 200 ParcelOfferResponse, `WITHDRAWN` | 403 для другого водителя, 409 при недопустимом переходе |
 | GET `/api/parcel-offers/{id}/contacts` | Два участника после выбора и после завершения | 200 TransportContactsResponse | 409 `contacts_unavailable` до согласования; 404 для постороннего при действующем соглашении |
-| POST `/api/parcel-orders/{parcelOrderId}/complete` | Выбранный водитель завершает перевозку | 200 ParcelOfferResponse выбранного предложения | 403 при отсутствии права, 404 для неизвестного ID |
+| POST `/api/parcel-orders/{parcelOrderId}/complete` | Выбранный водитель завершает перевозку не раньше `pickupAt` выбранного предложения | 200 ParcelOfferResponse выбранного предложения | 403 при отсутствии права, 404 для неизвестного ID, 409 departure_not_reached |
 
 `ParcelOfferResponse` содержит `id` предложения, `parcelOrderId` публикации, `driver`, `vehicle`, `price`, `comment`, `status`, `createdAt` и `updatedAt`, а также `pickupAt`. После выбора водителя публикация переходит в `DRIVER_SELECTED`, остальные ожидающие предложения — в `NOT_SELECTED`. Правила отзывов, уведомлений и чата приведены в разделах 11, 26 и 29.
 
@@ -550,7 +550,7 @@ RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`
 | POST `/api/ride-offers/{id}/accept` | Автор публикации выбирает водителя | 200 RideOfferResponse, `ACCEPTED` | 403 для другого пользователя, 409 при выборе другого водителя или закрытии |
 | POST `/api/ride-offers/{id}/withdraw` | Водитель отзывает своё ожидающее предложение | 200 RideOfferResponse, `WITHDRAWN` | 403 для другого водителя, 409 при недопустимом переходе |
 | GET `/api/ride-requests/{rideRequestId}/contacts` | Два участника после выбора и после завершения | 200 TransportContactsResponse | 409 `contacts_unavailable` до согласования; 403 для постороннего при действующем соглашении |
-| POST `/api/ride-requests/{id}/complete` | Выбранный водитель завершает перевозку | 200 RideRequestResponse со статусом COMPLETED | 403 при отсутствии права, 404 для неизвестного ID |
+| POST `/api/ride-requests/{id}/complete` | Выбранный водитель завершает перевозку не раньше `departureAt` | 200 RideRequestResponse со статусом COMPLETED | 403 при отсутствии права, 404 для неизвестного ID, 409 departure_not_reached |
 
 `RideOfferResponse` содержит `id` предложения, `rideRequestId` публикации, `driver`, `vehicle`, `price`, `comment`, `status`, `createdAt` и `updatedAt`. После выбора водителя публикация переходит в `DRIVER_SELECTED`, остальные ожидающие предложения — в `NOT_SELECTED`. Правила отзывов, уведомлений и чата приведены в разделах 11, 26 и 29.
 
@@ -1223,7 +1223,7 @@ NotificationResponse дополнен полями `reason`, `restrictionType`, 
 | POST `/api/free-transport-requests/{id}/accept` | Водитель; принять | FreeTransportRequestResponse |
 | POST `/api/free-transport-requests/{id}/reject` | Водитель; отклонить ожидающий запрос | FreeTransportRequestResponse |
 | POST `/api/free-transport-requests/{id}/cancel` | Любая сторона; отменить ожидающий или принятый запрос | FreeTransportRequestResponse |
-| POST `/api/free-transport-requests/{id}/complete` | Водитель; для почасовой или договорной цены передать `totalPrice` (раздел 30) | 200 FreeTransportRequestResponse |
+| POST `/api/free-transport-requests/{id}/complete` | Водитель; не раньше начала запрошенного дня; сумма берётся из `agreedPrice` (раздел 31) | 200 FreeTransportRequestResponse |
 | GET `/api/free-transport-requests/{id}/contacts` | Участники принятого или завершённого заказа | TransportContactsResponse |
 
 `FreeTransportRequestResponse`: `id`, `freeTransportId`, `client` (id/name), `date`, `description`, `comment`, `status`, `createdAt`, `updatedAt`. Списки сортируются по createdAt DESC, id DESC. Отдельного GET для запроса по ID нет; контакты загружаются своим адресом.
@@ -1695,9 +1695,9 @@ Push-канала нет, интерфейс опрашивает сервер:
 | Отдельная посылка | Цена выбранного предложения |
 | «Мне нужно ехать» | Цена предложения за одного пассажира × число пассажиров |
 | Свободный транспорт, `PER_TRIP` | Цена за поездку из объявления |
-| Свободный транспорт, `PER_HOUR` или `NEGOTIABLE` | Согласованная общая стоимость, переданная при завершении |
+| Свободный транспорт, `PER_HOUR` или `NEGOTIABLE` | Согласованная стоимость `agreedPrice`, зафиксированная при принятии заявки |
 
-Для свободного транспорта `POST /api/free-transport-requests/{id}/complete` принимает необязательное тело `{"totalPrice":"2400.00"}`. Для `PER_TRIP` переданное значение не заменяет фиксированную цену. Для почасовой и договорной перевозки итог обязателен при ненулевой комиссии; без него возвращается `409 order_total_required`, заказ остаётся принятым. Итог неотрицательный, до 10 целых и 2 дробных знаков. При отключённой или нулевой комиссии запрос без итога остаётся совместимым со старым API, сохраняется нулевая операция с `orderAmount=null`.
+Для свободного транспорта комиссия считается от `agreedPrice`, зафиксированной при принятии заявки (раздел 31). Тело `{"totalPrice":"2400.00"}` в `POST /api/free-transport-requests/{id}/complete` учитывается только для заказов, принятых до появления `agreedPrice`, у которых цена не за поездку. Если суммы нет, возвращается `409 order_total_required` при любой настройке комиссии, заказ остаётся принятым. Отсутствие суммы не считается нулевой ценой. Нулевая и отключённая комиссия по-прежнему создают нулевую операцию, но с указанной суммой заказа.
 
 Расчёт комиссии поддерживает общую сумму до 17 целых и 2 дробных знаков, чтобы несколько мест с допустимой ценой за пассажира не переполняли расчёт. Пользовательские поля цены сохраняют прежние ограничения.
 
@@ -1922,3 +1922,74 @@ AdminBalanceOperationResult: `operation` (AdminBalanceOperationResponse), `balan
 При создании поездки, свободного транспорта, пассажирской заявки, заявки на груз, животных или посылку автор выбирает звонок (`CALL`), WhatsApp (`WHATSAPP`) или Telegram (`TELEGRAM`). Поле `contactMethod` содержит предпочтение автора конкретной публикации. Для клиентов прежних версий оно остаётся необязательным везде, кроме пассажирской заявки.
 
 Для Telegram форма передаёт `telegramContact`: имя пользователя, ссылку t.me или международный номер. Публичная карточка содержит только способ связи. Адрес доступен участникам через существующий ресурс контактов после согласования. В поездке и свободном транспорте предпочтение относится к водителю, в пассажирской заявке, грузе, перевозке животных и посылке к клиенту. Контакт получателя животных хранится отдельно.
+
+## 31. Завершение, отказ водителя, договорная цена и изменение публикаций (#154)
+
+### Завершение не раньше отправления (BR-08)
+
+Завершить заказ можно только после наступления даты и времени отправления. Проверка выполняется на сервере, время сравнивается как момент времени, даты без времени считаются от начала дня по Бишкеку (`Asia/Bishkek`).
+
+| Заказ | Время, с которого доступно завершение |
+| --- | --- |
+| Поездка водителя | `departureAt` поездки |
+| Груз, животные, «Мне нужно ехать» | `departureAt` заявки |
+| Отдельная посылка | `pickupAt` выбранного предложения |
+| Свободный транспорт | Начало запрошенного дня, но не раньше `availableFrom` объявления |
+
+Ранняя попытка возвращает `409 departure_not_reached`. Статусы, отзывы и баланс не меняются. Наступление времени само заказ не завершает: остальные условия завершения (выбранный исполнитель, статус, права) проверяются как раньше. Повторное завершение возвращает текущий результат и не создаёт второго начисления. В `FreeTransportRequestResponse` поле `departed` показывает, наступило ли это время. В интерфейсе вместо кнопки «Завершить» показывается время, после которого действие станет доступно.
+
+### Отказ водителя от заявки пассажира (BR-09)
+
+Самостоятельная заявка «Мне нужно ехать» (`ride-requests`) и заявка пассажира на поездку водителя (`passenger-requests`) обрабатываются по-разному.
+
+- Если выбранный водитель вызывает `POST /api/ride-requests/{id}/cancel`, его предложение получает `CANCELLED`, отмена записывается на водителя, а заявка возвращается в `OPEN`.
+- При актуальной дате заявка снова видна в поиске и принимает предложения. Пассажир получает уведомление `ORDER_CANCELLED` с причиной `returned_to_search`.
+- Если дата уже прошла, заявка остаётся `OPEN` с `active=false` и в поиск не попадает. Причина в уведомлении — `repost_needed`, владельцу предлагается повторная публикация.
+- История статусов и прежнее предложение сохраняются. Повторный вызов тем же водителем возвращает текущее состояние.
+- Отмена пассажиром по-прежнему переводит заявку в `CANCELLED`, её не восстанавливают.
+- Отмена поездки водителем отменяет заявки пассажиров на эту поездку. Поездка автоматически не восстанавливается.
+
+Отмены учитываются отдельно для каждого участника заказа (миграция `035-order-cancellation-initiators`). Если от одной заявки последовательно отказались два водителя, каждому засчитывается своя отмена.
+
+### Договорная цена свободного транспорта (BR-11)
+
+`POST /api/free-transport-requests/{id}/accept` принимает тело `AcceptTransportRequest`:
+
+```json
+{"agreedPrice": 2400}
+```
+
+| Цена объявления | Что сохраняется в `agreedPrice` |
+| --- | --- |
+| `PER_TRIP` | Цена объявления на момент принятия; значение из тела не используется |
+| `PER_HOUR`, `NEGOTIABLE` | Сумма из тела, согласованная с клиентом; без неё `400 validation_failed` с `agreedPrice: required`, заявка остаётся `PENDING` |
+
+Сумма неотрицательная, до 10 целых и 2 дробных знаков. Она возвращается в `FreeTransportRequestResponse.agreedPrice` и видна обоим участникам, в «Моих», в карточке заказа администратора и в статистике. Последующее изменение цены объявления не меняет сумму принятого заказа. Комиссия начисляется один раз при завершении от `agreedPrice`. Текст «Договорная» не используется как сумма.
+
+Хранение: миграция `034-free-transport-agreed-price` добавляет `free_transport_requests.agreed_price`.
+
+### Изменение публикаций
+
+| Метод и путь | Кто | Когда доступно |
+| --- | --- | --- |
+| PUT `/api/trips/{id}` | Водитель-автор | `PUBLISHED`, будущая дата, нет подтверждённых пассажиров и посылок |
+| PUT `/api/ride-requests/{id}` | Автор | `OPEN`, будущая дата, водитель не выбран |
+| PUT `/api/cargo-requests/{id}` | Автор | `OPEN`, будущая дата, водитель не выбран |
+| PUT `/api/animal-requests/{id}` | Автор | `OPEN`, будущая дата, водитель не выбран; получатель меняется через `PATCH /api/animal-requests/{id}/recipient` |
+| PUT `/api/parcel-orders/{id}` | Автор | `OPEN`, дата не прошла, водитель не выбран |
+| PUT `/api/free-transports/{id}` | Водитель-автор | `OPEN`, период не истёк, заявка клиента не принята |
+
+Тело совпадает с телом создания, все поля проверяются заново. Ответы: `200` с обновлённой публикацией, `403 forbidden` для чужой публикации, `400 validation_failed`, `409 publication_locked`, если исполнитель выбран или есть подтверждённые участники, и `409 publication_closed` для завершённой, отменённой, снятой или истёкшей публикации. Ожидающие заявки и предложения сохраняются.
+
+Для завершённой, отменённой или истёкшей публикации интерфейс предлагает «Опубликовать снова». Форма создания открывается с данными прежней публикации, дату нужно указать заново, и новая публикация проходит обычные проверки создания. После согласования интерфейс показывает, почему условия изменить нельзя.
+
+### Проверки
+
+`OrderLifecycleIntegrationTest` проверяет:
+- запрет раннего завершения для всех видов заказов без изменения статусов и баланса;
+- завершение после наступления времени и однократное начисление;
+- день по Бишкеку для свободного транспорта;
+- возврат заявки пассажира в поиск и случай с истёкшей датой;
+- фиксацию договорной и фиксированной цены, однократную комиссию и отказ считать отсутствие суммы нулём;
+- права на изменение до и после согласования;
+- запрет изменения закрытых публикаций.
