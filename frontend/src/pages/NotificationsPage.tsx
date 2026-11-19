@@ -6,6 +6,8 @@ import { useSession } from '../session';
 import { hasTranslation, useLanguage } from '../i18n';
 import type { Page } from '../types';
 import { DateTime, FormError, Guest, State } from '../components/ui';
+import { usePublicationLink } from '../navigation/publicationReturn';
+import { useListDepth } from '../navigation/useListDepth';
 interface Notification {
     id: string;
     type: string;
@@ -47,6 +49,7 @@ export default function NotificationsPage() {
     const { t } = useLanguage();
     const client = useQueryClient();
     const navigate = useNavigate();
+    const publicationLink = usePublicationLink();
     const [error, setError] = useState<unknown>();
     const [busy, setBusy] = useState('');
     const lock = useRef(false);
@@ -62,6 +65,7 @@ export default function NotificationsPage() {
         getNextPageParam: (last) =>
             (last.page + 1) * last.size < last.totalElements ? last.page + 1 : undefined,
     });
+    const loadMore = useListDepth(results);
     async function open(item: Notification) {
         if (lock.current) return;
         lock.current = true;
@@ -74,7 +78,7 @@ export default function NotificationsPage() {
                 client.invalidateQueries({ queryKey: ['notification-count'] }),
             ]);
             const link = notificationLink(item.link, window.location.origin);
-            if (link) navigate(link);
+            if (link) navigate(publicationLink(link));
         } catch (caught) {
             setError(caught);
         } finally {
@@ -160,7 +164,7 @@ export default function NotificationsPage() {
                             <button
                                 className="sg-btn sg-btn--outline"
                                 disabled={results.isFetchingNextPage}
-                                onClick={() => void results.fetchNextPage()}
+                                onClick={() => void loadMore()}
                             >
                                 {t('feed.loadMore')}
                             </button>

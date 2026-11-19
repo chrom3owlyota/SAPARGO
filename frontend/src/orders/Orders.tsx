@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { Guest, State } from '../components/ui';
@@ -8,6 +7,7 @@ import { query, request } from '../api';
 import type { Page } from '../types';
 import { mapActivity, type MyActivity } from './activity';
 import { OrderCard, type OrderRecord } from './OrderCard';
+import { listPage } from '../navigation/publicationReturn';
 
 export function useOrders(scope = 'active', publications = false, page = 0, size = 20) {
     const { account, role } = useSession();
@@ -40,7 +40,14 @@ export function Orders({
 }) {
     const { account } = useSession();
     const { t } = useLanguage();
-    const [page, setPage] = useState(0);
+    const [params, setParams] = useSearchParams();
+    const page = limit ? 0 : listPage(params.get('page'));
+    const setPage = (value: number) => {
+        const next = new URLSearchParams(params);
+        if (value) next.set('page', String(value));
+        else next.delete('page');
+        setParams(next);
+    };
     const orders = useOrders(scope, publications, page, limit ?? 20);
     if (!account) return <Guest next="/?view=my" />;
     if (orders.isPending) return <State />;

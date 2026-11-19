@@ -4,7 +4,8 @@ import type { Effect } from '../promotions/api';
 import { FavoriteButton } from '../components/Favorites';
 import { PhotoPreview } from '../components/Photos';
 import { RatingBadge } from '../components/RatingBadge';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
+import { usePublicationLink } from '../navigation/publicationReturn';
 import { useLanguage } from '../i18n';
 import { Avatar, DateTime, Money, RouteTitle, Status } from '../components/ui';
 import type { FreeTransport, Vehicle } from '../types';
@@ -53,7 +54,7 @@ export function TransportStatus({ item }: { item: FreeTransport }) {
 }
 export function FreeTransportCard({ item, effects }: { item: FreeTransport; effects?: Effect[] }) {
     const { t } = useLanguage();
-    const location = useLocation();
+    const publicationLink = usePublicationLink();
     return (
         <PromotionCard id={item.id} type="FREE_TRANSPORT" effects={effects}>
             <div className="publication-tools">
@@ -83,8 +84,7 @@ export function FreeTransportCard({ item, effects }: { item: FreeTransport; effe
                 </strong>
                 <Link
                     className="sg-btn sg-btn--outline sg-btn--sm feed-card__details"
-                    to={`/details.html?type=free-transport&id=${item.id}`}
-                    state={{ returnTo: location.pathname + location.search }}
+                    to={publicationLink(`/details.html?type=free-transport&id=${item.id}`)}
                 >
                     {t('card.details')}
                 </Link>

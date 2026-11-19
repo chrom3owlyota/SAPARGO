@@ -6,6 +6,7 @@ import { Avatar, DateTime, Icon, Money, RouteTitle } from '../components/ui';
 import { OrderReview } from '../components/Reviews';
 import { TripReviews } from './TripReviews';
 import { VehicleArt } from '../components/VehicleArt';
+import { usePublicationLink } from '../navigation/publicationReturn';
 
 export interface OrderRecord {
     id: string;
@@ -35,6 +36,7 @@ export interface OrderRecord {
 }
 export function OrderCard({ record }: { record: OrderRecord }) {
     const { t } = useLanguage();
+    const publicationLink = usePublicationLink();
     const status =
         record.group === 'history' || (record.publication && !record.hasOrder)
             ? record.statusKey
@@ -113,7 +115,7 @@ export function OrderCard({ record }: { record: OrderRecord }) {
             )}
             <Link
                 className={`sg-btn feed-card__details ${record.group === 'attention' ? 'sg-btn--primary order-card__primary' : 'sg-btn--ghost order-card__open'}`}
-                to={record.href}
+                to={publicationLink(record.href)}
             >
                 {t(record.actionKey)}
                 <Icon name="chevron-right" size={20} />

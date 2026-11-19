@@ -4,7 +4,9 @@ import { activeEffects, listingTypes, nextExpiry, type Effect } from '../promoti
 import { DateInput, validDate } from '../components/DateInput';
 import { RatingBadge } from '../components/RatingBadge';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { usePublicationLink } from '../navigation/publicationReturn';
+import { useListDepth } from '../navigation/useListDepth';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { query, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -69,7 +71,7 @@ export function PublicationCard({
     effects?: Effect[];
 }) {
     const { t } = useLanguage();
-    const location = useLocation();
+    const publicationLink = usePublicationLink();
     if (mode === 'freeTransport') return <FreeTransportCard item={item as FreeTransport} effects={effects} />;
     const trip = item as Trip,
         cargo = item as Cargo,
@@ -149,8 +151,7 @@ export function PublicationCard({
                 </strong>
                 <Link
                     className="sg-btn sg-btn--outline sg-btn--sm feed-card__details"
-                    to={`/details.html?type=${type}&id=${item.id}`}
-                    state={{ returnTo: location.pathname + location.search }}
+                    to={publicationLink(`/details.html?type=${type}&id=${item.id}`)}
                 >
                     {t('card.details')}
                 </Link>
@@ -217,6 +218,7 @@ export default function SearchPage() {
                 ? last.page + 1
                 : undefined,
     });
+    const loadMore = useListDepth(results);
     function submit(event: FormEvent) {
         event.preventDefault();
         const invalid: Record<string, string> = {};
@@ -499,7 +501,7 @@ export default function SearchPage() {
                             <button
                                 className="sg-btn sg-btn--outline"
                                 disabled={results.isFetchingNextPage}
-                                onClick={() => void results.fetchNextPage()}
+                                onClick={() => void loadMore()}
                             >
                                 {t('feed.loadMore')}
                             </button>
