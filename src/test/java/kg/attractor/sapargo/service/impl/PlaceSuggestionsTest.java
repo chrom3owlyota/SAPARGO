@@ -92,6 +92,23 @@ class PlaceSuggestionsTest {
     }
 
     @Test
+    void roadsAreSkippedAndVillagesShowDistrictAndRegion() {
+        response = """
+                {"features":[
+                  {"geometry":{"type":"Point","coordinates":[73.8481,42.8142]},
+                   "properties":{"name":"Бишкек — Ош","countrycode":"KG","osm_key":"highway","osm_value":"trunk","osm_type":"W","osm_id":7}},
+                  {"geometry":{"type":"Point","coordinates":[78.43,42.53]},
+                   "properties":{"name":"Ак-Суу","county":"Ак-Суйский район","state":"Иссык-Кульская область","countrycode":"KG","osm_key":"place","osm_value":"village","osm_type":"N","osm_id":8}}
+                ]}
+                """;
+        var items = service.suggestPlaces("Ак-Суу", "ru").items();
+        assertEquals(1, items.size());
+        assertEquals("Ак-Суу, Ак-Суйский район, Иссык-Кульская область", items.get(0).label());
+        assertEquals("osm:node:8", items.get(0).localityKey());
+        assertEquals("Ак-Суу", items.get(0).localityName());
+    }
+
+    @Test
     void invalidQueriesDoNotReachProvider() {
         assertThrows(ApiException.class, () -> service.suggestPlaces("а", "ru"));
         assertThrows(ApiException.class, () -> service.suggestPlaces("а".repeat(201), "ru"));

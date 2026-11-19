@@ -141,10 +141,14 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         }
 
         Specification<FreeTransport> filter = activeAt(now).and(visibleAt(now));
-        if (filterMode != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("mode"), filterMode));
-        if (fromKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("from").get("localityKey"), fromKey));
-        if (toKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("to").get("localityKey"), toKey));
-        if (areaKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("area").get("localityKey"), areaKey));
+        if (mode == null && routeFilter) {
+            filter = filter.and(routeOrArea(fromKey, toKey));
+        } else {
+            if (filterMode != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("mode"), filterMode));
+            if (fromKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("from").get("localityKey"), fromKey));
+            if (toKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("to").get("localityKey"), toKey));
+            if (areaKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("area").get("localityKey"), areaKey));
+        }
         if (vehicleType != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("vehicle").get("type"), vehicleType));
         if (date != null) {
             OffsetDateTime start;
@@ -161,6 +165,18 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         }
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("availableFrom"), Sort.Order.asc("id")));
         return toPage(transports.findAll(filter, pageable), transport -> response(transport, now));
+    }
+
+    static Specification<FreeTransport> routeOrArea(String fromKey, String toKey) {
+        String areaKey = fromKey == null ? toKey : toKey == null || toKey.equals(fromKey) ? fromKey : null;
+        return (root, query, cb) -> {
+            var route = cb.equal(root.get("mode"), FreeTransportMode.ROUTE);
+            if (fromKey != null) route = cb.and(route, cb.equal(root.get("from").get("localityKey"), fromKey));
+            if (toKey != null) route = cb.and(route, cb.equal(root.get("to").get("localityKey"), toKey));
+            if (areaKey == null) return route;
+            return cb.or(route, cb.and(cb.equal(root.get("mode"), FreeTransportMode.AREA),
+                    cb.equal(root.get("area").get("localityKey"), areaKey)));
+        };
     }
 
     @Override

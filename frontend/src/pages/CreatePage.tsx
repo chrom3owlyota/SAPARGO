@@ -1,6 +1,6 @@
 import { DateInput, TimeInput } from '../components/DateInput';
 import { CatalogLabel, CatalogSelect, useCatalog } from '../components/Catalog';
-import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDraft } from '../useDraft';
@@ -18,6 +18,7 @@ import {
     collectPublication,
     draftSeats,
     newDraft,
+    prefillDraft,
     type PublicationDraft,
 } from '../publications/draft';
 import type { PublicationType } from '../types';
@@ -42,6 +43,12 @@ export default function CreatePage() {
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
     const type = params.get('type') as PublicationType | null;
+    const sourceSearch = params.get('fromSearch') || params.get('backSearch');
+    const back = sourceSearch
+        ? '/?' + new URLSearchParams(sourceSearch).toString()
+        : params.get('back') === 'home'
+          ? '/'
+          : '/create.html';
     const choices: PublicationType[] =
         role === 'driver' ? ['trip', 'free-transport'] : ['ride', 'parcel', 'cargo', 'animals'];
     if (!account) return null;
@@ -51,10 +58,7 @@ export default function CreatePage() {
             <div className="sg-container create">
                 <div className="create-page__head">
                     {type && (
-                        <Link
-                            className="sg-btn sg-btn--soft create-back"
-                            to={params.get('back') === 'home' ? '/' : '/create.html'}
-                        >
+                        <Link className="sg-btn sg-btn--soft create-back" to={back}>
                             <Icon name="arrow-left" />
                             {t('common.back')}
                         </Link>
@@ -136,6 +140,14 @@ function PublicationForm({ type }: { type: PublicationType }) {
         contactMethod: type === 'ride' ? '' : 'CALL',
         telegramContact: account?.phone ?? '',
     }));
+    const [params, setParams] = useSearchParams();
+    useEffect(() => {
+        const source = params.get('fromSearch');
+        if (!source) return;
+        const prefill = prefillDraft(type, new URLSearchParams(source));
+        if (prefill) setDraft((previous) => (previous.createdId ? previous : { ...previous, ...prefill }));
+        setParams({ type, backSearch: source }, { replace: true });
+    }, [params, setParams, setDraft, type]);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<unknown>();
     const [busy, setBusy] = useState(false);

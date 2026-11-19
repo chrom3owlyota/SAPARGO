@@ -396,6 +396,21 @@ html[data-layout='desktop'] .feed-search--react .feed-search__route .feed-search
 .search-applied:empty {
     display: none;
 }
+.search-empty__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 6px;
+}
+.search-free-hint {
+    margin: 6px 0 0;
+    color: var(--sg-muted);
+}
+.search-free-hint a {
+    color: var(--sg-primary);
+    font-weight: 600;
+}
 .feed-mode {
     text-decoration: none;
 }

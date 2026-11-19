@@ -4,6 +4,7 @@ import kg.attractor.sapargo.exception.ApiException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -41,8 +42,59 @@ class MapServiceImplTests {
     void labelIsShortWithoutPostcodeAndCountry() {
         var place = new MapServiceImpl.NominatimPlace("Асанбай",
                 "Асанбай, Октябрьский район, Бишкек, 720000, Кыргызстан",
-                "42.8195", "74.6230", "suburb", "node", 1L);
+                "42.8195", "74.6230", "suburb", "node", 1L, "place");
         assertEquals("Асанбай, Октябрьский район, Бишкек", MapServiceImpl.shortLabel(place));
+    }
+
+    @Test
+    void roadIsNotOfferedAsPlace() {
+        var road = new MapServiceImpl.NominatimPlace("Бишкек — Ош", "Бишкек — Ош, Кара-Балта",
+                "42.8142", "73.8481", "trunk", "way", 10L, "highway");
+        assertNull(MapServiceImpl.toLocation(road, "ru"));
+    }
+
+    @Test
+    void addressLabelNamesItsLocality() {
+        var cafe = new MapServiceImpl.NominatimPlace("Арзу", "Арзу, проспект Чуй",
+                "42.8142", "73.8481", "cafe", "node", 11L, "amenity");
+        var location = MapServiceImpl.toLocation(cafe, "ru");
+        assertEquals("kg:kara-balta", location.localityKey());
+        assertEquals("Кара-Балта", location.localityName());
+        assertEquals("Арзу, проспект Чуй, Кара-Балта", location.label());
+    }
+
+    @Test
+    void villageNearCityKeepsItsOwnName() {
+        var village = new MapServiceImpl.NominatimPlace("Ак-Суу",
+                "Ак-Суу, Ак-Суйский район, Иссык-Кульская область, Кыргызстан",
+                "42.5300", "78.4300", "village", "node", 12L, "place");
+        var location = MapServiceImpl.toLocation(village, "ru");
+        assertEquals("osm:node:12", location.localityKey());
+        assertEquals("Ак-Суу", location.localityName());
+        assertEquals("Ак-Суу, Ак-Суйский район, Иссык-Кульская область", location.label());
+    }
+
+    @Test
+    void sameNamedVillagesAreDistinguishable() {
+        var first = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("Ак-Суу",
+                "Ак-Суу, Ак-Суйский район, Иссык-Кульская область, Кыргызстан",
+                "42.5300", "78.4300", "village", "node", 12L, "place"), "ru");
+        var second = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("Ак-Суу",
+                "Ак-Суу, Таласский район, Таласская область, Кыргызстан",
+                "42.4000", "72.0000", "village", "node", 13L, "place"), "ru");
+        assertNotEquals(first.localityKey(), second.localityKey());
+        assertNotEquals(first.label(), second.label());
+    }
+
+    @Test
+    void cityKeepsSharedKeyInBothLanguages() {
+        var ru = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("Узген", "Узген, Ошская область",
+                "40.7699", "73.3007", "town", "relation", 14L, "boundary"), "ru");
+        var ky = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("Өзгөн", "Өзгөн, Ош облусу",
+                "40.7699", "73.3007", "town", "relation", 14L, "boundary"), "ky");
+        assertEquals("kg:uzgen", ru.localityKey());
+        assertEquals("kg:uzgen", ky.localityKey());
+        assertEquals("Узген, Ошская область", ru.label());
     }
 
     @Test

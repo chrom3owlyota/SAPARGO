@@ -11,6 +11,7 @@ for (const key of [
     'window',
     'document',
     'localStorage',
+    'sessionStorage',
     'HTMLElement',
     'HTMLInputElement',
     'HTMLSelectElement',

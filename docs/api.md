@@ -633,7 +633,7 @@ API для [задачи #47](https://github.com/chrom3owlyota/SAPARGO/issues/47
 | Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
 | --- | --- | --- | --- |
 | POST `/api/free-transports` | Вошедший с автомобилем и телефоном; FreeTransportCreateRequest | 201 FreeTransportResponse, OPEN | 409 vehicle_required / phone_required; 400 validation_failed / invalid_request |
-| GET `/api/free-transports` | Все; mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, page, size | 200 страница FreeTransportResponse | 400 invalid_request |
+| GET `/api/free-transports` | Все; mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, page, size. Без mode с пунктами маршрута в выдачу попадают и объявления «в районе» пункта, если указан один пункт или оба совпадают, см. [search.md](search.md#свободный-транспорт) | 200 страница FreeTransportResponse | 400 invalid_request |
 | GET `/api/free-transports/{id}` | Все, включая снятую или просроченную публикацию | 200 FreeTransportResponse | 404 not_found |
 | GET `/api/my/free-transports` | Вошедший; scope, page, size | 200 страница собственных FreeTransportResponse | 401 authentication_required; 400 invalid_request |
 | POST `/api/free-transports/{id}/withdraw` | Только автор; без тела | 200 FreeTransportResponse, WITHDRAWN | 401 authentication_required; 403 forbidden; 404 not_found; 409 publication_closed |
