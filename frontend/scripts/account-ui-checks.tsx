@@ -621,6 +621,18 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             document.querySelector('.search-back')!.textContent?.trim(),
             translate('ky', 'common.back'),
         );
+        for (const [language, createLabel, transportLabel] of [
+            ['ru', 'Создать заявку на поездку', 'Смотреть свободный транспорт'],
+            ['ky', 'Сапарга өтүнмө түзүү', 'Бош транспортту көрүү'],
+        ] as const) {
+            await mount('/?view=search&mode=passenger', true, language);
+            await settle(() => !!document.querySelector('.search-empty__actions a'));
+            assert.equal(
+                document.querySelector('.search-empty__actions a')!.textContent?.trim(),
+                createLabel,
+            );
+            assert.equal(document.querySelector('.search-free-hint a')!.textContent?.trim(), transportLabel);
+        }
         const search = new URLSearchParams({
             view: 'search',
             mode: 'passenger',
