@@ -7,6 +7,10 @@ import jakarta.validation.constraints.NotNull;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.PromotionResponse;
 import kg.attractor.sapargo.dto.PromotionTariff;
+import kg.attractor.sapargo.dto.PromotionPaymentRequest;
+import kg.attractor.sapargo.dto.PromotionPaymentResponse;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import kg.attractor.sapargo.models.enums.ListingType;
 import kg.attractor.sapargo.models.enums.PromotionKind;
 import kg.attractor.sapargo.repository.PromotionRepository.Effect;
@@ -47,13 +51,28 @@ public class PromotionController {
         return service.create(type, id, body.kind(), body.expectedPrice());
     }
 
-    @PostMapping("/promotions/{id}/demo-payment")
-    public PromotionResponse pay(@PathVariable UUID id) { return service.pay(id); }
+    @PostMapping({"/promotions/{id}/payments", "/promotions/{id}/demo-payment"})
+    public PromotionPaymentResponse pay(@PathVariable UUID id, @Valid @RequestBody PromotionPaymentRequest body) {
+        PromotionPaymentResponse result = service.pay(id, body);
+        // The service has already committed the immutable failed attempt, without a debit.
+        if (result.failureCode() != null) throw new kg.attractor.sapargo.exception.ApiException(HttpStatus.CONFLICT, result.failureCode());
+        return result;
+    }
+    @GetMapping("/promotions/{id}")
+    public PromotionResponse detail(@PathVariable UUID id) { return service.detail(id, false); }
+    @GetMapping("/admin/promotions/{id}")
+    public PromotionResponse adminDetail(@PathVariable UUID id) { return service.detail(id, true); }
+    @GetMapping("/promotions/{id}/payments")
+    public PageResponse<PromotionPaymentResponse> payments(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) { return service.paymentHistory(id, false, page, size); }
+    @GetMapping("/admin/promotions/{id}/payments")
+    public PageResponse<PromotionPaymentResponse> adminPayments(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) { return service.paymentHistory(id, true, page, size); }
 
     @GetMapping("/admin/promotions")
-    public PageResponse<PromotionResponse> queue(@RequestParam(defaultValue = "0") int page,
+    public PageResponse<PromotionResponse> queue(@RequestParam(required = false) PromotionKind kind,
+                                                @RequestParam(required = false) String status,
+                                                @RequestParam(defaultValue = "0") int page,
                                                 @RequestParam(defaultValue = "20") int size) {
-        return service.queue(page, size);
+        return service.queue(kind, status, page, size);
     }
 
     @PutMapping("/admin/promotions/tariffs/{kind}")
@@ -61,11 +80,10 @@ public class PromotionController {
         return service.changePrice(kind, body.price());
     }
 
-    @PostMapping("/admin/promotions/{id}/activate")
-    public PromotionResponse activate(@PathVariable UUID id) { return service.activate(id); }
-
     @PostMapping("/admin/promotions/{id}/disable")
-    public PromotionResponse disable(@PathVariable UUID id) { return service.disable(id); }
+    public PromotionResponse disable(@PathVariable UUID id, @Valid @RequestBody DisableRequest body) { return service.disable(id, body.reason()); }
+
+    public record DisableRequest(@NotBlank @Size(max = 1000) String reason) { }
 
     public record PriceRequest(@NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal price) { }
     public record CreateRequest(@NotNull PromotionKind kind, @NotNull @DecimalMin("0.01")
