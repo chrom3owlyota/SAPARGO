@@ -1,5 +1,5 @@
 import { normalizeTelegram, validAnimalCount } from './contactFields';
-import { validDate } from '../components/DateInput';
+import { dateError, validDate } from '../components/DateInput';
 import type { Account, Place, PublicationType, VehicleType } from '../types';
 import { bishkekDateTime, today } from '../components/ui';
 import type { PlaceValue } from '../components/PlaceInput';
@@ -36,7 +36,7 @@ export interface PublicationDraft {
     widthM: string;
     heightM: string;
     budget: string;
-    needsLoaders: boolean;
+    loaders: string;
     category: string;
     description: string;
     passengers: string;
@@ -77,7 +77,7 @@ export const newDraft = (): PublicationDraft => ({
     widthM: '',
     heightM: '',
     budget: '',
-    needsLoaders: false,
+    loaders: '0',
     category: '',
     description: '',
     passengers: '1',
@@ -113,6 +113,12 @@ export function prefillDraft(
                   }
                 : { text: label, place: null };
     }
+    const seats = params.get('minSeats');
+    if (type === 'ride' && seats && /^[1-8]$/.test(seats)) result.passengers = seats;
+    const vehicle = params.get('vehicleType');
+    if ((type === 'cargo' || type === 'animals') && vehicle && cargoVehicle(vehicle))
+        result.vehicleType = vehicle;
+    if (type === 'trip' && params.get('mode') === 'parcelOrders') result.allowsParcels = true;
     const date = params.get('date');
     if (date && validDate(date) && date >= today()) {
         if (type === 'free-transport') result.availableFrom = `${date}T09:00`;
@@ -174,10 +180,10 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
         body.availableUntil = bishkekDateTime(draft.availableUntil);
         const start = Date.parse(String(body.availableFrom)),
             end = Date.parse(String(body.availableUntil));
-        if (!validDate(draft.availableFrom.split('T')[0]) || !Number.isFinite(start))
-            errors.availableFrom = 'invalid';
-        if (!validDate(draft.availableUntil.split('T')[0]) || !Number.isFinite(end))
-            errors.availableUntil = 'invalid';
+        const startProblem = dateError(draft.availableFrom.split('T')[0], true);
+        const endProblem = dateError(draft.availableUntil.split('T')[0], true);
+        if (startProblem || !Number.isFinite(start)) errors.availableFrom = startProblem || 'invalid';
+        if (endProblem || !Number.isFinite(end)) errors.availableUntil = endProblem || 'invalid';
         else if (end <= Date.now()) errors.availableUntil = 'must_be_future';
         else if (end <= start) errors.availableUntil = 'period_order';
         body.priceUnit = draft.priceUnit;
@@ -186,9 +192,8 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
     } else {
         body.from = point('from');
         body.to = point('to');
-        if (!draft.date) errors.date = 'required';
-        else if (!validDate(draft.date)) errors.date = 'invalid';
-        else if (draft.date < today()) errors.date = type === 'parcel' ? 'date_not_past' : 'must_be_future';
+        const dateProblem = dateError(draft.date, true, today());
+        if (dateProblem) errors.date = dateProblem;
         if (type === 'parcel') body.date = draft.date;
         else {
             body.departureAt = draft.date && draft.time ? `${draft.date}T${draft.time}:00+06:00` : '';
@@ -243,7 +248,7 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
                 Object.assign(body, {
                     vehicleType: draft.vehicleType,
                     cargoType: text('cargoType', 200, true),
-                    loaders: draft.needsLoaders ? 1 : 0,
+                    loaders: Number(draft.loaders) > 0 ? 1 : 0,
                 });
             } else {
                 if (!draft.category) errors.category = 'required';

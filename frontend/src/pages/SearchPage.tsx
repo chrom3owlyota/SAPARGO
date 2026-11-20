@@ -1,10 +1,12 @@
 import { PublicId } from '../components/PublicId';
 import { PromotionCard } from '../promotions/PromotionCard';
 import { activeEffects, listingTypes, nextExpiry, type Effect } from '../promotions/api';
-import { DateInput, validDate } from '../components/DateInput';
+import { DateInput, dateError } from '../components/DateInput';
 import { RatingBadge } from '../components/RatingBadge';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { usePublicationLink } from '../navigation/publicationReturn';
+import { useListDepth } from '../navigation/useListDepth';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { query, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -96,7 +98,10 @@ function EmptyResults({ mode, role, params }: { mode: Mode; role: Role; params: 
     return (
         <State state="empty" text="search.empty.lead">
             <div className="search-empty__actions">
-                <Link className="sg-btn sg-btn--primary" to={`/create.html?${routeParams(params, { type })}`}>
+                <Link
+                    className="sg-btn sg-btn--primary"
+                    to={`/create.html?${new URLSearchParams({ type, fromSearch: params.toString() })}`}
+                >
                     <Icon name="plus" size={20} />
                     {t(`search.empty.create.${type}`)}
                 </Link>
@@ -122,7 +127,6 @@ function filters(params: URLSearchParams) {
         vehicleType: params.get('vehicleType') || '',
         minSeats: params.get('minSeats') || '',
         maxPrice: params.get('maxPrice') || '',
-        sort: params.get('sort') || '',
     };
 }
 
@@ -136,7 +140,7 @@ export function PublicationCard({
     effects?: Effect[];
 }) {
     const { t } = useLanguage();
-    const location = useLocation();
+    const publicationLink = usePublicationLink();
     if (mode === 'freeTransport') return <FreeTransportCard item={item as FreeTransport} effects={effects} />;
     const trip = item as Trip,
         cargo = item as Cargo,
@@ -216,8 +220,7 @@ export function PublicationCard({
                 </strong>
                 <Link
                     className="sg-btn sg-btn--outline sg-btn--sm feed-card__details"
-                    to={`/details.html?type=${type}&id=${item.id}`}
-                    state={{ returnTo: location.pathname + location.search }}
+                    to={publicationLink(`/details.html?type=${type}&id=${item.id}`)}
                 >
                     {t('card.details')}
                 </Link>
@@ -239,15 +242,20 @@ export default function SearchPage() {
     const [draft, setDraft] = useState(() => filters(params));
     const [moreFilters, setMoreFilters] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const filterParams = new URLSearchParams(params);
+    filterParams.delete('pages');
+    filterParams.delete('sort');
+    const filterQuery = filterParams.toString();
     useEffect(() => {
-        setDraft(filters(params));
+        setDraft(filters(new URLSearchParams(filterQuery)));
         setErrors({});
-    }, [params]);
+    }, [filterQuery]);
     const applied = filters(params);
     const free = mode === 'freeTransport';
     const area = free && draft.freeMode === 'AREA';
+    const rawSort = params.get('sort');
     const sortable = mode === 'cargo' || mode === 'animals';
-    const sort = sortable && (cargoSorts as readonly string[]).includes(applied.sort) ? applied.sort : '';
+    const sort = sortable && cargoSorts.some((value) => value === rawSort) ? rawSort : null;
     const searchParams = {
         fromLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.from.place?.localityKey,
         toLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.to.place?.localityKey,
@@ -287,13 +295,14 @@ export default function SearchPage() {
                 ? last.page + 1
                 : undefined,
     });
+    const loadMore = useListDepth(results);
     function submit(event: FormEvent) {
         event.preventDefault();
         const invalid: Record<string, string> = {};
         for (const name of area ? (['area'] as const) : (['from', 'to'] as const))
             if (draft[name].text.trim() && !draft[name].place) invalid[name] = 'choose_place';
-        if (draft.date && !validDate(draft.date)) invalid.date = 'invalid';
-        else if (draft.date && draft.date < today()) invalid.date = 'must_be_future';
+        const dateProblem = dateError(draft.date, false, today());
+        if (dateProblem) invalid.date = dateProblem;
         if (
             mode === 'passenger' &&
             draft.minSeats &&
@@ -335,6 +344,10 @@ export default function SearchPage() {
         <div className="feed-app">
             <section className="sg-container search-page" id="search-page">
                 <div className="page-heading">
+                    <Link className="sg-btn sg-btn--soft search-back" to="/">
+                        <Icon name="arrow-left" />
+                        {t('common.back')}
+                    </Link>
                     <p className="page-heading__eyebrow">{t(`dashboard.context.${role}`)}</p>
                     <h1>{t('dashboard.searchTitle')}</h1>
                     <p className="sg-muted">{t('dashboard.searchLead')}</p>
@@ -406,22 +419,15 @@ export default function SearchPage() {
                             value={draft.date}
                             min={today()}
                             error={errors.date}
+                            onError={(date) => setErrors((previous) => ({ ...previous, date }))}
                             onChange={(date) => setDraft({ ...draft, date })}
-                            onError={(code) =>
-                                setErrors((previous) => {
-                                    const next = { ...previous };
-                                    if (code) next.date = code;
-                                    else delete next.date;
-                                    return next;
-                                })
-                            }
                         />
                     </Field>
                     {['passenger', 'parcel', 'cargo', 'animals', 'freeTransport'].includes(mode) && (
                         <div className="feed-search__filters">
                             <button
                                 type="button"
-                                className="sg-inline-action"
+                                className="sg-btn sg-btn--outline search-filters-toggle"
                                 aria-expanded={moreFilters}
                                 aria-controls="extra-filters"
                                 onClick={() => setMoreFilters(!moreFilters)}
@@ -547,6 +553,7 @@ export default function SearchPage() {
                                     value={sort || 'DEPARTURE'}
                                     onChange={(event) => {
                                         const next = new URLSearchParams(params);
+                                        next.delete('pages');
                                         if (event.target.value === 'DEPARTURE') next.delete('sort');
                                         else next.set('sort', event.target.value);
                                         setParams(next);
@@ -602,7 +609,7 @@ export default function SearchPage() {
                             <button
                                 className="sg-btn sg-btn--outline"
                                 disabled={results.isFetchingNextPage}
-                                onClick={() => void results.fetchNextPage()}
+                                onClick={() => void loadMore()}
                             >
                                 {t('feed.loadMore')}
                             </button>

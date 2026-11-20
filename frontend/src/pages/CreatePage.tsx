@@ -46,6 +46,12 @@ export default function CreatePage() {
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
     const type = params.get('type') as PublicationType | null;
+    const sourceSearch = params.get('fromSearch') || params.get('backSearch');
+    const back = sourceSearch
+        ? '/?' + new URLSearchParams(sourceSearch).toString()
+        : params.get('back') === 'home'
+          ? '/'
+          : '/create.html';
     const choices: PublicationType[] =
         role === 'driver' ? ['trip', 'free-transport'] : ['ride', 'parcel', 'cargo', 'animals'];
     if (!account) return null;
@@ -55,10 +61,10 @@ export default function CreatePage() {
             <div className="sg-container create">
                 <div className="create-page__head">
                     {type && (
-                        <button className="sg-inline-action" onClick={() => setParams({})}>
+                        <Link className="sg-btn sg-btn--soft create-back" to={back}>
                             <Icon name="arrow-left" />
                             {t('common.back')}
-                        </button>
+                        </Link>
                     )}
                     <h1>{t(known ? `create.${type}.title` : 'create.choose.title')}</h1>
                     <p className="sg-muted">
@@ -71,7 +77,7 @@ export default function CreatePage() {
                             <button
                                 className="create-choice"
                                 key={value}
-                                onClick={() => setParams({ type: value })}
+                                onClick={() => setParams({ type: value, back: 'create' })}
                             >
                                 <span className="create-choice__icon">
                                     <Icon
@@ -139,10 +145,11 @@ function PublicationForm({ type }: { type: PublicationType }) {
     }));
     const [params, setParams] = useSearchParams();
     useEffect(() => {
-        const prefill = prefillDraft(type, params);
-        if (!prefill) return;
-        setDraft((previous) => (previous.createdId ? previous : { ...previous, ...prefill }));
-        setParams({ type }, { replace: true });
+        const source = params.get('fromSearch');
+        if (!source) return;
+        const prefill = prefillDraft(type, new URLSearchParams(source));
+        if (prefill) setDraft((previous) => (previous.createdId ? previous : { ...previous, ...prefill }));
+        setParams({ type, backSearch: source }, { replace: true });
     }, [params, setParams, setDraft, type]);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<unknown>();
@@ -177,6 +184,14 @@ function PublicationForm({ type }: { type: PublicationType }) {
         });
     const update = <K extends keyof PublicationDraft>(name: K, value: PublicationDraft[K]) =>
         setDraft((previous) => ({ ...previous, [name]: value }));
+    function fieldError(name: keyof PublicationDraft, problem: string) {
+        setErrors((previous) => {
+            const next = { ...previous };
+            if (problem) next[name] = problem;
+            else delete next[name];
+            return next;
+        });
+    }
     function publicationInput(name: 'animalCount' | 'telegramContact') {
         return (
             <PublicationInput
@@ -185,11 +200,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                 error={errors[name]}
                 onChange={(value) => {
                     update(name, value);
-                    setErrors((previous) => {
-                        const next = { ...previous };
-                        delete next[name];
-                        return next;
-                    });
+                    fieldError(name, '');
                 }}
             />
         );
@@ -227,17 +238,11 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         id={id}
                         value={String(draft[name])}
                         error={errors[name]}
+                        required
+                        onError={(problem) => fieldError(name, problem)}
                         withTime={inputType === 'datetime-local'}
                         notPast={name !== 'availableFrom'}
                         onChange={(value) => update(name, value)}
-                        onError={(code) =>
-                            setErrors((previous) => {
-                                const next = { ...previous };
-                                if (code) next[name] = code;
-                                else delete next[name];
-                                return next;
-                            })
-                        }
                     />
                 ) : (
                     <input
@@ -598,29 +603,24 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                                     aria-invalid={!!errors[name]}
                                                     onChange={(event) => update(name, event.target.value)}
                                                     onBlur={() => {
-                                                        const error = draft[name]
-                                                            ? sizeError(draft[name])
-                                                            : '';
-                                                        setErrors((previous) => {
-                                                            const next = { ...previous };
-                                                            if (error) next[name] = error;
-                                                            else delete next[name];
-                                                            return next;
-                                                        });
+                                                        fieldError(name, draft[name] ? sizeError(draft[name]) : '');
                                                     }}
                                                 />
                                             </Field>
                                         ))}
                                     </div>
                                     <p className="sg-hint">{t('fields.cargoSizeHint')}</p>
+                                    {draft.dimensions && (
+                                        <p className="sg-hint">{t('fields.previousCargoSize')} {draft.dimensions}</p>
+                                    )}
                                 </fieldset>
                                 <label className="sg-check create-switch">
                                     <input
                                         type="checkbox"
                                         role="switch"
                                         name="needsLoaders"
-                                        checked={draft.needsLoaders}
-                                        onChange={(event) => update('needsLoaders', event.target.checked)}
+                                        checked={Number(draft.loaders) > 0}
+                                        onChange={(event) => update('loaders', event.target.checked ? '1' : '0')}
                                     />
                                     <span>
                                         <strong>{t('fields.needsLoaders')}</strong>
@@ -789,7 +789,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                     {summary('fields.cargoSize', sizeLabel(draft))}
                                     {summary(
                                         'fields.needsLoaders',
-                                        t(draft.needsLoaders ? 'common.yes' : 'common.no'),
+                                        t(Number(draft.loaders) > 0 ? 'common.yes' : 'common.no'),
                                     )}
                                 </>
                             )}
