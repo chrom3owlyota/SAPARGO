@@ -98,6 +98,30 @@ public class DriverBalanceService {
         operations.saveAndFlush(operation);
     }
 
+    // Called within the promotion transaction; the row lock is held through debit and activation.
+    @Transactional
+    public boolean canPayPromotion(User driver, BigDecimal price) {
+        requireDriver(driver);
+        return lock(driver.getId()).compareTo(price) >= 0;
+    }
+
+    @Transactional
+    public BalanceOperation payPromotion(User driver, PromotionResponse promotion, UUID requestId) {
+        requireDriver(driver);
+        BigDecimal before = lock(driver.getId());
+        if (before.compareTo(promotion.price()) < 0) throw new ApiException(HttpStatus.CONFLICT, "promotion_insufficient_balance");
+        BigDecimal after = before.subtract(promotion.price());
+        jdbc.update("update driver_balances set amount = ? where driver_id = ?", after, driver.getId());
+        BalanceOperation operation = new BalanceOperation();
+        operation.setDriverId(driver.getId()); operation.setType(BalanceOperationType.SERVICE_PAYMENT);
+        operation.setAmount(promotion.price().negate()); operation.setBalanceAfter(after);
+        operation.setReason("PROMOTION_PAYMENT"); operation.setRequestId(requestId);
+        operation.setPromotionId(promotion.id()); operation.setServiceKind(promotion.kind());
+        operation.setListingType(promotion.listingType()); operation.setListingId(promotion.listingId());
+        try { return operations.saveAndFlush(operation); }
+        catch (DataIntegrityViolationException exception) { throw new ApiException(HttpStatus.CONFLICT, "request_id_reused"); }
+    }
+
     @Transactional
     public AdminOperationResult adminOperation(User driver, User admin, BalanceOperationType type, BigDecimal amount,
                                                String reason, UUID requestId, UUID correctsOperationId) {
@@ -164,6 +188,7 @@ public class DriverBalanceService {
         return new BalanceOperationResponse(operation.getId(), operation.getType(), operation.getAmount(),
                 operation.getBalanceAfter(), operation.getReason(), operation.getOrderType(), operation.getOrderId(),
                 operation.getOrderLink(), operation.getOrderAmount(), operation.getCommissionPercent(),
-                operation.getCommissionEnabled(), operation.getCommissionScope(), toBishkek(operation.getCreatedAt()));
+                operation.getCommissionEnabled(), operation.getCommissionScope(), toBishkek(operation.getCreatedAt()), operation.getRequestId(), operation.getPromotionId(),
+                operation.getServiceKind(), operation.getListingType(), operation.getListingId());
     }
 }
