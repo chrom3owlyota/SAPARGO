@@ -411,6 +411,12 @@ html[data-layout='desktop'] .feed-search--react .feed-search__route .feed-search
     color: var(--sg-primary);
     font-weight: 600;
 }
+.search-sort {
+    display: grid;
+    gap: 6px;
+    min-width: min(100%, 220px);
+    margin-left: auto;
+}
 .feed-mode {
     text-decoration: none;
 }

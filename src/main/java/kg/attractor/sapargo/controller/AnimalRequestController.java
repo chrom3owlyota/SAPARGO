@@ -10,6 +10,7 @@ import kg.attractor.sapargo.dto.AnimalCountRequest;
 import kg.attractor.sapargo.service.CargoRequestService;
 import kg.attractor.sapargo.dto.CargoRequestResponse;
 import kg.attractor.sapargo.dto.PageResponse;
+import kg.attractor.sapargo.models.enums.CargoSort;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -52,7 +53,7 @@ public class AnimalRequestController {
     }
 
     @Operation(summary = "Найти заявки на перевозку животных",
-            description = "Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `page`, `size`. фильтры действуют совместно.")
+            description = "Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `sort` (DEPARTURE, PUBLISHED, PRICE_ASC, PRICE_DESC), `page`, `size`. фильтры действуют совместно.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/api/animal-requests")
     public PageResponse<CargoRequestResponse> search(
@@ -60,9 +61,10 @@ public class AnimalRequestController {
             @RequestParam(required = false) String toLocalityKey,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) VehicleType vehicleType,
+            @RequestParam(required = false) CargoSort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType, page, size);
+        return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
     }
 
     @Operation(summary = "Получить карточку перевозки животных",
@@ -78,7 +80,7 @@ public class AnimalRequestController {
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/api/my/animal-requests")
     public PageResponse<CargoRequestResponse> mine(@RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+                                                   @RequestParam(defaultValue = "20") int size) {
         return publications.myAnimals(page, size);
     }
 

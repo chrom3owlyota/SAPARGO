@@ -19,6 +19,9 @@ import {
     draftSeats,
     newDraft,
     prefillDraft,
+    sizeError,
+    sizeFields,
+    sizeLabel,
     type PublicationDraft,
 } from '../publications/draft';
 import type { PublicationType } from '../types';
@@ -166,8 +169,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
     const cargoTrip = type === 'trip' && cargoVehicle(account?.vehicle?.type);
     const seats = draftSeats(draft, account);
     const steps = [
-        'create.sections.route',
-        'create.sections.datetime',
+        'create.sections.routeTime',
         'create.steps.details',
         'create.sections.priceContact',
         'create.steps.review',
@@ -445,6 +447,24 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                 </Field>
                             ))}
                         </div>
+                        <div className="sg-form-grid sg-form-grid--2">
+                            {free ? (
+                                <>
+                                    {field('availableFrom', 'freeTransport.availableFrom', 'datetime-local')}
+                                    {field(
+                                        'availableUntil',
+                                        'freeTransport.availableUntil',
+                                        'datetime-local',
+                                    )}
+                                </>
+                            ) : (
+                                <>
+                                    {field('date', 'fields.date', 'date')}
+                                    {type !== 'parcel' && field('time', 'fields.departureTime', 'time')}
+                                </>
+                            )}
+                        </div>
+                        {free && <p className="sg-hint">{t('freeTransport.timeHint')}</p>}
                         <details
                             className="create-map-disclosure"
                             onToggle={(event) => setMapOpen(event.currentTarget.open)}
@@ -466,29 +486,6 @@ function PublicationForm({ type }: { type: PublicationType }) {
                 )}
                 {section(
                     steps[1],
-                    <>
-                        <div className="sg-form-grid sg-form-grid--2">
-                            {free ? (
-                                <>
-                                    {field('availableFrom', 'freeTransport.availableFrom', 'datetime-local')}
-                                    {field(
-                                        'availableUntil',
-                                        'freeTransport.availableUntil',
-                                        'datetime-local',
-                                    )}
-                                </>
-                            ) : (
-                                <>
-                                    {field('date', 'fields.date', 'date')}
-                                    {type !== 'parcel' && field('time', 'fields.departureTime', 'time')}
-                                </>
-                            )}
-                        </div>
-                        {free && <p className="sg-hint">{t('freeTransport.timeHint')}</p>}
-                    </>,
-                )}
-                {section(
-                    steps[2],
                     <>
                         {(type === 'trip' || free) && account?.vehicle && (
                             <div className="create-vehicle">
@@ -582,9 +579,54 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                     )}
                                     {field('cargoType', 'fields.cargoType', 'text', 200)}
                                     {field('weightKg', 'fields.weightKg', 'number')}
-                                    {select('loaders', 'fields.loaders', ['0', '1', '2', '3'], '')}
                                 </div>
-                                {field('dimensions', 'fields.dimensions', 'textarea', 1000)}
+                                <fieldset className="create-size">
+                                    <legend className="sg-label">{t('fields.cargoSize')}</legend>
+                                    <div className="sg-form-grid sg-form-grid--3">
+                                        {sizeFields.map((name) => (
+                                            <Field
+                                                key={name}
+                                                id={`${type}-${name}`}
+                                                name={name}
+                                                label={`fields.${name}`}
+                                                error={errors[name]}
+                                            >
+                                                <input
+                                                    className="sg-input"
+                                                    id={`${type}-${name}`}
+                                                    name={name}
+                                                    inputMode="decimal"
+                                                    autoComplete="off"
+                                                    maxLength={6}
+                                                    placeholder="0,00"
+                                                    value={draft[name]}
+                                                    aria-invalid={!!errors[name]}
+                                                    onChange={(event) => update(name, event.target.value)}
+                                                    onBlur={() => {
+                                                        fieldError(name, draft[name] ? sizeError(draft[name]) : '');
+                                                    }}
+                                                />
+                                            </Field>
+                                        ))}
+                                    </div>
+                                    <p className="sg-hint">{t('fields.cargoSizeHint')}</p>
+                                    {draft.dimensions && (
+                                        <p className="sg-hint">{t('fields.previousCargoSize')} {draft.dimensions}</p>
+                                    )}
+                                </fieldset>
+                                <label className="sg-check create-switch">
+                                    <input
+                                        type="checkbox"
+                                        role="switch"
+                                        name="needsLoaders"
+                                        checked={Number(draft.loaders) > 0}
+                                        onChange={(event) => update('loaders', event.target.checked ? '1' : '0')}
+                                    />
+                                    <span>
+                                        <strong>{t('fields.needsLoaders')}</strong>
+                                        <small className="sg-hint">{t('fields.needsLoadersHint')}</small>
+                                    </span>
+                                </label>
                             </>
                         )}
                         {type === 'parcel' && (
@@ -626,7 +668,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                     </>,
                 )}
                 {section(
-                    steps[3],
+                    steps[2],
                     <>
                         {type === 'trip' &&
                             seats > 0 &&
@@ -672,7 +714,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                     </>,
                 )}
                 {section(
-                    steps[4],
+                    steps[3],
                     <>
                         <span className="sg-chip">{t(`orders.types.${type}`)}</span>
                         <dl className="create-summary">
@@ -744,15 +786,18 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             {type === 'cargo' && (
                                 <>
                                     {summary('fields.cargoType', draft.cargoType)}
-                                    {summary('fields.loaders', draft.loaders)}
+                                    {summary('fields.cargoSize', sizeLabel(draft))}
+                                    {summary(
+                                        'fields.needsLoaders',
+                                        t(Number(draft.loaders) > 0 ? 'common.yes' : 'common.no'),
+                                    )}
                                 </>
                             )}
-                            {(type === 'cargo' || type === 'parcel') && (
-                                <>
-                                    {summary('fields.weightKg', draft.weightKg)}
-                                    {draft.dimensions && summary('fields.dimensions', draft.dimensions)}
-                                </>
-                            )}
+                            {(type === 'cargo' || type === 'parcel') &&
+                                summary('fields.weightKg', draft.weightKg)}
+                            {type === 'parcel' &&
+                                draft.dimensions &&
+                                summary('fields.parcelDimensions', draft.dimensions)}
                             {type === 'parcel' && (
                                 <>
                                     {summary(

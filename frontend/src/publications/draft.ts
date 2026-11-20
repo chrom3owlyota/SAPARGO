@@ -32,6 +32,9 @@ export interface PublicationDraft {
     animalCount: string;
     weightKg: string;
     dimensions: string;
+    lengthM: string;
+    widthM: string;
+    heightM: string;
     budget: string;
     loaders: string;
     category: string;
@@ -70,6 +73,9 @@ export const newDraft = (): PublicationDraft => ({
     animalCount: '1',
     weightKg: '',
     dimensions: '',
+    lengthM: '',
+    widthM: '',
+    heightM: '',
     budget: '',
     loaders: '0',
     category: '',
@@ -126,6 +132,20 @@ export const cargoVehicle = (type?: VehicleType | string | null) =>
 export const draftSeats = (draft: PublicationDraft, account?: Account | null) =>
     cargoVehicle(account?.vehicle?.type) ? (draft.onePassenger ? 1 : 0) : Number(draft.offeredSeats);
 const money = (value: string) => /^\d{1,10}(\.\d{1,2})?$/.test(value);
+export const sizeFields = ['lengthM', 'widthM', 'heightM'] as const;
+export const sizeValue = (value: string) => value.trim().replace(',', '.');
+export function sizeError(value: string) {
+    const normalized = sizeValue(value);
+    if (!normalized) return 'required';
+    if (!/^\d+(\.\d+)?$/.test(normalized)) return 'invalid';
+    if (Number(normalized) < 0.01 || Number(normalized) > 30) return 'out_of_range';
+    if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return 'invalid_precision';
+    return '';
+}
+export const sizeLabel = (draft: Pick<PublicationDraft, 'lengthM' | 'widthM' | 'heightM'>) =>
+    sizeFields.every((name) => sizeValue(draft[name]))
+        ? `${sizeFields.map((name) => sizeValue(draft[name]).replace('.', ',')).join(' × ')} м`
+        : '';
 export function collectPublication(type: PublicationType, draft: PublicationDraft, account: Account) {
     const errors: Record<string, string> = {};
     const body: Record<string, unknown> = {};
@@ -216,20 +236,24 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
             Object.assign(body, {
                 weightKg: draft.weightKg,
                 budget: amount('budget'),
-                dimensions: text('dimensions', type === 'cargo' ? 1000 : 200, type === 'cargo'),
             });
             if (type === 'cargo') {
-                if (!['0', '1', '2', '3'].includes(draft.loaders)) errors.loaders = 'out_of_range';
+                for (const name of sizeFields) {
+                    const error = sizeError(draft[name]);
+                    if (error) errors[name] = error;
+                    else body[name] = sizeValue(draft[name]);
+                }
                 if (!['PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType))
                     errors.vehicleType = 'required';
                 Object.assign(body, {
                     vehicleType: draft.vehicleType,
                     cargoType: text('cargoType', 200, true),
-                    loaders: Number(draft.loaders),
+                    loaders: Number(draft.loaders) > 0 ? 1 : 0,
                 });
             } else {
                 if (!draft.category) errors.category = 'required';
                 Object.assign(body, {
+                    dimensions: text('dimensions', 200),
                     category: draft.category,
                     description: text('description', 1000, true),
                 });

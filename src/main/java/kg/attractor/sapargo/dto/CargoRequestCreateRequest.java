@@ -42,7 +42,6 @@ public record CargoRequestCreateRequest(
         @DecimalMin(value = "0.001")
         BigDecimal weightKg,
 
-        @NotBlank
         @Size(max = 1000)
         String dimensions,
 
@@ -58,14 +57,24 @@ public record CargoRequestCreateRequest(
         @Max(3)
         Integer loaders,
         ContactMethod contactMethod,
-        @Size(max = 100) String telegramContact
+        @Size(max = 100) String telegramContact,
+        BigDecimal lengthM,
+        BigDecimal widthM,
+        BigDecimal heightM
 ) {
-    public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
-            String cargoType, VehicleType vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget,
-            String comment, Integer loaders) {
-        this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders, null,
-                null);
-    }
+        public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
+                                         String cargoType, VehicleType vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget,
+                                         String comment, Integer loaders, ContactMethod contactMethod, String telegramContact) {
+                this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders,
+                        contactMethod, telegramContact, null, null, null);
+        }
+
+        public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
+                                         String cargoType, VehicleType vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget,
+                                         String comment, Integer loaders) {
+                this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders, null,
+                        null);
+        }
 
         public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
                                          String cargoType, VehicleType vehicleType, BigDecimal weightKg,

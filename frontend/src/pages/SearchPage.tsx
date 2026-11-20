@@ -41,6 +41,7 @@ const promotionTypes: Record<Mode, string> = {
 };
 
 const placeFields = ['Key', 'Label', 'Name', 'Lat', 'Lon'] as const;
+const cargoSorts = ['DEPARTURE', 'PUBLISHED', 'PRICE_ASC', 'PRICE_DESC'] as const;
 function readPlace(params: URLSearchParams, name: string): PlaceValue {
     const key = params.get(`${name}Key`);
     const label = params.get(`${name}Label`) || params.get(`${name}Name`) || '';
@@ -243,6 +244,7 @@ export default function SearchPage() {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const filterParams = new URLSearchParams(params);
     filterParams.delete('pages');
+    filterParams.delete('sort');
     const filterQuery = filterParams.toString();
     useEffect(() => {
         setDraft(filters(new URLSearchParams(filterQuery)));
@@ -251,6 +253,9 @@ export default function SearchPage() {
     const applied = filters(params);
     const free = mode === 'freeTransport';
     const area = free && draft.freeMode === 'AREA';
+    const rawSort = params.get('sort');
+    const sortable = mode === 'cargo' || mode === 'animals';
+    const sort = sortable && cargoSorts.some((value) => value === rawSort) ? rawSort : null;
     const searchParams = {
         fromLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.from.place?.localityKey,
         toLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.to.place?.localityKey,
@@ -262,6 +267,7 @@ export default function SearchPage() {
         maxPrice: mode === 'passenger' ? applied.maxPrice : undefined,
         mode: free ? applied.freeMode : mode === 'passenger' || mode === 'parcel' ? mode : undefined,
         areaLocalityKey: free && applied.freeMode === 'AREA' ? applied.area.place?.localityKey : undefined,
+        sort: sort || undefined,
     };
     const results = useInfiniteQuery({
         queryKey: ['search', mode, searchParams],
@@ -315,6 +321,7 @@ export default function SearchPage() {
         }
         for (const name of ['date', 'vehicleType', 'minSeats', 'maxPrice', 'freeMode'] as const)
             if (draft[name]) next.set(name, draft[name]);
+        if (sort) next.set('sort', sort);
         setParams(next);
     }
     const placeField = (name: 'from' | 'to' | 'area') => (
@@ -537,6 +544,29 @@ export default function SearchPage() {
                                 </p>
                             )}
                         </div>
+                        {sortable && (
+                            <label className="search-sort">
+                                <span className="sg-label">{t('search.sort.label')}</span>
+                                <select
+                                    className="sg-select"
+                                    id="search-sort"
+                                    value={sort || 'DEPARTURE'}
+                                    onChange={(event) => {
+                                        const next = new URLSearchParams(params);
+                                        next.delete('pages');
+                                        if (event.target.value === 'DEPARTURE') next.delete('sort');
+                                        else next.set('sort', event.target.value);
+                                        setParams(next);
+                                    }}
+                                >
+                                    {cargoSorts.map((value) => (
+                                        <option key={value} value={value}>
+                                            {t(`search.sort.${value}`)}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        )}
                         <button
                             className="sg-btn sg-btn--ghost sg-btn--sm"
                             onClick={() => {

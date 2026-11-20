@@ -184,6 +184,76 @@ class CargoRequestServiceImplTest {
     }
 
     @Test
+    void shouldSaveSeparateDimensionsAndReadableLabel() {
+        when(userService.getCurrentUser()).thenReturn(client);
+        when(cargoRequestRepository.save(any(CargoRequest.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        CargoRequest result = cargoRequestService.create(withSize(new BigDecimal("2.5"), new BigDecimal("1.20"),
+                new BigDecimal("1")));
+
+        assertEquals(new BigDecimal("2.50"), result.getLengthM());
+        assertEquals(new BigDecimal("1.20"), result.getWidthM());
+        assertEquals(new BigDecimal("1.00"), result.getHeightM());
+        assertEquals("2.5 × 1.2 × 1 м", result.getDimensions());
+    }
+
+    @Test
+    void shouldKeepTextDimensionsForOldClients() {
+        when(userService.getCurrentUser()).thenReturn(client);
+        when(cargoRequestRepository.save(any(CargoRequest.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        CargoRequest result = cargoRequestService.create(request);
+
+        assertEquals("100 x 50 x 40 см", result.getDimensions());
+        assertNull(result.getLengthM());
+    }
+
+    @Test
+    void shouldRejectIncompleteOrInvalidDimensions() {
+        when(userService.getCurrentUser()).thenReturn(client);
+
+        ApiException exception = assertThrows(ApiException.class, () -> cargoRequestService.create(
+                withSize(new BigDecimal("-1"), new BigDecimal("31"), null)));
+
+        assertEquals("out_of_range", exception.getFieldErrors().get("lengthM"));
+        assertEquals("out_of_range", exception.getFieldErrors().get("widthM"));
+        assertEquals("required", exception.getFieldErrors().get("heightM"));
+        verify(cargoRequestRepository, never()).save(any(CargoRequest.class));
+    }
+
+    @Test
+    void shouldRejectTooPreciseDimensions() {
+        when(userService.getCurrentUser()).thenReturn(client);
+
+        ApiException exception = assertThrows(ApiException.class, () -> cargoRequestService.create(
+                withSize(new BigDecimal("1.255"), BigDecimal.ONE, BigDecimal.ONE)));
+
+        assertEquals("invalid_precision", exception.getFieldErrors().get("lengthM"));
+    }
+
+    @Test
+    void shouldRequireDimensionsWhenNothingGiven() {
+        when(userService.getCurrentUser()).thenReturn(client);
+        CargoRequestCreateRequest empty = new CargoRequestCreateRequest(request.from(), request.to(),
+                request.departureAt(), request.cargoType(), request.vehicleType(), request.weightKg(), " ",
+                request.budget(), request.comment(), 0);
+
+        ApiException exception = assertThrows(ApiException.class, () -> cargoRequestService.create(empty));
+
+        assertEquals("required", exception.getFieldErrors().get("lengthM"));
+        assertEquals("required", exception.getFieldErrors().get("widthM"));
+        assertEquals("required", exception.getFieldErrors().get("heightM"));
+    }
+
+    private CargoRequestCreateRequest withSize(BigDecimal length, BigDecimal width, BigDecimal height) {
+        return new CargoRequestCreateRequest(request.from(), request.to(), request.departureAt(),
+                request.cargoType(), request.vehicleType(), request.weightKg(), null, request.budget(),
+                request.comment(), 1, null, null, length, width, height);
+    }
+
+    @Test
     void shouldRejectPassengerVehicleForAnimals() {
         when(userService.getCurrentUser()).thenReturn(client);
         AnimalRequestCreateRequest animals = new AnimalRequestCreateRequest(request.from(), request.to(),

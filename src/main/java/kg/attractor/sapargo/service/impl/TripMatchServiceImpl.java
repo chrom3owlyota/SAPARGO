@@ -101,14 +101,14 @@ public class TripMatchServiceImpl implements TripMatchService {
 
         List<RideRequestResponse> rides = availableSeats == 0 ? List.of()
                 : rideRequests.findTripMatches(RideRequestStatus.OPEN, now, rangeStart, rangeEnd,
-                fromKey, toKey, driver.getId(), availableSeats, limit)
-                  .stream().map(this::rideResponse).toList();
+                        fromKey, toKey, driver.getId(), availableSeats, limit)
+                .stream().map(this::rideResponse).toList();
 
         LocalDate today = LocalDate.now(clock.withZone(BISHKEK));
         List<ParcelOrderResponse> parcels = !trip.isAllowsParcels() ? List.of()
                 : parcelOrders.findTripMatches(ParcelOrderStatus.OPEN, today, dateFrom, dateTo,
-                fromKey, toKey, driver.getId(), limit)
-                  .stream().map(TripMatchServiceImpl::parcelResponse).toList();
+                        fromKey, toKey, driver.getId(), limit)
+                .stream().map(TripMatchServiceImpl::parcelResponse).toList();
 
         List<CargoRequestResponse> cargo = cargoRequests.findTripMatches(CargoRequestStatus.OPEN, now,
                         rangeStart, rangeEnd, fromKey, toKey, trip.getVehicle().getType(), CargoRequestKind.CARGO, driver.getId(), limit)
@@ -140,7 +140,8 @@ public class TripMatchServiceImpl implements TripMatchService {
                 request.getWeightKg() == null ? null : request.getWeightKg().setScale(3),
                 request.getDimensions(), money(request.getBudget()), request.getComment(), request.getLoaders(),
                 request.getStatus(), true, toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()),
-                request.getRequestType(), request.getAnimalType(), request.getAnimalCount(), request.getContactMethod());
+                request.getRequestType(), request.getAnimalType(), request.getAnimalCount(), request.getContactMethod(),
+                request.getLengthM(), request.getWidthM(), request.getHeightM());
     }
 
     private static LocationResponse location(Location value) {

@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.models.enums.CargoSort;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.junit.jupiter.api.Test;
@@ -16,8 +17,9 @@ class CargoRequestControllerTest {
     @Test void passesCombinedFiltersAndPaginationToService() {
         LocalDate date = LocalDate.of(2030, 1, 2);
         PageResponse<CargoRequestResponse> page = new PageResponse<>(List.of(), 2, 10, 21);
-        when(publications.searchCargo("kg:bishkek", "kg:naryn", date, VehicleType.PORTER, 2, 10)).thenReturn(page);
+        when(publications.searchCargo("kg:bishkek", "kg:naryn", date, VehicleType.PORTER, CargoSort.PRICE_ASC, 2, 10))
+                .thenReturn(page);
         assertSame(page, new CargoRequestController(publications)
-            .search("kg:bishkek", "kg:naryn", date, VehicleType.PORTER, 2, 10));
+                .search("kg:bishkek", "kg:naryn", date, VehicleType.PORTER, CargoSort.PRICE_ASC, 2, 10));
     }
 }
