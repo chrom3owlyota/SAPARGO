@@ -79,6 +79,11 @@ public class CargoRequestServiceImpl implements CargoRequestService {
                 || request.vehicleType() == kg.attractor.sapargo.models.enums.VehicleType.MINIVAN) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
         }
+        Map<String, String> sizeErrors = CargoSize.errors(request.lengthM(), request.widthM(), request.heightM(),
+                request.dimensions());
+        if (!sizeErrors.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", sizeErrors);
+        }
         CargoRequest cargoRequest = new CargoRequest();
         cargoRequest.setContactMethod(request.contactMethod());
         cargoRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
@@ -89,7 +94,14 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         cargoRequest.setCargoType(request.cargoType().trim());
         cargoRequest.setVehicleType(request.vehicleType());
         cargoRequest.setWeightKg(request.weightKg().setScale(3));
-        cargoRequest.setDimensions(request.dimensions().trim());
+        if (CargoSize.given(request.lengthM(), request.widthM(), request.heightM())) {
+            cargoRequest.setLengthM(CargoSize.scale(request.lengthM()));
+            cargoRequest.setWidthM(CargoSize.scale(request.widthM()));
+            cargoRequest.setHeightM(CargoSize.scale(request.heightM()));
+            cargoRequest.setDimensions(CargoSize.label(request.lengthM(), request.widthM(), request.heightM()));
+        } else {
+            cargoRequest.setDimensions(request.dimensions().trim());
+        }
         cargoRequest.setBudget(OfferMapper.money(request.budget()));
         cargoRequest.setComment(OfferMapper.trimToNull(request.comment()));
         cargoRequest.setLoaders(request.loaders() == null ? 0 : request.loaders());
