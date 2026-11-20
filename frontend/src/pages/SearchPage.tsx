@@ -407,6 +407,14 @@ export default function SearchPage() {
                             min={today()}
                             error={errors.date}
                             onChange={(date) => setDraft({ ...draft, date })}
+                            onError={(code) =>
+                                setErrors((previous) => {
+                                    const next = { ...previous };
+                                    if (code) next.date = code;
+                                    else delete next.date;
+                                    return next;
+                                })
+                            }
                         />
                     </Field>
                     {['passenger', 'parcel', 'cargo', 'animals', 'freeTransport'].includes(mode) && (

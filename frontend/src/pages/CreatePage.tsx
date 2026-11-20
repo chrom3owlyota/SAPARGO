@@ -230,6 +230,14 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         withTime={inputType === 'datetime-local'}
                         notPast={name !== 'availableFrom'}
                         onChange={(value) => update(name, value)}
+                        onError={(code) =>
+                            setErrors((previous) => {
+                                const next = { ...previous };
+                                if (code) next[name] = code;
+                                else delete next[name];
+                                return next;
+                            })
+                        }
                     />
                 ) : (
                     <input
