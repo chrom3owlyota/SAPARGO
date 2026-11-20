@@ -76,6 +76,8 @@ const actionTypes = [
     'COMPLAINT_CLOSED',
     'BALANCE_TOPPED_UP',
     'BALANCE_ADJUSTED',
+    'PROMOTION_TARIFF_CHANGED',
+    'PROMOTION_DISABLED',
 ];
 const filterKeys = [
     'q',

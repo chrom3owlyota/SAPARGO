@@ -26,6 +26,10 @@ function targetUrl(item: AdminAction) {
             return '/admin.html?tab=orders&detailType=' + encodeURIComponent(item.targetKind) + '&id=' + id;
         case 'RESTRICTION':
             return item.userId ? '/admin.html?tab=users&id=' + encodeURIComponent(item.userId) : null;
+        case 'PROMOTION':
+            return '/admin.html?tab=promotions&view=requests&id=' + id;
+        case 'PROMOTION_TARIFF':
+            return '/admin.html?tab=promotions&view=tariffs&id=' + encodeURIComponent(item.targetKind);
         case 'BALANCE_OPERATION':
             return item.userId
                 ? '/admin.html?tab=balances&id=' + encodeURIComponent(item.userId) + '&operation=' + id
@@ -59,7 +63,9 @@ export function ActionRows({ items }: { items: AdminAction[] }) {
                         <p>
                             {item.action === 'COMPLAINT_REVIEWED'
                                 ? t('complaints.status.IN_REVIEW')
-                                : item.reason}
+                                : item.reason === 'PROMOTION_TARIFF_CHANGED'
+                                  ? t('admin.actions.PROMOTION_TARIFF_CHANGED')
+                                  : item.reason}
                         </p>
                         <p>
                             {href ? (

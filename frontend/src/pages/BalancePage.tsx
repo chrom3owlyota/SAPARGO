@@ -1,3 +1,4 @@
+import { ServicePaymentLink, type ServicePayment } from '../promotions/ServicePaymentLink';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
@@ -8,9 +9,9 @@ import { Pager } from '../admin/common';
 import { useBalance } from '../balance/BalanceNotice';
 import type { Page } from '../types';
 
-interface Operation {
+interface Operation extends ServicePayment {
     id: string;
-    type: 'TOP_UP' | 'COMMISSION' | 'ADJUSTMENT' | 'REFUND';
+    type: 'TOP_UP' | 'COMMISSION' | 'ADJUSTMENT' | 'REFUND' | 'SERVICE_PAYMENT';
     amount: string | number;
     balanceAfter: string | number;
     reason: string;
@@ -132,7 +133,13 @@ function OperationCard({
             <p className="sg-muted">
                 <DateTime value={operation.createdAt} />
             </p>
-            <p>{operation.reason === 'ORDER_COMPLETED' ? t('balance.completed') : operation.reason}</p>
+            <p>
+                {operation.reason === 'ORDER_COMPLETED'
+                    ? t('balance.completed')
+                    : operation.reason === 'PROMOTION_PAYMENT'
+                      ? t('balance.promotionPayment')
+                      : operation.reason}
+            </p>
             {operation.type === 'COMMISSION' && (
                 <p className="sg-hint">
                     {operation.commissionEnabled
@@ -158,6 +165,7 @@ function OperationCard({
                     </div>
                 </dl>
             )}
+            <ServicePaymentLink operation={operation} />
             <div className="balance-links">
                 {operation.orderLink && (
                     <Link className="sg-inline-action" to={operation.orderLink}>
