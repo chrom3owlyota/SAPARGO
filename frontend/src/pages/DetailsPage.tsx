@@ -21,7 +21,6 @@ import { Photos } from '../components/Photos';
 import { FavoriteButton } from '../components/Favorites';
 import { TripCapabilities } from '../components/TripCapabilities';
 import { cargoVehicle } from '../publications/draft';
-import { publicationBackPath } from '../navigation/publicationReturn';
 
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
@@ -40,9 +39,15 @@ export default function DetailsPage() {
     const requestedType = (params.get('type') || 'trip') as PublicationType;
     const id = params.get('id') || '';
     const { t } = useLanguage();
-    const backPath = publicationBackPath(params, location.state);
+    const returnTo = location.state?.returnTo;
+    const backPath =
+        typeof returnTo === 'string' && (returnTo === '/' || returnTo.startsWith('/?'))
+            ? returnTo
+            : params.get('from') === 'my'
+              ? '/?view=my'
+              : '/?view=search';
     const backLink = (
-        <Link className="sg-inline-action" to={backPath} replace>
+        <Link className="sg-inline-action" to={backPath}>
             {t('common.back')}
         </Link>
     );
@@ -53,21 +58,10 @@ export default function DetailsPage() {
         queryFn: ({ signal }) =>
             request<Publication>(`/api/${endpoints[requestedType]}/${encodeURIComponent(id)}`, { signal }),
     });
-    if (!id || !Object.hasOwn(endpoints, requestedType) || result.isPending || result.isError)
-        return (
-            <div className="sg-page">
-                <div className="sg-container details">
-                    {backLink}
-                    {!id || !Object.hasOwn(endpoints, requestedType) ? (
-                        <State state="error" title="errors.not_found" />
-                    ) : result.isError ? (
-                        <State state="error" retry={() => void result.refetch()} />
-                    ) : (
-                        <State />
-                    )}
-                </div>
-            </div>
-        );
+    if (!id || !Object.hasOwn(endpoints, requestedType))
+        return <State state="error" title="errors.not_found" />;
+    if (result.isPending) return <State />;
+    if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
     if (requestedType === 'free-transport')
         return (
             <div className="sg-page">
@@ -203,7 +197,8 @@ export default function DetailsPage() {
                                 {'vehicleType' in item && (
                                     <>
                                         {row('vehicle.fields.type', t(`vehicleType.${item.vehicleType}`))}
-                                        {type !== 'animals' && row('fields.loaders', item.loaders)}
+                                        {type !== 'animals' &&
+                                            row('fields.needsLoaders', yesNo(item.loaders > 0))}
                                     </>
                                 )}
                                 {'category' in item &&

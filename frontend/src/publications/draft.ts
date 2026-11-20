@@ -1,5 +1,5 @@
 import { normalizeTelegram, validAnimalCount } from './contactFields';
-import { dateError, validDate } from '../components/DateInput';
+import { validDate } from '../components/DateInput';
 import type { Account, Place, PublicationType, VehicleType } from '../types';
 import { bishkekDateTime, today } from '../components/ui';
 import type { PlaceValue } from '../components/PlaceInput';
@@ -32,8 +32,11 @@ export interface PublicationDraft {
     animalCount: string;
     weightKg: string;
     dimensions: string;
+    lengthM: string;
+    widthM: string;
+    heightM: string;
     budget: string;
-    loaders: string;
+    needsLoaders: boolean;
     category: string;
     description: string;
     passengers: string;
@@ -70,8 +73,11 @@ export const newDraft = (): PublicationDraft => ({
     animalCount: '1',
     weightKg: '',
     dimensions: '',
+    lengthM: '',
+    widthM: '',
+    heightM: '',
     budget: '',
-    loaders: '0',
+    needsLoaders: false,
     category: '',
     description: '',
     passengers: '1',
@@ -107,12 +113,6 @@ export function prefillDraft(
                   }
                 : { text: label, place: null };
     }
-    const seats = params.get('minSeats');
-    if (type === 'ride' && seats && /^[1-8]$/.test(seats)) result.passengers = seats;
-    const vehicle = params.get('vehicleType');
-    if ((type === 'cargo' || type === 'animals') && vehicle && cargoVehicle(vehicle))
-        result.vehicleType = vehicle;
-    if (type === 'trip' && params.get('mode') === 'parcelOrders') result.allowsParcels = true;
     const date = params.get('date');
     if (date && validDate(date) && date >= today()) {
         if (type === 'free-transport') result.availableFrom = `${date}T09:00`;
@@ -126,6 +126,20 @@ export const cargoVehicle = (type?: VehicleType | string | null) =>
 export const draftSeats = (draft: PublicationDraft, account?: Account | null) =>
     cargoVehicle(account?.vehicle?.type) ? (draft.onePassenger ? 1 : 0) : Number(draft.offeredSeats);
 const money = (value: string) => /^\d{1,10}(\.\d{1,2})?$/.test(value);
+export const sizeFields = ['lengthM', 'widthM', 'heightM'] as const;
+export const sizeValue = (value: string) => value.trim().replace(',', '.');
+export function sizeError(value: string) {
+    const normalized = sizeValue(value);
+    if (!normalized) return 'required';
+    if (!/^\d+(\.\d+)?$/.test(normalized)) return 'invalid';
+    if (Number(normalized) < 0.01 || Number(normalized) > 30) return 'out_of_range';
+    if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return 'invalid_precision';
+    return '';
+}
+export const sizeLabel = (draft: Pick<PublicationDraft, 'lengthM' | 'widthM' | 'heightM'>) =>
+    sizeFields.every((name) => sizeValue(draft[name]))
+        ? `${sizeFields.map((name) => sizeValue(draft[name]).replace('.', ',')).join(' × ')} м`
+        : '';
 export function collectPublication(type: PublicationType, draft: PublicationDraft, account: Account) {
     const errors: Record<string, string> = {};
     const body: Record<string, unknown> = {};
@@ -160,10 +174,10 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
         body.availableUntil = bishkekDateTime(draft.availableUntil);
         const start = Date.parse(String(body.availableFrom)),
             end = Date.parse(String(body.availableUntil));
-        const startProblem = dateError(draft.availableFrom.split('T')[0], true);
-        const endProblem = dateError(draft.availableUntil.split('T')[0], true);
-        if (startProblem || !Number.isFinite(start)) errors.availableFrom = startProblem || 'invalid';
-        if (endProblem || !Number.isFinite(end)) errors.availableUntil = endProblem || 'invalid';
+        if (!validDate(draft.availableFrom.split('T')[0]) || !Number.isFinite(start))
+            errors.availableFrom = 'invalid';
+        if (!validDate(draft.availableUntil.split('T')[0]) || !Number.isFinite(end))
+            errors.availableUntil = 'invalid';
         else if (end <= Date.now()) errors.availableUntil = 'must_be_future';
         else if (end <= start) errors.availableUntil = 'period_order';
         body.priceUnit = draft.priceUnit;
@@ -172,8 +186,9 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
     } else {
         body.from = point('from');
         body.to = point('to');
-        const dateProblem = dateError(draft.date, true, today());
-        if (dateProblem) errors.date = dateProblem;
+        if (!draft.date) errors.date = 'required';
+        else if (!validDate(draft.date)) errors.date = 'invalid';
+        else if (draft.date < today()) errors.date = type === 'parcel' ? 'date_not_past' : 'must_be_future';
         if (type === 'parcel') body.date = draft.date;
         else {
             body.departureAt = draft.date && draft.time ? `${draft.date}T${draft.time}:00+06:00` : '';
@@ -216,20 +231,24 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
             Object.assign(body, {
                 weightKg: draft.weightKg,
                 budget: amount('budget'),
-                dimensions: text('dimensions', type === 'cargo' ? 1000 : 200, type === 'cargo'),
             });
             if (type === 'cargo') {
-                if (!['0', '1', '2', '3'].includes(draft.loaders)) errors.loaders = 'out_of_range';
+                for (const name of sizeFields) {
+                    const error = sizeError(draft[name]);
+                    if (error) errors[name] = error;
+                    else body[name] = sizeValue(draft[name]);
+                }
                 if (!['PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType))
                     errors.vehicleType = 'required';
                 Object.assign(body, {
                     vehicleType: draft.vehicleType,
                     cargoType: text('cargoType', 200, true),
-                    loaders: Number(draft.loaders),
+                    loaders: draft.needsLoaders ? 1 : 0,
                 });
             } else {
                 if (!draft.category) errors.category = 'required';
                 Object.assign(body, {
+                    dimensions: text('dimensions', 200),
                     category: draft.category,
                     description: text('description', 1000, true),
                 });
