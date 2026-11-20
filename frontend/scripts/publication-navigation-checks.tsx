@@ -286,8 +286,14 @@ export async function run() {
 
         await mount('/?view=search&mode=passenger');
         await settle(() => !!document.querySelector('.feed-more button'));
+        const vehicleFilter = document.querySelector<HTMLSelectElement>('#search-vehicle')!;
+        await act(async () => {
+            vehicleFilter.value = 'CAR';
+            vehicleFilter.dispatchEvent(new Event('change', { bubbles: true }));
+        });
         await click('.feed-more button');
         await settle(() => new URL(path, 'http://localhost').searchParams.get('pages') === '2');
+        assert.equal(vehicleFilter.value, 'CAR', 'Loading more must preserve unapplied filter edits');
         delayMore = true;
         await click('.feed-more button');
         await settle(() => !!releaseMore);

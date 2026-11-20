@@ -173,10 +173,13 @@ export default function SearchPage() {
     const [draft, setDraft] = useState(() => filters(params));
     const [moreFilters, setMoreFilters] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const filterParams = new URLSearchParams(params);
+    filterParams.delete('pages');
+    const filterQuery = filterParams.toString();
     useEffect(() => {
-        setDraft(filters(params));
+        setDraft(filters(new URLSearchParams(filterQuery)));
         setErrors({});
-    }, [params]);
+    }, [filterQuery]);
     const applied = filters(params);
     const free = mode === 'freeTransport';
     const area = free && draft.freeMode === 'AREA';
