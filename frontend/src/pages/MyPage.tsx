@@ -14,9 +14,11 @@ export default function MyPage() {
     const scopeLink = new URLSearchParams(params);
     scopeLink.set('view', 'my');
     scopeLink.set('scope', scope === 'history' ? 'active' : 'history');
+    scopeLink.delete('page');
     const change = (key: string, value: string) => {
         const next = new URLSearchParams(params);
         next.delete('section');
+        next.delete('page');
         next.set(key, value);
         setParams(next);
     };

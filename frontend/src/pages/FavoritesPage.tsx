@@ -5,6 +5,7 @@ import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { request } from '../api';
 import { FormError, Guest, Money, State } from '../components/ui';
+import { usePublicationLink } from '../navigation/publicationReturn';
 const types: Record<string, string> = {
     TRIP: 'trip',
     CARGO_REQUEST: 'cargo',
@@ -17,11 +18,12 @@ export default function FavoritesPage() {
     const { t } = useLanguage();
     const favorites = useFavorites();
     const navigate = useNavigate();
+    const publicationLink = usePublicationLink();
     const [error, setError] = useState<unknown>();
     async function openParcel(item: Favorite) {
         try {
             const parcel = await request<{ tripId: string }>(`/api/parcel-requests/${item.listingId}`);
-            navigate(`/details.html?type=trip&id=${parcel.tripId}`);
+            navigate(publicationLink(`/details.html?type=trip&id=${parcel.tripId}`));
         } catch (caught) {
             setError(caught);
         }
@@ -65,7 +67,9 @@ export default function FavoritesPage() {
                                         ) : (
                                             <Link
                                                 className="sg-btn sg-btn--outline"
-                                                to={`/details.html?type=${types[item.listingType]}&id=${item.listingId}`}
+                                                to={publicationLink(
+                                                    `/details.html?type=${types[item.listingType]}&id=${item.listingId}`,
+                                                )}
                                             >
                                                 {t('my.open')}
                                             </Link>

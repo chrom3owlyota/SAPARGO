@@ -1,0 +1,333 @@
+import assert from 'node:assert/strict';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { LanguageProvider } from '../src/i18n';
+import { SessionProvider } from '../src/session';
+import { LayoutProvider } from '../src/layout';
+import MyPage from '../src/pages/MyPage';
+import SearchPage from '../src/pages/SearchPage';
+import FavoritesPage from '../src/pages/FavoritesPage';
+import NotificationsPage from '../src/pages/NotificationsPage';
+import DetailsPage from '../src/pages/DetailsPage';
+import {
+    listPath,
+    listPage,
+    publicationBackPath,
+    publicationLink,
+} from '../src/navigation/publicationReturn';
+
+let path = '';
+function Location() {
+    const location = useLocation();
+    const navigate = useNavigate();
+    path = location.pathname + location.search + location.hash;
+    return (
+        <button id="browser-back" onClick={() => navigate(-1)}>
+            Browser back
+        </button>
+    );
+}
+function Feed() {
+    const [params] = useSearchParams();
+    return params.get('view') === 'my' ? <MyPage /> : <SearchPage />;
+}
+async function settle(condition: () => boolean) {
+    for (let n = 0; n < 100 && !condition(); n++)
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+    assert.ok(condition(), `Expected UI state did not appear at ${path}`);
+}
+async function click(selector: string) {
+    const element = document.querySelector<HTMLElement>(selector);
+    assert.ok(element, selector);
+    await act(async () => {
+        element.click();
+    });
+}
+const place = (label: string) => ({ label, localityKey: label, localityName: label });
+const trip = {
+    id: 'trip-1',
+    publicId: 'SGO000001',
+    driver: { id: 'driver', name: 'Водитель' },
+    vehicle: { id: 'car', type: 'CAR', brand: 'Honda', model: 'Fit', color: 'WHITE', passengerCapacity: 4 },
+    from: place('Бишкек'),
+    to: place('Каракол'),
+    departureAt: '2026-12-01T09:00:00Z',
+    status: 'COMPLETED',
+    offeredSeats: 2,
+    availableSeats: 1,
+    pricePerPassenger: '500',
+    acceptingRequests: false,
+};
+
+export async function run() {
+    for (const value of [
+        null,
+        {},
+        'https://example.com',
+        '//example.com',
+        '/\\example.com',
+        '/login.html?next=/details.html',
+        '/details.html?id=1',
+        '/?view=unknown',
+        '/%2fdetails.html',
+        '/favorites.html\n',
+    ])
+        assert.equal(listPath(value), null, String(value));
+    assert.equal(
+        listPath('/index.html?view=my&scope=history&page=3#list'),
+        '/?view=my&scope=history&page=3#list',
+    );
+    for (const value of ['-1', '1.5', '1e2', 'Infinity', '2147483648']) assert.equal(listPage(value), 0);
+    assert.equal(listPage('3'), 3);
+    assert.equal(publicationBackPath(new URLSearchParams('from=my'), null), '/?view=my');
+    assert.equal(
+        publicationBackPath(new URLSearchParams(), { returnTo: '/favorites.html' }),
+        '/favorites.html',
+    );
+    assert.equal(publicationBackPath(new URLSearchParams('returnTo=%2Fdetails.html'), null), '/?view=search');
+
+    const calls: URL[] = [];
+    let detailStatus = 403;
+    let failMore = false;
+    let delayMore = false;
+    let releaseMore: (() => void) | undefined;
+    const unexpected: string[] = [];
+    let favoriteType = 'TRIP';
+    let markedRead = false;
+    globalThis.fetch = async (input, options) => {
+        const url = new URL(String(input), 'http://localhost');
+        calls.push(url);
+        const page = Number(url.searchParams.get('page') || 0);
+        let data: unknown;
+        if (url.pathname === '/api/csrf') data = { headerName: 'X-CSRF-TOKEN', token: 'test' };
+        else if (url.pathname === '/api/account')
+            data = { id: 'me', name: 'Пользователь', language: 'ru', roles: ['CLIENT'], vehicle: null };
+        else if (url.pathname === '/api/my/activity')
+            data = {
+                page,
+                size: 20,
+                totalElements: 80,
+                items: [
+                    {
+                        id: 'publication-1',
+                        publicId: 'SGO000001',
+                        type: 'trip',
+                        group: 'history',
+                        publication: true,
+                        route: { from: place('Бишкек'), to: place('Каракол') },
+                        price: '500',
+                        priceKind: 'PER_PASSENGER',
+                        status: 'COMPLETED',
+                        statusType: 'trip',
+                        targetType: 'trip',
+                        targetId: 'trip-1',
+                        action: 'OPEN',
+                    },
+                ],
+            };
+        else if (url.pathname === '/api/favorites')
+            data = [
+                {
+                    id: 'fav-1',
+                    listingType: favoriteType,
+                    listingId: 'trip-1',
+                    available: true,
+                    from: 'Бишкек',
+                    to: 'Каракол',
+                    price: '500',
+                },
+            ];
+        else if (url.pathname === '/api/parcel-requests/trip-1') data = { tripId: 'trip-1' };
+        else if (url.pathname.endsWith('/read') && options?.method === 'POST') {
+            markedRead = true;
+            data = {};
+        } else if (url.pathname === '/api/notifications')
+            data = {
+                page,
+                size: 1,
+                totalElements: 3,
+                items: [
+                    {
+                        id: `notice-${page}`,
+                        type: 'ORDER_COMPLETED',
+                        read: markedRead,
+                        createdAt: '2026-11-19T09:00:00Z',
+                        link: '/details.html?type=trip&id=trip-1',
+                    },
+                ],
+            };
+        else if (url.pathname === '/api/trips') {
+            if (page > 0 && delayMore)
+                await new Promise<void>((resolve) => {
+                    releaseMore = resolve;
+                });
+            if (page > 0 && failMore) return Response.json({ code: 'request_failed' }, { status: 500 });
+            data = { page, size: 1, totalElements: 3, items: [{ ...trip, id: `trip-${page}` }] };
+        } else if (/^\/api\/trips\/trip-\d+$/.test(url.pathname)) {
+            if (detailStatus !== 200)
+                return Response.json(
+                    { code: detailStatus === 403 ? 'forbidden' : 'not_found' },
+                    { status: detailStatus },
+                );
+            data = trip;
+        } else if (['/api/photos', '/api/promotions/active'].includes(url.pathname)) data = [];
+        else if (url.pathname === '/api/reviews/ratings')
+            data = [{ userId: 'driver', average: null, count: 0 }];
+        else if (url.pathname.startsWith('/api/my/'))
+            data = { items: [], totalElements: 0, page: 0, size: 50 };
+        else {
+            unexpected.push(url.pathname);
+            throw new Error(`Unexpected navigation test request ${url}`);
+        }
+        return Response.json(data);
+    };
+
+    let root: ReturnType<typeof createRoot> | undefined;
+    let client: QueryClient | undefined;
+    async function mount(
+        entry: string | { pathname: string; search: string; state: unknown },
+        history?: string[],
+    ) {
+        if (root) await act(async () => root!.unmount());
+        client?.clear();
+        client = new QueryClient({
+            defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: Infinity } },
+        });
+        root = createRoot(document.getElementById('root')!);
+        await act(async () =>
+            root!.render(
+                <QueryClientProvider client={client!}>
+                    <LanguageProvider>
+                        <SessionProvider>
+                            <LayoutProvider>
+                                <MemoryRouter initialEntries={[...(history || []), entry]}>
+                                    <Location />
+                                    <Routes>
+                                        <Route path="/" element={<Feed />} />
+                                        <Route path="/details.html" element={<DetailsPage />} />
+                                        <Route path="/favorites.html" element={<FavoritesPage />} />
+                                        <Route path="/notifications.html" element={<NotificationsPage />} />
+                                    </Routes>
+                                </MemoryRouter>
+                            </LayoutProvider>
+                        </SessionProvider>
+                    </LanguageProvider>
+                </QueryClientProvider>,
+            ),
+        );
+    }
+    const back = '.details > a.sg-inline-action';
+    async function checkBack(source: string, selector: string) {
+        await mount(source);
+        await settle(() => !!document.querySelector(selector));
+        await click(selector);
+        await settle(() => path.startsWith('/details.html'));
+        assert.equal(new URL(path, 'http://localhost').searchParams.get('returnTo'), source);
+        const detail = path;
+        // A fresh router AND query cache simulate refreshing the card or opening a new tab.
+        await mount(detail, [source]);
+        await settle(() => !!document.querySelector(back));
+        assert.equal(document.querySelector(back)!.getAttribute('href'), source);
+        await click(back);
+        await settle(() => path === source && !!document.querySelector(selector));
+        await click('#browser-back');
+        assert.equal(path, source, 'Back must not bounce to the detail page');
+    }
+    try {
+        for (const tab of ['publications', 'requests'])
+            for (const scope of ['active', 'history']) {
+                const source = `/?view=my&tab=${tab}&scope=${scope}&page=2`;
+                await checkBack(source, '.order-card a.feed-card__details');
+                assert.ok(
+                    calls.some(
+                        (url) =>
+                            url.pathname === '/api/my/activity' &&
+                            url.searchParams.get('page') === '2' &&
+                            url.searchParams.get('scope') === scope,
+                    ),
+                );
+            }
+        await click('.my-list-heading a');
+        assert.equal(new URL(path, 'http://localhost').searchParams.has('page'), false);
+        await mount('/?view=my&tab=publications&scope=history&page=2');
+        await click('.my-section-tabs button');
+        assert.equal(new URL(path, 'http://localhost').searchParams.has('page'), false);
+
+        await checkBack('/favorites.html?sort=recent#saved', '.integration-card a.sg-btn');
+        favoriteType = 'PARCEL_REQUEST';
+        await checkBack('/favorites.html', '.integration-card button.sg-btn');
+        favoriteType = 'TRIP';
+        await checkBack('/notifications.html?pages=3', '.integration-card button.sg-btn');
+        assert.ok(markedRead, 'Opening a notification must still mark it as read');
+        await settle(() => document.querySelectorAll('.integration-card').length === 3);
+
+        const source =
+            '/?view=search&mode=passenger&vehicleType=CAR&minSeats=2&maxPrice=700&sort=price&pages=3';
+        await checkBack(source, '.feed-card__details');
+        await settle(() => document.querySelectorAll('.feed-card__details').length === 3);
+        assert.equal(document.querySelector<HTMLSelectElement>('#search-vehicle')!.value, 'CAR');
+        assert.equal(document.querySelector<HTMLInputElement>('#search-maxPrice')!.value, '700');
+
+        await mount('/?view=search&mode=passenger');
+        await settle(() => !!document.querySelector('.feed-more button'));
+        failMore = true;
+        await click('.feed-more button');
+        await settle(() => !!document.querySelector('.sg-state--error'));
+        assert.equal(
+            new URL(path, 'http://localhost').searchParams.has('pages'),
+            false,
+            'A failed load must not advance depth',
+        );
+        failMore = false;
+
+        await mount('/?view=search&mode=passenger');
+        await settle(() => !!document.querySelector('.feed-more button'));
+        const vehicleFilter = document.querySelector<HTMLSelectElement>('#search-vehicle')!;
+        await act(async () => {
+            vehicleFilter.value = 'CAR';
+            vehicleFilter.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        await click('.feed-more button');
+        await settle(() => new URL(path, 'http://localhost').searchParams.get('pages') === '2');
+        assert.equal(vehicleFilter.value, 'CAR', 'Loading more must preserve unapplied filter edits');
+        delayMore = true;
+        await click('.feed-more button');
+        await settle(() => !!releaseMore);
+        await click('.feed-card__details');
+        const pendingDetail = path;
+        await act(async () => {
+            releaseMore!();
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        });
+        assert.equal(path, pendingDetail, 'Finishing a list request must not overwrite a card URL');
+        delayMore = false;
+
+        for (const suffix of [
+            '',
+            '&returnTo=%2Fdetails.html%3Fid%3Dtrip-1',
+            '&returnTo=https%3A%2F%2Fevil.example',
+        ]) {
+            await mount('/details.html?type=trip&id=trip-1' + suffix);
+            assert.equal(document.querySelector(back)!.getAttribute('href'), '/?view=search');
+        }
+        await mount('/details.html?type=unknown&id=trip-1&returnTo=%2Ffavorites.html');
+        assert.equal(document.querySelector(back)!.getAttribute('href'), '/favorites.html');
+        assert.deepEqual(unexpected, []);
+        detailStatus = 404;
+        await checkBack('/favorites.html', '.integration-card a.sg-btn');
+        detailStatus = 200;
+        await mount(publicationLink('/details.html?type=trip&id=trip-1', '/favorites.html'));
+        await settle(() => !!document.querySelector('.details-layout'));
+        assert.equal(document.querySelector(back)!.getAttribute('href'), '/favorites.html');
+        console.log(
+            'Verified list origin, all My tabs/scopes/page, fresh reloads, favorites parcel resolution, notifications/read/depth, search filters/depth, direct/unsafe links, 403/404 and successful cards.',
+        );
+    } finally {
+        if (root) await act(async () => root!.unmount());
+        client?.clear();
+    }
+}
