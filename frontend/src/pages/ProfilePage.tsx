@@ -106,7 +106,7 @@ function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Acc
     );
 }
 export default function ProfilePage() {
-    const { account, setRole, logout } = useSession();
+    const { account, isAdmin, setRole, logout } = useSession();
     const { t } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
@@ -272,7 +272,7 @@ export default function ProfilePage() {
                                     </button>
                                 </div>
                             )}
-                            {added && (
+                            {added && !isAdmin && (
                                 <div className="profile-driver-ready" role="status">
                                     <h3>{t('profileUi.driverReady')}</h3>
                                     <p>{t('profileUi.driverReadyText')}</p>

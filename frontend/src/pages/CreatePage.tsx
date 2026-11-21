@@ -42,7 +42,7 @@ const endpoints: Record<PublicationType, string> = {
     'free-transport': 'free-transports',
 };
 export default function CreatePage() {
-    const { account, role, setRole } = useSession();
+    const { account, role, isAdmin, setRole } = useSession();
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
     const type = params.get('type') as PublicationType | null;
@@ -107,7 +107,7 @@ export default function CreatePage() {
                                 : 'dashboard.context.client'
                         }
                     >
-                        {account.vehicle ? (
+                        {isAdmin ? null : account.vehicle ? (
                             <button
                                 className="sg-btn sg-btn--primary"
                                 onClick={() => setRole(role === 'client' ? 'driver' : 'client')}

@@ -78,12 +78,11 @@ export function LayoutSwitch() {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-    const { account, pending, error, role, setRole, logout } = useSession();
+    const { account, pending, error, role, isAdmin, setRole, logout } = useSession();
     const { t } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
     const [menu, setMenu] = useState(false);
-    const isAdmin = account?.roles.includes('ADMIN');
     const params = new URLSearchParams(location.search);
     const active =
         location.pathname === '/admin.html'
@@ -258,7 +257,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         </Link>
                     </div>
                 )}
-                {account?.vehicle && active !== 'my' && active !== 'admin' && (
+                {!isAdmin && account?.vehicle && active !== 'my' && active !== 'admin' && (
                     <div className="sg-container sg-header__role">
                         <div className="sg-role" id="sg-role">
                             <div

@@ -1,7 +1,7 @@
 import { createContext, useContext, useId, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams, type LinkProps } from 'react-router';
 import { Icon } from '../components/ui';
-import { useLanguage } from '../i18n';
+import { save, saved, useLanguage } from '../i18n';
 import { bindFilterStrip } from './filterStrip';
 import { withoutKeys } from './common';
 
@@ -45,8 +45,27 @@ export const adminTabs: readonly AdminTab[] = groups.flatMap((group) => group.it
 export function AdminNavigation({ tab }: { tab: AdminTab }) {
     const { t } = useLanguage();
     const [expanded, setExpanded] = useState(false);
+    const [collapsed, setCollapsed] = useState(() => saved('sapargo.admin.sidebar', 'open') === 'closed');
+    const toggleLabel = t(collapsed ? 'adminWorkspace.expandMenu' : 'adminWorkspace.collapseMenu');
     return (
-        <nav className="aw-nav" aria-label={t('profileUi.admin')}>
+        <nav className="aw-nav" aria-label={t('profileUi.admin')} data-collapsed={collapsed}>
+            <div className="aw-rail-head">
+                <span className="aw-section-title">{t('adminWorkspace.work')}</span>
+                <button
+                    type="button"
+                    className="aw-rail-toggle"
+                    aria-label={toggleLabel}
+                    title={toggleLabel}
+                    aria-expanded={!collapsed}
+                    aria-controls="admin-sections"
+                    onClick={() => {
+                        save('sapargo.admin.sidebar', collapsed ? 'open' : 'closed');
+                        setCollapsed(!collapsed);
+                    }}
+                >
+                    <Icon name="side-panel" size={18} />
+                </button>
+            </div>
             <button
                 type="button"
                 className="aw-menu"

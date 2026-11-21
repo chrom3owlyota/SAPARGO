@@ -73,8 +73,9 @@ export function PersonLink({ person }: { person: Person }) {
     );
 }
 export function RolePrompt({ driver = false }: { driver?: boolean }) {
-    const { account, setRole } = useSession();
+    const { account, isAdmin, setRole } = useSession();
     const { t } = useLanguage();
+    if (isAdmin) return null;
     return driver && !account?.vehicle ? (
         <Link className="sg-btn sg-btn--primary" to="/profile.html#vehicle">
             {t('profileUi.becomeDriver')}

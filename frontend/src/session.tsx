@@ -17,6 +17,7 @@ const SessionContext = createContext<{
     pending: boolean;
     error: Error | null;
     role: Role;
+    isAdmin: boolean;
     setRole: (role: Role) => void;
     refresh: () => Promise<void>;
     logout: () => Promise<void>;
@@ -54,13 +55,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         window.addEventListener('sapargo:unauthorized', expired);
         return () => window.removeEventListener('sapargo:unauthorized', expired);
     }, [client]);
-    const role: Role = account?.vehicle
-        ? selection?.accountId === account.id
-            ? selection.role
-            : saved(`sapargo.role.${account.id}`, 'client') === 'driver'
-              ? 'driver'
-              : 'client'
-        : 'client';
+    const isAdmin = account?.roles.includes('ADMIN') ?? false;
+    const role: Role =
+        !isAdmin && account?.vehicle
+            ? selection?.accountId === account.id
+                ? selection.role
+                : saved(`sapargo.role.${account.id}`, 'client') === 'driver'
+                  ? 'driver'
+                  : 'client'
+            : 'client';
     useEffect(() => {
         if (account?.language === 'ru' || account?.language === 'ky') setLanguage(account.language);
     }, [account?.id, account?.language]);
@@ -108,8 +111,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 pending: accountQuery.isPending || changing,
                 error: accountQuery.error,
                 role,
+                isAdmin,
                 setRole(next) {
-                    if (!account?.vehicle) return;
+                    if (isAdmin || !account?.vehicle) return;
                     selectRole({ accountId: account.id, role: next });
                     save(`sapargo.role.${account.id}`, next);
                 },

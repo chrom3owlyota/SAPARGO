@@ -306,6 +306,13 @@ function ParticipantFilter({ id, remove }: { id: string; remove: () => void }) {
         </button>
     );
 }
+function listingVisibility(item: Listing) {
+    if (item.visibleInSearch) return 'admin.visible';
+    if (item.removed) return 'adminWorkspace.hiddenByAdmin';
+    if (item.status === 'CANCELLED') return 'adminWorkspace.hiddenCancelled';
+    if (item.authorRestricted) return 'adminWorkspace.hiddenByRestriction';
+    return 'adminWorkspace.hiddenInactive';
+}
 function ListingDetails({ item }: { item: Listing }) {
     const { t } = useLanguage();
     return (
@@ -318,10 +325,11 @@ function ListingDetails({ item }: { item: Listing }) {
                 status={<AdminStatus value={item.status} />}
             />
             <p>{t('admin.kinds.' + item.type)}</p>
-            <AdminLink to={'/admin.html?tab=users&id=' + item.author.id}>{item.author.name}</AdminLink>
             <p>
-                {t(item.removed ? 'admin.removed' : item.visibleInSearch ? 'admin.visible' : 'admin.hidden')}
+                {t('adminWorkspace.listingAuthor')}{' '}
+                <AdminLink to={'/admin.html?tab=users&id=' + item.author.id}>{item.author.name}</AdminLink>
             </p>
+            <p>{t(listingVisibility(item))}</p>
             {item.removalReason && <p>{item.removalReason}</p>}
             <Link to={item.link}>{t('my.open')}</Link>
             {!item.removed && (

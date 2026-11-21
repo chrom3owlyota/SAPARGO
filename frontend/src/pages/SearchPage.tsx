@@ -232,11 +232,12 @@ export function PublicationCard({
 export default function SearchPage() {
     const [params, setParams] = useSearchParams();
     const { t } = useLanguage();
-    const { role } = useSession();
-    const available: Mode[] =
-        role === 'driver'
-            ? ['rides', 'parcelOrders', 'cargo', 'animals']
-            : ['passenger', 'parcel', 'freeTransport', 'animals'];
+    const { role, isAdmin } = useSession();
+    const available: readonly Mode[] = isAdmin
+        ? modes
+        : role === 'driver'
+          ? ['rides', 'parcelOrders', 'cargo', 'animals']
+          : ['passenger', 'parcel', 'freeTransport', 'animals'];
     const requestedMode = params.get('mode') as Mode;
     const mode = available.includes(requestedMode) ? requestedMode : available[0];
     const [draft, setDraft] = useState(() => filters(params));
@@ -348,7 +349,7 @@ export default function SearchPage() {
                         <Icon name="arrow-left" />
                         {t('common.back')}
                     </Link>
-                    <p className="page-heading__eyebrow">{t(`dashboard.context.${role}`)}</p>
+                    {!isAdmin && <p className="page-heading__eyebrow">{t(`dashboard.context.${role}`)}</p>}
                     <h1>{t('dashboard.searchTitle')}</h1>
                     <p className="sg-muted">{t('dashboard.searchLead')}</p>
                 </div>
@@ -362,7 +363,12 @@ export default function SearchPage() {
                             data-mode={value}
                             onClick={() => setParams(routeParams(params, { view: 'search', mode: value }))}
                         >
-                            {t(`dashboard.searchModes.${value}`)}
+                            {t(
+                                isAdmin &&
+                                    (value === 'rides' || value === 'parcelOrders' || value === 'parcel')
+                                    ? `adminWorkspace.searchModes.${value}`
+                                    : `dashboard.searchModes.${value}`,
+                            )}
                         </button>
                     ))}
                 </div>
