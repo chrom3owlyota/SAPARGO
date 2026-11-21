@@ -50,7 +50,7 @@ export function AdminNavigation({ tab }: { tab: AdminTab }) {
     return (
         <nav className="aw-nav" aria-label={t('profileUi.admin')} data-collapsed={collapsed}>
             <div className="aw-rail-head">
-                <span className="aw-section-title">{t('adminWorkspace.work')}</span>
+                <span className="aw-rail-caption">{t('adminWorkspace.work')}</span>
                 <button
                     type="button"
                     className="aw-rail-toggle"
