@@ -42,9 +42,50 @@ html[data-view='admin'] .sg-bottom {
     overflow-y: auto;
     scrollbar-width: thin;
 }
+.aw-rail-head {
+    display: none;
+}
+@media (min-width: 761px) {
+    .aw-rail-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+        padding-left: 10px;
+    }
+    .aw-rail-toggle {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--aw-muted);
+        cursor: pointer;
+    }
+    .aw-rail-toggle:hover,
+    .aw-rail-toggle:focus-visible {
+        background: var(--aw-active);
+        color: #803801;
+    }
+    .aw-layout:has(.aw-nav[data-collapsed='true']) {
+        grid-template-columns: 32px minmax(0, 1fr);
+    }
+    .aw-nav[data-collapsed='true'] .aw-rail-head {
+        padding-left: 0;
+    }
+    .aw-nav[data-collapsed='true'] #admin-sections,
+    .aw-nav[data-collapsed='true'] .aw-rail-caption,
+    .aw-nav-group:first-child > p {
+        display: none;
+    }
+}
 .aw-nav-group + .aw-nav-group {
     margin-top: 16px;
 }
+.aw-rail-caption,
 .aw-nav-group p,
 .aw-section-title {
     font-family: inherit;
@@ -942,6 +983,24 @@ html[data-view='admin'] .sg-bottom {
 }
 .aw-clock {
     width: 84px;
+}
+.aw-deadline {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.aw-deadline legend {
+    margin-bottom: 4px;
+    padding: 0;
+    font-weight: 600;
+}
+.aw-deadline .aw-dates {
+    display: grid;
+    grid-template-columns: minmax(0, 174px) minmax(0, 84px);
+}
+.aw-deadline .aw-clock {
+    width: auto;
 }
 .aw-date-control .sg-date__input .sg-icon-btn {
     width: 34px;

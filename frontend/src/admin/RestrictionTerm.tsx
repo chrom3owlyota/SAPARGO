@@ -53,11 +53,12 @@ export function RestrictionTerm({
                 }}
             />
             {!permanent && (
-                <div>
+                <fieldset className="aw-deadline">
+                    <legend>{t('moderation.until')}</legend>
                     <div className="aw-dates">
                         <AdminDate
                             id={id}
-                            label={t('moderation.until')}
+                            label={t('fields.date')}
                             min={today()}
                             value={date}
                             disabled={disabled}
@@ -96,7 +97,7 @@ export function RestrictionTerm({
                     {validDate(date) && time.length === 5 && !incompleteTime && !validDeadline(until) && (
                         <p className="sg-field-error">{t('fieldErrors.must_be_future')}</p>
                     )}
-                </div>
+                </fieldset>
             )}
         </>
     );

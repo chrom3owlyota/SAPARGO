@@ -23,7 +23,7 @@ import { Photos } from '../components/Photos';
 import { Panel, PersonLink } from '../publications/actions';
 
 export default function FreeTransportDetails({ item }: { item: FreeTransport }) {
-    const { account, role, setRole } = useSession();
+    const { account, role, isAdmin, setRole } = useSession();
     const { t } = useLanguage();
     const client = useQueryClient();
     const author = account?.id === item.driver.id;
@@ -228,6 +228,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                             {!author &&
                                 item.active &&
                                 !activeRequest &&
+                                !isAdmin &&
                                 account.roles.includes('CLIENT') &&
                                 (role === 'driver' ? (
                                     <Action label="shell.client" action={async () => setRole('client')} />
