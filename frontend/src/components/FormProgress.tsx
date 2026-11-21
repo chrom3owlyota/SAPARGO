@@ -58,6 +58,7 @@ export function FormProgress({ formId, steps }: { formId: string; steps: string[
                     {active + 1} / {steps.length}
                 </span>
             </div>
+            <p className="create-scroll-hint">{t('create.steps.scrollHint')}</p>
         </div>
     );
 }

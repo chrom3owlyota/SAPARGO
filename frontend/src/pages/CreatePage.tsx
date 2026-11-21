@@ -389,7 +389,6 @@ function PublicationForm({ type }: { type: PublicationType }) {
     return (
         <div className="create-flow">
             <FormProgress formId={formId} steps={steps} />
-            <p className="create-scroll-hint">{t('create.steps.scrollHint')}</p>
             <form
                 className="create-form"
                 id={formId}

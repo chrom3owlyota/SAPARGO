@@ -39,6 +39,12 @@ export type PaymentIntent = {
     method: 'DIRECT_DEMO' | 'BALANCE';
     outcome: 'SUCCESS' | 'FAILED';
 };
+export type BatchPaymentIntent = {
+    items: { promotionId: string; requestId: string }[];
+    method: PaymentIntent['method'];
+    outcome: PaymentIntent['outcome'];
+};
+
 export type Payment = PaymentIntent & {
     id: string;
     promotionId: string;

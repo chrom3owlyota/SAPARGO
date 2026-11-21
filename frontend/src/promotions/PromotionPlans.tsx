@@ -1,6 +1,8 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState } from 'react';
 import { locales, useLanguage } from '../i18n';
 import { DateTime, FormError, Money } from '../components/ui';
+import { amountCents, fromCents } from '../admin/balanceMoney';
+import { PromotionHistory } from './PromotionHistory';
 import { listingTypes, usePromotionAction, type Kind, type Promotion, type Tariff } from './api';
 import { PromotionPayment } from './PromotionPayment';
 import './plans.css';
@@ -37,19 +39,17 @@ export function PromotionPlans({
     available,
     requests,
     tariffs,
-    children,
 }: {
     type: string;
     id: string;
     available: boolean;
     requests: Promotion[];
     tariffs: Tariff[];
-    children: ReactNode;
 }) {
     const { t, language } = useLanguage();
     const uid = useId();
-    const [selection, setSelection] = useState<Kind | null>(null);
-    const [checkout, setCheckout] = useState<Promotion>();
+    const [selection, setSelection] = useState<Kind[] | null>(null);
+    const [checkout, setCheckout] = useState<Promotion[]>();
     const [history, setHistory] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<unknown>();
@@ -70,27 +70,33 @@ export function PromotionPlans({
             : [];
     });
     const pending = requests.filter((value) => value.status === 'AWAITING_PAYMENT');
-    const selectedKind = selection ?? pending[0]?.kind;
-    const selected = options.find((value) => value.tariff.kind === selectedKind && !value.active);
-    const total = selected ? (selected.pending?.price ?? selected.tariff.price) : 0;
+    const selectedKinds = selection ?? pending.slice(0, 1).map((value) => value.kind);
+    const selected = options.filter((value) => selectedKinds.includes(value.tariff.kind) && !value.active);
+    const totalCents = selected.reduce(
+        (sum, value) => sum + amountCents(String(value.pending?.price ?? value.tariff.price)),
+        0n,
+    );
+    const total = fromCents(totalCents);
     const totalLabel = t('money.amount', {
-        amount: new Intl.NumberFormat(locales[language], { maximumFractionDigits: 2 }).format(total),
+        amount: new Intl.NumberFormat(locales[language], { maximumFractionDigits: 2 }).format(Number(total)),
     });
     async function openPayment() {
-        if (lock.current || !available || !selected) return;
-        if (selected.pending) {
-            setCheckout(selected.pending);
-            return;
-        }
+        if (lock.current || !available || !selected.length) return;
         lock.current = true;
         setBusy(true);
         setError(undefined);
         try {
-            const created = await change<Promotion>(`/api/promotions/listings/${listingTypes[type]}/${id}`, {
-                kind: selected.tariff.kind,
-                expectedPrice: selected.tariff.price,
-            });
-            setCheckout(created);
+            const purchases: Promotion[] = [];
+            for (const option of selected) {
+                purchases.push(
+                    option.pending ??
+                        (await change<Promotion>(`/api/promotions/listings/${listingTypes[type]}/${id}`, {
+                            kind: option.tariff.kind,
+                            expectedPrice: option.tariff.price,
+                        })),
+                );
+            }
+            setCheckout(purchases);
         } catch (caught) {
             setError(caught);
         } finally {
@@ -109,7 +115,7 @@ export function PromotionPlans({
                 {options.map(({ tariff, active, pending: unpaid }) => (
                     <article
                         role="listitem"
-                        className={`promo-service-card${selected?.tariff.kind === tariff.kind ? ' is-selected' : ''}`}
+                        className={`promo-service-card${selected.some((value) => value.tariff.kind === tariff.kind) ? ' is-selected' : ''}`}
                         key={tariff.kind}
                         data-kind={tariff.kind}
                     >
@@ -135,16 +141,24 @@ export function PromotionPlans({
                                 type="button"
                                 className="sg-btn promo-warm-button promo-service-select"
                                 disabled={!available || busy}
-                                aria-pressed={selected?.tariff.kind === tariff.kind}
+                                aria-pressed={selected.some((value) => value.tariff.kind === tariff.kind)}
                                 aria-label={t('promotion.selectService', {
                                     service: t(`promotion.kinds.${tariff.kind}`),
                                 })}
                                 onClick={() => {
-                                    setSelection(tariff.kind);
+                                    setSelection(
+                                        selectedKinds.includes(tariff.kind)
+                                            ? selectedKinds.filter((value) => value !== tariff.kind)
+                                            : [...selectedKinds, tariff.kind],
+                                    );
                                     setError(undefined);
                                 }}
                             >
-                                {t('promotion.choose')}
+                                {t(
+                                    selectedKinds.includes(tariff.kind)
+                                        ? 'promotion.selected'
+                                        : 'promotion.choose',
+                                )}
                             </button>
                         )}
                     </article>
@@ -157,17 +171,20 @@ export function PromotionPlans({
                         <strong>
                             <Money value={total} />
                         </strong>
+                        <span className="promo-selection-count">
+                            {t('promotion.selectedCount', { count: selected.length })}
+                        </span>
                     </p>
                     <button
                         type="button"
                         className="sg-btn promo-warm-button"
-                        disabled={!selected || busy}
+                        disabled={!selected.length || busy}
                         aria-busy={busy}
                         onClick={() => void openPayment()}
                     >
                         {busy
                             ? t('promotion.preparing')
-                            : selected
+                            : selected.length
                               ? t('promotion.payAmount', { amount: totalLabel })
                               : t('promotion.selectHint')}
                     </button>
@@ -176,38 +193,51 @@ export function PromotionPlans({
             <FormError error={error} />
             {requests.length > 0 && (
                 <div className="promo-plans-activity">
-                    <div>
-                        {pending.map((request) => (
-                            <p key={request.id}>
-                                {t('promotion.pendingSummary', {
-                                    service: t(`promotion.kinds.${request.kind}`),
-                                    time: new Intl.DateTimeFormat(locales[language], {
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                        timeZone: 'Asia/Bishkek',
-                                    }).format(new Date(request.createdAt)),
-                                })}
-                            </p>
-                        ))}
-                    </div>
+                    <p>
+                        {pending.length
+                            ? t('promotion.pendingCount', { count: pending.length })
+                            : t('promotion.historyHint')}
+                    </p>
                     <button
                         type="button"
-                        className="sg-inline-action"
+                        className="sg-inline-action promo-history-toggle"
                         aria-expanded={history}
                         aria-controls={`${uid}-history`}
                         onClick={() => setHistory(!history)}
                     >
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="18"
+                            height="18"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.6"
+                            aria-hidden="true"
+                        >
+                            <circle cx="12" cy="12" r="8" />
+                            <path d="M12 7v5l3 2" />
+                        </svg>
                         {t('promotion.paymentHistory')}
+                        <span className="promo-history-count">{requests.length}</span>
                     </button>
                 </div>
             )}
             {history && (
                 <div className="promo-plans-history" id={`${uid}-history`}>
                     <h3>{t('promotion.history')}</h3>
-                    {children}
+                    <PromotionHistory requests={requests} available={available} />
                 </div>
             )}
-            {checkout && <PromotionPayment item={checkout} onClose={() => setCheckout(undefined)} />}
+            {checkout?.length ? (
+                <PromotionPayment
+                    key={checkout
+                        .map((value) => value.id)
+                        .sort()
+                        .join('.')}
+                    items={checkout}
+                    onClose={() => setCheckout(undefined)}
+                />
+            ) : null}
         </section>
     );
 }

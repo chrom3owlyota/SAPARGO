@@ -9,7 +9,7 @@ import { ListEmpty, Pager, useAdmin, useAdminNotice, useListParams } from '../ad
 import { FilterTabs, RecordWorkspace } from '../admin/Workspace';
 import { PromotionPayment } from './PromotionPayment';
 import { PromotionPlans } from './PromotionPlans';
-import { query } from '../api';
+import { PaymentHistory } from './PaymentHistory';
 import type { Page } from '../types';
 import {
     listingTypes,
@@ -19,7 +19,6 @@ import {
     type OwnerView,
     type Promotion,
     type Tariff,
-    type Payment,
 } from './api';
 
 export function PromotionRow({
@@ -141,40 +140,6 @@ export function PromotionRow({
     );
 }
 
-function PaymentHistory({ id, admin }: { id: string; admin: boolean }) {
-    const { t } = useLanguage();
-    const [page, setPage] = useState(0);
-    const result = useQuery({
-        queryKey: ['promotions', 'payments', admin, id, page],
-        queryFn: ({ signal }) =>
-            request<Page<Payment>>(
-                query(`/api/${admin ? 'admin/' : ''}promotions/${id}/payments`, { page, size: 10 }),
-                { signal },
-            ),
-    });
-    if (result.isPending) return <State />;
-    if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
-    return (
-        <div>
-            {!result.data.items.length && <p>{t('promotion.checkout.noPayments')}</p>}
-            {result.data.items.map((payment) => (
-                <article className="promo-payment-id" key={payment.id}>
-                    <p>
-                        {t(`promotion.checkout.${payment.outcome === 'SUCCESS' ? 'success' : 'failure'}`)} ·{' '}
-                        <Money value={payment.amount} /> · {t(`promotion.paymentMethods.${payment.method}`)}
-                    </p>
-                    <p>
-                        ID {payment.id} · <DateTime value={payment.createdAt} />
-                    </p>
-                    {payment.failureCode && <p>{t(`errors.${payment.failureCode}`)}</p>}
-                    {payment.legacy && <p>{t('promotion.checkout.legacy')}</p>}
-                    <p className="sg-hint">{t('promotion.checkout.demo')}</p>
-                </article>
-            ))}
-            <Pager page={page} data={result.data} setPage={setPage} />
-        </div>
-    );
-}
 function DisablePromotion({ item, onClose }: { item: Promotion; onClose: () => void }) {
     const { t } = useLanguage();
     const change = usePromotionAction();
@@ -266,11 +231,7 @@ export function OwnerPromotions({ type, id }: { type: string; id: string }) {
             available={available}
             requests={requests}
             tariffs={tariffs.data}
-        >
-            {requests.map((item) => (
-                <PromotionRow key={item.id} item={item} available={available} />
-            ))}
-        </PromotionPlans>
+        ></PromotionPlans>
     );
 }
 

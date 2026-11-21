@@ -6,25 +6,70 @@ import { useLanguage } from '../i18n';
 import { DateTime, Field, FormError, Modal, Money, State } from '../components/ui';
 import { useBalance } from '../balance/BalanceNotice';
 import { amountCents, fromCents } from '../admin/balanceMoney';
-import { listingTypes, usePromotionAction, type Payment, type PaymentIntent, type Promotion } from './api';
+import {
+    listingTypes,
+    usePromotionAction,
+    type Payment,
+    type PaymentIntent,
+    type BatchPaymentIntent,
+    type Promotion,
+} from './api';
 import { DemoCardPreview, formatDemoCard, formatDemoExpiry } from './DemoCardPreview';
 import './payment.css';
 
-const demo = { name: 'SAPARGO USER', card: '4242 4242 4242 4242', expiry: '12/30', code: '123' };
-function stored(key: string): PaymentIntent | null {
+type CardFields = { name: string; card: string; expiry: string; code: string };
+function validCardFields(fields: CardFields) {
+    const expiry = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(fields.expiry);
+    const now = new Date();
+    return (
+        fields.name.trim().length > 0 &&
+        /^\d{16}$/.test(fields.card.replace(/\s/g, '')) &&
+        /^\d{3}$/.test(fields.code) &&
+        !!expiry &&
+        (2000 + Number(expiry[2])) * 12 + Number(expiry[1]) >= now.getFullYear() * 12 + now.getMonth() + 1
+    );
+}
+type CheckoutIntent = PaymentIntent | BatchPaymentIntent;
+function stored(key: string, ids: string[]): CheckoutIntent | null {
     try {
         const value = JSON.parse(sessionStorage.getItem(key) || 'null');
-        return value &&
-            /^[0-9a-f-]{36}$/i.test(value.requestId) &&
-            ['DIRECT_DEMO', 'BALANCE'].includes(value.method) &&
-            ['SUCCESS', 'FAILED'].includes(value.outcome)
-            ? value
-            : null;
+        const uuid = (input: unknown) => typeof input === 'string' && /^[0-9a-f-]{36}$/i.test(input);
+        if (
+            !value ||
+            !['DIRECT_DEMO', 'BALANCE'].includes(value.method) ||
+            !['SUCCESS', 'FAILED'].includes(value.outcome)
+        )
+            return null;
+        if (ids.length === 1 && uuid(value.requestId))
+            return { requestId: value.requestId, method: value.method, outcome: value.outcome };
+        if (
+            ids.length > 1 &&
+            Array.isArray(value.items) &&
+            value.items.length === ids.length &&
+            value.items.every(
+                (item: { promotionId?: string; requestId?: string }) =>
+                    item && typeof item.promotionId === 'string' && uuid(item.requestId),
+            ) &&
+            value.items
+                .map((item: { promotionId: string }) => item.promotionId)
+                .sort()
+                .join('.') === ids.join('.') &&
+            new Set(value.items.map((item: { requestId: string }) => item.requestId)).size === ids.length
+        )
+            return {
+                items: value.items.map((item: { promotionId: string; requestId: string }) => ({
+                    promotionId: item.promotionId,
+                    requestId: item.requestId,
+                })),
+                method: value.method,
+                outcome: value.outcome,
+            };
+        return null;
     } catch {
         return null;
     }
 }
-function persist(key: string, value: PaymentIntent | null) {
+function persist(key: string, value: CheckoutIntent | null) {
     try {
         if (value) sessionStorage.setItem(key, JSON.stringify(value));
         else sessionStorage.removeItem(key);
@@ -32,23 +77,29 @@ function persist(key: string, value: PaymentIntent | null) {
         /* The in-memory intent still prevents a changed retry while this dialog is open. */
     }
 }
-export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: () => void }) {
+type CheckoutProps = { onClose: () => void } & (
+    { item: Promotion; items?: never } | { items: Promotion[]; item?: never }
+);
+
+export function PromotionPayment({ item: single, items, onClose }: CheckoutProps) {
+    const purchases = items ?? (single ? [single] : []);
+    const item = purchases[0];
+    const ids = purchases.map((value) => value.id).sort();
     const { account } = useSession();
     const { t } = useLanguage();
-    const key = `sapargo.promotion-payment.${account?.id}.${item.id}`;
-    const [intent, setIntent] = useState<PaymentIntent | null>(() => stored(key));
+    const key = `sapargo.promotion-payment.${account?.id}.${ids.join('.')}`;
+    const [intent, setIntent] = useState<CheckoutIntent | null>(() => stored(key, ids));
     const [method, setMethod] = useState<PaymentIntent['method']>(intent?.method || 'DIRECT_DEMO');
-    const [outcome, setOutcome] = useState<PaymentIntent['outcome']>(intent?.outcome || 'SUCCESS');
     const [fields, setFields] = useState({ name: '', card: '', expiry: '', code: '' });
     const [flipped, setFlipped] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<unknown>();
-    const [paid, setPaid] = useState<Payment>();
+    const [paid, setPaid] = useState<Payment[]>();
     const lock = useRef(false);
     const change = usePromotionAction();
     const balance = useBalance(); // This hook is disabled for every account without the DRIVER role.
     const driver = !!account?.roles.includes('DRIVER');
-    const price = amountCents(String(item.price));
+    const price = purchases.reduce((total, value) => total + amountCents(String(value.price)), 0n);
     const before = balance.data ? amountCents(String(balance.data.amount)) : null;
     const after = before == null ? null : before - price;
     const missing = after != null && after < 0n ? -after : 0n;
@@ -57,31 +108,36 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
     async function pay(event: FormEvent) {
         event.preventDefault();
         if (lock.current || (!intent && blocked)) return;
-        if (
-            !intent &&
-            method === 'DIRECT_DEMO' &&
-            Object.keys(demo).some(
-                (key) => fields[key as keyof typeof demo].trim() !== demo[key as keyof typeof demo],
-            )
-        ) {
-            setError(new ApiError(400, 'promotion_test_data_required'));
+        if (!intent && method === 'DIRECT_DEMO' && !validCardFields(fields)) {
+            setError(new ApiError(400, 'promotion_card_invalid'));
             return;
         }
         lock.current = true;
         setBusy(true);
         setError(undefined);
-        const next = intent || {
-            requestId: crypto.randomUUID(),
+        const next: CheckoutIntent = intent || {
+            ...(purchases.length > 1
+                ? {
+                      items: purchases.map((value) => ({
+                          promotionId: value.id,
+                          requestId: crypto.randomUUID(),
+                      })),
+                  }
+                : { requestId: crypto.randomUUID() }),
             method,
-            outcome: method === 'BALANCE' ? 'SUCCESS' : outcome,
+            outcome: 'SUCCESS',
         };
         setIntent(next);
         persist(key, next);
         try {
-            const payment = await change<Payment>(`/api/promotions/${item.id}/payments`, next);
+            const result = await change<Payment | Payment[]>(
+                purchases.length > 1 ? '/api/promotions/payments' : `/api/promotions/${item.id}/payments`,
+                next,
+            );
+            const payment = Array.isArray(result) ? result : [result];
             persist(key, null);
             setIntent(null);
-            if (payment.outcome === 'SUCCESS') setPaid(payment);
+            if (payment.every((value) => value.outcome === 'SUCCESS')) setPaid(payment);
             else setError(new ApiError(402, 'promotion_payment_failed'));
         } catch (caught) {
             setError(caught);
@@ -97,28 +153,41 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
     return (
         <Modal title="promotion.checkout.title" dismissible={!busy} onClose={onClose}>
             <div className="promotion-checkout">
-                <p className="promotion-demo-notice">{t('promotion.checkout.demo')}</p>
                 {paid ? (
                     <div role="status" className="promotion-payment-success">
                         <div className="promotion-payment-tick" aria-hidden="true">
                             ✓
                         </div>
                         <strong>
-                            {t('promotion.checkout.activated', {
-                                service: t(`promotion.kinds.${item.kind}`),
-                            })}
+                            {purchases.length > 1
+                                ? t('promotion.checkout.activatedMany')
+                                : t('promotion.checkout.activated', {
+                                      service: t(`promotion.kinds.${item.kind}`),
+                                  })}
                         </strong>
-                        {paid.endsAt && (
-                            <p>
-                                {t('promotion.checkout.until')} <DateTime value={paid.endsAt} />
-                            </p>
-                        )}
+                        <ul className="promotion-activated-list">
+                            {paid.map((payment) => (
+                                <li key={payment.id}>
+                                    <span>
+                                        {t(
+                                            `promotion.kinds.${purchases.find((value) => value.id === payment.promotionId)?.kind ?? item.kind}`,
+                                        )}
+                                    </span>
+                                    {payment.endsAt && (
+                                        <span>
+                                            {t('promotion.checkout.until')}{' '}
+                                            <DateTime value={payment.endsAt} />
+                                        </span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
                         <p>
-                            {t('promotion.checkout.paymentId')}: {paid.id}
+                            {t('promotion.checkout.paymentId')}: {paid[0].id}
                         </p>
-                        {paid.balanceAfter != null && (
+                        {paid.at(-1)?.balanceAfter != null && (
                             <p>
-                                {t('balance.after')}: <Money value={paid.balanceAfter} />
+                                {t('balance.after')}: <Money value={paid.at(-1)!.balanceAfter} />
                             </p>
                         )}
                         <button type="button" className="sg-btn sg-btn--primary" onClick={onClose} autoFocus>
@@ -129,8 +198,27 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                     <form onSubmit={pay} noValidate aria-busy={busy}>
                         <dl className="balance-details">
                             <div>
-                                <dt>{t('promotion.checkout.service')}</dt>
-                                <dd>{t(`promotion.kinds.${item.kind}`)}</dd>
+                                <dt>
+                                    {t(
+                                        purchases.length > 1
+                                            ? 'promotion.checkout.services'
+                                            : 'promotion.checkout.service',
+                                    )}
+                                </dt>
+                                <dd>
+                                    {purchases.length > 1 ? (
+                                        <ul className="promotion-checkout-services">
+                                            {purchases.map((value) => (
+                                                <li key={value.id}>
+                                                    <span>{t(`promotion.kinds.${value.kind}`)}</span>
+                                                    <Money value={value.price} />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        t(`promotion.kinds.${item.kind}`)
+                                    )}
+                                </dd>
                             </div>
                             <div>
                                 <dt>{t('promotion.openListing')}</dt>
@@ -146,7 +234,7 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                             <div>
                                 <dt>{t('promotion.checkout.price')}</dt>
                                 <dd>
-                                    <Money value={item.price} />
+                                    <Money value={fromCents(price)} />
                                 </dd>
                             </div>
                             <div>
@@ -189,15 +277,6 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                         {method === 'DIRECT_DEMO' ? (
                             <div className="promotion-test-card">
                                 <DemoCardPreview fields={fields} flipped={flipped} />
-                                <p className="sg-hint">{t('promotion.checkout.testOnly')}</p>
-                                <button
-                                    type="button"
-                                    className="sg-btn sg-btn--outline"
-                                    disabled={busy || !!intent}
-                                    onClick={() => setFields({ ...demo })}
-                                >
-                                    {t('promotion.checkout.fill')}
-                                </button>
                                 <Field id="demo-card" label="promotion.checkout.card">
                                     <input
                                         id="demo-card"
@@ -220,7 +299,7 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                                         className="sg-input promotion-cardholder-input"
                                         type="text"
                                         autoComplete="off"
-                                        placeholder={demo.name}
+                                        placeholder={t('promotion.checkout.namePlaceholder')}
                                         maxLength={40}
                                         value={fields.name}
                                         disabled={busy || !!intent}
@@ -271,20 +350,6 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                                         />
                                     </Field>
                                 </div>
-                                <Field id="demo-outcome" label="promotion.checkout.result">
-                                    <select
-                                        id="demo-outcome"
-                                        className="sg-select"
-                                        disabled={busy || !!intent}
-                                        value={outcome}
-                                        onChange={(event) =>
-                                            setOutcome(event.target.value as PaymentIntent['outcome'])
-                                        }
-                                    >
-                                        <option value="SUCCESS">{t('promotion.checkout.success')}</option>
-                                        <option value="FAILED">{t('promotion.checkout.failure')}</option>
-                                    </select>
-                                </Field>
                             </div>
                         ) : (
                             <div className="promotion-balance-preview">
@@ -298,7 +363,8 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                                             {t('balance.current')}: <Money value={balance.data?.amount} />
                                         </p>
                                         <p>
-                                            {t('promotion.checkout.price')}: <Money value={item.price} />
+                                            {t('promotion.checkout.price')}:{' '}
+                                            <Money value={fromCents(price)} />
                                         </p>
                                         <p>
                                             {t('promotion.checkout.after')}:{' '}
@@ -344,7 +410,7 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                                 {!busy && !intent && (
                                     <>
                                         {' '}
-                                        · <Money value={item.price} />
+                                        · <Money value={fromCents(price)} />
                                     </>
                                 )}
                             </button>

@@ -9,6 +9,7 @@ import kg.attractor.sapargo.dto.PromotionResponse;
 import kg.attractor.sapargo.dto.PromotionTariff;
 import kg.attractor.sapargo.dto.PromotionPaymentRequest;
 import kg.attractor.sapargo.dto.PromotionPaymentResponse;
+import kg.attractor.sapargo.dto.PromotionBatchPaymentRequest;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import kg.attractor.sapargo.models.enums.ListingType;
@@ -58,6 +59,14 @@ public class PromotionController {
         if (result.failureCode() != null) throw new kg.attractor.sapargo.exception.ApiException(HttpStatus.CONFLICT, result.failureCode());
         return result;
     }
+    @PostMapping("/promotions/payments")
+    public List<PromotionPaymentResponse> payBatch(@Valid @RequestBody PromotionBatchPaymentRequest body) {
+        List<PromotionPaymentResponse> result = service.payBatch(body);
+        if (result.stream().anyMatch(payment -> payment.failureCode() != null))
+            throw new kg.attractor.sapargo.exception.ApiException(HttpStatus.CONFLICT, "promotion_insufficient_balance");
+        return result;
+    }
+
     @GetMapping("/promotions/{id}")
     public PromotionResponse detail(@PathVariable UUID id) { return service.detail(id, false); }
     @GetMapping("/admin/promotions/{id}")

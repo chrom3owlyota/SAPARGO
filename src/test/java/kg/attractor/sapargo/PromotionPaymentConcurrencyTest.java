@@ -97,6 +97,89 @@ class PromotionPaymentConcurrencyTest {
         assertEquals(new BigDecimal("1000.00"),balance());assertEquals(0,operations());assertEquals(0,payments());
         assertNull(jdbc.queryForObject("select starts_at from listing_promotions where id=?",Object.class,id));
     }
+    private List<Map<String, Object>> batchItems(UUID... ids) {
+        return Arrays.stream(ids).map(id -> Map.<String, Object>of("promotionId", id, "requestId", UUID.randomUUID())).toList();
+    }
+    private org.springframework.mock.web.MockHttpServletResponse batch(List<Map<String, Object>> items, String method, String outcome) throws Exception {
+        return mvc.perform(post("/api/promotions/payments").with(user(owner.getEmail())).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("items", items, "method", method, "outcome", outcome))))
+                .andReturn().getResponse();
+    }
+    private BigDecimal total(UUID first, UUID second) {
+        return jdbc.queryForObject("select sum(price) from listing_promotions where id in (?,?)", BigDecimal.class, first, second);
+    }
+    private int activePromotions() { return jdbc.queryForObject("select count(*) from promotion_history where owner_id=? and status='ACTIVE'", Integer.class, owner.getId()); }
+
+    @Test void batchDirectPaymentActivatesEveryServiceWithoutChangingBalance() throws Exception {
+        UUID first=create("BOOST"), second=create("HIGHLIGHT"); var items=batchItems(first,second);
+        var original=batch(items,"DIRECT_DEMO","SUCCESS");
+        assertEquals(200,original.getStatus()); assertEquals(2,json.readTree(original.getContentAsByteArray()).size());
+        assertEquals(2,activePromotions());assertEquals(2,payments());assertEquals(0,operations());assertEquals(new BigDecimal("1000.00"),balance());
+        var reversed=new ArrayList<>(items);Collections.reverse(reversed);
+        var repeated=batch(reversed,"DIRECT_DEMO","SUCCESS");
+        assertEquals(200,repeated.getStatus());
+        assertEquals(json.readTree(original.getContentAsByteArray()),json.readTree(repeated.getContentAsByteArray()));
+        assertEquals(2,payments());
+        assertEquals(409,batch(items,"BALANCE","SUCCESS").getStatus());assertEquals(0,operations());
+    }
+    @Test void batchBalancePaymentChargesTheSavedTotalOnce() throws Exception {
+        UUID first=create("BOOST"), second=create("HIGHLIGHT"); var items=batchItems(first,second); BigDecimal price=total(first,second);
+        assertEquals(200,batch(items,"BALANCE","SUCCESS").getStatus());
+        assertEquals(new BigDecimal("1000.00").subtract(price),balance());assertEquals(2,operations());assertEquals(2,payments());assertEquals(2,activePromotions());
+        assertEquals(200,batch(items,"BALANCE","SUCCESS").getStatus());assertEquals(2,operations());
+        assertEquals(2,jdbc.queryForObject("select count(*) from listing_promotions where owner_id=? and ends_at-starts_at=interval '24 hours'",Integer.class,owner.getId()));
+    }
+    @Test void batchInsufficientTotalDoesNotChargeEvenIfEachServiceIsAffordable() throws Exception {
+        UUID first=create("BOOST"), second=create("HIGHLIGHT"); var items=batchItems(first,second);
+        BigDecimal funds=jdbc.queryForObject("select max(price) from listing_promotions where owner_id=?",BigDecimal.class,owner.getId());
+        jdbc.update("update driver_balances set amount=? where driver_id=?",funds,owner.getId());
+        assertEquals(409,batch(items,"BALANCE","SUCCESS").getStatus());assertEquals(funds,balance());assertEquals(0,operations());assertEquals(0,activePromotions());
+        assertEquals(2,payments());
+        jdbc.update("update driver_balances set amount=1000 where driver_id=?",owner.getId());
+        assertEquals(409,batch(items,"BALANCE","SUCCESS").getStatus());assertEquals(new BigDecimal("1000.00"),balance());assertEquals(2,payments());
+        assertEquals(200,batch(batchItems(first,second),"BALANCE","SUCCESS").getStatus());assertEquals(2,operations());assertEquals(2,activePromotions());
+    }
+    @Test void batchDirectFailureLeavesEveryServiceUnpaid() throws Exception {
+        var items=batchItems(create("BOOST"),create("HIGHLIGHT"));
+        assertEquals(200,batch(items,"DIRECT_DEMO","FAILED").getStatus());assertEquals(2,payments());assertEquals(0,operations());assertEquals(0,activePromotions());
+        assertEquals(409,batch(items,"DIRECT_DEMO","SUCCESS").getStatus());assertEquals(0,activePromotions());
+    }
+    @Test void identicalConcurrentBatchesHaveOnlyOneSetOfDebits() throws Exception {
+        var items=batchItems(create("BOOST"),create("HIGHLIGHT"));
+        assertEquals(List.of(200,200,200),parallel(List.of(() -> batch(items,"BALANCE","SUCCESS").getStatus(),() -> batch(items,"BALANCE","SUCCESS").getStatus(),() -> batch(items,"BALANCE","SUCCESS").getStatus())));
+        assertEquals(2,operations());assertEquals(2,payments());assertEquals(2,activePromotions());
+    }
+    @Test void concurrentBatchesUsingDifferentMethodsCannotSplitTheServices() throws Exception {
+        UUID first=create("BOOST"),second=create("HIGHLIGHT");
+        var balanceItems=batchItems(first,second);var directItems=batchItems(first,second);
+        var statuses=parallel(List.of(() -> batch(balanceItems,"BALANCE","SUCCESS").getStatus(),() -> batch(directItems,"DIRECT_DEMO","SUCCESS").getStatus()));
+        assertEquals(1,statuses.stream().filter(status -> status==200).count());assertEquals(1,statuses.stream().filter(status -> status==409).count());
+        assertEquals(2,payments());assertEquals(2,activePromotions());assertTrue(operations()==0 || operations()==2);
+    }
+    @Test void failureActivatingTheSecondServiceRollsBackTheWholeBatch() throws Exception {
+        UUID first=create("BOOST"),second=create("HIGHLIGHT");var items=batchItems(first,second);
+        UUID later=List.of(first,second).stream().max(Comparator.comparing(UUID::toString)).orElseThrow();
+        String hook="batch_failure_"+UUID.randomUUID().toString().replace("-","");
+        jdbc.execute("create function "+hook+"() returns trigger language plpgsql as $$ begin if new.id='"+later+"'::uuid and old.starts_at is null and new.starts_at is not null then raise exception 'Forced batch activation failure'; end if; return new; end $$");
+        jdbc.execute("create trigger "+hook+" before update on listing_promotions for each row execute function "+hook+"()");
+        try {
+            assertEquals(500,batch(items,"BALANCE","SUCCESS").getStatus());
+            assertEquals(new BigDecimal("1000.00"),balance());assertEquals(0,operations());assertEquals(0,payments());assertEquals(0,activePromotions());
+        } finally {
+            jdbc.execute("drop trigger if exists "+hook+" on listing_promotions");jdbc.execute("drop function if exists "+hook+"()");
+        }
+        assertEquals(200,batch(items,"BALANCE","SUCCESS").getStatus());assertEquals(2,operations());
+    }
+    @Test void batchRejectsDuplicatesMissingServicesAndUsersWithoutDriverRole() throws Exception {
+        UUID first=create("BOOST"),second=create("HIGHLIGHT");
+        assertEquals(400,batch(batchItems(first,first),"BALANCE","SUCCESS").getStatus());
+        assertEquals(404,batch(batchItems(first,UUID.randomUUID()),"BALANCE","SUCCESS").getStatus());
+        jdbc.update("delete from user_roles where user_id=? and role_id=(select id from roles where role_name='DRIVER')",owner.getId());
+        assertEquals(403,batch(batchItems(first,second),"BALANCE","SUCCESS").getStatus());
+        assertEquals(0,operations());assertEquals(0,payments());assertEquals(0,activePromotions());
+        assertEquals(200,batch(batchItems(first,second),"DIRECT_DEMO","SUCCESS").getStatus());
+    }
+
     private int operations(){return jdbc.queryForObject("select count(*) from balance_operations where driver_id=?",Integer.class,owner.getId());}
     private int payments(){return jdbc.queryForObject("select count(*) from promotion_payments where owner_id=?",Integer.class,owner.getId());}
     private BigDecimal balance(){return jdbc.queryForObject("select amount from driver_balances where driver_id=?",BigDecimal.class,owner.getId());}

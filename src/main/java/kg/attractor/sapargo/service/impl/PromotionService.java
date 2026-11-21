@@ -112,6 +112,50 @@ public class PromotionService {
                 operation == null ? null : operation.getBalanceAfter());
     }
     @Transactional
+    public List<PromotionPaymentResponse> payBatch(PromotionBatchPaymentRequest request) {
+        User owner = users.getCurrentUser();
+        var entries = request.items().stream().sorted(Comparator.comparing(item -> item.promotionId().toString())).toList();
+        if (entries.stream().map(PromotionBatchPaymentRequest.Item::promotionId).distinct().count() != entries.size()
+                || entries.stream().map(PromotionBatchPaymentRequest.Item::requestId).distinct().count() != entries.size()
+                || (request.method() == PromotionPaymentMethod.BALANCE && request.outcome() != PromotionPaymentOutcome.SUCCESS))
+            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+
+        // All keys precede all listing/promotion locks; single payments use the same lock order.
+        entries.stream().map(PromotionBatchPaymentRequest.Item::requestId).sorted().forEach(payments::lockRequest);
+        long existing = entries.stream().filter(item -> payments.byRequest(item.requestId()).isPresent()).count();
+        if (existing != 0 && existing != entries.size()) throw conflict("request_id_reused");
+        if (existing == entries.size())
+            return entries.stream().map(item -> pay(item.promotionId(),
+                    new PromotionPaymentRequest(item.requestId(), request.method(), request.outcome()))).toList();
+
+        var initial = entries.stream().map(item -> find(item.promotionId())).toList();
+        for (var promotion : initial) if (!promotion.ownerId().equals(owner.getId())) throw notFound();
+        PromotionResponse first = initial.get(0);
+        if (initial.stream().anyMatch(item -> item.listingType() != first.listingType() || !item.listingId().equals(first.listingId()))
+                || initial.stream().map(PromotionResponse::kind).distinct().count() != initial.size())
+            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+        Row row = listings.get(first.listingType(), first.listingId(), true);
+        entries.forEach(item -> promotions.lock(item.promotionId()));
+        requireOwner(row);
+        requireAvailable(row);
+        var locked = entries.stream().map(item -> find(item.promotionId())).toList();
+        for (var promotion : locked) {
+            if (promotion.demoPaidAt() != null) throw conflict("promotion_already_paid");
+            if (!"AWAITING_PAYMENT".equals(promotion.status())) throw conflict("promotion_wrong_status");
+        }
+        BigDecimal total = locked.stream().map(PromotionResponse::price).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (request.method() == PromotionPaymentMethod.BALANCE && !balances.canPayPromotion(owner, total)) {
+            var result = new ArrayList<PromotionPaymentResponse>();
+            for (int i = 0; i < entries.size(); i++) result.add(payments.insufficient(locked.get(i), owner.getId(),
+                    new PromotionPaymentRequest(entries.get(i).requestId(), request.method(), request.outcome())));
+            return result;
+        }
+        // REQUIRED transaction: a later debit or activation failure rolls back every earlier service.
+        return entries.stream().map(item -> pay(item.promotionId(),
+                new PromotionPaymentRequest(item.requestId(), request.method(), request.outcome()))).toList();
+    }
+
+    @Transactional
     public PromotionResponse disable(UUID id, String reason) {
         PromotionResponse initial = find(id);
         listings.get(initial.listingType(), initial.listingId(), true); promotions.lock(id);

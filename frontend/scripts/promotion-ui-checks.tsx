@@ -7,7 +7,7 @@ import { LanguageProvider } from '../src/i18n';
 import { SessionProvider } from '../src/session';
 import { PromotionPayment } from '../src/promotions/PromotionPayment';
 import { OwnerPromotions } from '../src/promotions/PromotionPanels';
-import type { Payment, PaymentIntent, Promotion } from '../src/promotions/api';
+import type { Payment, PaymentIntent, BatchPaymentIntent, Promotion } from '../src/promotions/api';
 
 const item: Promotion = {
     id: 'promotion-1',
@@ -46,11 +46,11 @@ async function click(selector: string) {
         node.click();
     });
 }
-async function select(selector: string, value: string) {
-    const node = document.querySelector<HTMLSelectElement>(selector)!;
+async function input(selector: string, value: string) {
+    const node = document.querySelector<HTMLInputElement>(selector)!;
     await act(async () => {
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(node, value);
-        node.dispatchEvent(new Event('change', { bubbles: true }));
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(node, value);
+        node.dispatchEvent(new Event('input', { bubbles: true }));
     });
 }
 async function submit() {
@@ -69,6 +69,7 @@ export async function run() {
         delay = false,
         release: (() => void) | undefined;
     let paid = false;
+    let paymentFailure = false;
     let ownerRequests: Promotion[] | undefined;
     const creations: unknown[] = [];
     let copied = '';
@@ -83,6 +84,7 @@ export async function run() {
     });
     const posts: PaymentIntent[] = [];
     const replies = new Map<string, Payment>();
+    const batchCalls: BatchPaymentIntent[] = [];
     const unknown: string[] = [];
     globalThis.fetch = async (input, options) => {
         const url = new URL(String(input), 'http://localhost');
@@ -130,16 +132,76 @@ export async function run() {
                         : item,
                 ],
             };
-        else if (url.pathname === '/api/promotions/promotion-1/payments' && options?.method === 'POST') {
+        else if (url.pathname === '/api/promotions/payments' && options?.method === 'POST') {
+            const intent = JSON.parse(String(options.body)) as BatchPaymentIntent;
+            batchCalls.push(intent);
+            assert.deepEqual(Object.keys(intent).sort(), ['items', 'method', 'outcome']);
+            assert.equal(intent.outcome, 'SUCCESS', 'The checkout does not select a payment result');
+            intent.items.forEach((value) =>
+                assert.deepEqual(Object.keys(value).sort(), ['promotionId', 'requestId']),
+            );
+            const response: Payment[] = [];
+            for (const entry of [...intent.items].sort((a, b) =>
+                a.promotionId.localeCompare(b.promotionId),
+            )) {
+                let reply = replies.get(entry.requestId);
+                if (!reply) {
+                    const promotion = ownerRequests!.find((value) => value.id === entry.promotionId)!;
+                    const success = !paymentFailure;
+                    if (success && intent.method === 'BALANCE') amount -= promotion.price;
+                    reply = {
+                        requestId: entry.requestId,
+                        method: intent.method,
+                        outcome: success ? 'SUCCESS' : 'FAILED',
+                        id: 'batch-pay-' + replies.size,
+                        promotionId: promotion.id,
+                        ownerId: 'owner',
+                        amount: promotion.price,
+                        createdAt: '2026-11-20T12:00:00+06:00',
+                        paidAt: success ? '2026-11-20T12:00:00+06:00' : null,
+                        startsAt: success ? '2026-11-20T12:00:00+06:00' : null,
+                        endsAt: success ? new Date(Date.now() + 86400000).toISOString() : null,
+                        balanceOperationId: intent.method === 'BALANCE' ? 'batch-op-' + replies.size : null,
+                        balanceAfter: intent.method === 'BALANCE' ? String(amount) : null,
+                        legacy: false,
+                    };
+                    replies.set(entry.requestId, reply);
+                    if (success)
+                        ownerRequests = ownerRequests!.map((value): Promotion =>
+                            value.id === promotion.id
+                                ? {
+                                      ...value,
+                                      status: 'ACTIVE',
+                                      demoPaidAt: reply!.paidAt,
+                                      startsAt: reply!.startsAt,
+                                      endsAt: reply!.endsAt,
+                                  }
+                                : value,
+                        );
+                }
+                response.push(reply);
+            }
+            if (lost) {
+                lost = false;
+                throw new TypeError('Batch response lost after commit');
+            }
+            data = response;
+        } else if (/^\/api\/promotions\/[^/]+\/payments$/.test(url.pathname) && options?.method !== 'POST') {
+            const id = url.pathname.split('/')[3];
+            const items = [...replies.values()].filter((value) => value.promotionId === id);
+            data = { items, page: 0, size: 10, totalElements: items.length };
+        } else if (url.pathname === '/api/promotions/promotion-1/payments' && options?.method === 'POST') {
             const intent = JSON.parse(String(options.body)) as PaymentIntent;
             posts.push(intent);
             assert.deepEqual(Object.keys(intent).sort(), ['method', 'outcome', 'requestId']);
+            assert.equal(intent.outcome, 'SUCCESS', 'The checkout does not select a payment result');
             let reply = replies.get(intent.requestId);
             if (!reply) {
-                if (intent.method === 'BALANCE') amount -= 100;
-                paid = intent.outcome === 'SUCCESS';
+                paid = !paymentFailure;
+                if (paid && intent.method === 'BALANCE') amount -= 100;
                 reply = {
                     ...intent,
+                    outcome: paid ? 'SUCCESS' : 'FAILED',
                     id: 'pay-' + replies.size,
                     promotionId: item.id,
                     ownerId: 'owner',
@@ -211,7 +273,10 @@ export async function run() {
     const direct = 'input[value="DIRECT_DEMO"]';
     const balance = 'input[value="BALANCE"]';
     const fill = async () => {
-        await click('.promotion-test-card button');
+        await input('#demo-card', '5555555555554444');
+        await input('#demo-name', 'ALMA USER');
+        await input('#demo-expiry', '11/' + String((new Date().getFullYear() + 4) % 100).padStart(2, '0'));
+        await input('#demo-code', '321');
     };
     try {
         for (const language of ['ru', 'ky'] as const) {
@@ -225,7 +290,15 @@ export async function run() {
             assert.equal(document.querySelector<HTMLInputElement>(balance)!.disabled, true);
             assert.equal(balanceCalls, calls, 'Clients must not call the driver balance API');
             assert.ok(document.querySelector('.promotion-early-warning')!.textContent!.length > 60);
-            assert.ok(document.querySelector('.promotion-demo-notice')!.textContent!.length > 10);
+            assert.equal(document.querySelector('.promotion-demo-notice'), null);
+            assert.equal(document.querySelector('.promotion-test-card button'), null);
+            assert.equal(document.querySelector('#demo-outcome'), null);
+            assert.equal(
+                /Реальные деньги|Чыныгы акча|Заполнить данные|Маалыматтарды толтуруу|Результат оплаты|Төлөмдүн жыйынтыгы|не отправляются|жөнөтүлбөйт/i.test(
+                    document.querySelector('.promotion-checkout')!.textContent!,
+                ),
+                false,
+            );
             assert.equal(
                 /promotion\.(checkout|kinds)|errors\.promotion/.test(document.body.textContent!),
                 false,
@@ -238,13 +311,22 @@ export async function run() {
             await click('.promotion-checkout .public-id__copy');
             assert.equal(copied, item.listingId, 'Copy must use the entire raw listing ID');
             const before = posts.length;
+            await submit();
+            await settle(() => !!document.querySelector('.sg-form-alert'));
+            assert.equal(posts.length, before, 'Empty card fields must not submit a payment');
             await fill();
-            await select('#demo-outcome', 'FAILED');
+            for (const expiry of ['00/30', '13/30', '01/00']) {
+                await input('#demo-expiry', expiry);
+                await submit();
+                assert.equal(posts.length, before, 'An invalid or expired month must not submit a payment');
+            }
+            await fill();
+            paymentFailure = true;
             await submit();
             await settle(() => !!document.querySelector('.sg-form-alert'));
             assert.equal(paid, false);
             assert.equal(posts.length, before + 1);
-            await select('#demo-outcome', 'SUCCESS');
+            paymentFailure = false;
             await submit();
             await settle(() => !!document.querySelector('.promotion-payment-success'));
             assert.ok(document.querySelector('.promotion-payment-success')!.textContent!.includes('pay-'));
@@ -372,9 +454,67 @@ export async function run() {
             'An unpaid request keeps its saved price after a tariff change',
         );
         assert.equal(/демо|демонстр|тестов|тесттик/i.test(document.body.textContent!), false);
+        sessionStorage.clear();
+        ownerRequests = [];
+        amount = 300;
+        await mount(true, 'ru', true);
+        await settle(() => document.querySelectorAll('.promo-service-card').length === 3);
+        await click('[data-kind="BOOST"] button');
+        await click('[data-kind="HIGHLIGHT"] button');
+        assert.equal(document.querySelectorAll('.promo-service-select[aria-pressed="true"]').length, 2);
+        assert.ok(document.querySelector('.promo-paybar')!.textContent!.includes('300'));
+        await click('[data-kind="BOOST"] button');
+        assert.ok(document.querySelector('.promo-paybar')!.textContent!.includes('200'));
+        await click('[data-kind="BOOST"] button');
+        await click('.promo-paybar button');
+        await settle(() => !!document.querySelector('dialog[open]'));
+        assert.equal(document.querySelectorAll('.promotion-checkout-services li').length, 2);
+        await click(balance);
+        const beforeBatch = batchCalls.length;
+        lost = true;
+        await submit();
+        await settle(() => !!document.querySelector('.sg-form-alert'));
+        assert.equal(amount, 0);
+        assert.equal(
+            document.querySelector<HTMLButtonElement>(confirm)!.disabled,
+            false,
+            'A committed batch remains replayable after its entire balance was spent',
+        );
+        const batchIntent = batchCalls.at(-1)!;
+        await submit();
+        await settle(() => !!document.querySelector('.promotion-payment-success'));
+        assert.equal(batchCalls.length, beforeBatch + 2);
+        assert.deepEqual(batchCalls.at(-1), batchIntent);
+        assert.equal(amount, 0, 'A batch replay cannot charge any service again');
+        assert.equal(document.querySelectorAll('.promotion-activated-list li').length, 2);
+        await click('.promotion-payment-success button');
+        await click('.promo-history-toggle');
+        await settle(() => document.querySelectorAll('.promo-history-record').length === 2);
+        assert.equal(document.querySelector('.promo-history-list')!.textContent!.includes('created-'), false);
+        await click('.promo-history-details-button');
+        await settle(() => document.querySelectorAll('.promo-attempt').length === 1);
+        sessionStorage.clear();
+        ownerRequests = [];
+        amount = 1000;
+        await mount(false, 'ky', true);
+        await settle(() => document.querySelectorAll('.promo-service-card').length === 3);
+        await click('[data-kind="BOOST"] button');
+        await click('[data-kind="URGENT"] button');
+        await click('.promo-paybar button');
+        await settle(() => !!document.querySelector('dialog[open]'));
+        await fill();
+        paymentFailure = true;
+        await submit();
+        await settle(() => !!document.querySelector('.sg-form-alert'));
+        assert.equal(ownerRequests.filter((value) => value.status === 'ACTIVE').length, 0);
+        paymentFailure = false;
+        await submit();
+        await settle(() => !!document.querySelector('.promotion-payment-success'));
+        assert.equal(ownerRequests.filter((value) => value.status === 'ACTIVE').length, 2);
+        assert.equal(amount, 1000, 'A direct batch does not touch the balance');
         assert.deepEqual(unknown, []);
         console.log(
-            'Verified service cards, active status, request creation without duplicates, saved price, full ID copying, concise insufficient-funds message, no demo labels, RU/KY modal launch, visible warning, disabled balance for clients without API calls, direct success/failure, driver selection, 1000→900 balance preview, insufficient funds, debt isolation, double submit, lost-response replay, and Escape cancellation. Native focus/layout require a browser.',
+            'Verified manual card entry and validation, no autofill/result controls or simulation notices in RU/KY, server success/failure, multi-select and deselect, one confirmation for several services, batch success/failure, replay after spending the entire balance, compact history and lazy payment details, service cards, active status, request creation without duplicates, saved price, full ID copying, concise insufficient-funds message, visible early-end warning, disabled balance for clients without API calls, driver selection, 1000→900 balance preview, insufficient funds, debt isolation, double submit, lost-response replay, and Escape cancellation. Native focus/layout require a browser.',
         );
     } finally {
         if (root) await act(async () => root!.unmount());
