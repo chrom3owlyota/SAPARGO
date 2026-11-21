@@ -2,10 +2,12 @@ package kg.attractor.sapargo;
 
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Location;
+import kg.attractor.sapargo.models.Notification;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.VehicleType;
+import kg.attractor.sapargo.models.enums.NotificationType;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.NotificationRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
@@ -67,6 +69,62 @@ class NotificationIntegrationTest {
             jdbc.update("delete from driver_balances where driver_id = ?", id);
             jdbc.update("delete from users where id = ?", id);
         }
+    }
+
+    @Test
+    void filtersAndReadAllCoverEveryPageAndOnlyTheCurrentRecipient() throws Exception {
+        User recipient = account("Получатель", false);
+        User other = account("Другой получатель", false);
+        for (int i = 0; i < 45; i++) {
+            var type = switch (i % 3) {
+                case 0 -> NotificationType.REQUEST_RECEIVED;
+                case 1 -> NotificationType.OFFER_ACCEPTED;
+                default -> NotificationType.ORDER_COMPLETED;
+            };
+            notice(recipient, type, null);
+        }
+        OffsetDateTime alreadyRead = OffsetDateTime.now().minusDays(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Notification read = notice(recipient, NotificationType.REQUEST_ACCEPTED, alreadyRead);
+        Notification foreign = notice(other, NotificationType.REQUEST_RECEIVED, null);
+
+        mvc.perform(get("/api/notifications").with(user(recipient.getEmail()))
+                        .param("category", "REQUESTS").param("size", "5").param("page", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(16))
+                .andExpect(jsonPath("$.items.length()").value(5));
+        mvc.perform(get("/api/notifications/summary").with(user(recipient.getEmail())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.counts.ALL").value(46))
+                .andExpect(jsonPath("$.counts.REQUESTS").value(16))
+                .andExpect(jsonPath("$.counts.OFFERS").value(15))
+                .andExpect(jsonPath("$.counts.TRANSPORT").value(15))
+                .andExpect(jsonPath("$.unreadCount").value(45));
+        mvc.perform(post("/api/notifications/read-all").with(user(recipient.getEmail())).with(csrf()))
+                .andExpect(status().isNoContent());
+        count(recipient, 0);
+        count(other, 1);
+        assertEquals(alreadyRead.toInstant(),
+                notifications.findById(read.getId()).orElseThrow().getReadAt().toInstant());
+        assertEquals(null, notifications.findById(foreign.getId()).orElseThrow().getReadAt());
+        OffsetDateTime firstReadAt = notifications.findAll().stream()
+                .filter(n -> n.getRecipient().getId().equals(recipient.getId()) && !n.getId().equals(read.getId()))
+                .findFirst().orElseThrow().getReadAt();
+        mvc.perform(post("/api/notifications/read-all").with(user(recipient.getEmail())).with(csrf()))
+                .andExpect(status().isNoContent());
+        assertEquals(45L, notifications.findAll().stream()
+                .filter(n -> n.getRecipient().getId().equals(recipient.getId()) && firstReadAt.equals(n.getReadAt())).count());
+        notice(recipient, NotificationType.REQUEST_RECEIVED, null);
+        count(recipient, 1);
+    }
+
+    private Notification notice(User recipient, NotificationType type, OffsetDateTime readAt) {
+        Notification notification = new Notification();
+        notification.setRecipient(recipient);
+        notification.setType(type);
+        notification.setTargetType("TRIP");
+        notification.setTargetId(UUID.randomUUID());
+        notification.setEventKey(UUID.randomUUID().toString());
+        notification.setLink("/details.html?type=trip&id=" + notification.getTargetId());
+        notification.setReadAt(readAt);
+        return notifications.saveAndFlush(notification);
     }
 
     @Test
