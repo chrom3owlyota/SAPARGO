@@ -169,7 +169,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
     const cargoTrip = type === 'trip' && cargoVehicle(account?.vehicle?.type);
     const seats = draftSeats(draft, account);
     const steps = [
-        'create.sections.routeTime',
+        type === 'parcel' ? 'create.sections.date' : 'create.sections.routeTime',
         'create.steps.details',
         'create.sections.priceContact',
         'create.steps.review',
