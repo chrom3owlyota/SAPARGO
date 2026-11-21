@@ -5,14 +5,18 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import kg.attractor.sapargo.dto.NotificationResponse;
+import kg.attractor.sapargo.dto.NotificationSummaryResponse;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.UnreadCountResponse;
 import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.models.enums.NotificationCategory;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
 import java.util.UUID;
 
@@ -26,14 +30,36 @@ public class NotificationController {
     }
 
     @Operation(summary = "Посмотреть свои уведомления",
-            description = "Вошедший. page, size. 200 страница NotificationResponse своих уведомлений.")
+            description = "Вошедший. page, size, category (ALL, REQUESTS, OFFERS, TRANSPORT; по умолчанию ALL). 200 страница своих уведомлений выбранной категории.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @ApiResponse(responseCode = "401", description = "Требуется вход (authentication_required)")
     @GetMapping("/api/notifications")
     public PageResponse<NotificationResponse> mine(@RequestParam(defaultValue = "0") int page,
-                                                   @RequestParam(defaultValue = "20") int size) {
-        return notifications.findMine(page, size);
+                                                   @RequestParam(defaultValue = "20") int size,
+                                                   @RequestParam(defaultValue = "ALL") NotificationCategory category) {
+        return category == NotificationCategory.ALL
+                ? notifications.findMine(page, size) : notifications.findMine(page, size, category);
+    }
+
+    @Operation(summary = "Счётчики уведомлений по категориям",
+            description = "Вошедший. counts содержит общее количество по ALL, REQUESTS, OFFERS, TRANSPORT; unreadCount — непрочитанные. Только свои уведомления, включая все страницы.")
+    @ApiResponse(responseCode = "200", description = "Счётчики своих уведомлений", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "401", description = "Требуется вход (authentication_required)")
+    @GetMapping("/api/notifications/summary")
+    public NotificationSummaryResponse summary() {
+        return notifications.summary();
+    }
+
+    @Operation(summary = "Прочитать все свои уведомления",
+            description = "Вошедший, CSRF. Отмечает все свои непрочитанные уведомления на всех страницах и во всех категориях. Повтор безопасен. 204 без тела.")
+    @ApiResponse(responseCode = "204", description = "Все свои уведомления отмечены прочитанными")
+    @ApiResponse(responseCode = "401", description = "Требуется вход (authentication_required)")
+    @ApiResponse(responseCode = "403", description = "Отсутствует или неверен CSRF-токен (csrf_invalid)")
+    @PostMapping("/api/notifications/read-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markAllRead() {
+        notifications.markAllRead();
     }
 
     @Operation(summary = "Посчитать непрочитанные уведомления",

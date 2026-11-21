@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.service;
 
 import kg.attractor.sapargo.dto.NotificationResponse;
+import kg.attractor.sapargo.dto.NotificationSummaryResponse;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.UnreadCountResponse;
 import kg.attractor.sapargo.models.AdminAction;
@@ -8,6 +9,7 @@ import kg.attractor.sapargo.models.CargoOffer;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.UserRestriction;
 import kg.attractor.sapargo.models.enums.NotificationType;
+import kg.attractor.sapargo.models.enums.NotificationCategory;
 
 import java.util.Collection;
 import java.util.UUID;
@@ -32,6 +34,9 @@ public interface NotificationService {
 
     void reviewHidden(User author, AdminAction action, String link);
     PageResponse<NotificationResponse> findMine(int page, int size);
+    PageResponse<NotificationResponse> findMine(int page, int size, NotificationCategory category);
+    NotificationSummaryResponse summary();
+    void markAllRead();
     UnreadCountResponse unreadCount();
     NotificationResponse markRead(UUID id);
 }

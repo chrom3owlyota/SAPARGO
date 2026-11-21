@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.NotificationResponse;
+import kg.attractor.sapargo.dto.NotificationSummaryResponse;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.UnreadCountResponse;
 import kg.attractor.sapargo.models.AdminAction;
@@ -11,6 +12,7 @@ import kg.attractor.sapargo.models.Notification;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.UserRestriction;
 import kg.attractor.sapargo.models.enums.NotificationType;
+import kg.attractor.sapargo.models.enums.NotificationCategory;
 import kg.attractor.sapargo.repository.NotificationRepository;
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.service.UserService;
@@ -22,6 +24,7 @@ import org.springframework.transaction.annotation.Propagation;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.UUID;
 
 import static kg.attractor.sapargo.service.impl.OfferMapper.money;
@@ -128,8 +131,37 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public PageResponse<NotificationResponse> findMine(int page, int size) {
+        return findMine(page, size, NotificationCategory.ALL);
+    }
+
+    @Override
+    public PageResponse<NotificationResponse> findMine(int page, int size, NotificationCategory category) {
         UUID userId = users.getCurrentUser().getId();
-        return toPage(notifications.findByRecipient_Id(userId, pageRequest(page, size)), NotificationServiceImpl::response);
+        var pageable = pageRequest(page, size);
+        return toPage(category == NotificationCategory.ALL
+                ? notifications.findByRecipient_Id(userId, pageable)
+                : notifications.findByRecipient_IdAndTypeIn(userId, category.getTypes(), pageable),
+                NotificationServiceImpl::response);
+    }
+
+    @Override
+    public NotificationSummaryResponse summary() {
+        UUID userId = users.getCurrentUser().getId();
+        var counts = new EnumMap<NotificationCategory, Long>(NotificationCategory.class);
+        for (var category : NotificationCategory.values()) counts.put(category, 0L);
+        for (var row : notifications.countTypes(userId)) {
+            counts.merge(NotificationCategory.ALL, row.getTotal(), Long::sum);
+            for (var category : NotificationCategory.values()) {
+                if (category.getTypes().contains(row.getType())) counts.merge(category, row.getTotal(), Long::sum);
+            }
+        }
+        return new NotificationSummaryResponse(counts, notifications.countByRecipient_IdAndReadAtIsNull(userId));
+    }
+
+    @Override
+    @Transactional
+    public void markAllRead() {
+        notifications.markAllRead(users.getCurrentUser().getId(), OffsetDateTime.now(clock));
     }
 
     @Override
