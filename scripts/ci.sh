@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 
 npm ci --prefix frontend --no-audit --no-fund
 npm run test:admin-ui --prefix frontend
+npm run test:notifications-ui --prefix frontend
 npm run test:chat-ui --prefix frontend
 npm run test:phone-ui --prefix frontend
 npm run test:animal-recipient-ui --prefix frontend

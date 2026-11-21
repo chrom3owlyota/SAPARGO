@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { calendarMonth, calendarWeekday, LanguageProvider } from '../src/i18n';
 import { SessionProvider } from '../src/session';
+import { LayoutProvider } from '../src/layout';
 import AdminPage from '../src/pages/AdminPage';
 import NotificationsPage, { notificationLink } from '../src/pages/NotificationsPage';
 import { CatalogLabel, CatalogSelect } from '../src/components/Catalog';
@@ -48,9 +49,11 @@ export function run() {
         const html = renderToStaticMarkup(
             <QueryClientProvider client={client}>
                 <LanguageProvider>
-                    <SessionProvider>
-                        <MemoryRouter initialEntries={[path]}>{content}</MemoryRouter>
-                    </SessionProvider>
+                    <LayoutProvider>
+                        <SessionProvider>
+                            <MemoryRouter initialEntries={[path]}>{content}</MemoryRouter>
+                        </SessionProvider>
+                    </LayoutProvider>
                 </LanguageProvider>
             </QueryClientProvider>,
         );
@@ -415,8 +418,8 @@ export function run() {
         const notifications = render(
             '/notifications.html',
             clientAccount,
-            (client) =>
-                client.setQueryData(['notifications', admin.id], {
+            (client) => {
+                client.setQueryData(['notifications', clientAccount.id, 'ALL'], {
                     pages: [
                         {
                             items: [
@@ -443,9 +446,16 @@ export function run() {
                         },
                     ],
                     pageParams: [0],
-                }),
+                });
+                client.setQueryData(['notification-summary', clientAccount.id], {
+                    counts: { ALL: 2, REQUESTS: 1, OFFERS: 0, TRANSPORT: 0 },
+                    unreadCount: 2,
+                });
+            },
             <NotificationsPage />,
         );
+        assert.match(notifications, /data-notification-id="n"/);
+        assert.match(notifications, /data-notification-id="r"/);
         assert.doesNotMatch(notifications, />expired</);
         assert.match(notifications, /Причина автора/);
     }
