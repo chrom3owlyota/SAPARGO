@@ -18,7 +18,8 @@
         "test:phone-ui": "node scripts/check-phone-ui.mjs",
         "test:animal-recipient-ui": "node scripts/check-animal-recipient-ui.mjs",
         "test:account-ui": "node scripts/check-account-ui.mjs",
-        "test:publication-navigation": "node scripts/check-publication-navigation.mjs"
+        "test:publication-navigation": "node scripts/check-publication-navigation.mjs",
+        "test:promotion-ui": "node scripts/check-promotion-ui.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",

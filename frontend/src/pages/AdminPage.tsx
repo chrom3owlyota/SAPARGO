@@ -69,6 +69,7 @@ const actionGroups = [
     ['records', ['LISTING_REMOVED', 'ORDER_CANCELLED']],
     ['moderation', ['COMPLAINT_REVIEWED', 'COMPLAINT_CLOSED', 'REVIEW_HIDDEN']],
     ['balances', ['BALANCE_TOPPED_UP', 'BALANCE_ADJUSTED']],
+    ['promotions', ['PROMOTION_TARIFF_CHANGED', 'PROMOTION_DISABLED']],
     ['catalog', ['CATALOG_ITEM_CREATED', 'CATALOG_ITEM_UPDATED', 'CATALOG_ITEM_DELETED']],
     ['chat', ['CHAT_VIEWED']],
 ] as const;

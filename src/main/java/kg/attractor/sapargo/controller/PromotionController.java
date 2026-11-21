@@ -11,6 +11,11 @@ import jakarta.validation.constraints.NotNull;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.PromotionResponse;
 import kg.attractor.sapargo.dto.PromotionTariff;
+import kg.attractor.sapargo.dto.PromotionPaymentRequest;
+import kg.attractor.sapargo.dto.PromotionPaymentResponse;
+import kg.attractor.sapargo.dto.PromotionBatchPaymentRequest;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import kg.attractor.sapargo.models.enums.ListingType;
 import kg.attractor.sapargo.models.enums.PromotionKind;
 import kg.attractor.sapargo.models.enums.PromotionStatus;
@@ -65,11 +70,49 @@ public class PromotionController {
         return service.create(type, id, body.kind(), body.expectedPrice());
     }
 
-    @Operation(summary = "Подтвердить демонстрационную оплату",
-            description = "Владелец подтверждает демо-оплату. Деньги не списываются.")
-    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
-    @PostMapping("/promotions/{id}/demo-payment")
-    public PromotionResponse pay(@PathVariable UUID id) { return service.pay(id); }
+    @Operation(summary = "Оплатить и активировать продвижение",
+            description = "Владелец передаёт requestId, method и outcome. Успешная оплата сразу активирует услугу на 24 часа. "
+                    + "Идентичный повтор возвращает исходный результат без повторного списания и продления срока.")
+    @ApiResponse(responseCode = "200", description = "Результат попытки оплаты", useReturnTypeSchema = true)
+    @PostMapping({"/promotions/{id}/payments", "/promotions/{id}/demo-payment"})
+    public PromotionPaymentResponse pay(@PathVariable UUID id, @Valid @RequestBody PromotionPaymentRequest body) {
+        PromotionPaymentResponse result = service.pay(id, body);
+        // The service has already committed the immutable failed attempt, without a debit.
+        if (result.failureCode() != null) throw new kg.attractor.sapargo.exception.ApiException(HttpStatus.CONFLICT, result.failureCode());
+        return result;
+    }
+    @Operation(summary = "Оплатить несколько услуг продвижения",
+            description = "Владелец передаёт от одной до трёх заявок одного объявления с отдельными requestId. "
+                    + "Списание и автоматическая активация нового набора выполняются в одной транзакции.")
+    @ApiResponse(responseCode = "200", description = "Результаты попыток оплаты", useReturnTypeSchema = true)
+    @PostMapping("/promotions/payments")
+    public List<PromotionPaymentResponse> payBatch(@Valid @RequestBody PromotionBatchPaymentRequest body) {
+        List<PromotionPaymentResponse> result = service.payBatch(body);
+        if (result.stream().anyMatch(payment -> payment.failureCode() != null))
+            throw new kg.attractor.sapargo.exception.ApiException(HttpStatus.CONFLICT, "promotion_insufficient_balance");
+        return result;
+    }
+
+    @Operation(summary = "Посмотреть своё продвижение",
+            description = "Владелец открывает запись продвижения независимо от страницы списка и состояния услуги.")
+    @ApiResponse(responseCode = "200", description = "Запись продвижения", useReturnTypeSchema = true)
+    @GetMapping("/promotions/{id}")
+    public PromotionResponse detail(@PathVariable UUID id) { return service.detail(id, false); }
+    @Operation(tags = "Администрирование · Продвижение", summary = "Посмотреть продвижение по ID",
+            description = "Администратор открывает запись продвижения независимо от страницы списка и состояния услуги.")
+    @ApiResponse(responseCode = "200", description = "Запись продвижения", useReturnTypeSchema = true)
+    @GetMapping("/admin/promotions/{id}")
+    public PromotionResponse adminDetail(@PathVariable UUID id) { return service.detail(id, true); }
+    @Operation(summary = "Посмотреть оплаты своего продвижения",
+            description = "Владелец смотрит успешные оплаты и неуспешные попытки с пагинацией от новых к старым.")
+    @ApiResponse(responseCode = "200", description = "История оплаты", useReturnTypeSchema = true)
+    @GetMapping("/promotions/{id}/payments")
+    public PageResponse<PromotionPaymentResponse> payments(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) { return service.paymentHistory(id, false, page, size); }
+    @Operation(tags = "Администрирование · Продвижение", summary = "Посмотреть историю оплаты продвижения",
+            description = "Администратор смотрит успешные оплаты и неуспешные попытки с пагинацией от новых к старым.")
+    @ApiResponse(responseCode = "200", description = "История оплаты", useReturnTypeSchema = true)
+    @GetMapping("/admin/promotions/{id}/payments")
+    public PageResponse<PromotionPaymentResponse> adminPayments(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) { return service.paymentHistory(id, true, page, size); }
 
     @Operation(tags = "Администрирование · Продвижение", summary = "Найти заявки на продвижение",
             description = "Администратор смотрит заявки и историю.")
@@ -90,17 +133,13 @@ public class PromotionController {
         return service.changePrice(kind, body.price());
     }
 
-    @Operation(tags = "Администрирование · Продвижение", summary = "Активировать продвижение",
-            description = "Администратор включает оплаченную услугу на 24 часа.")
-    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
-    @PostMapping("/admin/promotions/{id}/activate")
-    public PromotionResponse activate(@PathVariable UUID id) { return service.activate(id); }
-
     @Operation(tags = "Администрирование · Продвижение", summary = "Отключить продвижение",
-            description = "Администратор досрочно отключает услугу или отменяет ожидающую заявку.")
+            description = "Администратор отключает услугу с обязательной причиной. История и исходные даты сохраняются.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @PostMapping("/admin/promotions/{id}/disable")
-    public PromotionResponse disable(@PathVariable UUID id) { return service.disable(id); }
+    public PromotionResponse disable(@PathVariable UUID id, @Valid @RequestBody DisableRequest body) { return service.disable(id, body.reason()); }
+
+    public record DisableRequest(@NotBlank @Size(max = 1000) String reason) { }
 
     public record PriceRequest(@NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal price) { }
     public record CreateRequest(@NotNull PromotionKind kind, @NotNull @DecimalMin("0.01")

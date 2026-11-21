@@ -1,3 +1,4 @@
+import { ServicePaymentLink, type ServicePayment } from '../promotions/ServicePaymentLink';
 import { RecordHeading } from './RecordHeading';
 import { DateFilter } from './DateFilter';
 import { useRef, useState, type FormEvent } from 'react';
@@ -16,7 +17,7 @@ import { useSession } from '../session';
 import { keepsRequest } from './balanceRequest';
 
 const signs = ['NEGATIVE', 'ZERO', 'POSITIVE'];
-const operationTypes = ['TOP_UP', 'ADJUSTMENT', 'COMMISSION', 'REFUND'];
+const operationTypes = ['TOP_UP', 'ADJUSTMENT', 'COMMISSION', 'REFUND', 'SERVICE_PAYMENT'];
 const MAX_CENTS = 100000000000n;
 
 interface Driver {
@@ -44,7 +45,7 @@ interface DriverBalance {
     operationsCount: number;
     activeRestrictions: RestrictionRow[];
 }
-interface Operation {
+interface Operation extends ServicePayment {
     id: string;
     type: string;
     amount: string;
@@ -348,11 +349,16 @@ function OperationCard({
                 {operation.createdBy && ` · ${t('adminBalances.by')} ${operation.createdBy.name}`}
             </p>
             <p className="review-text">
-                {operation.reason === 'ORDER_COMPLETED' ? t('balance.completed') : operation.reason}
+                {operation.reason === 'ORDER_COMPLETED'
+                    ? t('balance.completed')
+                    : operation.reason === 'PROMOTION_PAYMENT'
+                      ? t('balance.promotionPayment')
+                      : operation.reason}
             </p>
             <p className="sg-hint">
                 {t('balance.after')}: <Money value={operation.balanceAfter} />
             </p>
+            <ServicePaymentLink operation={operation} admin />
             <div className="balance-links">
                 {operation.orderLink && (
                     <Link className="sg-inline-action" to={operation.orderLink}>

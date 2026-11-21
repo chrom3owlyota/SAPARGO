@@ -104,6 +104,21 @@ class OpenApiIntegrationTest {
     }
 
     @Test
+    void schemaKeepsAutomaticPromotionPaymentsAndRemovesManualActivation() throws Exception {
+        JsonNode paths = getJson("/v3/api-docs").path("paths");
+        assertTrue(paths.path("/api/promotions/{id}/payments").has("post"));
+        assertTrue(paths.path("/api/promotions/{id}/payments").has("get"));
+        assertTrue(paths.path("/api/promotions/payments").has("post"));
+        assertTrue(paths.path("/api/admin/promotions/{id}").has("get"));
+        assertTrue(paths.path("/api/admin/promotions/{id}/payments").has("get"));
+        assertFalse(paths.has("/api/admin/promotions/{id}/activate"));
+        assertFalse(paths.path("/api/admin/promotions").path("get").toString().contains("AWAITING_ACTIVATION"));
+        JsonNode payment = paths.path("/api/promotions/{id}/payments").path("post")
+                .at("/requestBody/content/application~1json/schema/$ref");
+        assertEquals("#/components/schemas/PromotionPaymentRequest", payment.asText());
+    }
+
+    @Test
     void schemaListsEveryApiMappingIncludingSecurityFilterEndpoints(
             @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings)
             throws Exception {

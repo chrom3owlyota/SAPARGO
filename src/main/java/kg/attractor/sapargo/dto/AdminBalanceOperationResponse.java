@@ -6,6 +6,8 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.BalanceOperationType;
 import kg.attractor.sapargo.models.enums.CommissionScope;
 import kg.attractor.sapargo.models.enums.OrderType;
+import kg.attractor.sapargo.models.enums.PromotionKind;
+import kg.attractor.sapargo.models.enums.ListingType;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -28,6 +30,6 @@ public record AdminBalanceOperationResponse(
         CommissionScope commissionScope,
         UserSummaryResponse createdBy,
         UUID correctsOperationId,
-        OffsetDateTime createdAt
+        OffsetDateTime createdAt, UUID requestId, UUID promotionId, PromotionKind serviceKind, ListingType listingType, UUID listingId
 ) {
 }

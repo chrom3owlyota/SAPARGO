@@ -1,4 +1,20 @@
 {
+  "PromotionPaymentRequest": {
+    "requestId": "123e4567-e89b-42d3-a456-426614174001",
+    "method": "DIRECT_DEMO",
+    "outcome": "SUCCESS"
+  },
+  "PromotionBatchPaymentRequest": {
+    "items": [
+      {
+        "promotionId": "123e4567-e89b-42d3-a456-426614174002",
+        "requestId": "123e4567-e89b-42d3-a456-426614174003"
+      }
+    ],
+    "method": "BALANCE",
+    "outcome": "SUCCESS"
+  },
+  "DisableRequest": {"reason": "Продвижение отключено по результатам проверки"},
   "AnimalCountRequest": {"animalCount": 2},
   "AnimalRecipientUpdateRequest": {"recipient": {"type": "SENDER"}},
   "AnimalRequestCreateRequest": {

@@ -6,10 +6,14 @@ import { Icon } from './ui';
 export function PublicId({
     value,
     href,
+    displayValue,
+    copyValue,
     linkComponent: ValueLink = Link,
 }: {
     value?: string | null;
     href?: string;
+    displayValue?: string;
+    copyValue?: string;
     linkComponent?: ComponentType<LinkProps>;
 }) {
     const { t } = useLanguage();
@@ -23,7 +27,8 @@ export function PublicId({
         return () => window.clearTimeout(timer);
     }, [state]);
     if (!value) return null;
-    const text = `#${value}`;
+    const text = copyValue ?? `#${value}`;
+    const visibleText = displayValue ?? text;
 
     async function copy() {
         try {
@@ -36,7 +41,8 @@ export function PublicId({
                 input.style.position = 'fixed';
                 input.style.opacity = '0';
                 input.style.fontSize = '16px';
-                document.body.appendChild(input);
+                const dialog = previous instanceof Element ? previous.closest('dialog') : null;
+                (dialog ?? document.body).appendChild(input);
                 input.select();
                 let copied: boolean;
                 try {
@@ -57,10 +63,10 @@ export function PublicId({
         <div className="public-id">
             {href ? (
                 <ValueLink to={href} className="public-id__value">
-                    {text}
+                    {visibleText}
                 </ValueLink>
             ) : (
-                <span className="public-id__value">{text}</span>
+                <span className="public-id__value">{visibleText}</span>
             )}
             <button
                 type="button"

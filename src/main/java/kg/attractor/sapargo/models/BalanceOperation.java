@@ -60,6 +60,17 @@ public class BalanceOperation {
     @Column(name = "commission_scope", length = 20)
     private CommissionScope commissionScope;
 
+    @Column(name = "promotion_id", updatable = false)
+    private UUID promotionId;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "service_kind", length = 12, updatable = false)
+    private PromotionKind serviceKind;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "listing_type", length = 20, updatable = false)
+    private ListingType listingType;
+    @Column(name = "listing_id", updatable = false)
+    private UUID listingId;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

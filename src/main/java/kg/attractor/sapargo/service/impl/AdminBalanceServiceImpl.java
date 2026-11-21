@@ -214,7 +214,8 @@ public class AdminBalanceServiceImpl implements AdminBalanceService {
                 operation.getOrderLink(), operation.getOrderAmount(), operation.getCommissionPercent(),
                 operation.getCommissionEnabled(), operation.getCommissionScope(),
                 operation.getCreatedBy() == null ? null : toSummary(operation.getCreatedBy()),
-                operation.getCorrectsOperationId(), toBishkek(operation.getCreatedAt()));
+                operation.getCorrectsOperationId(), toBishkek(operation.getCreatedAt()), operation.getRequestId(),
+                operation.getPromotionId(), operation.getServiceKind(), operation.getListingType(), operation.getListingId());
     }
 
     private static UUID uuid(String value) {

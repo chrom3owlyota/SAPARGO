@@ -18,7 +18,7 @@ export type Promotion = Tariff & {
     listingType: string;
     listingId: string;
     ownerName: string;
-    status: 'AWAITING_PAYMENT' | 'AWAITING_ACTIVATION' | 'ACTIVE' | 'DISABLED' | 'EXPIRED';
+    status: 'AWAITING_PAYMENT' | 'ACTIVE' | 'DISABLED' | 'EXPIRED';
     createdAt: string;
     demoPaidAt: string | null;
     startsAt: string | null;
@@ -26,6 +26,39 @@ export type Promotion = Tariff & {
     activatedBy: string | null;
     disabledAt: string | null;
     disabledBy: string | null;
+    ownerId: string;
+    activationSource: 'ADMIN' | 'SYSTEM' | null;
+    terminatedAt: string | null;
+    terminationReason: string | null;
+    paymentId: string | null;
+    paymentMethod: 'DIRECT_DEMO' | 'BALANCE' | null;
+    balanceOperationId: string | null;
+};
+export type PaymentIntent = {
+    requestId: string;
+    method: 'DIRECT_DEMO' | 'BALANCE';
+    outcome: 'SUCCESS' | 'FAILED';
+};
+export type BatchPaymentIntent = {
+    items: { promotionId: string; requestId: string }[];
+    method: PaymentIntent['method'];
+    outcome: PaymentIntent['outcome'];
+};
+
+export type Payment = PaymentIntent & {
+    id: string;
+    promotionId: string;
+    ownerId: string;
+    amount: number | string;
+    createdAt: string;
+    paidAt: string | null;
+    startsAt: string | null;
+    endsAt: string | null;
+    balanceOperationId: string | null;
+    balanceAfter: string | number | null;
+    requestedOutcome?: 'SUCCESS' | 'FAILED';
+    failureCode?: string | null;
+    legacy: boolean;
 };
 export type OwnerView = { available: boolean; requests: Promotion[] };
 
@@ -37,7 +70,7 @@ export function activeEffects(type: string, ids: string[], signal?: AbortSignal)
 
 export function nextExpiry(times: string[]) {
     if (!times.length) return false;
-    return Math.max(1000, Math.min(...times.map(Date.parse)) - Date.now() + 250);
+    return Math.max(1000, Math.min(30_000, Math.min(...times.map(Date.parse)) - Date.now() + 250));
 }
 
 export function useTariffs() {
@@ -49,16 +82,23 @@ export function useTariffs() {
 
 export function usePromotionAction() {
     const client = useQueryClient();
-    return async (path: string, body?: unknown, method = 'POST') => {
+    return async <T = unknown>(path: string, body?: unknown, method = 'POST'): Promise<T> => {
         try {
-            await request(path, { method, body });
+            return await request<T>(path, { method, body });
         } finally {
             await client.invalidateQueries({
                 predicate: ({ queryKey }) =>
-                    queryKey[0] === 'promotions' ||
-                    queryKey[0] === 'search' ||
-                    queryKey[0] === 'home-discover' ||
-                    (queryKey[0] === 'admin' && queryKey[2] === 'promotions'),
+                    [
+                        'promotions',
+                        'search',
+                        'home-discover',
+                        'publication',
+                        'orders',
+                        'balance',
+                        'balance-operations',
+                        'balance-operation',
+                        'admin',
+                    ].includes(String(queryKey[0])),
             });
         }
     };

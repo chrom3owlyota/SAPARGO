@@ -204,8 +204,12 @@ textarea {
     position: sticky;
     top: var(--sg-scroll-header);
     z-index: 10;
-    padding: 14px 4px 12px;
-    background: var(--sg-bg);
+    margin-bottom: 18px;
+    padding: 18px 20px;
+    border: 1px solid var(--sg-border);
+    border-radius: 20px;
+    background: var(--sg-peach-gradient);
+    box-shadow: 0 4px 16px #39231405;
 }
 
 .form-progress__track {
@@ -241,7 +245,7 @@ textarea {
 }
 
 .create-scroll-hint {
-    margin: 0 0 18px;
+    margin: 10px 0 0;
     color: var(--sg-muted);
     font-size: 0.82rem;
 }

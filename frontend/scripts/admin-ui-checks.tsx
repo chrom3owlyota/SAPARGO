@@ -69,12 +69,22 @@ export function run() {
     assert.equal(statisticsDate('2026-12-31T18:00:00.000Z', true), '01.01.2027');
     assert.equal(statisticsDate('2026-11-07', true), '07.11.2026');
     for (language of ['ru', 'ky']) {
-        for (const tab of ['complaints', 'reviews', 'balances', 'orders', 'listings', 'actions']) {
+        for (const tab of [
+            'complaints',
+            'reviews',
+            'balances',
+            'orders',
+            'listings',
+            'actions',
+            'promotions',
+        ]) {
             const markup = render('/admin.html?tab=' + tab, admin, () => {});
             assert.doesNotMatch(markup, /<select|<summary>/, tab);
             if (tab === 'actions') {
                 assert.match(markup, /class="aw-action-filters" role="group"/);
-                assert.equal((markup.match(/type="button" title="[^"]+" aria-pressed=/g) || []).length, 13);
+                assert.equal((markup.match(/type="button" title="[^"]+" aria-pressed=/g) || []).length, 15);
+                assert.match(markup, language === 'ru' ? /Изменён тариф/ : /Баа өзгөртүлдү/);
+                assert.match(markup, language === 'ru' ? /Отключено/ : /Өчүрүлдү/);
             } else assert.match(markup, /class="aw-tabs" role="group"/, tab);
         }
         const customDay = render('/admin.html?tab=complaints&date=2020-01-08', admin, () => {});
