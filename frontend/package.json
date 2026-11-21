@@ -13,6 +13,7 @@
         "preview": "vite preview --host 127.0.0.1",
         "format": "prettier --write src *.ts",
         "format:check": "prettier --check src *.ts",
+        "test:notifications-ui": "node scripts/check-notifications-ui.mjs",
         "test:admin-ui": "node scripts/check-admin-ui.mjs",
         "test:chat-ui": "node scripts/check-chat-ui.mjs",
         "test:phone-ui": "node scripts/check-phone-ui.mjs",

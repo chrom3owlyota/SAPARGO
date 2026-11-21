@@ -145,7 +145,12 @@ export async function run() {
         else if (url.pathname.endsWith('/read') && options?.method === 'POST') {
             markedRead = true;
             data = {};
-        } else if (url.pathname === '/api/notifications')
+        } else if (url.pathname === '/api/notifications/summary')
+            data = {
+                counts: { ALL: 3, REQUESTS: 0, OFFERS: 0, TRANSPORT: 3 },
+                unreadCount: markedRead ? 0 : 3,
+            };
+        else if (url.pathname === '/api/notifications')
             data = {
                 page,
                 size: 1,
@@ -261,9 +266,9 @@ export async function run() {
         favoriteType = 'PARCEL_REQUEST';
         await checkBack('/favorites.html', '.integration-card button.sg-btn');
         favoriteType = 'TRIP';
-        await checkBack('/notifications.html?pages=3', '.integration-card button.sg-btn');
+        await checkBack('/notifications.html?pages=3', '.notification-row');
         assert.ok(markedRead, 'Opening a notification must still mark it as read');
-        await settle(() => document.querySelectorAll('.integration-card').length === 3);
+        await settle(() => document.querySelectorAll('.notification-row').length === 3);
 
         const source =
             '/?view=search&mode=passenger&vehicleType=CAR&minSeats=2&maxPrice=700&sort=price&pages=3';

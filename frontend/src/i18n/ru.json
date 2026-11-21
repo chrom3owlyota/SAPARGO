@@ -1819,6 +1819,24 @@
         }
     },
     "notifications": {
+        "readAll": "Прочитать все",
+        "readingAll": "Читаем…",
+        "readAllDone": "Все уведомления прочитаны",
+        "unread": "Непрочитано",
+        "requiresAction": "Требует действия",
+        "openRequest": "Открыть заявку",
+        "openOffer": "Открыть предложение",
+        "openPrice": "Посмотреть цену",
+        "filterLabel": "Категории уведомлений",
+        "emptyCategory": "В этой категории пока нет уведомлений",
+        "unknownDate": "Без даты",
+        "retryCounts": "Не удалось обновить счётчики. Повторить",
+        "categories": {
+            "ALL": "Все",
+            "REQUESTS": "Заявки",
+            "OFFERS": "Предложения",
+            "TRANSPORT": "Перевозки"
+        },
         "empty": "Новых уведомлений пока нет",
         "read": "Прочитано",
         "types": {
