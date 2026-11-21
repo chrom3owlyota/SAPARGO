@@ -1,0 +1,282 @@
+.sg-card.promo-panel.promo-plans {
+    --promo-ink: #2f2b27;
+    --promo-muted: #766c64;
+    --promo-border: #efe4dd;
+    container-type: inline-size;
+    width: 100%;
+    display: grid;
+    gap: 28px;
+    padding: 28px;
+    border: 0;
+    background: var(--sg-surface, #fff);
+    box-shadow: none;
+    color: var(--promo-ink);
+}
+.promo-plans-heading {
+    display: grid;
+    gap: 10px;
+}
+.promo-plans-heading h2,
+.promo-service-card h3 {
+    margin: 0;
+    font-family: var(--sg-font);
+    font-weight: 750;
+    line-height: 1.2;
+    color: var(--promo-ink);
+}
+.promo-plans-heading h2 {
+    font-size: 30px;
+    letter-spacing: -0.025em;
+}
+.promo-plans-heading p {
+    margin: 0;
+    color: var(--promo-muted);
+    font-size: 17px;
+    line-height: 1.5;
+}
+.promo-services {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+.promo-service-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    min-width: 0;
+    padding: 24px;
+    border: 1.5px solid var(--promo-border);
+    border-radius: 28px;
+    background: #fff;
+}
+.promo-service-card.is-selected {
+    border-color: var(--sg-accent-dark, #a85122);
+}
+.promo-service-icon {
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    margin-bottom: 4px;
+    border-radius: 18px;
+    color: var(--sg-accent-dark, #a85122);
+    background: var(--sg-primary-soft, #fff0e5);
+}
+.promo-service-icon svg {
+    width: 28px;
+    height: 28px;
+}
+.promo-service-card h3 {
+    font-size: 23px;
+}
+.promo-service-card p {
+    margin: 0;
+}
+.promo-service-hint {
+    min-height: 2.8em;
+    color: var(--promo-muted);
+    font-size: 16px;
+    line-height: 1.4;
+}
+.promo-service-card .promo-service-price {
+    margin-top: auto;
+    padding-top: 6px;
+    font-size: 22px;
+    line-height: 1.4;
+    font-weight: 750;
+}
+.sg-btn.promo-warm-button {
+    background: var(--sg-accent, #ed9b60);
+    border-color: var(--sg-accent, #ed9b60);
+    color: var(--sg-ink, #171820);
+    box-shadow: none;
+}
+.sg-btn.promo-warm-button:hover:not(:disabled) {
+    background: var(--sg-primary-soft, #fff0e5);
+    border-color: var(--sg-accent-dark, #a85122);
+    color: var(--sg-ink, #171820);
+}
+.sg-btn.promo-warm-button:focus-visible {
+    outline: 2px solid var(--sg-accent-dark, #a85122);
+    outline-offset: 3px;
+}
+.promo-service-card .promo-service-select,
+.promo-service-active {
+    width: 100%;
+    min-height: 56px;
+    border-radius: 999px;
+}
+.promo-service-active {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 8px 10px;
+    background: #e6f4ea;
+    color: var(--sg-success, #317d32);
+    font-size: 16px;
+    line-height: 1.3;
+    text-align: center;
+}
+.promo-service-until {
+    font-size: 14px;
+    text-transform: lowercase;
+}
+.promo-paybar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 20px 24px;
+    border: 1.5px solid var(--promo-border);
+    border-radius: 28px;
+}
+.promo-paybar p {
+    margin: 0;
+    color: var(--promo-muted);
+    font-size: 19px;
+}
+.promo-paybar strong {
+    color: var(--promo-ink);
+    font-weight: 750;
+}
+.promo-paybar .sg-btn {
+    min-width: 190px;
+    padding-inline: 28px;
+    border-radius: 999px;
+    font-size: 18px;
+    font-weight: 700;
+}
+.promo-plans-activity {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 20px 24px;
+    background: #fcf8f5;
+    border-radius: 24px;
+    color: var(--promo-muted);
+}
+.promo-plans-activity p {
+    margin: 0;
+    line-height: 1.5;
+}
+.promo-plans-activity .sg-inline-action {
+    padding: 0;
+    border: 0;
+    color: var(--sg-accent-dark, #a85122);
+    font-size: inherit;
+    text-decoration: underline;
+    white-space: normal;
+}
+.promo-plans-history {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+.promo-plans-history h3 {
+    margin: 0;
+    font-size: 20px;
+}
+@container (min-width: 1100px) {
+    .promo-plans-heading h2 {
+        font-size: 48px;
+    }
+    .promo-plans-heading p {
+        font-size: 28px;
+    }
+    .promo-services {
+        gap: 32px;
+        margin-top: 30px;
+    }
+    .promo-service-card {
+        gap: 18px;
+        padding: 40px;
+        border-radius: 40px;
+        border-width: 2px;
+    }
+    .promo-service-icon {
+        width: 88px;
+        height: 88px;
+        border-radius: 28px;
+        margin-bottom: 8px;
+    }
+    .promo-service-icon svg {
+        width: 36px;
+        height: 36px;
+    }
+    .promo-service-card h3 {
+        font-size: 36px;
+    }
+    .promo-service-hint {
+        font-size: 28px;
+        line-height: 1.3;
+        min-height: 2.6em;
+    }
+    .promo-service-card .promo-service-price {
+        font-size: 32px;
+        line-height: 1.2;
+    }
+    .promo-service-card .promo-service-select,
+    .promo-service-active {
+        min-height: 88px;
+        font-size: 28px;
+    }
+    .promo-service-until {
+        font-size: 26px;
+    }
+    .promo-paybar {
+        padding: 32px 40px;
+        margin-top: 22px;
+        border-radius: 36px;
+    }
+    .promo-paybar p {
+        font-size: 28px;
+    }
+    .promo-paybar .sg-btn {
+        min-height: 88px;
+        padding-inline: 56px;
+        font-size: 32px;
+    }
+    .promo-plans-activity {
+        margin-top: 20px;
+        padding: 32px 40px;
+        border-radius: 32px;
+        font-size: 28px;
+    }
+}
+@container (max-width: 640px) {
+    .promo-services {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+    .promo-service-card {
+        padding: 24px;
+    }
+    .promo-service-hint {
+        min-height: 0;
+    }
+    .promo-paybar .sg-btn {
+        min-width: 0;
+        width: 100%;
+    }
+    .promo-plans-heading h2 {
+        font-size: 26px;
+    }
+    .promo-plans-heading p {
+        font-size: 16px;
+    }
+}
+@media (max-width: 480px) {
+    .sg-card.promo-panel.promo-plans {
+        padding: 20px 16px;
+        gap: 22px;
+    }
+}
+
+.promo-service-card .promo-service-select {
+    font-weight: 700;
+}

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { PublicId } from '../components/PublicId';
 import { ApiError } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
@@ -7,9 +7,10 @@ import { DateTime, Field, FormError, Modal, Money, State } from '../components/u
 import { useBalance } from '../balance/BalanceNotice';
 import { amountCents, fromCents } from '../admin/balanceMoney';
 import { listingTypes, usePromotionAction, type Payment, type PaymentIntent, type Promotion } from './api';
+import { DemoCardPreview, formatDemoCard, formatDemoExpiry } from './DemoCardPreview';
 import './payment.css';
 
-const demo = { name: 'DEMO USER', card: '4242 4242 4242 4242', expiry: '12/30', code: '123' };
+const demo = { name: 'SAPARGO USER', card: '4242 4242 4242 4242', expiry: '12/30', code: '123' };
 function stored(key: string): PaymentIntent | null {
     try {
         const value = JSON.parse(sessionStorage.getItem(key) || 'null');
@@ -39,6 +40,7 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
     const [method, setMethod] = useState<PaymentIntent['method']>(intent?.method || 'DIRECT_DEMO');
     const [outcome, setOutcome] = useState<PaymentIntent['outcome']>(intent?.outcome || 'SUCCESS');
     const [fields, setFields] = useState({ name: '', card: '', expiry: '', code: '' });
+    const [flipped, setFlipped] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<unknown>();
     const [paid, setPaid] = useState<Payment>();
@@ -98,6 +100,9 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                 <p className="promotion-demo-notice">{t('promotion.checkout.demo')}</p>
                 {paid ? (
                     <div role="status" className="promotion-payment-success">
+                        <div className="promotion-payment-tick" aria-hidden="true">
+                            ✓
+                        </div>
                         <strong>
                             {t('promotion.checkout.activated', {
                                 service: t(`promotion.kinds.${item.kind}`),
@@ -116,12 +121,12 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                                 {t('balance.after')}: <Money value={paid.balanceAfter} />
                             </p>
                         )}
-                        <button type="button" className="sg-btn sg-btn--primary" onClick={onClose}>
+                        <button type="button" className="sg-btn sg-btn--primary" onClick={onClose} autoFocus>
                             {t('common.close')}
                         </button>
                     </div>
                 ) : (
-                    <form onSubmit={pay} noValidate>
+                    <form onSubmit={pay} noValidate aria-busy={busy}>
                         <dl className="balance-details">
                             <div>
                                 <dt>{t('promotion.checkout.service')}</dt>
@@ -130,9 +135,12 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                             <div>
                                 <dt>{t('promotion.openListing')}</dt>
                                 <dd>
-                                    <Link to={`/details.html?type=${type}&id=${item.listingId}`}>
-                                        {item.listingId}
-                                    </Link>
+                                    <PublicId
+                                        value={item.listingId}
+                                        displayValue={item.listingId.slice(0, 5)}
+                                        copyValue={item.listingId}
+                                        href={`/details.html?type=${type}&id=${item.listingId}`}
+                                    />
                                 </dd>
                             </div>
                             <div>
@@ -159,7 +167,7 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                                     checked={method === 'DIRECT_DEMO'}
                                     onChange={() => setMethod('DIRECT_DEMO')}
                                 />
-                                {t('promotion.checkout.direct')}
+                                <span>{t('promotion.checkout.direct')}</span>
                             </label>
                             <label>
                                 <input
@@ -170,12 +178,17 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                                     disabled={!driver}
                                     onChange={() => setMethod('BALANCE')}
                                 />
-                                {t('promotion.checkout.balance')}
+                                <span>
+                                    {t('promotion.checkout.balance')}
+                                    {!driver && (
+                                        <span className="sg-hint">{t('promotion.checkout.driverOnly')}</span>
+                                    )}
+                                </span>
                             </label>
-                            {!driver && <p className="sg-hint">{t('promotion.checkout.driverOnly')}</p>}
                         </fieldset>
                         {method === 'DIRECT_DEMO' ? (
                             <div className="promotion-test-card">
+                                <DemoCardPreview fields={fields} flipped={flipped} />
                                 <p className="sg-hint">{t('promotion.checkout.testOnly')}</p>
                                 <button
                                     type="button"
@@ -185,27 +198,79 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                                 >
                                     {t('promotion.checkout.fill')}
                                 </button>
-                                {(['name', 'card', 'expiry', 'code'] as const).map((name) => (
-                                    <Field
-                                        key={name}
-                                        id={`demo-${name}`}
-                                        label={`promotion.checkout.${name}`}
-                                    >
+                                <Field id="demo-card" label="promotion.checkout.card">
+                                    <input
+                                        id="demo-card"
+                                        className="sg-input"
+                                        type="text"
+                                        inputMode="numeric"
+                                        autoComplete="off"
+                                        placeholder="0000 0000 0000 0000"
+                                        maxLength={19}
+                                        value={fields.card}
+                                        disabled={busy || !!intent}
+                                        onChange={(event) =>
+                                            setFields({ ...fields, card: formatDemoCard(event.target.value) })
+                                        }
+                                    />
+                                </Field>
+                                <Field id="demo-name" label="promotion.checkout.name">
+                                    <input
+                                        id="demo-name"
+                                        className="sg-input promotion-cardholder-input"
+                                        type="text"
+                                        autoComplete="off"
+                                        placeholder={demo.name}
+                                        maxLength={40}
+                                        value={fields.name}
+                                        disabled={busy || !!intent}
+                                        onChange={(event) =>
+                                            setFields({ ...fields, name: event.target.value.toUpperCase() })
+                                        }
+                                    />
+                                </Field>
+                                <div className="promotion-card-fields">
+                                    <Field id="demo-expiry" label="promotion.checkout.expiry">
                                         <input
-                                            id={`demo-${name}`}
+                                            id="demo-expiry"
                                             className="sg-input"
                                             type="text"
-                                            inputMode={name === 'name' ? 'text' : 'numeric'}
+                                            inputMode="numeric"
                                             autoComplete="off"
-                                            maxLength={name === 'name' ? 40 : name === 'card' ? 19 : 5}
-                                            value={fields[name]}
+                                            placeholder={t('promotion.checkout.expiryPlaceholder')}
+                                            maxLength={5}
+                                            value={fields.expiry}
                                             disabled={busy || !!intent}
                                             onChange={(event) =>
-                                                setFields({ ...fields, [name]: event.target.value })
+                                                setFields({
+                                                    ...fields,
+                                                    expiry: formatDemoExpiry(event.target.value),
+                                                })
                                             }
                                         />
                                     </Field>
-                                ))}
+                                    <Field id="demo-code" label="promotion.checkout.code">
+                                        <input
+                                            id="demo-code"
+                                            className="sg-input"
+                                            type="password"
+                                            inputMode="numeric"
+                                            autoComplete="off"
+                                            placeholder="•••"
+                                            maxLength={3}
+                                            value={fields.code}
+                                            disabled={busy || !!intent}
+                                            onChange={(event) =>
+                                                setFields({
+                                                    ...fields,
+                                                    code: event.target.value.replace(/\D/g, '').slice(0, 3),
+                                                })
+                                            }
+                                            onFocus={() => setFlipped(true)}
+                                            onBlur={() => setFlipped(false)}
+                                        />
+                                    </Field>
+                                </div>
                                 <Field id="demo-outcome" label="promotion.checkout.result">
                                     <select
                                         id="demo-outcome"
@@ -246,15 +311,6 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                                                     <Money value={fromCents(missing)} />
                                                 </p>
                                                 <p>{t('promotion.checkout.topUpHint')}</p>
-                                                <button
-                                                    type="button"
-                                                    className="sg-btn sg-btn--outline"
-                                                    disabled={busy || !!intent}
-                                                    onClick={() => setMethod('DIRECT_DEMO')}
-                                                >
-                                                    {t('promotion.checkout.chooseDirect')}
-                                                </button>
-                                                <Link to="/balance.html">{t('balance.title')}</Link>
                                             </div>
                                         )}
                                     </>
@@ -275,6 +331,7 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                             <button
                                 type="submit"
                                 className="sg-btn sg-btn--primary"
+                                aria-busy={busy}
                                 disabled={busy || (!intent && blocked)}
                             >
                                 {t(
@@ -283,6 +340,12 @@ export function PromotionPayment({ item, onClose }: { item: Promotion; onClose: 
                                         : intent
                                           ? 'promotion.checkout.retry'
                                           : 'promotion.checkout.confirm',
+                                )}
+                                {!busy && !intent && (
+                                    <>
+                                        {' '}
+                                        · <Money value={item.price} />
+                                    </>
                                 )}
                             </button>
                         </div>

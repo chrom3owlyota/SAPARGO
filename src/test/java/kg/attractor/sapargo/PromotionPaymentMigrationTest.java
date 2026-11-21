@@ -49,7 +49,7 @@ class PromotionPaymentMigrationTest {
     @Test void migratesPendingPaymentsWithoutDebitsOrChangingActivePeriods() throws Exception {
         baseline(); UUID waiting=legacy(trip,false,true), unavailable=legacy(oldTrip,false,true), active=legacy(trip,true,true), unpaid=legacy(trip,false,false);
         OffsetDateTime original=jdbc.queryForObject("select ends_at from listing_promotions where id=?",OffsetDateTime.class,active);
-        script("034-automatic-promotion-payments.sql");
+        script("034-automatic-promotion-payments.sql");script("035-promotion-trigger-variable-names.sql");
         assertEquals("ACTIVE",status(waiting));assertEquals("SYSTEM",jdbc.queryForObject("select activation_source from listing_promotions where id=?",String.class,waiting));
         assertEquals("DISABLED",status(unavailable));assertEquals("LEGACY_UNAVAILABLE",jdbc.queryForObject("select termination_reason from listing_promotions where id=?",String.class,unavailable));
         assertEquals(original,jdbc.queryForObject("select ends_at from listing_promotions where id=?",OffsetDateTime.class,active));
@@ -60,19 +60,19 @@ class PromotionPaymentMigrationTest {
         assertEquals(24,jdbc.queryForObject("select extract(epoch from ends_at-starts_at)/3600 from listing_promotions where id=?",Integer.class,waiting));
     }
     @Test void recordsExactExpiryAndNeverReactivatesOnReopening() throws Exception {
-        baseline(); UUID id=legacy(trip,true,true);script("034-automatic-promotion-payments.sql");
+        baseline(); UUID id=legacy(trip,true,true);script("034-automatic-promotion-payments.sql");script("035-promotion-trigger-variable-names.sql");
         jdbc.update("update trips set status='CANCELLED' where id=?",trip);
         jdbc.update("update trips set status='PUBLISHED' where id=?",trip);
         assertEquals("DISABLED",status(id));
         assertEquals("LISTING_CLOSED",jdbc.queryForObject("select termination_reason from listing_promotions where id=?",String.class,id));
-        UUID expiring=legacy(trip,true,true);
-        jdbc.update("update listing_promotions set starts_at=now()-interval '25 hours',ends_at=now()-interval '1 hour' where id=?",expiring);
+        UUID expiring=UUID.randomUUID();
+        jdbc.update("insert into listing_promotions(id,listing_type,listing_id,owner_id,kind,price,demo_paid_at,starts_at,ends_at,activation_source) values (?,'TRIP',?,?,'BOOST',50,now()-interval '25 hours',now()-interval '25 hours',now()-interval '1 hour','SYSTEM')",expiring,trip,owner);
         jdbc.execute("select expire_promotions()");
         assertEquals("EXPIRED",status(expiring));
         assertEquals(Boolean.TRUE,jdbc.queryForObject("select terminated_at=ends_at from listing_promotions where id=?",Boolean.class,expiring));
     }
     @Test void closureTriggersCoverEveryListingKind() throws Exception {
-        baseline();script("034-automatic-promotion-payments.sql");
+        baseline();script("034-automatic-promotion-payments.sql");script("035-promotion-trigger-variable-names.sql");
         for(String kind:new String[]{"TRIP","CARGO","ANIMALS","PARCEL_ORDER","RIDE_REQUEST","FREE_TRANSPORT"}) {
             UUID listing=UUID.randomUUID(), promotion=UUID.randomUUID();String table;
             switch(kind) {
@@ -86,6 +86,11 @@ class PromotionPaymentMigrationTest {
             jdbc.update("update "+table+" set status='CANCELLED' where id=?",listing);
             assertEquals("DISABLED",status(promotion),kind);
         }
+    }
+    @Test void updatesUnpromotedListingWithoutAmbiguousVariableBinding() throws Exception {
+        baseline();script("034-automatic-promotion-payments.sql");script("035-promotion-trigger-variable-names.sql");
+        assertEquals(1,jdbc.update("update trips set status='CANCELLED' where id=?",trip));
+        assertEquals(0,jdbc.queryForObject("select count(*) from listing_promotions",Integer.class));
     }
     private String status(UUID id){return jdbc.queryForObject("select status from promotion_history where id=?",String.class,id);}
 }

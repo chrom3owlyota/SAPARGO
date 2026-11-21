@@ -4,10 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
-import { Action, DateTime, Field, FormError, Modal, Money, State } from '../components/ui';
+import { DateTime, Field, FormError, Modal, Money, State } from '../components/ui';
 import { ListEmpty, Pager, useAdmin, useAdminNotice, useListParams } from '../admin/common';
 import { FilterTabs, RecordWorkspace } from '../admin/Workspace';
 import { PromotionPayment } from './PromotionPayment';
+import { PromotionPlans } from './PromotionPlans';
 import { query } from '../api';
 import type { Page } from '../types';
 import {
@@ -236,10 +237,8 @@ function nextActiveExpiry(requests: Promotion[] = []) {
 }
 
 export function OwnerPromotions({ type, id }: { type: string; id: string }) {
-    const { t } = useLanguage();
     const { account } = useSession();
     const tariffs = useTariffs();
-    const change = usePromotionAction();
     const path = '/api/promotions/listings/' + listingTypes[type] + '/' + id;
     const mine = useQuery({
         queryKey: ['promotions', 'owner', account?.id, type, id],
@@ -260,47 +259,18 @@ export function OwnerPromotions({ type, id }: { type: string; id: string }) {
     const { available, requests } = mine.data;
     if (!available && !requests.length) return null;
     return (
-        <section className="sg-card promo-panel">
-            <h2>{t('promotion.title')}</h2>
-            {available ? (
-                <>
-                    <p className="sg-muted">{t('promotion.how')}</p>
-                    {tariffs.data.map((tariff) => (
-                        <div className="promo-option" key={tariff.kind}>
-                            <div>
-                                <strong>
-                                    {t('promotion.kinds.' + tariff.kind)} · <Money value={tariff.price} />
-                                </strong>
-                                <p className="sg-muted">{t('promotion.hints.' + tariff.kind)}</p>
-                            </div>
-                            {!requests.some(
-                                (item) =>
-                                    item.kind === tariff.kind &&
-                                    item.status !== 'EXPIRED' &&
-                                    item.status !== 'DISABLED',
-                            ) && (
-                                <Action
-                                    label="promotion.choose"
-                                    action={() =>
-                                        change(path, { kind: tariff.kind, expectedPrice: tariff.price })
-                                    }
-                                />
-                            )}
-                        </div>
-                    ))}
-                </>
-            ) : (
-                <p>{t('promotion.unavailable')}</p>
-            )}
-            {requests.length > 0 && (
-                <>
-                    <h3>{t('promotion.history')}</h3>
-                    {requests.map((item) => (
-                        <PromotionRow key={item.id} item={item} available={available} />
-                    ))}
-                </>
-            )}
-        </section>
+        <PromotionPlans
+            key={`${account?.id}:${type}:${id}`}
+            type={type}
+            id={id}
+            available={available}
+            requests={requests}
+            tariffs={tariffs.data}
+        >
+            {requests.map((item) => (
+                <PromotionRow key={item.id} item={item} available={available} />
+            ))}
+        </PromotionPlans>
     );
 }
 
