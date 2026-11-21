@@ -3,7 +3,7 @@ import { PublicId } from '../components/PublicId';
 import { ApiError } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
-import { DateTime, Field, FormError, Modal, Money, State } from '../components/ui';
+import { DateTime, FormError, Modal, Money, State } from '../components/ui';
 import { useBalance } from '../balance/BalanceNotice';
 import { amountCents, fromCents } from '../admin/balanceMoney';
 import {
@@ -14,21 +14,9 @@ import {
     type BatchPaymentIntent,
     type Promotion,
 } from './api';
-import { DemoCardPreview, formatDemoCard, formatDemoExpiry } from './DemoCardPreview';
+import { CardPaymentFields, validCardFields } from './CardPaymentFields';
 import './payment.css';
 
-type CardFields = { name: string; card: string; expiry: string; code: string };
-function validCardFields(fields: CardFields) {
-    const expiry = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(fields.expiry);
-    const now = new Date();
-    return (
-        fields.name.trim().length > 0 &&
-        /^\d{16}$/.test(fields.card.replace(/\s/g, '')) &&
-        /^\d{3}$/.test(fields.code) &&
-        !!expiry &&
-        (2000 + Number(expiry[2])) * 12 + Number(expiry[1]) >= now.getFullYear() * 12 + now.getMonth() + 1
-    );
-}
 type CheckoutIntent = PaymentIntent | BatchPaymentIntent;
 function stored(key: string, ids: string[]): CheckoutIntent | null {
     try {
@@ -91,7 +79,6 @@ export function PromotionPayment({ item: single, items, onClose }: CheckoutProps
     const [intent, setIntent] = useState<CheckoutIntent | null>(() => stored(key, ids));
     const [method, setMethod] = useState<PaymentIntent['method']>(intent?.method || 'DIRECT_DEMO');
     const [fields, setFields] = useState({ name: '', card: '', expiry: '', code: '' });
-    const [flipped, setFlipped] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<unknown>();
     const [paid, setPaid] = useState<Payment[]>();
@@ -275,82 +262,11 @@ export function PromotionPayment({ item: single, items, onClose }: CheckoutProps
                             </label>
                         </fieldset>
                         {method === 'DIRECT_DEMO' ? (
-                            <div className="promotion-test-card">
-                                <DemoCardPreview fields={fields} flipped={flipped} />
-                                <Field id="demo-card" label="promotion.checkout.card">
-                                    <input
-                                        id="demo-card"
-                                        className="sg-input"
-                                        type="text"
-                                        inputMode="numeric"
-                                        autoComplete="off"
-                                        placeholder="0000 0000 0000 0000"
-                                        maxLength={19}
-                                        value={fields.card}
-                                        disabled={busy || !!intent}
-                                        onChange={(event) =>
-                                            setFields({ ...fields, card: formatDemoCard(event.target.value) })
-                                        }
-                                    />
-                                </Field>
-                                <Field id="demo-name" label="promotion.checkout.name">
-                                    <input
-                                        id="demo-name"
-                                        className="sg-input promotion-cardholder-input"
-                                        type="text"
-                                        autoComplete="off"
-                                        placeholder={t('promotion.checkout.namePlaceholder')}
-                                        maxLength={40}
-                                        value={fields.name}
-                                        disabled={busy || !!intent}
-                                        onChange={(event) =>
-                                            setFields({ ...fields, name: event.target.value.toUpperCase() })
-                                        }
-                                    />
-                                </Field>
-                                <div className="promotion-card-fields">
-                                    <Field id="demo-expiry" label="promotion.checkout.expiry">
-                                        <input
-                                            id="demo-expiry"
-                                            className="sg-input"
-                                            type="text"
-                                            inputMode="numeric"
-                                            autoComplete="off"
-                                            placeholder={t('promotion.checkout.expiryPlaceholder')}
-                                            maxLength={5}
-                                            value={fields.expiry}
-                                            disabled={busy || !!intent}
-                                            onChange={(event) =>
-                                                setFields({
-                                                    ...fields,
-                                                    expiry: formatDemoExpiry(event.target.value),
-                                                })
-                                            }
-                                        />
-                                    </Field>
-                                    <Field id="demo-code" label="promotion.checkout.code">
-                                        <input
-                                            id="demo-code"
-                                            className="sg-input"
-                                            type="password"
-                                            inputMode="numeric"
-                                            autoComplete="off"
-                                            placeholder="•••"
-                                            maxLength={3}
-                                            value={fields.code}
-                                            disabled={busy || !!intent}
-                                            onChange={(event) =>
-                                                setFields({
-                                                    ...fields,
-                                                    code: event.target.value.replace(/\D/g, '').slice(0, 3),
-                                                })
-                                            }
-                                            onFocus={() => setFlipped(true)}
-                                            onBlur={() => setFlipped(false)}
-                                        />
-                                    </Field>
-                                </div>
-                            </div>
+                            <CardPaymentFields
+                                fields={fields}
+                                onChange={setFields}
+                                disabled={busy || !!intent}
+                            />
                         ) : (
                             <div className="promotion-balance-preview">
                                 {balance.isPending ? (

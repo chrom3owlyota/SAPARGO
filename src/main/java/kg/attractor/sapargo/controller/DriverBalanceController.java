@@ -3,6 +3,7 @@ package kg.attractor.sapargo.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.service.DriverBalanceService;
@@ -29,6 +30,19 @@ public class DriverBalanceController {
     @GetMapping
     public DriverBalanceResponse current() {
         return balances.current(users.getCurrentUser());
+    }
+
+    @Operation(summary = "Пополнить свой баланс (демонстрационная оплата)",
+            description = "Только DRIVER, сумма 0.01..1000000000.00 сом, до двух знаков после запятой. "
+                    + "requestId обязателен: повтор возвращает исходную операцию без нового зачисления; "
+                    + "изменение суммы с тем же ключом возвращает 409. Банковского списания нет.")
+    @ApiResponse(responseCode = "200", description = "Пополнение или результат предыдущего запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Некорректная сумма или requestId")
+    @ApiResponse(responseCode = "403", description = "Аккаунт без роли DRIVER или отсутствует CSRF")
+    @ApiResponse(responseCode = "409", description = "Ключ уже использован для другой операции (request_id_reused)")
+    @PostMapping("/top-ups")
+    public BalanceOperationResponse topUp(@Valid @RequestBody DriverBalanceTopUpRequest body) {
+        return balances.topUp(users.getCurrentUser(), body);
     }
 
     @Operation(summary = "Получить историю своего баланса",
