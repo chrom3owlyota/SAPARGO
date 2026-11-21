@@ -8,7 +8,7 @@ export default function MyPage() {
     const [params, setParams] = useSearchParams();
     const scope = params.get('scope') === 'history' ? 'history' : 'active';
     const publications = (params.get('tab') || params.get('section')) === 'publications';
-    const { account, role, setRole } = useSession();
+    const { account, role, isAdmin, setRole } = useSession();
     const { t } = useLanguage();
     const title = publications ? 'my.tabs.publications' : 'dashboard.ordersTitle';
     const scopeLink = new URLSearchParams(params);
@@ -69,7 +69,7 @@ export default function MyPage() {
                     scope={scope}
                     publications={publications}
                 />
-                {account?.vehicle && (
+                {!isAdmin && account?.vehicle && (
                     <button
                         type="button"
                         className="sg-btn sg-btn--outline my-role-action"

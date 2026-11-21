@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { addDays } from '../components/DateInput';
-import { Field, today } from '../components/ui';
+import { AdminDate } from './AdminDate';
+import { useId, useState } from 'react';
+import { addDays, validDate } from '../components/DateInput';
+import { today } from '../components/ui';
 import { useLanguage } from '../i18n';
 import { FilterTabs } from './Workspace';
 
@@ -50,34 +51,58 @@ export function DateFilter({
                 }}
             />
             {selected === 'custom' && (
-                <div className="aw-dates">
-                    <label>
-                        {range ? t('adminBalances.from') : label}
-                        <input
-                            className="sg-input"
-                            type="date"
-                            max={end || undefined}
-                            value={start}
-                            onChange={(e) => onChange(e.target.value, end ?? '')}
-                        />
-                    </label>
-                    {range && (
-                        <Field
-                            id="operation-to"
-                            label="adminBalances.to"
-                            error={start && end && start > end ? 'invalid' : undefined}
-                        >
-                            <input
-                                id="operation-to"
-                                className="sg-input"
-                                type="date"
-                                min={start || undefined}
-                                value={end}
-                                onChange={(e) => onChange(start, e.target.value)}
-                            />
-                        </Field>
-                    )}
-                </div>
+                <CustomDateFilter label={label} start={start} end={end} onChange={onChange} />
+            )}
+        </div>
+    );
+}
+
+function CustomDateFilter({
+    label,
+    start,
+    end,
+    onChange,
+}: {
+    label: string;
+    start: string;
+    end?: string;
+    onChange: (start: string, end: string) => void;
+}) {
+    const { t } = useLanguage();
+    const id = useId();
+    const [draft, setDraft] = useState({ start, end: end ?? '' });
+    const [source, setSource] = useState({ start, end });
+    if (source.start !== start || source.end !== end) {
+        setSource({ start, end });
+        setDraft({ start, end: end ?? '' });
+    }
+    function change(next: typeof draft) {
+        setDraft(next);
+        if (
+            (!next.start || validDate(next.start)) &&
+            (!next.end || validDate(next.end)) &&
+            (!next.start || !next.end || next.start <= next.end)
+        )
+            onChange(next.start, next.end);
+    }
+    return (
+        <div className="aw-dates">
+            <AdminDate
+                id={id}
+                label={end === undefined ? label : t('adminBalances.from')}
+                hideLabel={end === undefined}
+                max={validDate(draft.end) ? draft.end : undefined}
+                value={draft.start}
+                onChange={(start) => change({ ...draft, start })}
+            />
+            {end !== undefined && (
+                <AdminDate
+                    id={id + '-end'}
+                    label={t('adminBalances.to')}
+                    min={validDate(draft.start) ? draft.start : undefined}
+                    value={draft.end}
+                    onChange={(end) => change({ ...draft, end })}
+                />
             )}
         </div>
     );

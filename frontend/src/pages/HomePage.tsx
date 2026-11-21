@@ -65,7 +65,7 @@ export default function HomePage() {
     const driver = role === 'driver';
     const orders = useOrders('active', false, 0, 3);
     const modes: Mode[] = driver
-        ? ['rides', 'parcelOrders', 'cargo']
+        ? ['rides', 'parcelOrders', 'cargo', 'animals']
         : ['passenger', 'parcel', 'freeTransport'];
     const choices = [
         ['car', 'trip', `/?view=search&mode=${driver ? 'rides' : 'passenger'}`],

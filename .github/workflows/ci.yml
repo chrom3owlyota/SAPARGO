@@ -23,7 +23,7 @@ jobs:
   verify:
     name: Build and tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:18-alpine
@@ -68,59 +68,20 @@ jobs:
           if ($parseErrors) { throw ($parseErrors | Out-String) }
       - name: Build and run existing tests
         run: bash scripts/ci.sh
-      - name: Save test reports
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-reports-${{ github.run_id }}-${{ github.run_attempt }}
-          path: target/surefire-reports/
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Save verified application
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sapargo-${{ github.sha }}
-          path: target/release/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Result
-        if: ${{ always() }}
-        env:
-          RESULT: ${{ job.status }}
-        run: |
-          printf 'Build and tests: **%s**\n' "$RESULT" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$RESULT" != success ]; then
-            echo '::error::Checks failed. No release artifact or deployment is allowed. Open the failed step and test-reports artifact.'
-          fi
-
-  deploy:
-    name: Deploy server
-    needs: verify
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      vars.SAPARGO_DEPLOY_ENABLED == 'true' &&
-      (github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' && inputs.deploy))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    concurrency:
-      group: sapargo-server
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: sapargo-${{ github.sha }}
-          path: target/release
       - name: Check current main
+        id: deployment
+        if: >-
+          success() && github.ref == 'refs/heads/main' &&
+          vars.SAPARGO_DEPLOY_ENABLED == 'true' &&
+          (github.event_name == 'push' ||
+           (github.event_name == 'workflow_dispatch' && inputs.deploy))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           test "$current" = "$GITHUB_SHA" || { echo '::error::main has moved. Deploy its latest successful run.'; exit 1; }
       - name: Deploy verified JAR
+        if: success() && steps.deployment.outcome == 'success'
         env:
           SAPARGO_DEPLOY_KEY: ${{ secrets.SAPARGO_DEPLOY_KEY }}
           SAPARGO_KNOWN_HOSTS: ${{ secrets.SAPARGO_KNOWN_HOSTS }}
@@ -128,12 +89,3 @@ jobs:
           SAPARGO_SSH_USER: ${{ vars.SAPARGO_SSH_USER }}
           RELEASE_SHA: ${{ github.sha }}
         run: bash deploy/send-release.sh
-      - name: Result
-        if: ${{ always() }}
-        env:
-          RESULT: ${{ job.status }}
-        run: |
-          printf 'Server deployment: **%s**\n' "$RESULT" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$RESULT" != success ]; then
-            echo '::error::Deployment failed. Check the rollback result in the deployment log; do not rerun blindly.'
-          fi

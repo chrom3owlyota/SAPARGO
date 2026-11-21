@@ -130,7 +130,13 @@ class FreeTransportIntegrationTest {
                 day(4).toLocalDate(), VehicleType.PORTER, 0, 20);
         assertEquals(1, result.totalElements());
         assertEquals(route.id(), result.items().get(0).id());
-        assertEquals(1, transports.search(null, key, null, null, day(3).toLocalDate(), null, 0, 20).totalElements());
+        assertEquals(2, transports.search(null, key, null, null, day(3).toLocalDate(), null, 0, 20).totalElements());
+        var local = transports.search(null, key, key, null, day(3).toLocalDate(), null, 0, 20);
+        assertEquals(1, local.totalElements());
+        assertEquals(area.id(), local.items().get(0).id());
+        var routes = transports.search(FreeTransportMode.ROUTE, key, null, null, day(3).toLocalDate(), null, 0, 20);
+        assertEquals(1, routes.totalElements());
+        assertEquals(route.id(), routes.items().get(0).id());
         assertEquals(0, transports.search(null, key, null, null, day(5).toLocalDate(), null, 0, 20).totalElements());
         assertEquals(0, transports.search(null, key, null, null, day(2).toLocalDate(), null, 0, 20).totalElements());
         assertEquals(0, transports.search(null, key, "other", null, null, null, 0, 20).totalElements());

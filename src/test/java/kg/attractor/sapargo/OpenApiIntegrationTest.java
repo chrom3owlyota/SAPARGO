@@ -104,6 +104,21 @@ class OpenApiIntegrationTest {
     }
 
     @Test
+    void schemaKeepsAutomaticPromotionPaymentsAndRemovesManualActivation() throws Exception {
+        JsonNode paths = getJson("/v3/api-docs").path("paths");
+        assertTrue(paths.path("/api/promotions/{id}/payments").has("post"));
+        assertTrue(paths.path("/api/promotions/{id}/payments").has("get"));
+        assertTrue(paths.path("/api/promotions/payments").has("post"));
+        assertTrue(paths.path("/api/admin/promotions/{id}").has("get"));
+        assertTrue(paths.path("/api/admin/promotions/{id}/payments").has("get"));
+        assertFalse(paths.has("/api/admin/promotions/{id}/activate"));
+        assertFalse(paths.path("/api/admin/promotions").path("get").toString().contains("AWAITING_ACTIVATION"));
+        JsonNode payment = paths.path("/api/promotions/{id}/payments").path("post")
+                .at("/requestBody/content/application~1json/schema/$ref");
+        assertEquals("#/components/schemas/PromotionPaymentRequest", payment.asText());
+    }
+
+    @Test
     void schemaListsEveryApiMappingIncludingSecurityFilterEndpoints(
             @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings)
             throws Exception {
@@ -120,7 +135,15 @@ class OpenApiIntegrationTest {
         Set<String> documented = new HashSet<>();
         paths.properties().forEach(path -> path.getValue().propertyNames().stream()
                 .filter(List.of("get", "post", "put", "patch", "delete", "head", "options", "trace")::contains)
-                .forEach(method -> documented.add(method.toUpperCase(Locale.ROOT) + " " + path.getKey())));
+                .forEach(method -> {
+                    String endpoint = method.toUpperCase(Locale.ROOT) + " " + path.getKey();
+                    documented.add(endpoint);
+                    JsonNode operation = path.getValue().path(method);
+                    assertFalse(operation.path("summary").asText("").isBlank(), endpoint);
+                    assertFalse(operation.path("description").asText("").isBlank(), endpoint);
+                    assertTrue(operation.path("responses").propertyNames().stream()
+                            .anyMatch(code -> code.startsWith("2")), endpoint);
+                }));
         assertEquals(expected, documented);
     }
 
@@ -138,6 +161,90 @@ class OpenApiIntegrationTest {
         JsonNode formats = paths.path("/api/complaints").path("post").path("requestBody").path("content");
         assertTrue(formats.has("application/json"));
         assertTrue(formats.has("multipart/form-data"));
+    }
+
+    @Test
+    void accountAndCountryExamplesMatchThePublicApi() throws Exception {
+        JsonNode docs = getJson("/v3/api-docs");
+        JsonNode schemas = docs.at("/components/schemas");
+        JsonNode rules = getJson("/api/auth/rules");
+        JsonNode properties = schemas.at("/AccountRulesResponse/properties");
+        assertEquals(new HashSet<>(rules.propertyNames()), new HashSet<>(properties.propertyNames()));
+        assertEquals(rules.path("nameMinLength"), schemas.at("/NameUpdateRequest/properties/name/minLength"));
+        rules.properties().forEach(field ->
+                assertEquals(field.getValue(), properties.path(field.getKey()).path("example"), field.getKey()));
+
+        JsonNode example = schemas.at("/CountryResponse/example");
+        assertTrue(getJson("/api/phone-countries").valueStream().anyMatch(example::equals));
+        for (String model : List.of("PasswordChangeRequest", "PasswordResetConfirmRequest")) {
+            JsonNode request = schemas.path(model).path("example");
+            String password = request.path("password").asText();
+            assertEquals(password, request.path("passwordConfirmation").asText());
+            assertTrue(password.length() >= rules.path("passwordMinLength").asInt());
+            assertTrue(password.length() <= rules.path("passwordMaxLength").asInt());
+        }
+    }
+
+    @Test
+    void jsonRequestExamplesContainAllRequiredFields() throws Exception {
+        JsonNode api = getJson("/v3/api-docs");
+        JsonNode models = api.at("/components/schemas");
+        for (String name : List.of("TripCreateRequest", "SeatsUpdateRequest")) {
+            JsonNode seats = models.path(name).at("/properties/offeredSeats");
+            assertEquals("integer", seats.path("type").asText());
+            assertEquals("int32", seats.path("format").asText());
+        }
+        api.path("paths").properties().forEach(path -> path.getValue().properties().forEach(method -> {
+            JsonNode body = method.getValue().at("/requestBody/content/application~1json/schema");
+            if (body.isMissingNode()) return;
+            String ref = body.path("$ref").asText();
+            JsonNode model = models.path(ref.substring(ref.lastIndexOf('/') + 1));
+            JsonNode example = model.path("example");
+            String label = method.getKey() + " " + path.getKey();
+            assertTrue(example.isObject(), label);
+            model.path("required").forEach(field -> assertTrue(example.hasNonNull(field.asText()), label));
+            example.propertyNames().forEach(name -> assertTrue(model.path("properties").has(name), label + " " + name));
+        }));
+    }
+
+    @Test
+    void responseExamplesMatchHttpStatusAndMediaTypes() throws Exception {
+        JsonNode paths = getJson("/v3/api-docs").path("paths");
+        paths.properties().forEach(path -> path.getValue().properties().forEach(method ->
+                method.getValue().path("responses").properties().forEach(entry -> {
+                    String status = entry.getKey();
+                    String label = path.getKey() + " " + method.getKey() + " " + status;
+                    JsonNode content = entry.getValue().path("content");
+                    if (status.startsWith("4") || status.startsWith("5")) {
+                        assertEquals("#/components/schemas/ApiErrorResponse",
+                                content.at("/application~1json/schema/$ref").asText(), label);
+                        JsonNode error = content.at("/application~1json/example");
+                        assertEquals(Integer.parseInt(status), error.path("status").asInt(), label);
+                        assertFalse(error.path("code").asText("").isBlank(), label);
+                    } else if (status.equals("204")) {
+                        assertTrue(content.isMissingNode(), label);
+                    } else if (!content.isMissingNode()) {
+                        Set<String> types = path.getKey().equals("/api/photos/{photoId}/content")
+                                ? Set.of("image/png", "image/jpeg", "image/webp") : Set.of("application/json");
+                        assertEquals(types, new HashSet<>(content.propertyNames()), label);
+                    }
+                })));
+        JsonNode documented = paths.path("/api/account").path("get").path("responses").path("401")
+                .at("/content/application~1json/example");
+        JsonNode actual = mapper.readTree(mvc.perform(get("/api/account"))
+                .andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsByteArray());
+        assertEquals(actual, documented);
+
+        String absentPhoto = "/api/photos/" + UUID.randomUUID() + "/content";
+        JsonNode missing = mapper.readTree(mvc.perform(get(absentPhoto))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsByteArray());
+        assertEquals(missing, paths.path("/api/photos/{photoId}/content").path("get").path("responses")
+                .path("404").at("/content/application~1json/example"));
+    }
+
+    private JsonNode getJson(String path) throws Exception {
+        return mapper.readTree(mvc.perform(get(path)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray());
     }
 
     @Test

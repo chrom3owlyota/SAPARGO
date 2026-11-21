@@ -1,6 +1,11 @@
 package kg.attractor.sapargo.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.models.enums.CargoSort;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -8,31 +13,59 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.UUID;
+@Tag(name = "Грузовые перевозки")
 @RestController
 public class CargoRequestController {
     private final PublicationService publications;
     public CargoRequestController(PublicationService publications) { this.publications = publications; }
+    @Operation(summary = "Опубликовать заявку на грузоперевозку",
+            description = "Клиент с телефоном. CargoRequestCreateRequest. 201 CargoRequestResponse.")
+    @ApiResponse(responseCode = "201", description = "Созданная запись", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (validation_failed)")
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (phone_required)")
     @PostMapping("/api/cargo-requests")
     @ResponseStatus(HttpStatus.CREATED)
     public CargoRequestResponse create(@Valid @RequestBody CargoRequestCreateRequest request) { return publications.createCargo(request); }
+    @Operation(summary = "Найти грузовые заявки",
+            description = "Все. фильтры поиска и sort: DEPARTURE (по умолчанию), PUBLISHED, PRICE_ASC, PRICE_DESC. 200 страница CargoRequestResponse.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @GetMapping("/api/cargo-requests")
     public PageResponse<CargoRequestResponse> search(
             @RequestParam(required = false) String fromLocalityKey,
             @RequestParam(required = false) String toLocalityKey,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) VehicleType vehicleType, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType, page, size);
+            @RequestParam(required = false) VehicleType vehicleType, @RequestParam(required = false) CargoSort sort,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
     }
+    @Operation(summary = "Открыть грузовую заявку",
+            description = "Все. ID заявки. 200 CargoRequestResponse.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
     @GetMapping("/api/cargo-requests/{id}")
     public CargoRequestResponse findById(@PathVariable UUID id) { return publications.getCargo(id); }
+    @Operation(summary = "Посмотреть свои грузовые заявки",
+            description = "Вошедший. scope/page/size. 200 страница своих CargoRequestResponse.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
+    @ApiResponse(responseCode = "401", description = "Требуется вход (authentication_required)")
     @GetMapping("/api/my/cargo-requests")
     public PageResponse<CargoRequestResponse> mine(@RequestParam(required = false) String scope,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+                                                   @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return publications.myCargo(MyScope.parse(scope), page, size);
     }
+    @Operation(summary = "Отменить перевозку груза",
+            description = "Автор либо выбранный водитель. 200 CargoRequestResponse, status=CANCELLED.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (invalid_state)")
     @PostMapping("/api/cargo-requests/{id}/cancel")
     public CargoRequestResponse cancel(@PathVariable UUID id) { return publications.finishCargo(id, false); }
+    @Operation(summary = "Завершить перевозку груза",
+            description = "Только выбранный водитель. 200 CargoRequestResponse, status=COMPLETED.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (invalid_state)")
     @PostMapping("/api/cargo-requests/{id}/complete")
     public CargoRequestResponse complete(@PathVariable UUID id) { return publications.finishCargo(id, true); }
-    
+
 }

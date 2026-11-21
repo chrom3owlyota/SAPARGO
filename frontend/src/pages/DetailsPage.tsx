@@ -203,7 +203,8 @@ export default function DetailsPage() {
                                 {'vehicleType' in item && (
                                     <>
                                         {row('vehicle.fields.type', t(`vehicleType.${item.vehicleType}`))}
-                                        {type !== 'animals' && row('fields.loaders', item.loaders)}
+                                        {type !== 'animals' &&
+                                            row('fields.needsLoaders', yesNo(item.loaders > 0))}
                                     </>
                                 )}
                                 {'category' in item &&

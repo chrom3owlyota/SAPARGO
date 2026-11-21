@@ -4,6 +4,7 @@ import kg.attractor.sapargo.dto.PromotionResponse;
 import kg.attractor.sapargo.dto.PromotionTariff;
 import kg.attractor.sapargo.models.enums.ListingType;
 import kg.attractor.sapargo.models.enums.PromotionKind;
+import kg.attractor.sapargo.models.enums.PromotionStatus;
 import org.springframework.jdbc.core.DataClassRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -57,16 +58,23 @@ public class PromotionRepository {
                 .params(type.name(), id).query(ROW).list();
     }
 
-    private static final String FILTER = " where (cast(:kind as varchar) is null or p.kind = :kind) and (cast(:status as varchar) is null or p.status = :status)";
-    public List<PromotionResponse> queue(PromotionKind kind, String status, int size, long offset) {
-        return jdbc.sql(DETAILS + FILTER + " order by p.created_at desc, p.id desc limit :size offset :offset")
-                .param("kind", kind == null ? null : kind.name()).param("status", status)
+    private JdbcClient.StatementSpec filtered(String select, String suffix, PromotionKind kind, PromotionStatus status) {
+        return jdbc.sql(select + """
+                 where p.kind = coalesce(:kind, p.kind) and p.status = coalesce(:status, p.status)
+                """ + suffix)
+                .param("kind", kind == null ? null : kind.name(), java.sql.Types.VARCHAR)
+                .param("status", status == null ? null : status.name(), java.sql.Types.VARCHAR);
+    }
+
+    public List<PromotionResponse> queue(PromotionKind kind, PromotionStatus status, int size, long offset) {
+        return filtered(DETAILS, " order by p.created_at desc, p.id desc limit :size offset :offset", kind, status)
                 .param("size", size).param("offset", offset).query(ROW).list();
     }
-    public long count(PromotionKind kind, String status) {
-        return jdbc.sql("select count(*) from promotion_history p" + FILTER)
-                .param("kind", kind == null ? null : kind.name()).param("status", status).query(Long.class).single();
+
+    public long count(PromotionKind kind, PromotionStatus status) {
+        return filtered("select count(*) from promotion_history p ", "", kind, status).query(Long.class).single();
     }
+
     public void lock(UUID id) {
         jdbc.sql("select id from listing_promotions where id = ? for update").param(id).query(UUID.class).single();
     }

@@ -58,11 +58,10 @@ public class PromotionService {
         if (!admin && !promotion.ownerId().equals(users.getCurrentUser().getId())) throw notFound();
         return new PageResponse<>(payments.history(id, size, (long) page * size), page, size, payments.count(id));
     }
-    public PageResponse<PromotionResponse> queue(PromotionKind kind, String status, int page, int size) {
+    public PageResponse<PromotionResponse> queue(int page, int size, PromotionKind kind, PromotionStatus status) {
         pageRequest(page, size);
-        if (status != null && !Set.of("AWAITING_PAYMENT", "ACTIVE", "EXPIRED", "DISABLED").contains(status))
-            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
-        return new PageResponse<>(promotions.queue(kind, status, size, (long) page * size), page, size, promotions.count(kind, status));
+        return new PageResponse<>(promotions.queue(kind, status, size, (long) page * size),
+                page, size, promotions.count(kind, status));
     }
     public List<PromotionRepository.Effect> active(ListingType type, List<UUID> ids) {
         if (ids.isEmpty() || ids.size() > 50) throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");

@@ -198,8 +198,11 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
     let failReset = true;
     let failLogout = false;
     const writes: { path: string; body: Record<string, string> | undefined }[] = [];
+    const tripDates: (string | null)[] = [];
     globalThis.fetch = async (value, options) => {
-        const path = new URL(String(value), 'http://localhost').pathname;
+        const url = new URL(String(value), 'http://localhost');
+        const path = url.pathname;
+        if (path === '/api/trips') tripDates.push(url.searchParams.get('date'));
         if (path === '/api/csrf') return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'test' });
         if (path === '/api/auth/rules')
             return failRules
@@ -621,6 +624,102 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             document.querySelector('.search-back')!.textContent?.trim(),
             translate('ky', 'common.back'),
         );
+        for (const [language, createLabel, transportLabel] of [
+            ['ru', 'Создать заявку на поездку', 'Смотреть свободный транспорт'],
+            ['ky', 'Сапарга өтүнмө түзүү', 'Бош транспортту көрүү'],
+        ] as const) {
+            await mount('/?view=search&mode=passenger', true, language);
+            await settle(() => !!document.querySelector('.search-empty__actions a'));
+            assert.equal(
+                document.querySelector('.search-empty__actions a')!.textContent?.trim(),
+                createLabel,
+            );
+            assert.equal(document.querySelector('.search-free-hint a')!.textContent?.trim(), transportLabel);
+        }
+        await mount('/?view=search&mode=passenger', true);
+        await settle(() => !!document.querySelector('.search-empty__actions'));
+        const dateBox = input('#search-date');
+        const readsBeforeEdit = tripDates.length;
+        for (const text of ['2', '29', '29.', '29.0']) {
+            await change('#search-date', text);
+            assert.equal(dateBox.value, text);
+            assert.equal(dateBox.getAttribute('aria-invalid'), 'false');
+        }
+        await act(async () => {
+            dateBox.focus();
+            dateBox.blur();
+        });
+        assert.equal(dateBox.getAttribute('aria-invalid'), 'true');
+        for (const invalid of ['29.02.2099', '31.04.2096', '2..9022096', '2096/02/29']) {
+            await change('#search-date', invalid);
+            assert.equal(dateBox.getAttribute('aria-invalid'), 'false');
+            await submit('#search-form');
+            assert.equal(dateBox.getAttribute('aria-invalid'), 'true');
+        }
+        assert.equal(tripDates.length, readsBeforeEdit);
+        await change('#search-date', '29022096');
+        assert.equal(dateBox.value, '29.02.2096');
+        await submit('#search-form');
+        await settle(() => tripDates.at(-1) === '2096-02-29');
+        await change('#search-date', '');
+        await act(async () => {
+            dateBox.focus();
+            dateBox.blur();
+        });
+        assert.equal(dateBox.getAttribute('aria-invalid'), 'false');
+        await submit('#search-form');
+        await settle(() => !document.querySelector('.search-applied time'));
+
+        await mount('/create.html?type=parcel', true);
+        const parcelDate = input('#parcel-date');
+        await act(async () => {
+            parcelDate.focus();
+            parcelDate.blur();
+        });
+        assert.equal(parcelDate.getAttribute('aria-invalid'), 'true');
+        await change('#parcel-date', '1');
+        assert.equal(parcelDate.getAttribute('aria-invalid'), 'false');
+        await submit('#parcel-form');
+        assert.equal(parcelDate.getAttribute('aria-invalid'), 'true');
+        assert.equal(
+            writes.some((write) => write.path === '/api/parcel-orders'),
+            false,
+        );
+        await change('#parcel-date', '30.04.2096');
+        await act(async () => {
+            parcelDate.focus();
+            parcelDate.blur();
+        });
+        assert.equal(parcelDate.getAttribute('aria-invalid'), 'false');
+
+        const search = new URLSearchParams({
+            view: 'search',
+            mode: 'passenger',
+            fromKey: 'kg:bishkek',
+            fromLabel: 'Бишкек',
+            fromLat: '42.87',
+            fromLon: '74.60',
+            toKey: 'kg:osh',
+            toLabel: 'Ош',
+            toLat: '40.53',
+            toLon: '72.80',
+            date: '2099-11-25',
+            minSeats: '3',
+        });
+        await mount('/?' + search, true);
+        await settle(() => !!document.querySelector('.search-empty__actions a'));
+        await act(async () => document.querySelector<HTMLAnchorElement>('.search-empty__actions a')!.click());
+        await settle(() => input('#ride-passengers').value === '3');
+        assert.equal(input('#ride-from').value, 'Бишкек');
+        assert.equal(input('#ride-to').value, 'Ош');
+        assert.equal(input('#ride-date').value, '25.11.2099');
+        const saved = JSON.parse(sessionStorage.getItem('sapargo.publicationDraft.test-account.ride')!);
+        assert.equal(saved.from.place.latitude, 42.87);
+        assert.equal(saved.to.place.longitude, 72.8);
+        assert.equal(document.querySelector('.create-back')!.getAttribute('href'), '/?' + search);
+        await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+        assert.equal(input('#search-from').value, 'Бишкек');
+        assert.equal(input('#search-to').value, 'Ош');
         // Exercise the actual home cards and create chooser with empty browser history.
         for (const type of ['parcel', 'cargo', 'animals']) {
             await mount('/', true);

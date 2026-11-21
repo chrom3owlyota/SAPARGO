@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
@@ -16,10 +18,10 @@ public record ParcelOrderResponse(
         LocationResponse to,
         String category,
         String description,
-        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal weightKg,
+        @Schema(type = "string") @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal weightKg,
         String dimensions,
         LocalDate date,
-        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal budget,
+        @Schema(type = "string") @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal budget,
         ParcelOrderStatus status,
         boolean active,
         OffsetDateTime createdAt,

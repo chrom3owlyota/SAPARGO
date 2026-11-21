@@ -20,11 +20,11 @@ class CargoRequestSecurityTest {
     @Autowired MockMvc mvc;
     @MockitoBean PublicationService publications;
     @Test void feedIsPublicAndFiltersAreOptional() throws Exception {
-        when(publications.searchCargo(null, null, null, null, 0, 20)).thenReturn(new PageResponse<>(List.of(), 0, 20, 0));
+        when(publications.searchCargo(null, null, null, null, null, 0, 20)).thenReturn(new PageResponse<>(List.of(), 0, 20, 0));
         mvc.perform(get("/api/cargo-requests"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray())
-            .andExpect(jsonPath("$.page").value(0)).andExpect(jsonPath("$.totalElements").value(0));
-        verify(publications).searchCargo(null, null, null, null, 0, 20);
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray())
+                .andExpect(jsonPath("$.page").value(0)).andExpect(jsonPath("$.totalElements").value(0));
+        verify(publications).searchCargo(null, null, null, null, null, 0, 20);
     }
     @Test void personalListRequiresAuthentication() throws Exception {
         mvc.perform(get("/api/my/cargo-requests")).andExpect(status().isUnauthorized());
@@ -32,7 +32,7 @@ class CargoRequestSecurityTest {
     }
     @Test void creationRequiresAuthentication() throws Exception {
         mvc.perform(post("/api/cargo-requests").with(csrf()).contentType("application/json").content("{}"))
-            .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized());
         verifyNoInteractions(publications);
     }
 }

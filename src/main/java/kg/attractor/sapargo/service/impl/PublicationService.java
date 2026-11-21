@@ -101,7 +101,12 @@ public class PublicationService {
 
     public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
                                                           VehicleType type, int page, int size) {
-        Pageable pageable = searchPage(page, size);
+        return searchCargo(from, to, date, type, null, page, size);
+    }
+
+    public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
+                                                          VehicleType type, CargoSort sort, int page, int size) {
+        Pageable pageable = cargoPage(page, size, sort);
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime dateFrom = date == null ? now : start(date);
         OffsetDateTime dateTo = dateFrom.plusDays(1);
@@ -111,7 +116,12 @@ public class PublicationService {
 
     public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date,
                                                             VehicleType type, int page, int size) {
-        Pageable pageable = searchPage(page, size);
+        return searchAnimals(from, to, date, type, null, page, size);
+    }
+
+    public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date,
+                                                            VehicleType type, CargoSort sort, int page, int size) {
+        Pageable pageable = cargoPage(page, size, sort);
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime dateFrom = date == null ? now : start(date);
         OffsetDateTime dateTo = dateFrom.plusDays(1);
@@ -306,7 +316,8 @@ public class PublicationService {
                 request.getStatus() == CargoRequestStatus.OPEN && request.getDepartureAt().isAfter(OffsetDateTime.now())
                         && request.getRemovedAt() == null,
                 toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()),
-                request.getRequestType(), request.getAnimalType(), request.getAnimalCount(), request.getContactMethod());
+                request.getRequestType(), request.getAnimalType(), request.getAnimalCount(), request.getContactMethod(),
+                request.getLengthM(), request.getWidthM(), request.getHeightM());
     }
     private static LocationResponse location(Location value) {
         return new LocationResponse(value.getLabel(), value.getLatitude(), value.getLongitude(), value.getLocalityKey(), value.getLocalityName());
@@ -314,6 +325,16 @@ public class PublicationService {
     private static Pageable searchPage(int page, int size) {
         pageRequest(page, size);
         return PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
+    }
+    static Pageable cargoPage(int page, int size, CargoSort sort) {
+        pageRequest(page, size);
+        Sort order = switch (sort == null ? CargoSort.DEPARTURE : sort) {
+            case DEPARTURE -> Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("departureAt"), Sort.Order.asc("id"));
+            case PUBLISHED -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
+            case PRICE_ASC -> Sort.by(Sort.Order.asc("budget"), Sort.Order.asc("departureAt"), Sort.Order.asc("id"));
+            case PRICE_DESC -> Sort.by(Sort.Order.desc("budget"), Sort.Order.asc("departureAt"), Sort.Order.asc("id"));
+        };
+        return PageRequest.of(page, size, order);
     }
     private static OffsetDateTime start(LocalDate date) { return date.atStartOfDay(BISHKEK).toOffsetDateTime(); }
     static void validateDeparture(OffsetDateTime value) {

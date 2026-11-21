@@ -9,5 +9,5 @@ import java.math.BigDecimal;
 
 public record SeatsUpdateRequest(
         @NotNull @Min(0) @Max(Integer.MAX_VALUE) @Digits(integer = 10, fraction = 0)
-        @Schema(type = "integer", format = "int32") BigDecimal offeredSeats
+        @Schema(implementation = Integer.class) BigDecimal offeredSeats
 ) {}

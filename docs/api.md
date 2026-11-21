@@ -45,7 +45,7 @@
 | `LanguageUpdateRequest` | `language`: ru/ky |
 | `NameUpdateRequest` | `name`: 1-100, как при регистрации |
 | `TripCreateRequest` | `from`, `to`: LocationRequest; `departureAt`; `offeredSeats`: целое 0..passengerCapacity автомобиля, для грузового автомобиля (PORTER, GAZELLE, TRUCK) только 0 или 1, дробное количество мест отклоняется; `pricePerPassenger`: деньги, обязательно при offeredSeats > 0, иначе null; `allowsParcels`, `allowsBaggage`, `allowsAnimals`: boolean; `allowsAnimals` необязательно и по умолчанию false; `comment`: необязательно ≤1000. Есть хотя бы место или allowsParcels=true. Ошибки мест возвращаются в `fieldErrors.offeredSeats`: `out_of_range`, `cargo_one_passenger`, `passenger_capacity`, `trip_needs_capability`, для дробного числа `invalid_precision` |
-| `CargoRequestCreateRequest` | `from`, `to`, `departureAt`; `vehicleType`: PORTER/GAZELLE/TRUCK; `cargoType`: 1-200; `weightKg`; `dimensions`: 1-1000, например размеры нескольких предметов в см; `budget`: деньги; `comment`: необязательно ≤1000 |
+| `CargoRequestCreateRequest` | `from`, `to`, `departureAt`; `vehicleType`: PORTER/GAZELLE/TRUCK; `cargoType`: 1-200; `weightKg`; `lengthM`, `widthM`, `heightM`: габариты в метрах, от 0,01 до 30, до двух знаков после запятой, указываются все три; `dimensions`: до 1000 символов, только для старых клиентов без отдельных габаритов; `budget`: деньги; `comment`: необязательно ≤1000 |
 | `AnimalRequestCreateRequest` | `from`, `to`, `departureAt`; `animalType`: HORSES/COWS/SHEEP/GOATS/OTHER; `animalCount`: целое 1–10 000; `vehicleType`: PORTER/GAZELLE/TRUCK, иначе `fieldErrors.vehicleType=invalid`; `budget`: деньги; `comment`: необязательно ≤1000; `recipient`: AnimalRecipientRequest, необязателен для совместимости (по умолчанию SENDER), см. [animal-recipient.md](animal-recipient.md). Вес, габариты, грузчики и `cargoType` не передаются |
 | `SeatsUpdateRequest` | `offeredSeats`: целое 0..вместимость авто, для грузового автомобиля не больше 1, не ниже числа подтверждённых пассажиров; вместимость и тип берутся на момент публикации. Для старых грузовых поездок ранее указанные места и подтверждённые пассажиры сохраняются, новое значение ограничено одним местом. Коды ошибок те же, что при создании поездки; если offeredSeats > 0, в поездке уже должна быть цена за место |
 | `ParcelCreateRequest` | `description`: 1-1000; подсказка формы просит указать тип, вес и размеры |
@@ -133,7 +133,7 @@
 | POST `/api/cargo-requests/{id}/cancel` | Автор либо выбранный водитель; без тела | 200 CargoRequestResponse, status=CANCELLED | 409 invalid_state |
 | POST `/api/cargo-requests/{id}/complete` | Только выбранный водитель; без тела | 200 CargoRequestResponse, status=COMPLETED | 409 invalid_state |
 
-Фильтры поездок: `mode=passenger|parcel` (по умолчанию `passenger`), `fromLocalityKey`, `toLocalityKey`, `date`, `minSeats`, `maxPrice`, `vehicleType`, `allowsAnimals`, `page`, `size`. Фильтры грузовых заявок: `fromLocalityKey`, `toLocalityKey`, `date`, `vehicleType`, `page`, `size`. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи населённых пунктов кодируются через `URLSearchParams`. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
+Фильтры поездок: `mode=passenger|parcel` (по умолчанию `passenger`), `fromLocalityKey`, `toLocalityKey`, `date`, `minSeats`, `maxPrice`, `vehicleType`, `allowsAnimals`, `page`, `size`. Фильтры грузовых заявок: `fromLocalityKey`, `toLocalityKey`, `date`, `vehicleType`, `sort`, `page`, `size`. `sort` (так же для `GET /api/animal-requests`): `DEPARTURE` (по умолчанию: сначала продвигаемые, затем ближайшая перевозка), `PUBLISHED` (сначала новые), `PRICE_ASC`, `PRICE_DESC` (по бюджету). При равных значениях порядок задаёт время перевозки и `id`, поэтому страницы не пересекаются. Неизвестное значение - 400 invalid_request. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи населённых пунктов кодируются через `URLSearchParams`. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
 
 Параметры `GET /api/trips`:
 
@@ -570,9 +570,12 @@ RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`
 
 | Поле | Правило |
 | --- | --- |
-| `loaders` | Необязательно; целое 0-3: 0 - не нужны, 1, 2, 3 - «3 и больше». null или отсутствие поля - 0 |
+| `loaders` | Необязательно; целое 0-3. Форма передаёт переключатель «Нужны грузчики»: 1 - нужны, 0 - не нужны. Старые значения 2 и 3 отображаются как «нужны». null или отсутствие поля - 0 |
+| `lengthM`, `widthM`, `heightM` | Габариты груза в метрах: 0,01-30, до двух знаков после запятой. Если передано хотя бы одно, нужны все три: иначе `required`, вне диапазона `out_of_range`, больше двух знаков `invalid_precision`. Без габаритов обязателен текст `dimensions` |
 
-Ответы: `TripResponse` дополнен полями `allowsPickupAtAddress`, `pickupArea` (строка или null), `allowsSmallCargo`; `CargoRequestResponse` - полем `loaders`. Поездки и грузовые заявки, созданные до миграции, возвращают false, null и 0.
+Ответы: `TripResponse` дополнен полями `allowsPickupAtAddress`, `pickupArea` (строка или null), `allowsSmallCargo`; `CargoRequestResponse` - полями `loaders`, `lengthM`, `widthM`, `heightM` (строки или null). Поездки и грузовые заявки, созданные до миграции, возвращают false, null и 0.
+
+Если габариты переданы отдельно, сервер сам заполняет `dimensions` текстом «2.5 × 1.2 × 0.8 м», поэтому старые экраны и админка показывают их без изменений. У заявок, созданных до миграции `034-cargo-dimensions.sql`, отдельные поля null, а `dimensions` остаётся прежним текстом.
 
 Пример фрагмента запроса поездки:
 
@@ -633,7 +636,7 @@ API для [задачи #47](https://github.com/chrom3owlyota/SAPARGO/issues/47
 | Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
 | --- | --- | --- | --- |
 | POST `/api/free-transports` | Вошедший с автомобилем и телефоном; FreeTransportCreateRequest | 201 FreeTransportResponse, OPEN | 409 vehicle_required / phone_required; 400 validation_failed / invalid_request |
-| GET `/api/free-transports` | Все; mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, page, size | 200 страница FreeTransportResponse | 400 invalid_request |
+| GET `/api/free-transports` | Все; mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, page, size. Без mode с пунктами маршрута в выдачу попадают и объявления «в районе» пункта, если указан один пункт или оба совпадают, см. [search.md](search.md#свободный-транспорт) | 200 страница FreeTransportResponse | 400 invalid_request |
 | GET `/api/free-transports/{id}` | Все, включая снятую или просроченную публикацию | 200 FreeTransportResponse | 404 not_found |
 | GET `/api/my/free-transports` | Вошедший; scope, page, size | 200 страница собственных FreeTransportResponse | 401 authentication_required; 400 invalid_request |
 | POST `/api/free-transports/{id}/withdraw` | Только автор; без тела | 200 FreeTransportResponse, WITHDRAWN | 401 authentication_required; 403 forbidden; 404 not_found; 409 publication_closed |

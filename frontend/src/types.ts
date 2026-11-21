@@ -144,6 +144,9 @@ export interface Cargo extends TimedRoute {
     cargoType: string;
     weightKg: string;
     dimensions: string | null;
+    lengthM?: string | null;
+    widthM?: string | null;
+    heightM?: string | null;
     budget: string;
     comment: string | null;
     loaders: number;

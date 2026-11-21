@@ -224,6 +224,21 @@
     border: 1px solid var(--sg-danger);
     border-radius: var(--sg-radius-sm);
 }
+.create-size {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.create-size .sg-hint {
+    margin: 0;
+}
+.create-switch span {
+    display: grid;
+    gap: 2px;
+}
 .create-counter {
     text-align: right;
     font-size: 0.76rem;

@@ -1,6 +1,6 @@
 import { DateInput, TimeInput } from '../components/DateInput';
 import { CatalogLabel, CatalogSelect, useCatalog } from '../components/Catalog';
-import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDraft } from '../useDraft';
@@ -18,6 +18,10 @@ import {
     collectPublication,
     draftSeats,
     newDraft,
+    prefillDraft,
+    sizeError,
+    sizeFields,
+    sizeLabel,
     type PublicationDraft,
 } from '../publications/draft';
 import type { PublicationType } from '../types';
@@ -38,10 +42,16 @@ const endpoints: Record<PublicationType, string> = {
     'free-transport': 'free-transports',
 };
 export default function CreatePage() {
-    const { account, role, setRole } = useSession();
+    const { account, role, isAdmin, setRole } = useSession();
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
     const type = params.get('type') as PublicationType | null;
+    const sourceSearch = params.get('fromSearch') || params.get('backSearch');
+    const back = sourceSearch
+        ? '/?' + new URLSearchParams(sourceSearch).toString()
+        : params.get('back') === 'home'
+          ? '/'
+          : '/create.html';
     const choices: PublicationType[] =
         role === 'driver' ? ['trip', 'free-transport'] : ['ride', 'parcel', 'cargo', 'animals'];
     if (!account) return null;
@@ -51,10 +61,7 @@ export default function CreatePage() {
             <div className="sg-container create">
                 <div className="create-page__head">
                     {type && (
-                        <Link
-                            className="sg-btn sg-btn--soft create-back"
-                            to={params.get('back') === 'home' ? '/' : '/create.html'}
-                        >
+                        <Link className="sg-btn sg-btn--soft create-back" to={back}>
                             <Icon name="arrow-left" />
                             {t('common.back')}
                         </Link>
@@ -100,7 +107,7 @@ export default function CreatePage() {
                                 : 'dashboard.context.client'
                         }
                     >
-                        {account.vehicle ? (
+                        {isAdmin ? null : account.vehicle ? (
                             <button
                                 className="sg-btn sg-btn--primary"
                                 onClick={() => setRole(role === 'client' ? 'driver' : 'client')}
@@ -136,6 +143,14 @@ function PublicationForm({ type }: { type: PublicationType }) {
         contactMethod: type === 'ride' ? '' : 'CALL',
         telegramContact: account?.phone ?? '',
     }));
+    const [params, setParams] = useSearchParams();
+    useEffect(() => {
+        const source = params.get('fromSearch');
+        if (!source) return;
+        const prefill = prefillDraft(type, new URLSearchParams(source));
+        if (prefill) setDraft((previous) => (previous.createdId ? previous : { ...previous, ...prefill }));
+        setParams({ type, backSearch: source }, { replace: true });
+    }, [params, setParams, setDraft, type]);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<unknown>();
     const [busy, setBusy] = useState(false);
@@ -154,8 +169,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
     const cargoTrip = type === 'trip' && cargoVehicle(account?.vehicle?.type);
     const seats = draftSeats(draft, account);
     const steps = [
-        'create.sections.route',
-        'create.sections.datetime',
+        'create.sections.routeTime',
         'create.steps.details',
         'create.sections.priceContact',
         'create.steps.review',
@@ -170,6 +184,14 @@ function PublicationForm({ type }: { type: PublicationType }) {
         });
     const update = <K extends keyof PublicationDraft>(name: K, value: PublicationDraft[K]) =>
         setDraft((previous) => ({ ...previous, [name]: value }));
+    function fieldError(name: keyof PublicationDraft, problem: string) {
+        setErrors((previous) => {
+            const next = { ...previous };
+            if (problem) next[name] = problem;
+            else delete next[name];
+            return next;
+        });
+    }
     function publicationInput(name: 'animalCount' | 'telegramContact') {
         return (
             <PublicationInput
@@ -178,11 +200,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                 error={errors[name]}
                 onChange={(value) => {
                     update(name, value);
-                    setErrors((previous) => {
-                        const next = { ...previous };
-                        delete next[name];
-                        return next;
-                    });
+                    fieldError(name, '');
                 }}
             />
         );
@@ -220,6 +238,8 @@ function PublicationForm({ type }: { type: PublicationType }) {
                         id={id}
                         value={String(draft[name])}
                         error={errors[name]}
+                        required
+                        onError={(problem) => fieldError(name, problem)}
                         withTime={inputType === 'datetime-local'}
                         notPast={name !== 'availableFrom'}
                         onChange={(value) => update(name, value)}
@@ -426,6 +446,24 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                 </Field>
                             ))}
                         </div>
+                        <div className="sg-form-grid sg-form-grid--2">
+                            {free ? (
+                                <>
+                                    {field('availableFrom', 'freeTransport.availableFrom', 'datetime-local')}
+                                    {field(
+                                        'availableUntil',
+                                        'freeTransport.availableUntil',
+                                        'datetime-local',
+                                    )}
+                                </>
+                            ) : (
+                                <>
+                                    {field('date', 'fields.date', 'date')}
+                                    {type !== 'parcel' && field('time', 'fields.departureTime', 'time')}
+                                </>
+                            )}
+                        </div>
+                        {free && <p className="sg-hint">{t('freeTransport.timeHint')}</p>}
                         <details
                             className="create-map-disclosure"
                             onToggle={(event) => setMapOpen(event.currentTarget.open)}
@@ -447,29 +485,6 @@ function PublicationForm({ type }: { type: PublicationType }) {
                 )}
                 {section(
                     steps[1],
-                    <>
-                        <div className="sg-form-grid sg-form-grid--2">
-                            {free ? (
-                                <>
-                                    {field('availableFrom', 'freeTransport.availableFrom', 'datetime-local')}
-                                    {field(
-                                        'availableUntil',
-                                        'freeTransport.availableUntil',
-                                        'datetime-local',
-                                    )}
-                                </>
-                            ) : (
-                                <>
-                                    {field('date', 'fields.date', 'date')}
-                                    {type !== 'parcel' && field('time', 'fields.departureTime', 'time')}
-                                </>
-                            )}
-                        </div>
-                        {free && <p className="sg-hint">{t('freeTransport.timeHint')}</p>}
-                    </>,
-                )}
-                {section(
-                    steps[2],
                     <>
                         {(type === 'trip' || free) && account?.vehicle && (
                             <div className="create-vehicle">
@@ -563,9 +578,54 @@ function PublicationForm({ type }: { type: PublicationType }) {
                                     )}
                                     {field('cargoType', 'fields.cargoType', 'text', 200)}
                                     {field('weightKg', 'fields.weightKg', 'number')}
-                                    {select('loaders', 'fields.loaders', ['0', '1', '2', '3'], '')}
                                 </div>
-                                {field('dimensions', 'fields.dimensions', 'textarea', 1000)}
+                                <fieldset className="create-size">
+                                    <legend className="sg-label">{t('fields.cargoSize')}</legend>
+                                    <div className="sg-form-grid sg-form-grid--3">
+                                        {sizeFields.map((name) => (
+                                            <Field
+                                                key={name}
+                                                id={`${type}-${name}`}
+                                                name={name}
+                                                label={`fields.${name}`}
+                                                error={errors[name]}
+                                            >
+                                                <input
+                                                    className="sg-input"
+                                                    id={`${type}-${name}`}
+                                                    name={name}
+                                                    inputMode="decimal"
+                                                    autoComplete="off"
+                                                    maxLength={6}
+                                                    placeholder="0,00"
+                                                    value={draft[name]}
+                                                    aria-invalid={!!errors[name]}
+                                                    onChange={(event) => update(name, event.target.value)}
+                                                    onBlur={() => {
+                                                        fieldError(name, draft[name] ? sizeError(draft[name]) : '');
+                                                    }}
+                                                />
+                                            </Field>
+                                        ))}
+                                    </div>
+                                    <p className="sg-hint">{t('fields.cargoSizeHint')}</p>
+                                    {draft.dimensions && (
+                                        <p className="sg-hint">{t('fields.previousCargoSize')} {draft.dimensions}</p>
+                                    )}
+                                </fieldset>
+                                <label className="sg-check create-switch">
+                                    <input
+                                        type="checkbox"
+                                        role="switch"
+                                        name="needsLoaders"
+                                        checked={Number(draft.loaders) > 0}
+                                        onChange={(event) => update('loaders', event.target.checked ? '1' : '0')}
+                                    />
+                                    <span>
+                                        <strong>{t('fields.needsLoaders')}</strong>
+                                        <small className="sg-hint">{t('fields.needsLoadersHint')}</small>
+                                    </span>
+                                </label>
                             </>
                         )}
                         {type === 'parcel' && (
@@ -607,7 +667,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                     </>,
                 )}
                 {section(
-                    steps[3],
+                    steps[2],
                     <>
                         {type === 'trip' &&
                             seats > 0 &&
@@ -653,7 +713,7 @@ function PublicationForm({ type }: { type: PublicationType }) {
                     </>,
                 )}
                 {section(
-                    steps[4],
+                    steps[3],
                     <>
                         <span className="sg-chip">{t(`orders.types.${type}`)}</span>
                         <dl className="create-summary">
@@ -725,15 +785,18 @@ function PublicationForm({ type }: { type: PublicationType }) {
                             {type === 'cargo' && (
                                 <>
                                     {summary('fields.cargoType', draft.cargoType)}
-                                    {summary('fields.loaders', draft.loaders)}
+                                    {summary('fields.cargoSize', sizeLabel(draft))}
+                                    {summary(
+                                        'fields.needsLoaders',
+                                        t(Number(draft.loaders) > 0 ? 'common.yes' : 'common.no'),
+                                    )}
                                 </>
                             )}
-                            {(type === 'cargo' || type === 'parcel') && (
-                                <>
-                                    {summary('fields.weightKg', draft.weightKg)}
-                                    {draft.dimensions && summary('fields.dimensions', draft.dimensions)}
-                                </>
-                            )}
+                            {(type === 'cargo' || type === 'parcel') &&
+                                summary('fields.weightKg', draft.weightKg)}
+                            {type === 'parcel' &&
+                                draft.dimensions &&
+                                summary('fields.parcelDimensions', draft.dimensions)}
                             {type === 'parcel' && (
                                 <>
                                     {summary(

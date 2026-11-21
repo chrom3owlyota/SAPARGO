@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.AdminBalanceOperationDetails;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.UUID;
 
+@Tag(name = "Администрирование · Балансы")
 @RestController
 public class AdminBalanceController {
     private final AdminBalanceService balances;
@@ -32,6 +35,10 @@ public class AdminBalanceController {
         this.balances = balances;
     }
 
+    @Operation(summary = "Найти балансы водителей",
+            description = "Только ADMIN. Поиск по имени, email, телефону и UUID. Счётчик водителей с отрицательным балансом относится ко всем водителям.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @GetMapping("/api/admin/balances")
     public AdminDriverBalancePage search(
             @RequestParam(required = false) String q,
@@ -42,11 +49,20 @@ public class AdminBalanceController {
         return balances.search(q, sign, sort, page, size);
     }
 
+    @Operation(summary = "Посмотреть баланс водителя",
+            description = "Только ADMIN. Возвращает баланс в KGS, активные ограничения и возможность принимать заказы. Требуется UUID водителя.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
     @GetMapping("/api/admin/balances/{driverId}")
     public AdminDriverBalanceResponse findByDriver(@PathVariable UUID driverId) {
         return balances.findByDriver(driverId);
     }
 
+    @Operation(summary = "Получить историю операций водителя",
+            description = "Только ADMIN. История от новых операций к старым. Обе граничные даты включены по времени Бишкека.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
     @GetMapping("/api/admin/balances/{driverId}/operations")
     public PageResponse<AdminBalanceOperationResponse> operations(
             @PathVariable UUID driverId,
@@ -58,11 +74,20 @@ public class AdminBalanceController {
         return balances.operations(driverId, type, from, to, page, size);
     }
 
+    @Operation(summary = "Посмотреть операцию и связанные действия администратора",
+            description = "Только ADMIN. Возвращает операцию указанного водителя и связанные записи журнала. Идентификаторы водителя и операции проверяются вместе.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
     @GetMapping("/api/admin/balances/{driverId}/operations/{operationId}")
     public AdminBalanceOperationDetails operation(@PathVariable UUID driverId, @PathVariable UUID operationId) {
         return balances.operation(driverId, operationId);
     }
 
+    @Operation(summary = "Пополнить баланс водителя",
+            description = "Только ADMIN. Положительная сумма в сомах. Создайте один UUID для намерения пополнить баланс. При повторе передайте тот же requestId, водителя, сумму и основание. Ответ 200 содержит исходную операцию и текущий баланс. Изменение данных с прежним ключом возвращает 409 request_id_reused.")
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (validation_failed)")
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (request_id_reused)")
     @PostMapping("/api/admin/balances/{driverId}/top-ups")
     @ApiResponse(responseCode = "201", description = "Операция проведена", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "200", description = "Операция с этим requestId и теми же данными уже проведена", useReturnTypeSchema = true)
@@ -71,6 +96,11 @@ public class AdminBalanceController {
         return created(balances.topUp(driverId, request));
     }
 
+    @Operation(summary = "Скорректировать баланс водителя",
+            description = "Только ADMIN. Положительная сумма увеличивает баланс, отрицательная уменьшает. Ноль недопустим. Для исправления укажите correctsOperationId операции этого водителя. Точный повтор с тем же requestId возвращает 200 без новой проводки, изменение данных с прежним ключом возвращает 409.")
+    @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (validation_failed)")
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (request_id_reused)")
     @PostMapping("/api/admin/balances/{driverId}/adjustments")
     @ApiResponse(responseCode = "201", description = "Операция проведена", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "200", description = "Операция с этим requestId и теми же данными уже проведена", useReturnTypeSchema = true)
