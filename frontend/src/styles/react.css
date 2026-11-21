@@ -39,6 +39,8 @@
     text-decoration: none;
 }
 .vehicle-art {
+    object-fit: contain;
+    border-radius: 6px;
     width: 100px;
     height: 50px;
     flex-shrink: 0;
