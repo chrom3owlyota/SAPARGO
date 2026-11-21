@@ -335,13 +335,22 @@ export function RecordWorkspace<T>({
     }
     const label = t('admin.tabs.' + tab);
     const selectedUrl = selected ? url(selected.id, selected.kind) : '';
+    const split = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        if (!requested && selectedUrl && window.matchMedia('(min-width:761px)').matches) {
-            setParams(new URL(selectedUrl, window.location.href).searchParams, {
-                replace: true,
-                state: location.state,
-            });
-        }
+        const node = split.current;
+        if (requested || !selectedUrl || !node) return;
+        // The mobile preview can be narrow even inside a wide browser window.
+        const syncSelection = () => {
+            if (getComputedStyle(node).getPropertyValue('--aw-auto-select').trim() === '1') {
+                setParams(new URL(selectedUrl, window.location.href).searchParams, {
+                    replace: true,
+                    state: location.state,
+                });
+            }
+        };
+        const observer = new ResizeObserver(syncSelection);
+        observer.observe(node);
+        return () => observer.disconnect();
     }, [requested, selectedUrl, location.state, setParams]);
     const backLabel =
         tab === 'complaints'
@@ -382,7 +391,7 @@ export function RecordWorkspace<T>({
         </Link>
     );
     return (
-        <div className={'aw-split' + (requested ? ' has-selection' : '')}>
+        <div ref={split} className={'aw-split' + (requested ? ' has-selection' : '')}>
             <section className="aw-panel aw-list" aria-label={label}>
                 {!id && back}
                 {filters && <div className="aw-tools">{filters}</div>}

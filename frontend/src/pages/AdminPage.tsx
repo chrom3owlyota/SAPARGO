@@ -362,10 +362,12 @@ export default function AdminPage() {
                     <State state="error" title="future.admin.deniedTitle" />
                 ) : (
                     <AdminNoticeProvider key={account.id}>
-                        <div className="aw-layout">
-                            <AdminNavigation tab={tab} />
-                            <div className="aw-content">
-                                <AdminContent tab={tab} />
+                        <div className="aw-container">
+                            <div className="aw-layout">
+                                <AdminNavigation tab={tab} />
+                                <div className="aw-content">
+                                    <AdminContent tab={tab} />
+                                </div>
                             </div>
                         </div>
                     </AdminNoticeProvider>
