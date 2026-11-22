@@ -15,7 +15,8 @@ public record FavoriteResponse(
         String status,
         String from,
         String to,
-        String price
+        String price,
+        String priceUnit
 ) {
     public static FavoriteResponse unavailable(
             UUID id,
@@ -31,6 +32,7 @@ public record FavoriteResponse(
                 false,
                 "Объявление недоступно",
                 "UNAVAILABLE",
+                null,
                 null,
                 null,
                 null

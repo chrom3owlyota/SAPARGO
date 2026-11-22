@@ -127,47 +127,48 @@ public class FavoriteServiceImpl implements FavoriteService {
     private FavoriteResponse toResponse(Favorite favorite) {
         UUID listingId = favorite.getListingId();
 
-            return switch (favorite.getListingType()) {
-                case TRIP -> tripRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Поездка", item.getStatus().name(),
-                                item.getFrom(), item.getTo(),
-                                item.getPricePerPassenger()))
-                        .orElseGet(() -> unavailable(favorite));
+        return switch (favorite.getListingType()) {
+            case TRIP -> tripRepository.findById(listingId)
+                    .map(item -> response(
+                            favorite, "Поездка", item.getStatus().name(),
+                            item.getFrom(), item.getTo(),
+                            item.getPricePerPassenger()))
+                    .orElseGet(() -> unavailable(favorite));
 
-                case CARGO_REQUEST -> cargoRequestRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Грузовая заявка", item.getStatus().name(),
-                                item.getFrom(), item.getTo(), item.getBudget()))
-                        .orElseGet(() -> unavailable(favorite));
+            case CARGO_REQUEST -> cargoRequestRepository.findById(listingId)
+                    .map(item -> response(
+                            favorite, "Грузовая заявка", item.getStatus().name(),
+                            item.getFrom(), item.getTo(), item.getBudget()))
+                    .orElseGet(() -> unavailable(favorite));
 
-                case PARCEL_ORDER -> parcelOrderRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Посылка", item.getStatus().name(),
-                                item.getFrom(), item.getTo(), item.getBudget()))
-                        .orElseGet(() -> unavailable(favorite));
+            case PARCEL_ORDER -> parcelOrderRepository.findById(listingId)
+                    .map(item -> response(
+                            favorite, "Посылка", item.getStatus().name(),
+                            item.getFrom(), item.getTo(), item.getBudget()))
+                    .orElseGet(() -> unavailable(favorite));
 
-                case PARCEL_REQUEST -> parcelRequestRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Заявка на перевозку посылки",
-                                item.getStatus().name(),
-                                item.getTrip().getFrom(), item.getTrip().getTo(),
-                                item.getPrice()))
-                        .orElseGet(() -> unavailable(favorite));
+            case PARCEL_REQUEST -> parcelRequestRepository.findById(listingId)
+                    .map(item -> response(
+                            favorite, "Заявка на перевозку посылки",
+                            item.getStatus().name(),
+                            item.getTrip().getFrom(), item.getTrip().getTo(),
+                            item.getPrice()))
+                    .orElseGet(() -> unavailable(favorite));
 
-                case RIDE_REQUEST -> rideRequestRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Заявка пассажира", item.getStatus().name(),
-                                item.getFrom(), item.getTo(), item.getDesiredPrice()))
-                        .orElseGet(() -> unavailable(favorite));
+            case RIDE_REQUEST -> rideRequestRepository.findById(listingId)
+                    .map(item -> response(
+                            favorite, "Заявка пассажира", item.getStatus().name(),
+                            item.getFrom(), item.getTo(), item.getDesiredPrice()))
+                    .orElseGet(() -> unavailable(favorite));
 
-                case FREE_TRANSPORT -> freeTransportRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Свободный транспорт", item.getStatus().name(),
-                                item.getFrom() != null ? item.getFrom() : item.getArea(),
-                                item.getTo(), item.getPrice()))
-                        .orElseGet(() -> unavailable(favorite));
-            };
+            case FREE_TRANSPORT -> freeTransportRepository.findById(listingId)
+                    .map(item -> response(
+                            favorite, "Свободный транспорт", item.getStatus().name(),
+                            item.getFrom() != null ? item.getFrom() : item.getArea(),
+                            item.getTo(), item.getPrice(),
+                            item.getPriceUnit().name()))
+                    .orElseGet(() -> unavailable(favorite));
+        };
 
     }
 
@@ -179,6 +180,18 @@ public class FavoriteServiceImpl implements FavoriteService {
             Location to,
             BigDecimal price
     ) {
+        return response(favorite, title, status, from, to, price, null);
+    }
+
+    private FavoriteResponse response(
+            Favorite favorite,
+            String title,
+            String status,
+            Location from,
+            Location to,
+            BigDecimal price,
+            String priceUnit
+    ) {
         return new FavoriteResponse(
                 favorite.getId(),
                 favorite.getListingType(),
@@ -189,7 +202,8 @@ public class FavoriteServiceImpl implements FavoriteService {
                 status,
                 locationName(from),
                 locationName(to),
-                price == null ? null : price.toPlainString()
+                price == null ? null : price.toPlainString(),
+                priceUnit
         );
     }
 
