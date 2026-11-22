@@ -1,14 +1,15 @@
-
 package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.FavoriteCreateRequest;
 import kg.attractor.sapargo.dto.FavoriteResponse;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.Favorite;
+import kg.attractor.sapargo.models.FreeTransport;
 import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.FavoriteListingType;
+import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
 import kg.attractor.sapargo.models.enums.TripStatus;
 import kg.attractor.sapargo.repository.FavoriteRepository;
 import kg.attractor.sapargo.repository.TripRepository;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -274,6 +276,74 @@ class FavoriteServiceImplTest {
         assertEquals(1, result.size());
         assertTrue(result.get(0).available());
         assertEquals("COMPLETED", result.get(0).status());
+    }
+
+    @Test
+    void returnsHourlyPriceUnitForFreeTransport() {
+        FavoriteResponse result = freeTransportFavorite(
+                FreeTransportPriceUnit.PER_HOUR, new BigDecimal("800"));
+
+        assertEquals("800", result.price());
+        assertEquals("PER_HOUR", result.priceUnit());
+    }
+
+    @Test
+    void returnsTripPriceUnitForFreeTransport() {
+        FavoriteResponse result = freeTransportFavorite(
+                FreeTransportPriceUnit.PER_TRIP, new BigDecimal("800"));
+
+        assertEquals("800", result.price());
+        assertEquals("PER_TRIP", result.priceUnit());
+    }
+
+    @Test
+    void returnsNegotiablePriceWithoutZero() {
+        FavoriteResponse result = freeTransportFavorite(
+                FreeTransportPriceUnit.NEGOTIABLE, null);
+
+        assertNull(result.price());
+        assertEquals("NEGOTIABLE", result.priceUnit());
+    }
+
+    @Test
+    void otherListingsHaveNoPriceUnit() {
+        Favorite existing = favorite(owner, listingId);
+
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner))
+                .thenReturn(List.of(existing));
+
+        List<FavoriteResponse> result = service.getMine();
+
+        assertNull(result.get(0).priceUnit());
+    }
+
+    private FavoriteResponse freeTransportFavorite(
+            FreeTransportPriceUnit unit,
+            BigDecimal price
+    ) {
+        Favorite existing = mock(Favorite.class);
+        when(existing.getId()).thenReturn(favoriteId);
+        when(existing.getUser()).thenReturn(owner);
+        when(existing.getListingType())
+                .thenReturn(FavoriteListingType.FREE_TRANSPORT);
+        when(existing.getListingId()).thenReturn(listingId);
+
+        FreeTransport transport = new FreeTransport();
+        transport.setId(listingId);
+        transport.setArea(new Location());
+        transport.setPriceUnit(unit);
+        transport.setPrice(price);
+
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner))
+                .thenReturn(List.of(existing));
+        when(freeTransports.findById(listingId))
+                .thenReturn(Optional.of(transport));
+
+        List<FavoriteResponse> result = service.getMine();
+
+        assertEquals(1, result.size());
+        assertTrue(result.get(0).available());
+        return result.get(0);
     }
 
 }
