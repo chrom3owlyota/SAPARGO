@@ -16,7 +16,8 @@ public record FavoriteResponse(
         String from,
         String to,
         String price,
-        String priceUnit
+        String priceUnit,
+        String state
 ) {
     public static FavoriteResponse unavailable(
             UUID id,
@@ -35,7 +36,8 @@ public record FavoriteResponse(
                 null,
                 null,
                 null,
-                null
+                null,
+                "DELETED"
         );
     }
 }
