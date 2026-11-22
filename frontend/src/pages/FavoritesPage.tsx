@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n';
 import { request } from '../api';
 import { FormError, Guest, Money, State } from '../components/ui';
 import { usePublicationLink } from '../navigation/publicationReturn';
+import { Price } from '../free-transport/components';
 const types: Record<string, string> = {
     TRIP: 'trip',
     CARGO_REQUEST: 'cargo',
@@ -55,7 +56,13 @@ export default function FavoritesPage() {
                                             {item.to ? ` → ${item.to}` : ''}
                                         </p>
                                         <p>
-                                            <Money value={item.price} />
+                                            {item.listingType === 'FREE_TRANSPORT' && item.priceUnit ? (
+                                                <Price
+                                                    item={{ price: item.price, priceUnit: item.priceUnit }}
+                                                />
+                                            ) : (
+                                                <Money value={item.price} />
+                                            )}
                                         </p>
                                         {item.listingType === 'PARCEL_REQUEST' ? (
                                             <button

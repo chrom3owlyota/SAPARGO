@@ -16,6 +16,7 @@ export interface Favorite {
     from: string | null;
     to: string | null;
     price: string | null;
+    priceUnit: 'PER_TRIP' | 'PER_HOUR' | 'NEGOTIABLE' | null;
 }
 export const favoriteTypes: Record<PublicationType, string> = {
     trip: 'TRIP',
