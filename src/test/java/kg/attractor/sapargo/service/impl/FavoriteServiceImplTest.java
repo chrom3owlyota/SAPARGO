@@ -10,6 +10,7 @@ import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.FavoriteListingType;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
+import kg.attractor.sapargo.models.enums.FreeTransportStatus;
 import kg.attractor.sapargo.models.enums.TripStatus;
 import kg.attractor.sapargo.repository.FavoriteRepository;
 import kg.attractor.sapargo.repository.TripRepository;
@@ -24,6 +25,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -47,6 +52,9 @@ class FavoriteServiceImplTest {
             mock(RideRequestRepository.class);
     private final FreeTransportRepository freeTransports =
             mock(FreeTransportRepository.class);
+    private final Clock clock = Clock.fixed(
+            Instant.parse("2026-11-22T09:00:00Z"), ZoneOffset.UTC);
+    private final OffsetDateTime now = OffsetDateTime.now(clock);
 
     private final FavoriteServiceImpl service = new FavoriteServiceImpl(
             favorites,
@@ -56,7 +64,8 @@ class FavoriteServiceImplTest {
             parcelOrders,
             parcelRequests,
             rideRequests,
-            freeTransports
+            freeTransports,
+            clock
     );
 
     private final UUID listingId = UUID.randomUUID();
@@ -256,6 +265,7 @@ class FavoriteServiceImplTest {
         assertFalse(result.get(0).available());
         assertEquals("Объявление недоступно", result.get(0).title());
         assertEquals("UNAVAILABLE", result.get(0).status());
+        assertEquals("DELETED", result.get(0).state());
     }
 
     @Test
@@ -276,6 +286,7 @@ class FavoriteServiceImplTest {
         assertEquals(1, result.size());
         assertTrue(result.get(0).available());
         assertEquals("COMPLETED", result.get(0).status());
+        assertEquals("COMPLETED", result.get(0).state());
     }
 
     @Test
@@ -333,7 +344,39 @@ class FavoriteServiceImplTest {
         transport.setArea(new Location());
         transport.setPriceUnit(unit);
         transport.setPrice(price);
+        transport.setAvailableUntil(now.plusDays(1));
 
+        return freeTransportFavorite(existing, transport);
+    }
+
+    private FavoriteResponse freeTransportFavorite(
+            FreeTransportStatus status,
+            OffsetDateTime availableUntil,
+            OffsetDateTime removedAt
+    ) {
+        Favorite existing = mock(Favorite.class);
+        when(existing.getId()).thenReturn(favoriteId);
+        when(existing.getUser()).thenReturn(owner);
+        when(existing.getListingType())
+                .thenReturn(FavoriteListingType.FREE_TRANSPORT);
+        when(existing.getListingId()).thenReturn(listingId);
+
+        FreeTransport transport = new FreeTransport();
+        transport.setId(listingId);
+        transport.setArea(new Location());
+        transport.setPriceUnit(FreeTransportPriceUnit.PER_HOUR);
+        transport.setPrice(new BigDecimal("800"));
+        transport.setStatus(status);
+        transport.setAvailableUntil(availableUntil);
+        transport.setRemovedAt(removedAt);
+
+        return freeTransportFavorite(existing, transport);
+    }
+
+    private FavoriteResponse freeTransportFavorite(
+            Favorite existing,
+            FreeTransport transport
+    ) {
         when(favorites.findAllByUserOrderByCreatedAtDesc(owner))
                 .thenReturn(List.of(existing));
         when(freeTransports.findById(listingId))
@@ -342,8 +385,61 @@ class FavoriteServiceImplTest {
         List<FavoriteResponse> result = service.getMine();
 
         assertEquals(1, result.size());
-        assertTrue(result.get(0).available());
         return result.get(0);
+    }
+
+    @Test
+    void openFreeTransportIsActive() {
+        FavoriteResponse result = freeTransportFavorite(
+                FreeTransportStatus.OPEN, now.plusDays(1), null);
+
+        assertTrue(result.available());
+        assertEquals("ACTIVE", result.state());
+    }
+
+    @Test
+    void withdrawnFreeTransportIsWithdrawn() {
+        FavoriteResponse result = freeTransportFavorite(
+                FreeTransportStatus.WITHDRAWN, now.plusDays(1), null);
+
+        assertTrue(result.available());
+        assertEquals("WITHDRAWN", result.state());
+    }
+
+    @Test
+    void finishedPeriodIsExpired() {
+        FavoriteResponse result = freeTransportFavorite(
+                FreeTransportStatus.OPEN, now.minusHours(1), null);
+
+        assertTrue(result.available());
+        assertEquals("EXPIRED", result.state());
+    }
+
+    @Test
+    void completedFreeTransportIsCompleted() {
+        FavoriteResponse result = freeTransportFavorite(
+                FreeTransportStatus.COMPLETED, now.minusHours(1), null);
+
+        assertEquals("COMPLETED", result.state());
+    }
+
+    @Test
+    void removedByModeratorIsDeleted() {
+        FavoriteResponse result = freeTransportFavorite(
+                FreeTransportStatus.OPEN, now.plusDays(1), now.minusHours(1));
+
+        assertFalse(result.available());
+        assertEquals("DELETED", result.state());
+    }
+
+    @Test
+    void stateDependsOnStatusAndDate() {
+        assertEquals("ACTIVE", FavoriteServiceImpl.state("PUBLISHED", false));
+        assertEquals("EXPIRED", FavoriteServiceImpl.state("PUBLISHED", true));
+        assertEquals("ACTIVE", FavoriteServiceImpl.state("DRIVER_SELECTED", true));
+        assertEquals("WITHDRAWN", FavoriteServiceImpl.state("CANCELLED", false));
+        assertEquals("WITHDRAWN", FavoriteServiceImpl.state("CLOSED", false));
+        assertEquals("COMPLETED", FavoriteServiceImpl.state("COMPLETED", true));
     }
 
 }
