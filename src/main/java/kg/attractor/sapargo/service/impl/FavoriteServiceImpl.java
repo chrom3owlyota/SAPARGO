@@ -9,6 +9,7 @@ import kg.attractor.sapargo.models.enums.FavoriteListingType;
 import kg.attractor.sapargo.repository.*;
 import kg.attractor.sapargo.service.FavoriteService;
 import kg.attractor.sapargo.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +37,23 @@ public class FavoriteServiceImpl implements FavoriteService {
     private final FreeTransportRepository freeTransportRepository;
     private final Clock clock;
 
+    @Autowired
     public FavoriteServiceImpl(
+            FavoriteRepository favoriteRepository,
+            UserService userService,
+            TripRepository tripRepository,
+            CargoRequestRepository cargoRequestRepository,
+            ParcelOrderRepository parcelOrderRepository,
+            ParcelRequestRepository parcelRequestRepository,
+            RideRequestRepository rideRequestRepository,
+            FreeTransportRepository freeTransportRepository
+    ) {
+        this(favoriteRepository, userService, tripRepository, cargoRequestRepository,
+                parcelOrderRepository, parcelRequestRepository, rideRequestRepository,
+                freeTransportRepository, Clock.systemUTC());
+    }
+
+    FavoriteServiceImpl(
             FavoriteRepository favoriteRepository,
             UserService userService,
             TripRepository tripRepository,
