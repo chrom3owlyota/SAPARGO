@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router';
 import { useState } from 'react';
-import { useFavorites, FavoriteButton, type Favorite } from '../components/Favorites';
+import { useFavorites, FavoriteButton, type Favorite, type FavoriteState } from '../components/Favorites';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { request } from '../api';
@@ -13,6 +13,13 @@ const types: Record<string, string> = {
     PARCEL_ORDER: 'parcel',
     RIDE_REQUEST: 'ride',
     FREE_TRANSPORT: 'free-transport',
+};
+const stateTones: Record<FavoriteState, string> = {
+    ACTIVE: 'active',
+    WITHDRAWN: 'muted',
+    COMPLETED: 'neutral',
+    EXPIRED: 'waiting',
+    DELETED: 'danger',
 };
 export default function FavoritesPage() {
     const { account } = useSession();
@@ -49,6 +56,13 @@ export default function FavoritesPage() {
                                     <strong>{t(`favorites.types.${item.listingType}`)}</strong>
                                     <FavoriteButton id={item.listingId} entry={item} />
                                 </div>
+                                {item.state && (
+                                    <p>
+                                        <span className={`sg-status sg-status--${stateTones[item.state]}`}>
+                                            {t(`favorites.states.${item.state}`)}
+                                        </span>
+                                    </p>
+                                )}
                                 {item.available ? (
                                     <>
                                         <p>
