@@ -26,6 +26,14 @@ public class CargoRequestController {
     @PostMapping("/api/cargo-requests")
     @ResponseStatus(HttpStatus.CREATED)
     public CargoRequestResponse create(@Valid @RequestBody CargoRequestCreateRequest request) { return publications.createCargo(request); }
+    @Operation(summary = "Изменить заявку на грузоперевозку",
+            description = "Только автор. Тело как при публикации, поля проверяются заново. Доступно, пока водитель не выбран.")
+    @ApiResponse(responseCode = "200", description = "Обновлённая заявка", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "409", description = "publication_locked — исполнитель уже выбран или есть подтверждённые участники; publication_closed — объявление завершено, отменено или истекло")
+    @PutMapping("/api/cargo-requests/{id}")
+    public CargoRequestResponse update(@PathVariable UUID id, @Valid @RequestBody CargoRequestCreateRequest request) {
+        return publications.updateCargo(id, request);
+    }
     @Operation(summary = "Найти грузовые заявки",
             description = "Все. фильтры поиска и sort: DEPARTURE (по умолчанию), PUBLISHED, PRICE_ASC, PRICE_DESC. 200 страница CargoRequestResponse.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)

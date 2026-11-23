@@ -9,17 +9,23 @@ import kg.attractor.sapargo.models.enums.FavoriteListingType;
 import kg.attractor.sapargo.repository.*;
 import kg.attractor.sapargo.service.FavoriteService;
 import kg.attractor.sapargo.service.UserService;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
 @Service
 public class FavoriteServiceImpl implements FavoriteService {
+
+    private static final ZoneId BISHKEK = ZoneId.of("Asia/Bishkek");
 
     private final FavoriteRepository favoriteRepository;
     private final UserService userService;
@@ -29,7 +35,9 @@ public class FavoriteServiceImpl implements FavoriteService {
     private final ParcelRequestRepository parcelRequestRepository;
     private final RideRequestRepository rideRequestRepository;
     private final FreeTransportRepository freeTransportRepository;
+    private final Clock clock;
 
+    @Autowired
     public FavoriteServiceImpl(
             FavoriteRepository favoriteRepository,
             UserService userService,
@@ -40,6 +48,22 @@ public class FavoriteServiceImpl implements FavoriteService {
             RideRequestRepository rideRequestRepository,
             FreeTransportRepository freeTransportRepository
     ) {
+        this(favoriteRepository, userService, tripRepository, cargoRequestRepository,
+                parcelOrderRepository, parcelRequestRepository, rideRequestRepository,
+                freeTransportRepository, Clock.systemUTC());
+    }
+
+    FavoriteServiceImpl(
+            FavoriteRepository favoriteRepository,
+            UserService userService,
+            TripRepository tripRepository,
+            CargoRequestRepository cargoRequestRepository,
+            ParcelOrderRepository parcelOrderRepository,
+            ParcelRequestRepository parcelRequestRepository,
+            RideRequestRepository rideRequestRepository,
+            FreeTransportRepository freeTransportRepository,
+            Clock clock
+    ) {
         this.favoriteRepository = favoriteRepository;
         this.userService = userService;
         this.tripRepository = tripRepository;
@@ -48,6 +72,7 @@ public class FavoriteServiceImpl implements FavoriteService {
         this.parcelRequestRepository = parcelRequestRepository;
         this.rideRequestRepository = rideRequestRepository;
         this.freeTransportRepository = freeTransportRepository;
+        this.clock = clock;
     }
 
     @Transactional
@@ -126,49 +151,94 @@ public class FavoriteServiceImpl implements FavoriteService {
 
     private FavoriteResponse toResponse(Favorite favorite) {
         UUID listingId = favorite.getListingId();
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        LocalDate today = LocalDate.now(clock.withZone(BISHKEK));
 
-            return switch (favorite.getListingType()) {
-                case TRIP -> tripRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Поездка", item.getStatus().name(),
-                                item.getFrom(), item.getTo(),
-                                item.getPricePerPassenger()))
-                        .orElseGet(() -> unavailable(favorite));
+        return switch (favorite.getListingType()) {
+            case TRIP -> tripRepository.findById(listingId)
+                    .filter(item -> item.getRemovedAt() == null)
+                    .map(item -> response(
+                            favorite, "Поездка", item.getStatus().name(),
+                            item.getFrom(), item.getTo(),
+                            item.getPricePerPassenger(), null,
+                            state(item.getStatus().name(),
+                                    passed(item.getDepartureAt(), now))))
+                    .orElseGet(() -> unavailable(favorite));
 
-                case CARGO_REQUEST -> cargoRequestRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Грузовая заявка", item.getStatus().name(),
-                                item.getFrom(), item.getTo(), item.getBudget()))
-                        .orElseGet(() -> unavailable(favorite));
+            case CARGO_REQUEST -> cargoRequestRepository.findById(listingId)
+                    .filter(item -> item.getRemovedAt() == null)
+                    .map(item -> response(
+                            favorite, "Грузовая заявка", item.getStatus().name(),
+                            item.getFrom(), item.getTo(), item.getBudget(), null,
+                            state(item.getStatus().name(),
+                                    passed(item.getDepartureAt(), now))))
+                    .orElseGet(() -> unavailable(favorite));
 
-                case PARCEL_ORDER -> parcelOrderRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Посылка", item.getStatus().name(),
-                                item.getFrom(), item.getTo(), item.getBudget()))
-                        .orElseGet(() -> unavailable(favorite));
+            case PARCEL_ORDER -> parcelOrderRepository.findById(listingId)
+                    .filter(item -> item.getRemovedAt() == null)
+                    .map(item -> response(
+                            favorite, "Посылка", item.getStatus().name(),
+                            item.getFrom(), item.getTo(), item.getBudget(), null,
+                            state(item.getStatus().name(),
+                                    item.getDeliveryDate() != null
+                                            && item.getDeliveryDate().isBefore(today))))
+                    .orElseGet(() -> unavailable(favorite));
 
-                case PARCEL_REQUEST -> parcelRequestRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Заявка на перевозку посылки",
-                                item.getStatus().name(),
-                                item.getTrip().getFrom(), item.getTrip().getTo(),
-                                item.getPrice()))
-                        .orElseGet(() -> unavailable(favorite));
+            case PARCEL_REQUEST -> parcelRequestRepository.findById(listingId)
+                    .filter(item -> item.getTrip().getRemovedAt() == null)
+                    .map(item -> response(
+                            favorite, "Заявка на перевозку посылки",
+                            item.getStatus().name(),
+                            item.getTrip().getFrom(), item.getTrip().getTo(),
+                            item.getPrice(), null,
+                            state(item.getStatus().name(),
+                                    passed(item.getTrip().getDepartureAt(), now))))
+                    .orElseGet(() -> unavailable(favorite));
 
-                case RIDE_REQUEST -> rideRequestRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Заявка пассажира", item.getStatus().name(),
-                                item.getFrom(), item.getTo(), item.getDesiredPrice()))
-                        .orElseGet(() -> unavailable(favorite));
+            case RIDE_REQUEST -> rideRequestRepository.findById(listingId)
+                    .filter(item -> item.getRemovedAt() == null)
+                    .map(item -> response(
+                            favorite, "Заявка пассажира", item.getStatus().name(),
+                            item.getFrom(), item.getTo(), item.getDesiredPrice(), null,
+                            state(item.getStatus().name(),
+                                    passed(item.getDepartureAt(), now))))
+                    .orElseGet(() -> unavailable(favorite));
 
-                case FREE_TRANSPORT -> freeTransportRepository.findById(listingId)
-                        .map(item -> response(
-                                favorite, "Свободный транспорт", item.getStatus().name(),
-                                item.getFrom() != null ? item.getFrom() : item.getArea(),
-                                item.getTo(), item.getPrice()))
-                        .orElseGet(() -> unavailable(favorite));
-            };
+            case FREE_TRANSPORT -> freeTransportRepository.findById(listingId)
+                    .filter(item -> item.getRemovedAt() == null)
+                    .map(item -> response(
+                            favorite, "Свободный транспорт", item.getStatus().name(),
+                            item.getFrom() != null ? item.getFrom() : item.getArea(),
+                            item.getTo(), item.getPrice(),
+                            item.getPriceUnit().name(),
+                            state(item.getStatus().name(),
+                                    passed(item.getAvailableUntil(), now))))
+                    .orElseGet(() -> unavailable(favorite));
+        };
+    }
 
+    static String state(String status, boolean datePassed) {
+        if (status.equals("COMPLETED")) {
+            return "COMPLETED";
+        }
+
+        if (status.equals("CANCELLED") || status.equals("WITHDRAWN")
+                || status.equals("REJECTED") || status.equals("CLOSED")) {
+            return "WITHDRAWN";
+        }
+
+        boolean waiting = status.equals("OPEN") || status.equals("PUBLISHED")
+                || status.equals("WAITING_PRICE") || status.equals("PRICE_OFFERED");
+
+        if (waiting && datePassed) {
+            return "EXPIRED";
+        }
+
+        return "ACTIVE";
+    }
+
+    private static boolean passed(OffsetDateTime date, OffsetDateTime now) {
+        return date != null && !date.isAfter(now);
     }
 
     private FavoriteResponse response(
@@ -177,7 +247,9 @@ public class FavoriteServiceImpl implements FavoriteService {
             String status,
             Location from,
             Location to,
-            BigDecimal price
+            BigDecimal price,
+            String priceUnit,
+            String state
     ) {
         return new FavoriteResponse(
                 favorite.getId(),
@@ -189,7 +261,9 @@ public class FavoriteServiceImpl implements FavoriteService {
                 status,
                 locationName(from),
                 locationName(to),
-                price == null ? null : price.toPlainString()
+                price == null ? null : price.toPlainString(),
+                priceUnit,
+                state
         );
     }
 

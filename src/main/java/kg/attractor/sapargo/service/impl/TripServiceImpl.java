@@ -79,6 +79,28 @@ public class TripServiceImpl implements TripService {
         }
 
         VehicleSnapshot snapshot = VehicleSnapshot.from(vehicle);
+        Trip trip = new Trip();
+        trip.setDriver(driver);
+        trip.setVehicle(vehicle);
+        trip.setVehicleSnapshot(snapshot);
+        fill(trip, request, snapshot);
+
+        restrictionService.requireDriverAvailable(driver);
+        return tripRepository.save(trip);
+    }
+
+    @Override
+    @Transactional
+    public Trip update(Trip trip, TripCreateRequest request) {
+        restrictionService.requireCanAct(trip.getDriver());
+        PublicationService.validateDeparture(request.departureAt());
+        VehicleSnapshot snapshot = trip.getVehicleSnapshot() == null
+                ? VehicleSnapshot.from(trip.getVehicle()) : trip.getVehicleSnapshot();
+        fill(trip, request, snapshot);
+        return tripRepository.saveAndFlush(trip);
+    }
+
+    private void fill(Trip trip, TripCreateRequest request, VehicleSnapshot snapshot) {
         int seats = request.offeredSeats().intValueExact();
         TripSeats.validate(snapshot, seats, request.allowsParcels());
 
@@ -92,12 +114,8 @@ public class TripServiceImpl implements TripService {
         if (seats > 0 && request.pricePerPassenger() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", java.util.Map.of("pricePerPassenger", "required"));
         }
-        Trip trip = new Trip();
         trip.setContactMethod(request.contactMethod());
         trip.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
-        trip.setDriver(driver);
-        trip.setVehicle(vehicle);
-        trip.setVehicleSnapshot(snapshot);
         trip.setFrom(toLocation(request.from()));
         trip.setTo(toLocation(request.to()));
         trip.setDepartureAt(request.departureAt());
@@ -110,9 +128,6 @@ public class TripServiceImpl implements TripService {
         trip.setAllowsAnimals(request.allowsAnimals());
         trip.setComment(OfferMapper.trimToNull(request.comment()));
         trip.setPricePerPassenger(seats == 0 ? null : OfferMapper.money(request.pricePerPassenger()));
-
-        restrictionService.requireDriverAvailable(driver);
-        return tripRepository.save(trip);
     }
 
     private Location toLocation(LocationRequest request) {

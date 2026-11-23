@@ -205,6 +205,7 @@ class RideOfferIntegrationTest {
                 () -> as(passenger, () -> rideOfferService.getContacts(requestId))
         );
 
+        Departures.ride(jdbc, requestId);
         as(driver, () -> rideRequestService.complete(requestId));
         assertDoesNotThrow(
                 () -> as(driver, () -> rideOfferService.getContacts(requestId))
@@ -330,7 +331,7 @@ class RideOfferIntegrationTest {
 
 
     @Test
-    void selectedDriverCancellingRideCancelsAcceptedOffer() {
+    void selectedDriverCancellingReturnsActualRideToSearch() {
         User passenger = account("+996700100061");
         User driver = account("+996700100062");
         vehicle(driver);
@@ -349,8 +350,12 @@ class RideOfferIntegrationTest {
         RideRequest request = rideRequests.findById(requestId).orElseThrow();
         RideOffer offer = rideOffers.findById(offerId).orElseThrow();
 
-        assertEquals(RideRequestStatus.CANCELLED, request.getStatus());
+        assertEquals(RideRequestStatus.OPEN, request.getStatus());
         assertEquals(RideOfferStatus.CANCELLED, offer.getStatus());
+        assertTrue(as(passenger, () -> rideRequestService.findById(requestId)).active());
+        assertEquals("returned_to_search", jdbc.queryForObject(
+                "select reason_code from notifications where recipient_id = ? and type = 'ORDER_CANCELLED'",
+                String.class, passenger.getId()));
     }
 
 
@@ -399,7 +404,7 @@ class RideOfferIntegrationTest {
                 () -> rideRequestService.cancel(requestId)
         );
 
-        assertEquals(RideRequestStatus.CANCELLED, repeated.status());
+        assertEquals(RideRequestStatus.OPEN, repeated.status());
         assertEquals(requestUpdatedAt,
                 rideRequests.findById(requestId).orElseThrow().getUpdatedAt());
         assertEquals(RideOfferStatus.CANCELLED,
@@ -578,6 +583,7 @@ class RideOfferIntegrationTest {
                 car.getLicensePlate(), car.getColor(), 1, null, null, false);
         assertEquals("vehicle_in_use", assertThrows(ApiException.class,
                 () -> vehicleService.update(driver, change)).getCode());
+        Departures.ride(jdbc, requestId);
         as(driver, () -> rideRequestService.complete(requestId));
         vehicleService.update(driver, change);
         RideOfferResponse history = as(passenger, () -> rideOfferService.findById(offerId));
@@ -630,6 +636,7 @@ class RideOfferIntegrationTest {
         assertEquals("agreed", agreed.group());
         assertEquals(driver.getId(), agreed.person().id());
         assertEquals("Test", agreed.vehicle().brand());
+        Departures.ride(jdbc, requestId);
         as(driver, () -> rideRequestService.complete(requestId));
         var history = as(driver, () -> activity.find("driver", "history", "orders", 0, 20)).items().get(0);
         assertEquals("COMPLETED", history.status());
@@ -880,6 +887,7 @@ class RideOfferIntegrationTest {
         UUID requestId = createRequest(passenger);
         UUID offerId = createOffer(driver, requestId, "500.00");
         as(passenger, () -> rideOfferService.accept(offerId));
+        Departures.ride(jdbc, requestId);
 
         RideRequestResponse completed = as(
                 driver,

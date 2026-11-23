@@ -97,11 +97,32 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         validate(request, now);
 
         FreeTransport transport = new FreeTransport();
-        transport.setContactMethod(request.contactMethod());
-        transport.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         transport.setDriver(driver);
         transport.setVehicle(vehicle);
         transport.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
+        fill(transport, request);
+        restrictions.requireDriverAvailable(driver);
+        return response(transports.saveAndFlush(transport), now);
+    }
+
+    @Override
+    @Transactional
+    public FreeTransportResponse update(UUID id, FreeTransportCreateRequest request) {
+        User driver = users.getCurrentUser();
+        FreeTransport transport = transports.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+        if (!transport.getDriver().getId().equals(driver.getId())) throw forbidden();
+        restrictions.requireCanAct(driver);
+        OffsetDateTime now = now();
+        if (transport.getStatus() == FreeTransportStatus.BOOKED) throw conflict("publication_locked");
+        if (!isActive(transport, now) || transport.getRemovedAt() != null) throw conflict("publication_closed");
+        validate(request, now);
+        fill(transport, request);
+        return response(transports.saveAndFlush(transport), now);
+    }
+
+    private void fill(FreeTransport transport, FreeTransportCreateRequest request) {
+        transport.setContactMethod(request.contactMethod());
+        transport.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         transport.setMode(request.mode());
         transport.setFrom(location(request.from()));
         transport.setTo(location(request.to()));
@@ -111,8 +132,6 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         transport.setConditions(trimToNull(request.conditions()));
         transport.setPriceUnit(request.priceUnit());
         transport.setPrice(request.price() == null ? null : money(request.price()));
-        restrictions.requireDriverAvailable(driver);
-        return response(transports.saveAndFlush(transport), now);
     }
 
     @Override

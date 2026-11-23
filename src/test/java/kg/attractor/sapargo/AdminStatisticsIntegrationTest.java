@@ -48,6 +48,7 @@ class AdminStatisticsIntegrationTest {
         jdbc.update("delete from commission_settings");
         jdbc.update("insert into commission_settings(id,scope,enabled,percent,updated_by,updated_at) select gen_random_uuid(),'GENERAL',true,10,id,now() from users where email='client2@demo.test'");
         var before=metrics(all());
+        Departures.reach(jdbc);
         for (String path:List.of("/api/trips/a5de4d25-3b67-5e98-868b-d72ea4cd3f69",
                 "/api/cargo-requests/c57ec37d-ec0e-52c8-8b3f-3ecd75c35914",
                 "/api/animal-requests/caa86e97-0d3d-5c7f-844e-2412fd6d6564",
@@ -72,6 +73,7 @@ class AdminStatisticsIntegrationTest {
         jdbc.update("delete from user_restrictions");
         String id="6bd48276-4243-5a59-a01d-6ad63328a419";
         UUID cancelled=UUID.fromString("d90b0520-1389-5bb6-8976-b9e165064c9c");
+        Departures.reach(jdbc);
         mvc.perform(post("/api/free-transport-requests/"+id+"/complete")
                 .with(csrf()).with(user("driver2@demo.test"))).andExpect(status().isOk());
         // Move only the two demo requests used by this test outside the measured days.
