@@ -121,6 +121,7 @@ class ParcelOfferIntegrationTest {
         var activeOrder = createOrder(sender, today().plusDays(1));
         var selected = as(driver, () -> offers.create(activeOrder.id(), offerRequest(700)));
         as(sender, () -> offers.accept(selected.id()));
+        Departures.parcelOrder(jdbc, activeOrder.id());
         as(driver, () -> offers.complete(activeOrder.id()));
         expectCode("publication_closed", () -> as(createDriver("+996700140005"),
                 () -> offers.create(activeOrder.id(), offerRequest(750))));
@@ -155,6 +156,7 @@ class ParcelOfferIntegrationTest {
         var change = new kg.attractor.sapargo.dto.VehicleRequest(car.getType(), "Changed", car.getModel(),
                 car.getLicensePlate(), car.getColor(), car.getPassengerCapacity(), null, null, false);
         expectCode("vehicle_in_use", () -> vehicleService.update(driver1, change));
+        Departures.parcelOrder(jdbc, order.id());
         expectCode("forbidden", () -> as(sender, () -> offers.complete(order.id())));
         as(driver1, () -> offers.complete(order.id()));
         assertEquals(1, statistics.completedBy(sender.getId()));

@@ -93,12 +93,30 @@ public class RideRequestServiceImpl implements RideRequestService {
         User passenger = users.getCurrentUser();
         restrictions.requireCanAct(passenger);
         if (!hasPhone(passenger)) throw conflict("phone_required");
+        RideRequest ride = new RideRequest();
+        ride.setPassenger(passenger);
+        fill(ride, request);
+        ride.setStatus(RideRequestStatus.OPEN);
+        return response(rideRequests.saveAndFlush(ride));
+    }
+
+    @Override
+    @Transactional
+    public RideRequestResponse update(UUID id, RideRequestCreateRequest request) {
+        User passenger = users.getCurrentUser();
+        RideRequest ride = rideRequests.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+        if (!ride.getPassenger().getId().equals(passenger.getId())) throw forbidden();
+        restrictions.requireCanAct(passenger);
+        if (ride.getStatus() == RideRequestStatus.DRIVER_SELECTED) throw conflict("publication_locked");
+        if (!isActive(ride)) throw conflict("publication_closed");
+        fill(ride, request);
+        return response(rideRequests.saveAndFlush(ride));
+    }
+
+    private void fill(RideRequest ride, RideRequestCreateRequest request) {
         OffsetDateTime departureAt = request.departureAt();
         if (!departureAt.getOffset().equals(ZoneOffset.ofHours(6))) throw invalid("departureAt", "invalid");
         if (!departureAt.isAfter(now())) throw invalid("departureAt", "must_be_future");
-
-        RideRequest ride = new RideRequest();
-        ride.setPassenger(passenger);
         ride.setFrom(location(request.from()));
         ride.setTo(location(request.to()));
         ride.setDepartureAt(departureAt);
@@ -107,12 +125,11 @@ public class RideRequestServiceImpl implements RideRequestService {
         ride.setDesiredPrice(request.desiredPrice());
         ride.setComment(trimToNull(request.comment()));
         ride.setContactMethod(request.contactMethod());
+        ride.setTelegramContact(null);
         if (request.contactMethod() == ContactMethod.TELEGRAM) {
-            String contact = request.telegramContact() == null ? passenger.getPhone() : request.telegramContact();
+            String contact = request.telegramContact() == null ? ride.getPassenger().getPhone() : request.telegramContact();
             ride.setTelegramContact(TelegramContacts.normalize(contact));
         }
-        ride.setStatus(RideRequestStatus.OPEN);
-        return response(rideRequests.saveAndFlush(ride));
     }
 
     @Override
@@ -149,20 +166,8 @@ public class RideRequestServiceImpl implements RideRequestService {
 
         boolean passenger = ride.getPassenger().getId().equals(user.getId());
 
-        if (ride.getStatus() == RideRequestStatus.CANCELLED) {
-            if (passenger) {
-                return response(ride);
-            }
-
-            boolean previouslySelectedDriver = rideOffers
-                    .findByRideRequestIdAndStatus(ride.getId(), RideOfferStatus.CANCELLED)
-                    .stream()
-                    .anyMatch(offer -> offer.getDriver().getId().equals(user.getId()));
-
-            if (previouslySelectedDriver) {
-                return response(ride);
-            }
-            throw forbidden();
+        if (ride.getStatus() == RideRequestStatus.CANCELLED && passenger) {
+            return response(ride);
         }
 
         RideOffer acceptedOffer = rideOffers
@@ -175,7 +180,18 @@ public class RideRequestServiceImpl implements RideRequestService {
                 && acceptedOffer.getDriver().getId().equals(user.getId());
 
         if (!passenger && !selectedDriver) {
+            boolean previouslySelectedDriver = rideOffers
+                    .findByRideRequestIdAndStatus(ride.getId(), RideOfferStatus.CANCELLED)
+                    .stream()
+                    .anyMatch(offer -> offer.getDriver().getId().equals(user.getId()));
+            if (previouslySelectedDriver) {
+                return response(ride);
+            }
             throw forbidden();
+        }
+
+        if (selectedDriver && ride.getStatus() == RideRequestStatus.DRIVER_SELECTED) {
+            return returnToSearch(ride, acceptedOffer, user);
         }
 
         if (ride.getStatus() == RideRequestStatus.COMPLETED) {
@@ -217,6 +233,20 @@ public class RideRequestServiceImpl implements RideRequestService {
         return response(rideRequests.saveAndFlush(ride));
     }
 
+    private RideRequestResponse returnToSearch(RideRequest ride, RideOffer acceptedOffer, User driver) {
+        acceptedOffer.setStatus(RideOfferStatus.CANCELLED);
+        rideOffers.save(acceptedOffer);
+        if (cancellations != null) cancellations.recordUser(OrderType.RIDE, ride.getId(), driver,
+                RoleName.DRIVER, CancellationService.PARTICIPANT_CANCELLED);
+        boolean actual = ride.getDepartureAt().isAfter(now()) && ride.getRemovedAt() == null;
+        ride.setStatus(RideRequestStatus.OPEN);
+        RideRequestResponse result = response(rideRequests.saveAndFlush(ride));
+        if (eventNotifications != null) eventNotifications.send(ride.getPassenger(), driver,
+                NotificationType.ORDER_CANCELLED, "RIDE_OFFER", acceptedOffer.getId(),
+                "/details.html?type=ride&id=" + ride.getId(), actual ? "returned_to_search" : "repost_needed");
+        return result;
+    }
+
     @Transactional
     @Override
     public RideRequestResponse complete(UUID id) {
@@ -242,6 +272,7 @@ public class RideRequestServiceImpl implements RideRequestService {
         if (ride.getStatus() != RideRequestStatus.DRIVER_SELECTED) {
             throw conflict("invalid_state");
         }
+        OfferMapper.requireDeparted(ride.getDepartureAt(), now());
 
         balances.charge(user, OrderType.RIDE, ride.getId(),
                 balances.vehicleType(acceptedOffer.getVehicleSnapshot(), acceptedOffer.getDriver().getVehicle()),

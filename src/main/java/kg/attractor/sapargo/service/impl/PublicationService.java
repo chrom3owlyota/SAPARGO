@@ -72,6 +72,41 @@ public class PublicationService {
         return cargoResponse(requestEntity);
     }
 
+    @Transactional
+    public TripResponse updateTrip(UUID id, TripCreateRequest request) {
+        Trip trip = lockOwnTrip(id);
+        if (trip.getStatus() != TripStatus.PUBLISHED || !trip.getDepartureAt().isAfter(OffsetDateTime.now())
+                || trip.getRemovedAt() != null) throw conflict("publication_closed");
+        if (passengers.countByTrip_IdAndStatus(id, PassengerRequestStatus.CONFIRMED) > 0
+                || !parcels.findByTrip_IdAndStatusIn(id, List.of(ParcelRequestStatus.CONFIRMED)).isEmpty())
+            throw conflict("publication_locked");
+        if (request.vehicleId() != null && !request.vehicleId().equals(trip.getVehicle().getId())) throw forbidden();
+        return tripResponse(tripCreation.update(trip, request));
+    }
+
+    @Transactional
+    public CargoRequestResponse updateCargo(UUID id, CargoRequestCreateRequest request) {
+        CargoRequest entity = lockOwnCargo(id, CargoRequestKind.CARGO);
+        return cargoResponse(cargoCreation.update(entity, request));
+    }
+
+    @Transactional
+    public CargoRequestResponse updateAnimalRequest(UUID id, AnimalRequestCreateRequest request) {
+        CargoRequest entity = lockOwnCargo(id, CargoRequestKind.ANIMALS);
+        return cargoResponse(cargoCreation.updateAnimals(entity, request));
+    }
+
+    private CargoRequest lockOwnCargo(UUID id, CargoRequestKind kind) {
+        UUID userId = users.getCurrentUser().getId();
+        CargoRequest request = cargo.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+        if (request.getRequestType() != kind) throw notFound();
+        if (!request.getClient().getId().equals(userId)) throw forbidden();
+        if (request.getStatus() == CargoRequestStatus.DRIVER_SELECTED) throw conflict("publication_locked");
+        if (request.getStatus() != CargoRequestStatus.OPEN || !request.getDepartureAt().isAfter(OffsetDateTime.now())
+                || request.getRemovedAt() != null) throw conflict("publication_closed");
+        return request;
+    }
+
     public PageResponse<TripResponse> searchTrips(String from, String to, LocalDate date,
                                                   String mode, int page, int size) {
         return searchTrips(from, to, date, mode, null, null, null, page, size);
@@ -186,6 +221,7 @@ public class PublicationService {
         TripStatus target = complete ? TripStatus.COMPLETED : TripStatus.CANCELLED;
         if (trip.getStatus() == target) return tripResponse(trip);
         if (trip.getStatus() != TripStatus.PUBLISHED) throw conflict("invalid_state");
+        if (complete) requireDeparted(trip.getDepartureAt(), OffsetDateTime.now());
         for (PassengerRequest request : passengers.findByTrip_IdAndStatusIn(id,
                 List.of(PassengerRequestStatus.PENDING, PassengerRequestStatus.CONFIRMED))) {
             boolean accepted = request.getStatus() == PassengerRequestStatus.CONFIRMED;
@@ -237,6 +273,7 @@ public class PublicationService {
         if (request.getStatus() != CargoRequestStatus.OPEN && request.getStatus() != CargoRequestStatus.DRIVER_SELECTED)
             throw conflict("invalid_state");
         if (complete && request.getStatus() != CargoRequestStatus.DRIVER_SELECTED) throw conflict("invalid_state");
+        if (complete) requireDeparted(request.getDepartureAt(), OffsetDateTime.now());
         if (!complete && request.getStatus() == CargoRequestStatus.DRIVER_SELECTED && cancellations != null)
             cancellations.recordUser(request.getRequestType() == CargoRequestKind.ANIMALS ? OrderType.ANIMALS : OrderType.CARGO,
                     request.getId(), users.getCurrentUser(), author ? RoleName.CLIENT : RoleName.DRIVER,

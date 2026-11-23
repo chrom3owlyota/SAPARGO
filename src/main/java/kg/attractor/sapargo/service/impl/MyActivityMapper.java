@@ -41,7 +41,8 @@ final class MyActivityMapper {
         String price;
         String priceKind;
         if (free) {
-            price = "NEGOTIABLE".equals(text(parent, "price_unit")) ? null : text(parent, "price");
+            price = entry != null && text(entry, "agreed_price") != null ? text(entry, "agreed_price")
+                    : "NEGOTIABLE".equals(text(parent, "price_unit")) ? null : text(parent, "price");
             priceKind = "FREE_TRANSPORT";
         } else if (kind.equals("trip-publication")) {
             price = text(parent, "price_per_passenger");

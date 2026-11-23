@@ -77,6 +77,8 @@ export interface FreeTransportRequest {
     status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'COMPLETED' | 'CLOSED';
     createdAt: string;
     updatedAt: string;
+    agreedPrice?: string | number | null;
+    departed?: boolean;
 }
 export type AnimalRecipientType = 'SENDER' | 'OTHER';
 export interface AnimalRecipient {

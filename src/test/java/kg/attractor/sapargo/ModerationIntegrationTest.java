@@ -151,6 +151,7 @@ class ModerationIntegrationTest {
         offer(other, driverOwn).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("publication_closed"));
         searchCargo().andExpect(jsonPath("$.items[*].id", not(hasItem(driverOwn.getId().toString()))));
 
+        Departures.cargo(jdbc, accepted.getId());
         mvc.perform(post("/api/cargo-requests/{id}/complete", accepted.getId()).with(csrf()).with(as(driver)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
         mvc.perform(post("/api/cargo-offers/{id}/withdraw", pendingOffer).with(csrf()).with(as(driver)))
