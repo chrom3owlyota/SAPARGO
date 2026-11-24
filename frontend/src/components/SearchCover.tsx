@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLanguage } from '../i18n';
 import type { Place } from '../types';
 import { MapBoundary } from './MapBoundary';
@@ -18,6 +18,10 @@ export function SearchCover({
     expanded?: boolean;
 }) {
     const { t } = useLanguage();
+    const [revealed, setRevealed] = useState(false);
+    useEffect(() => {
+        if (expanded) setRevealed(true);
+    }, [expanded]);
     const illustration = (
         <div className="search-cover__illustration" aria-hidden="true">
             <svg
@@ -59,7 +63,7 @@ export function SearchCover({
     );
     return (
         <div className="search-cover">
-            {located(from) || located(to) || located(area) || expanded ? (
+            {located(from) || located(to) || located(area) || expanded || revealed ? (
                 <MapBoundary>
                     <Suspense fallback={illustration}>
                         <Map from={from} to={to} area={area} variant="search" />

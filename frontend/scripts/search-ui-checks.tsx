@@ -73,6 +73,16 @@ async function click(selector: string) {
     await act(async () => {
         element.click();
     });
+    await settleMapMotion();
+}
+async function settleMapMotion() {
+    if (!document.querySelector('.search-page--map-active')) return;
+    await act(async () => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        const event = new Event('transitionend', { bubbles: true });
+        Object.defineProperty(event, 'propertyName', { value: 'transform' });
+        document.querySelector('#search-menu')?.dispatchEvent(event);
+    });
 }
 async function change(selector: string, value: string) {
     await act(async () => {
@@ -83,6 +93,58 @@ async function change(selector: string, value: string) {
             'value',
         )!.set!.call(element, value);
         element.dispatchEvent(new Event(select ? 'change' : 'input', { bubbles: true }));
+    });
+}
+async function swipe(selector: string, start: number, end: number, dx = 0) {
+    const target = document.querySelector<HTMLElement>(selector)!;
+    await act(async () => {
+        for (const [type, y, x] of [
+            ['pointerdown', start, 100],
+            ['pointerup', end, 100 + dx],
+        ] as const) {
+            const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+            Object.defineProperty(event, 'pointerId', { value: 1 });
+            target.dispatchEvent(event);
+        }
+    });
+    await settleMapMotion();
+}
+async function touchSwipe(
+    selector: string,
+    dy: number,
+    options: { dx?: number; cancel?: boolean; multi?: boolean } = {},
+) {
+    const target = document.querySelector<HTMLElement>(selector)!;
+    let prevented = false;
+    await act(async () => {
+        for (const type of ['touchstart', 'touchmove', options.cancel ? 'touchcancel' : 'touchend']) {
+            const touch = {
+                identifier: 1,
+                clientX: 100 + (type === 'touchstart' ? 0 : (options.dx ?? 0)),
+                clientY: 100 + (type === 'touchstart' ? 0 : dy),
+            };
+            const touches = [touch, ...(options.multi ? [{ ...touch, identifier: 2 }] : [])];
+            const event = new Event(type, { bubbles: true, cancelable: true });
+            Object.defineProperties(event, {
+                touches: { value: type === 'touchend' || type === 'touchcancel' ? [] : touches },
+                changedTouches: { value: [touch] },
+            });
+            target.dispatchEvent(event);
+            if (type === 'touchmove') prevented = event.defaultPrevented;
+        }
+    });
+    await settleMapMotion();
+    return prevented;
+}
+async function touchStep(type: string, dy: number) {
+    await act(async () => {
+        const touch = { identifier: 7, clientX: 100, clientY: 100 + dy };
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperties(event, {
+            touches: { value: type === 'touchend' || type === 'touchcancel' ? [] : [touch] },
+            changedTouches: { value: [touch] },
+        });
+        document.querySelector('#search-menu')!.dispatchEvent(event);
     });
 }
 function backHref() {
@@ -267,8 +329,37 @@ export async function run() {
             date: document.querySelector<HTMLInputElement>('#search-date')!.value,
         };
         await settle(() => document.querySelector('.search-submit__count')?.textContent === '0');
+        assert.equal(
+            document.querySelector('#search-menu')!.contains(document.querySelector('#search-submit')),
+            false,
+            'The fixed find bar is outside the moving panel',
+        );
+        await touchStep('touchstart', 0);
+        await touchStep('touchmove', 64);
+        const movingPage = document.querySelector<HTMLElement>('#search-page')!;
+        const firstProgress = Number(movingPage.style.getPropertyValue('--search-map-progress'));
+        assert.ok(firstProgress > 0 && firstProgress < 1, 'The panel follows the finger before release');
+        assert.equal(movingPage.hasAttribute('data-map-dragging'), true);
+        assert.equal(
+            movingPage.classList.contains('search-page--map'),
+            false,
+            'A partial pull has not committed the full map',
+        );
+        await touchStep('touchmove', 96);
+        assert.ok(Number(movingPage.style.getPropertyValue('--search-map-progress')) > firstProgress);
+        await touchStep('touchcancel', 96);
+        assert.equal(movingPage.hasAttribute('data-map-dragging'), false);
+        assert.equal(
+            movingPage.classList.contains('search-page--map-active'),
+            true,
+            'A cancelled drag animates back before releasing the overlay',
+        );
+        await settleMapMotion();
+        assert.equal(movingPage.classList.contains('search-page--map-active'), false);
+        await settle(() => !!document.querySelector('.search-cover .leaflet-container'));
+        const cachedMap = document.querySelector('.search-cover .leaflet-container');
         const readsBeforeMap = requests.length;
-        await click('#search-map-toggle');
+        await swipe('#search-menu', 100, 164);
         assert.ok(document.querySelector('.search-page--map'));
         assert.equal(document.querySelector('#search-menu')?.hasAttribute('inert'), true);
         assert.equal(document.querySelector('#search-results')?.hasAttribute('inert'), true);
@@ -281,6 +372,16 @@ export async function run() {
             'The full map works before choosing a route',
         );
         await click('#search-map-restore');
+        assert.equal(
+            document.querySelector('.search-cover .leaflet-container'),
+            cachedMap,
+            'Returning to the form retains the already loaded map',
+        );
+        assert.equal(
+            document.querySelector('.search-page--map-active'),
+            null,
+            'Closing releases the overlay after the transition',
+        );
         assert.equal(document.querySelector('.search-page--map'), null);
         assert.equal(document.querySelector('#search-menu')?.hasAttribute('inert'), false);
         assert.equal(document.activeElement?.id, 'search-map-toggle');
@@ -293,22 +394,94 @@ export async function run() {
             { path: beforeMap.path, key: beforeMap.key },
         );
         assert.equal(requests.length, readsBeforeMap, 'Map controls do not submit search drafts');
+        const normalMedia = globalThis.matchMedia;
+        globalThis.matchMedia = (query) => ({
+            ...normalMedia(query),
+            matches: query.includes('prefers-reduced-motion') || normalMedia(query).matches,
+        });
+        await act(async () => {
+            document.querySelector<HTMLButtonElement>('#search-map-toggle')!.click();
+        });
+        assert.equal(
+            movingPage.style.getPropertyValue('--search-map-progress'),
+            '1',
+            'Reduced motion opens without waiting for animation',
+        );
+        await act(async () => {
+            document.querySelector<HTMLButtonElement>('#search-map-restore')!.click();
+        });
+        assert.equal(
+            document.querySelector('.search-page--map-active'),
+            null,
+            'Reduced motion closes immediately',
+        );
+        globalThis.matchMedia = normalMedia;
+        await act(async () => {
+            document
+                .querySelector('#search-map-toggle')!
+                .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        });
+        assert.equal(
+            document.querySelector('.search-page--map'),
+            null,
+            'An ordinary tap does not open the map',
+        );
+        await swipe('#search-menu', 100, 115);
+        assert.equal(document.querySelector('.search-page--map'), null, 'A short movement is not a swipe');
+        await swipe('#search-menu', 100, 164, 100);
+        assert.equal(
+            document.querySelector('.search-page--map'),
+            null,
+            'A horizontal swipe does not dismiss the panel',
+        );
+        assert.equal(await touchSwipe('#search-menu', -64), false, 'Upward form scrolling stays native');
+        assert.equal(await touchSwipe('#search-from', 64), false, 'Inputs do not dismiss the panel');
+        assert.equal(
+            await touchSwipe('.search-modes button', 64),
+            false,
+            'Mode controls keep normal touch behavior',
+        );
+        await touchSwipe('#search-menu', 64, { cancel: true });
+        assert.equal(
+            document.querySelector('.search-page--map'),
+            null,
+            'A cancelled gesture does not open the map',
+        );
+        assert.equal(await touchSwipe('#search-menu', 64, { multi: true }), false);
+        assert.equal(
+            document.querySelector('.search-page--map'),
+            null,
+            'Multiple fingers do not dismiss the panel',
+        );
+        Object.defineProperty(window, 'scrollY', { configurable: true, value: 120 });
+        assert.equal(
+            await touchSwipe('#search-menu', 64),
+            false,
+            'Downward scrolling away from the top stays native',
+        );
+        assert.equal(document.querySelector('.search-page--map'), null);
+        Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+        assert.equal(
+            await touchSwipe('#search-menu', 64),
+            true,
+            'A downward panel swipe is handled without page overscroll',
+        );
+        assert.ok(document.querySelector('.search-page--map'));
+        assert.equal(await touchSwipe('#search-map-restore', -64), true);
+        assert.equal(
+            document.querySelector('.search-page--map'),
+            null,
+            'An upward strip swipe restores search',
+        );
         await click('#search-map-toggle');
+        assert.ok(
+            document.querySelector('.search-page--map'),
+            'Keyboard and assistive activation remain supported',
+        );
+        await click('#search-map-restore');
+        await swipe('#search-menu', 100, 164);
         await act(async () => window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' })));
         assert.equal(document.querySelector('.search-page--map'), null);
-        async function swipe(selector: string, start: number, end: number) {
-            const target = document.querySelector<HTMLElement>(selector)!;
-            await act(async () => {
-                for (const [type, y] of [
-                    ['pointerdown', start],
-                    ['pointerup', end],
-                ] as const) {
-                    const event = new MouseEvent(type, { bubbles: true, clientX: 100, clientY: y });
-                    Object.defineProperty(event, 'pointerId', { value: 1 });
-                    target.dispatchEvent(event);
-                }
-            });
-        }
         await swipe('#search-map-toggle', 100, 155);
         assert.ok(document.querySelector('.search-page--map'), 'Dragging the handle down opens the map');
         await swipe('#search-map-restore', 155, 100);
@@ -317,7 +490,7 @@ export async function run() {
             null,
             'Dragging the island up restores search',
         );
-        await click('#search-map-toggle');
+        await swipe('#search-menu', 100, 164);
         await act(async () => {
             document.documentElement.dataset.layout = 'desktop';
         });
@@ -351,7 +524,7 @@ export async function run() {
         );
         const routeCanvas = document.querySelector('.search-cover .leaflet-container');
         const routeReads = requests.filter((url) => url.pathname === '/api/maps/route').length;
-        await click('#search-map-toggle');
+        await swipe('#search-menu', 100, 164);
         assert.equal(document.querySelector('.search-cover .leaflet-container'), routeCanvas);
         await click('#search-map-restore');
         assert.equal(
@@ -370,7 +543,7 @@ export async function run() {
 
         await mount('/favorites.html?sort=price');
         await click('#open-search');
-        await click('#search-map-toggle');
+        await swipe('#search-menu', 100, 164);
         await click('.search-back--mobile');
         await settle(() => currentPath === '/favorites.html?sort=price');
         assert.equal(
@@ -455,6 +628,24 @@ export async function run() {
                 )!;
             assert.equal(applied.searchParams.get('vehicleType'), vehicle);
             assert.equal(applied.searchParams.get('minSeats'), seats ? '2' : null);
+            if (mode === 'cargo' || mode === 'animals') {
+                const beforeSort = requests.length;
+                await change('#search-sort', 'PRICE_ASC');
+                await settle(() =>
+                    requests
+                        .slice(beforeSort)
+                        .some(
+                            (url) =>
+                                url.pathname === `/api/${endpoint}` &&
+                                url.searchParams.get('sort') === 'PRICE_ASC',
+                        ),
+                );
+                assert.equal(
+                    new URL(currentPath, 'http://localhost').searchParams.get('maxPrice'),
+                    '500.25',
+                    'Sorting retains the applied filters',
+                );
+            }
         }
 
         testRole = 'client';
@@ -609,7 +800,7 @@ export async function run() {
 
         await settle(() => requests.some((url) => url.pathname === '/api/trips'));
         console.log(
-            'Verified search origins, RU/KY mode titles, full map with tap/swipe/Escape/desktop reset, retained drafts, all filters, result totals and calendars.',
+            'Verified continuous drag progress, animated cancellation/restore, fixed footer separation, cargo/animal sorting, search origins, RU/KY, filters and route persistence.',
         );
     } finally {
         await unmount();

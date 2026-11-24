@@ -3,7 +3,8 @@ import { PromotionCard } from '../promotions/PromotionCard';
 import { activeEffects, listingTypes, nextExpiry, type Effect } from '../promotions/api';
 import { DateInput, dateError } from '../components/DateInput';
 import { RatingBadge } from '../components/RatingBadge';
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchMapPanel } from '../navigation/useSearchMapPanel';
 import { Link, useSearchParams } from 'react-router';
 import { usePublicationLink } from '../navigation/publicationReturn';
 import { useListDepth } from '../navigation/useListDepth';
@@ -259,18 +260,14 @@ export default function SearchPage() {
     );
     const [draft, setDraft] = useState(() => filters(params));
     const [moreFilters, setMoreFilters] = useState(true);
-    const [mapExpanded, setMapExpanded] = useState(false);
-    const mapToggle = useRef<HTMLButtonElement>(null);
-    const mapIsland = useRef<HTMLButtonElement>(null);
-    const wasMapExpanded = useRef(false);
-    const mapPointer = useRef<{ id: number; x: number; y: number } | null>(null);
+    const map = useSearchMapPanel();
     const [errors, setErrors] = useState<Record<string, string>>({});
     useEffect(() => {
         const root = document.documentElement;
         const expandOnDesktop = () => {
             if (root.dataset.layout === 'desktop') {
                 setMoreFilters(true);
-                setMapExpanded(false);
+                map.reset();
             }
         };
         const observer = new window.MutationObserver(expandOnDesktop);
@@ -278,34 +275,6 @@ export default function SearchPage() {
         expandOnDesktop();
         return () => observer.disconnect();
     }, []);
-    useEffect(() => {
-        if (!mapExpanded) {
-            if (wasMapExpanded.current && document.documentElement.dataset.layout === 'mobile')
-                mapToggle.current?.focus({ preventScroll: true });
-            wasMapExpanded.current = false;
-            return;
-        }
-        wasMapExpanded.current = true;
-        mapIsland.current?.focus({ preventScroll: true });
-        const escape = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setMapExpanded(false);
-        };
-        window.addEventListener('keydown', escape);
-        return () => window.removeEventListener('keydown', escape);
-    }, [mapExpanded]);
-    function mapPointerDown(event: PointerEvent<HTMLButtonElement>) {
-        if (event.button !== 0 || event.isPrimary === false) return;
-        mapPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-        event.currentTarget.setPointerCapture?.(event.pointerId);
-    }
-    function mapPointerUp(event: PointerEvent<HTMLButtonElement>, expand: boolean) {
-        const start = mapPointer.current;
-        mapPointer.current = null;
-        if (!start || start.id !== event.pointerId) return;
-        const dy = event.clientY - start.y;
-        if (Math.abs(dy) > Math.abs(event.clientX - start.x) && (expand ? dy > 32 : dy < -32))
-            setMapExpanded(expand);
-    }
     const filterParams = new URLSearchParams(params);
     filterParams.delete('pages');
     filterParams.delete('sort');
@@ -423,7 +392,8 @@ export default function SearchPage() {
     return (
         <div className="feed-app search-app">
             <section
-                className={`sg-container search-page${mapExpanded ? ' search-page--map' : ''}`}
+                ref={map.page}
+                className={`sg-container search-page${map.active ? ' search-page--map-active' : ''}${map.expanded ? ' search-page--map' : ''}`}
                 id="search-page"
             >
                 <div className="search-heading">
@@ -440,7 +410,7 @@ export default function SearchPage() {
                             from={area ? undefined : draft.from.place}
                             to={area ? undefined : draft.to.place}
                             area={area ? draft.area.place : undefined}
-                            expanded={mapExpanded}
+                            expanded={map.active}
                         />
                         <div className="search-mobile-heading">
                             <BackLink
@@ -453,26 +423,27 @@ export default function SearchPage() {
                         </div>
                     </div>
                     <div
+                        ref={map.sheet}
                         className="search-sheet"
                         id="search-menu"
-                        inert={mapExpanded}
-                        aria-hidden={mapExpanded || undefined}
+                        inert={map.expanded}
+                        aria-hidden={map.expanded || undefined}
+                        onPointerDown={(event) => map.pointerDown(event, true)}
+                        onPointerMove={map.pointerMove}
+                        onPointerUp={map.pointerUp}
+                        onTransitionEnd={map.transitionEnd}
+                        onPointerCancel={map.pointerCancel}
                     >
                         <button
-                            ref={mapToggle}
+                            ref={map.handle}
                             type="button"
                             className="search-sheet__handle"
                             id="search-map-toggle"
                             aria-label={t('search.design.expandMap')}
                             title={t('search.design.expandMap')}
-                            aria-expanded={mapExpanded}
+                            aria-expanded={map.active}
                             aria-controls="search-map"
-                            onClick={() => setMapExpanded(true)}
-                            onPointerDown={mapPointerDown}
-                            onPointerUp={(event) => mapPointerUp(event, true)}
-                            onPointerCancel={() => {
-                                mapPointer.current = null;
-                            }}
+                            onClick={map.activateHandle}
                         />
                         <div
                             className="feed-modes search-modes"
@@ -661,39 +632,43 @@ export default function SearchPage() {
                                 </Field>
                             </div>
                         </section>
-
-                        <div className="search-submit-bar">
-                            <button type="submit" className="sg-btn search-submit" id="search-submit">
-                                {totalFound !== undefined && (
-                                    <span
-                                        className="search-submit__count"
-                                        role="status"
-                                        aria-label={t('search.foundCount', { count: totalFound })}
-                                    >
-                                        {totalFound}
-                                    </span>
-                                )}
-                                <Icon name="search" size={20} />
-                                {t('search.submit')}
-                            </button>
-                        </div>
+                    </div>
+                    <div
+                        className="search-submit-bar"
+                        inert={map.active}
+                        aria-hidden={map.active || undefined}
+                    >
+                        <button type="submit" className="sg-btn search-submit" id="search-submit">
+                            {totalFound !== undefined && (
+                                <span
+                                    className="search-submit__count"
+                                    role="status"
+                                    aria-label={t('search.foundCount', { count: totalFound })}
+                                >
+                                    {totalFound}
+                                </span>
+                            )}
+                            <Icon name="search" size={20} />
+                            {t('search.submit')}
+                        </button>
                     </div>
                 </form>
                 <button
-                    ref={mapIsland}
+                    ref={map.strip}
                     type="button"
                     className="search-map-island"
                     id="search-map-restore"
-                    hidden={!mapExpanded}
+                    hidden={!map.active}
+                    tabIndex={map.expanded ? 0 : -1}
+                    aria-hidden={!map.expanded || undefined}
                     aria-label={t('search.design.restoreSearch')}
-                    aria-expanded={!mapExpanded}
+                    aria-expanded={!map.expanded}
                     aria-controls="search-menu"
-                    onClick={() => setMapExpanded(false)}
-                    onPointerDown={mapPointerDown}
-                    onPointerUp={(event) => mapPointerUp(event, false)}
-                    onPointerCancel={() => {
-                        mapPointer.current = null;
-                    }}
+                    onClick={map.close}
+                    onPointerDown={(event) => map.pointerDown(event, false)}
+                    onPointerMove={map.pointerMove}
+                    onPointerUp={map.pointerUp}
+                    onPointerCancel={map.pointerCancel}
                 >
                     <span className="search-map-island__handle" aria-hidden="true" />
                     <span>
@@ -704,8 +679,8 @@ export default function SearchPage() {
                 <div
                     className="search-results-area"
                     id="search-results"
-                    inert={mapExpanded}
-                    aria-hidden={mapExpanded || undefined}
+                    inert={map.active}
+                    aria-hidden={map.active || undefined}
                 >
                     <div className="search-applied" aria-label={t('search.appliedFilters')}>
                         {applied.date && (

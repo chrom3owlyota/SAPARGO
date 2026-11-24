@@ -32,7 +32,11 @@ globalThis.ResizeObserver = class {
     observe() {}
     disconnect() {}
 };
-globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+globalThis.matchMedia = (query) => ({
+    matches: query.includes('max-width'),
+    addEventListener() {},
+    removeEventListener() {},
+});
 dom.window.HTMLElement.prototype.scrollIntoView = () => {};
 // Supply only the geometry Leaflet needs; JSDOM does not lay out map containers.
 Object.defineProperties(dom.window.HTMLElement.prototype, {

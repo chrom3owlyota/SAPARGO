@@ -604,18 +604,18 @@ html[data-layout='mobile'] .search-sheet {
 html[data-layout='mobile'] .search-sheet__handle {
     position: absolute;
     top: 0;
-    left: calc(50% - 44px);
+    left: 0;
     display: grid;
     place-items: start center;
-    width: 88px;
+    width: 100%;
     height: 29px;
     min-height: 0;
     padding: 10px 0 0;
     border: 0;
     border-radius: 32px;
     background: transparent;
-    cursor: pointer;
-    touch-action: none;
+    cursor: grab;
+    touch-action: pan-y;
 }
 html[data-layout='mobile'] .search-sheet__handle::before,
 .search-map-island__handle {
@@ -629,51 +629,107 @@ html[data-layout='mobile'] .search-filters__head:has([aria-expanded='false']) {
     margin-bottom: 0;
 }
 
-html[data-layout='mobile']:has(.search-page--map),
-html[data-layout='mobile']:has(.search-page--map) body {
+html[data-layout='mobile']:has(.search-page--map-active),
+html[data-layout='mobile']:has(.search-page--map-active) body {
     overflow: hidden;
     overscroll-behavior: none;
 }
-html[data-layout='mobile'] .search-page--map .search-cover {
+html[data-layout='mobile'] .search-page--map-active .search-cover {
     position: fixed;
-    inset: 0;
+    top: calc(var(--search-map-top-start, 0px) * (1 - var(--search-map-progress, 0)));
+    left: 50%;
+    right: auto;
     z-index: 50;
-    width: 100%;
-    height: 100dvh;
+    width: var(--sg-mobile-width);
+    height: calc(
+        var(--search-map-height-start, 244px) + var(--search-map-grow, 0px) * var(--search-map-progress, 0)
+    );
     border-radius: 0;
+    transform: translateX(-50%);
 }
-html[data-layout='mobile'] .search-page--map .search-mobile-heading {
+html[data-layout='mobile'] .search-page--map-active .search-mobile-heading {
     position: fixed;
-    z-index: 51;
+    top: calc(
+        max(20px, env(safe-area-inset-top, 0px)) + var(--search-map-top-start, 0px) *
+            (1 - var(--search-map-progress, 0))
+    );
+    left: 50%;
+    right: auto;
+    z-index: 54;
+    width: var(--sg-mobile-width);
+    padding-inline: 16px;
+    transform: translateX(-50%);
 }
-html[data-layout='mobile'] .search-page--map .search-sheet,
-html[data-layout='mobile'] .search-page--map .search-results-area {
-    visibility: hidden;
+html[data-layout='mobile'] .search-page--map-active .search-sheet {
+    z-index: 52;
+    transform: translate3d(0, calc(var(--search-sheet-distance, 500px) * var(--search-map-progress, 0)), 0);
+    will-change: transform;
+}
+html[data-layout='mobile'] .search-page--map-active .search-results-area {
+    opacity: calc(1 - var(--search-map-progress, 0));
     pointer-events: none;
 }
-html[data-layout='mobile'] .search-page--map .search-map-island {
+html[data-layout='mobile'] .search-page--map-active .search-submit-bar {
+    z-index: 53;
+    opacity: calc(1 - var(--search-map-progress, 0));
+    transform: translateX(-50%) translateY(calc(100% * var(--search-map-progress, 0)));
+}
+html[data-layout='mobile'] .search-page--map-active .search-map-island {
     position: fixed;
-    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    bottom: 0;
     left: 50%;
-    z-index: 51;
+    right: auto;
+    z-index: 53;
     display: grid;
     justify-items: center;
     gap: 8px;
-    width: max-content;
-    max-width: calc(100% - 32px);
+    width: var(--sg-mobile-width);
+    max-width: none;
     min-height: 64px;
-    padding: 10px 24px 14px;
-    border: 1px solid var(--search-border);
-    border-radius: 24px;
+    padding: 10px 24px calc(14px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-top: 1px solid var(--search-border);
+    border-radius: 24px 24px 0 0;
     color: var(--search-ink);
     background: white;
-    box-shadow: 0 8px 32px #201d1930;
-    transform: translateX(-50%);
+    box-shadow: 0 -4px 24px #201d1914;
+    opacity: var(--search-map-progress, 0);
+    transform: translateX(-50%) translateY(calc(100% * (1 - var(--search-map-progress, 0))));
     font: inherit;
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     touch-action: none;
+    pointer-events: none;
+}
+html[data-layout='mobile'] .search-page--map-active.search-page--map .search-map-island {
+    pointer-events: auto;
+}
+html[data-layout='mobile']
+    .search-page--map-active
+    :is(
+        .search-cover,
+        .search-mobile-heading,
+        .search-sheet,
+        .search-submit-bar,
+        .search-map-island,
+        .search-results-area
+    ) {
+    transition-property: transform, opacity, top, height;
+    transition-duration: var(--search-map-duration, 280ms);
+    transition-timing-function: cubic-bezier(0.2, 0, 0.2, 1);
+}
+html[data-layout='mobile']
+    .search-page--map-active[data-map-dragging]
+    :is(
+        .search-cover,
+        .search-mobile-heading,
+        .search-sheet,
+        .search-submit-bar,
+        .search-map-island,
+        .search-results-area
+    ) {
+    transition: none;
 }
 .search-map-island > span:last-child {
     display: flex;
@@ -795,7 +851,7 @@ html[data-layout='mobile'] .search-submit-bar {
     bottom: 0;
     left: 50%;
     z-index: 25;
-    width: min(100%, 560px);
+    width: var(--sg-mobile-width);
     padding: 16px 20px calc(19px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--search-border);
     background: white;
@@ -829,5 +885,28 @@ html[data-layout='mobile'] .search-cover .leaflet-control-attribution {
 @media (prefers-reduced-motion: reduce) {
     .search-page {
         scroll-behavior: auto;
+    }
+}
+
+html[data-layout='mobile'] .search-results-area .feed-results__head:has(.search-sort) > div {
+    flex-basis: 100%;
+    min-width: 0;
+}
+html[data-layout='mobile'] .search-results-area .search-sort {
+    margin-left: 0;
+    align-self: flex-start;
+}
+@media (prefers-reduced-motion: reduce) {
+    html[data-layout='mobile']
+        .search-page--map-active
+        :is(
+            .search-cover,
+            .search-mobile-heading,
+            .search-sheet,
+            .search-submit-bar,
+            .search-map-island,
+            .search-results-area
+        ) {
+        transition: none;
     }
 }

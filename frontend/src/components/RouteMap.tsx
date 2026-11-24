@@ -122,15 +122,21 @@ export function RouteMap({
                     if (!controller.signal.aborted) setRouting(false);
                 });
         }
+        let fitTimer: ReturnType<typeof setTimeout> | undefined;
         const observer = new ResizeObserver(() => {
             map.invalidateSize({ animate: false });
-            if (variant === 'search') fit(visibleBounds, visibleZoom);
+            if (variant === 'search') {
+                clearTimeout(fitTimer);
+                // Keep tile sizing responsive, then refit once the sheet stops moving.
+                fitTimer = setTimeout(() => fit(visibleBounds, visibleZoom), 90);
+            }
         });
         observer.observe(ref.current);
         const frame = requestAnimationFrame(() => map.invalidateSize({ animate: false }));
         return () => {
             controller.abort();
             cancelAnimationFrame(frame);
+            clearTimeout(fitTimer);
             observer.disconnect();
             map.remove();
         };
