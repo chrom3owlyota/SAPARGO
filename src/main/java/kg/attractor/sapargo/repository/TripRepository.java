@@ -2,6 +2,7 @@ package kg.attractor.sapargo.repository;
 
 import jakarta.persistence.LockModeType;
 import kg.attractor.sapargo.models.Trip;
+import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
 import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import kg.attractor.sapargo.models.enums.TripStatus;
 import kg.attractor.sapargo.models.enums.VehicleType;
@@ -15,7 +16,6 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -68,7 +68,42 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     Page<Trip> findByDriver_Id(UUID ownerId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"driver", "vehicle"})
-    Page<Trip> findByDriver_IdAndStatusIn(UUID driverId, Collection<TripStatus> statuses, Pageable pageable);
+    @Query(value = """
+        select t from Trip t
+        where t.driver.id = :driverId
+          and t.status = :published and (t.departureAt > :now
+            or exists (select p.id from PassengerRequest p where p.trip = t and p.status = :passengerConfirmed)
+            or exists (select r.id from ParcelRequest r where r.trip = t and r.status = :parcelConfirmed))
+        """, countQuery = """
+        select count(t) from Trip t
+        where t.driver.id = :driverId
+          and t.status = :published and (t.departureAt > :now
+            or exists (select p.id from PassengerRequest p where p.trip = t and p.status = :passengerConfirmed)
+            or exists (select r.id from ParcelRequest r where r.trip = t and r.status = :parcelConfirmed))
+        """)
+    Page<Trip> findActiveByDriver(@Param("driverId") UUID driverId, @Param("now") OffsetDateTime now,
+            @Param("published") TripStatus published,
+            @Param("passengerConfirmed") PassengerRequestStatus passengerConfirmed,
+            @Param("parcelConfirmed") ParcelRequestStatus parcelConfirmed, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"driver", "vehicle"})
+    @Query(value = """
+        select t from Trip t
+        where t.driver.id = :driverId
+          and not (t.status = :published and (t.departureAt > :now
+              or exists (select p.id from PassengerRequest p where p.trip = t and p.status = :passengerConfirmed)
+              or exists (select r.id from ParcelRequest r where r.trip = t and r.status = :parcelConfirmed)))
+        """, countQuery = """
+        select count(t) from Trip t
+        where t.driver.id = :driverId
+          and not (t.status = :published and (t.departureAt > :now
+              or exists (select p.id from PassengerRequest p where p.trip = t and p.status = :passengerConfirmed)
+              or exists (select r.id from ParcelRequest r where r.trip = t and r.status = :parcelConfirmed)))
+        """)
+    Page<Trip> findHistoryByDriver(@Param("driverId") UUID driverId, @Param("now") OffsetDateTime now,
+            @Param("published") TripStatus published,
+            @Param("passengerConfirmed") PassengerRequestStatus passengerConfirmed,
+            @Param("parcelConfirmed") ParcelRequestStatus parcelConfirmed, Pageable pageable);
 
     long countByDriver_IdAndStatus(UUID driverId, TripStatus status);
 
