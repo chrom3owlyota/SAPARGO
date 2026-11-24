@@ -5,6 +5,7 @@ import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { query, request } from '../api';
 import { DateTime, State } from '../components/ui';
+import { BackLink } from '../components/Back';
 import { ErrorState, ListEmpty, Pager, useListParams } from '../admin/common';
 import type { Page } from '../types';
 import { ComplaintDetails, type Complaint } from './ComplaintDetails';
@@ -29,9 +30,7 @@ export function ComplaintList() {
     if (id)
         return (
             <>
-                <Link className="sg-inline-action" to={link()}>
-                    {t('common.back')}
-                </Link>
+                <BackLink className="sg-inline-action" to={link()} />
                 <ComplaintDetails id={id} />
             </>
         );

@@ -9,8 +9,15 @@
     gap: 16px;
     margin-bottom: 20px;
 }
+.notifications__title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
 .notifications__head h1 {
     color: #252122;
+    overflow-wrap: anywhere;
 }
 .notifications__read-all {
     flex-shrink: 0;
@@ -234,6 +241,9 @@
 [data-layout='mobile'] .notifications__head {
     gap: 8px;
     margin-bottom: 16px;
+}
+[data-layout='mobile'] .notifications__title {
+    gap: 8px;
 }
 [data-layout='mobile'] .notifications__head h1 {
     font-size: clamp(24px, 7vw, 28px);

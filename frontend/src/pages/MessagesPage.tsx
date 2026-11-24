@@ -21,7 +21,7 @@ export default function MessagesPage() {
                 <div className="chat-page__head">
                     <div className="chat-page__title">
                         <Link
-                            className="chat-page__back chat-round-button"
+                            className="chat-page__back sg-round-button"
                             to={chatReturnPath(params.get('returnTo')) || '/'}
                             aria-label={t('common.back')}
                         >

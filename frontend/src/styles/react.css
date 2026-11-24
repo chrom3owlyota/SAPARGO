@@ -35,6 +35,49 @@
     background: linear-gradient(115deg, #ffefdf, #eee9e6);
     text-decoration: none;
 }
+.sg-round-button,
+[data-layout='mobile'] .sg-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: start;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    padding: 0;
+    border: 1px solid #eed5c5;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: none;
+    color: #534237;
+    text-decoration: none;
+    cursor: pointer;
+}
+.sg-round-button:hover,
+[data-layout='mobile'] .sg-back:hover:not(:disabled) {
+    background: #fff3ea;
+    color: #211d19;
+    text-decoration: none;
+}
+.sg-back__arrow {
+    display: none;
+}
+.sg-back__arrow.is-visible-on-desktop,
+[data-layout='mobile'] .sg-back__arrow {
+    display: inline-flex;
+}
+[data-layout='mobile'] .sg-back__arrow svg {
+    width: 20px;
+    height: 20px;
+}
+[data-layout='mobile'] .sg-back__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
 .profile-public-link {
     text-decoration: none;
 }

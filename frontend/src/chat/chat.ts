@@ -1,5 +1,6 @@
 import type { Language } from '../types';
 import { locales } from '../i18n';
+import { localReturnUrl, navigationBase } from '../navigation/returnUrl';
 import type { ChatMessage, ChatOrderType } from './types';
 
 export const chatTypes: ChatOrderType[] = [
@@ -13,33 +14,27 @@ export const chatTypes: ChatOrderType[] = [
 ];
 export const MAX_LENGTH = 2000;
 export const chatPath = (type: string, id: string) => `/api/chats/${type}/${id}`;
-const navigationBase = 'https://sapargo.invalid';
 export function chatReturnPath(value: unknown): string | null {
-    if (typeof value !== 'string' || !value.startsWith('/') || /[\\\u0000-\u0020]/.test(value)) return null;
-    try {
-        const url = new URL(value, navigationBase);
-        if (
-            url.origin !== navigationBase ||
-            ![
-                '/',
-                '/index.html',
-                '/profile.html',
-                '/user.html',
-                '/details.html',
-                '/notifications.html',
-                '/favorites.html',
-                '/complaints.html',
-                '/balance.html',
-                '/create.html',
-                '/admin.html',
-                '/map-demo.html',
-            ].includes(url.pathname)
-        )
-            return null;
-        return url.pathname + url.search + url.hash;
-    } catch {
+    const url = localReturnUrl(value);
+    if (
+        !url ||
+        ![
+            '/',
+            '/index.html',
+            '/profile.html',
+            '/user.html',
+            '/details.html',
+            '/notifications.html',
+            '/favorites.html',
+            '/complaints.html',
+            '/balance.html',
+            '/create.html',
+            '/admin.html',
+            '/map-demo.html',
+        ].includes(url.pathname)
+    )
         return null;
-    }
+    return url.pathname + url.search + url.hash;
 }
 export function chatListUrl(params: URLSearchParams): string {
     const next = new URLSearchParams(params);

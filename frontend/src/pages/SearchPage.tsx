@@ -12,6 +12,7 @@ import { query, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { Avatar, DateTime, Field, Icon, Money, RouteTitle, State, today } from '../components/ui';
+import { BackLink } from '../components/Back';
 import { emptyPlace, PlaceInput, type PlaceValue } from '../components/PlaceInput';
 import { FreeTransportCard } from '../free-transport/components';
 import type { Cargo, FreeTransport, Page, Parcel, Place, Publication, Ride, Role, Trip } from '../types';
@@ -345,10 +346,7 @@ export default function SearchPage() {
         <div className="feed-app">
             <section className="sg-container search-page" id="search-page">
                 <div className="page-heading">
-                    <Link className="sg-btn sg-btn--soft search-back" to="/">
-                        <Icon name="arrow-left" />
-                        {t('common.back')}
-                    </Link>
+                    <BackLink className="sg-btn sg-btn--soft search-back" to="/" desktopArrowSize={24} />
                     {!isAdmin && <p className="page-heading__eyebrow">{t(`dashboard.context.${role}`)}</p>}
                     <h1>{t('dashboard.searchTitle')}</h1>
                     <p className="sg-muted">{t('dashboard.searchLead')}</p>

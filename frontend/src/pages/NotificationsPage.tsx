@@ -1,12 +1,14 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { query, request } from '../api';
 import { useSession } from '../session';
 import { hasTranslation, locales, useLanguage } from '../i18n';
 import { useLayout } from '../layout';
 import type { Page } from '../types';
 import { DateTime, FormError, Guest, Icon, State } from '../components/ui';
+import { BackLink } from '../components/Back';
+import { notificationsBackPath } from '../navigation/notificationsReturn';
 import { usePublicationLink } from '../navigation/publicationReturn';
 import { useListDepth } from '../navigation/useListDepth';
 
@@ -142,6 +144,7 @@ export default function NotificationsPage() {
     const mobile = choice === 'mobile' || (choice === 'auto' && narrow);
     const client = useQueryClient();
     const navigate = useNavigate();
+    const location = useLocation();
     const publicationLink = usePublicationLink();
     const [params, setParams] = useSearchParams();
     const rawCategory = params.get('category');
@@ -191,13 +194,16 @@ export default function NotificationsPage() {
     }
     function choose(next: Category) {
         if (next === category) return;
-        setParams((current) => {
-            const updated = new URLSearchParams(current);
-            if (next === 'ALL') updated.delete('category');
-            else updated.set('category', next);
-            updated.delete('pages');
-            return updated;
-        });
+        setParams(
+            (current) => {
+                const updated = new URLSearchParams(current);
+                if (next === 'ALL') updated.delete('category');
+                else updated.set('category', next);
+                updated.delete('pages');
+                return updated;
+            },
+            { state: location.state },
+        );
         setError(undefined);
     }
     async function refresh() {
@@ -330,7 +336,14 @@ export default function NotificationsPage() {
         <div className="sg-page notifications-page">
             <div className="sg-container notifications">
                 <div className="notifications__head">
-                    <h1>{t('future.notifications.title')}</h1>
+                    <div className="notifications__title">
+                        <BackLink
+                            className="sg-inline-action"
+                            to={notificationsBackPath(params, location.state)}
+                            replace
+                        />
+                        <h1>{t('future.notifications.title')}</h1>
+                    </div>
                     {account && (
                         <button
                             type="button"
@@ -403,7 +416,7 @@ export default function NotificationsPage() {
                 ) : sessionError ? (
                     <State state="error" retry={() => void refreshAccount().catch(setError)} />
                 ) : !account ? (
-                    <Guest next="/notifications.html" />
+                    <Guest next={location.pathname + location.search + location.hash} />
                 ) : results.isPending ? (
                     <State />
                 ) : results.isError && !items.length ? (

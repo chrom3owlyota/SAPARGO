@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useLanguage } from '../i18n';
 import { ComplaintList } from '../complaints/ComplaintList';
 import { ComplaintForm } from '../complaints/ComplaintForm';
+import { BackLink } from '../components/Back';
 
 export default function ComplaintsPage() {
     const { t } = useLanguage();
@@ -13,7 +14,7 @@ export default function ComplaintsPage() {
                 <h1>{t(create ? 'complaints.new' : 'complaints.mine')}</h1>
                 {create ? (
                     <>
-                        <Link to="/complaints.html">{t('common.back')}</Link>
+                        <BackLink to="/complaints.html" />
                         <ComplaintForm />
                     </>
                 ) : (

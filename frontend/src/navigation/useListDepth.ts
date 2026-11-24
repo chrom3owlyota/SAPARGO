@@ -39,7 +39,7 @@ export function useListDepth(results: InfiniteList) {
                 updated.set('pages', String(next.data!.pages.length));
                 return updated;
             },
-            { replace: true },
+            { replace: true, state: location.state },
         );
     };
 }

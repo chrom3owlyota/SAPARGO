@@ -6,12 +6,14 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { LanguageProvider, translate } from '../src/i18n';
 import { LayoutProvider } from '../src/layout';
 import { SessionProvider } from '../src/session';
+import { Shell } from '../src/components/Shell';
+import { notificationsBackPath, notificationsLink } from '../src/navigation/notificationsReturn';
 import NotificationsPage, { notificationLink } from '../src/pages/NotificationsPage';
 
 let path = '';
 function Location() {
     const location = useLocation();
-    path = location.pathname + location.search;
+    path = location.pathname + location.search + location.hash;
     return null;
 }
 async function settle(condition: () => boolean) {
@@ -22,7 +24,7 @@ async function settle(condition: () => boolean) {
     assert.ok(condition(), `Expected notification state at ${path}`);
 }
 async function click(selector: string) {
-    const element = document.querySelector<HTMLButtonElement>(selector);
+    const element = document.querySelector<HTMLElement>(selector);
     assert.ok(element, selector);
     await act(async () => {
         element.click();
@@ -38,6 +40,23 @@ export async function run() {
     ])
         assert.equal(notificationLink(link, 'http://localhost'), null);
     assert.equal(notificationLink('/details.html?id=trip-1', 'http://localhost'), '/details.html?id=trip-1');
+    for (const returnTo of [
+        '//evil.example',
+        'https://evil.example',
+        '/notifications.html?category=REQUESTS',
+    ])
+        assert.equal(notificationsBackPath(new URLSearchParams({ returnTo }), null), '/');
+    const reset = notificationsLink({
+        pathname: '/reset-password.html',
+        search: '',
+        hash: '#token=example',
+        state: null,
+    });
+    assert.equal(reset.to, '/notifications.html');
+    assert.equal(
+        notificationsBackPath(new URLSearchParams(), reset.state),
+        '/reset-password.html#token=example',
+    );
     for (const language of ['ru', 'ky'] as const)
         for (const key of ['readAll', 'unread', 'requiresAction', 'categories.REQUESTS', 'emptyCategory'])
             assert.notEqual(translate(language, `notifications.${key}`), `notifications.${key}`);
@@ -81,6 +100,9 @@ export async function run() {
                 ? Response.json({ code: 'authentication_required' }, { status: 401 })
                 : Response.json({ id: 'me', name: 'Тест', roles: ['CLIENT'], language, vehicle: null });
         if (url.pathname === '/api/csrf') return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'test' });
+        if (url.pathname === '/api/photos') return Response.json([]);
+        if (url.pathname === '/api/notifications/unread-count') return Response.json({ count: 0 });
+        if (url.pathname === '/api/chats/unread-count') return Response.json({ count: 0, dialogs: 0 });
         if (url.pathname === '/api/notifications/summary')
             return Response.json({
                 counts: {
@@ -143,10 +165,20 @@ export async function run() {
                             <SessionProvider>
                                 <MemoryRouter initialEntries={[entry]}>
                                     <Location />
-                                    <Routes>
-                                        <Route path="/notifications.html" element={<NotificationsPage />} />
-                                        <Route path="/details.html" element={<p id="detail">Карточка</p>} />
-                                    </Routes>
+                                    <Shell>
+                                        <Routes>
+                                            <Route
+                                                path="/notifications.html"
+                                                element={<NotificationsPage />}
+                                            />
+                                            <Route
+                                                path="/details.html"
+                                                element={<p id="detail">Карточка</p>}
+                                            />
+                                            <Route path="/" element={<p id="results">Результаты поиска</p>} />
+                                            <Route path="/messages.html" element={<p>Диалог</p>} />
+                                        </Routes>
+                                    </Shell>
                                 </MemoryRouter>
                             </SessionProvider>
                         </LayoutProvider>
@@ -156,7 +188,28 @@ export async function run() {
         );
     }
     try {
+        const bell = '.sg-header__bell:not(.sg-header__chat)';
+        const back = '.notifications__head .sg-back';
+        for (const [source, mobile] of [
+            ['/?view=search&from=Bishkek&page=2#results', true],
+            ['/messages.html?type=PASSENGER&id=34777e36-c7af-4bbe-ac19-3ac91666c5ab', false],
+        ] as const) {
+            await mount(source, mobile);
+            await click(bell);
+            await settle(() => document.querySelector(back)?.getAttribute('href') === source);
+            await settle(() => document.querySelectorAll('.notification-row').length === 20);
+            await click('.notifications__filter:nth-child(2)');
+            const filtered = path;
+            assert.ok(filtered.includes('category=REQUESTS'));
+            await click(bell);
+            assert.equal(path, filtered);
+            await mount(filtered, mobile);
+            assert.equal(document.querySelector(back)?.getAttribute('href'), source);
+            await click(back);
+            assert.equal(path, source);
+        }
         await mount();
+        assert.equal(document.querySelector(back)?.getAttribute('href'), '/');
         await settle(() => document.querySelectorAll('.notification-row').length === 20);
         await settle(() => document.querySelector('.notifications__filter')?.textContent === 'Все · 26');
         assert.equal(document.querySelectorAll('.notification-group--actions .notification-row').length, 2);
@@ -228,11 +281,11 @@ export async function run() {
         guest = true;
         const beforeGuest = calls.length;
         await mount();
-        await settle(() => !!document.querySelector('a[href^="/login.html"]'));
+        await settle(() => !!document.querySelector('.notifications a[href^="/login.html"]'));
         assert.ok(!calls.slice(beforeGuest).some((value) => value.startsWith('/api/notifications')));
         assert.equal(document.querySelector('.notifications__filters'), null);
         console.log(
-            'Verified category filtering, counts, grouped responsive rows, pagination/retry, read-all across pages, CSRF, double clicks, errors, links, translations and guest access.',
+            'Verified return to the source page, category filtering, counts, grouped responsive rows, pagination/retry, read-all across pages, CSRF, double clicks, errors, links, translations and guest access.',
         );
     } finally {
         if (root) await act(async () => root!.unmount());

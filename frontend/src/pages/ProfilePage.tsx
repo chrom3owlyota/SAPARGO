@@ -16,6 +16,7 @@ import { nameError, normalizeName } from '../accountRules';
 import { AccountRulesNotice, useAccountRules } from '../components/AccountRulesFields';
 import { PasswordSettings } from '../components/PasswordSettings';
 import { usePublicProfileLink } from '../navigation/profileReturn';
+import { notificationsLink } from '../navigation/notificationsReturn';
 
 function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Account }) {
     const { t } = useLanguage();
@@ -128,7 +129,7 @@ export default function ProfilePage() {
         ...(account.roles.includes('DRIVER') ? [['/balance.html', 'wallet', 'balance.title']] : []),
         ['/favorites.html', 'heart', 'profileUi.favorites'],
         [`${publicUrl}#reviews`, 'star', 'publicProfile.reviewsTitle'],
-        ['/notifications.html', 'bell', 'profileUi.notifications'],
+        [notificationsLink(location).to, 'bell', 'profileUi.notifications'],
         ...(account.roles.includes('ADMIN') ? [['/admin.html', 'settings', 'profileUi.admin']] : []),
     ];
     return (

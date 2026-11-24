@@ -308,7 +308,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                   : 'network_error';
         return (
             <div className="chat-conversation chat-conversation--state">
-                <Link className="chat-back chat-round-button" to={listUrl} aria-label={t('chat.back')}>
+                <Link className="chat-back sg-round-button" to={listUrl} aria-label={t('chat.back')}>
                     <Icon name="arrow-left" size={20} />
                 </Link>
                 <State
@@ -350,7 +350,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     return (
         <div className="chat-conversation">
             <header className="chat-head">
-                <Link className="chat-back chat-round-button" to={listUrl} aria-label={t('chat.back')}>
+                <Link className="chat-back sg-round-button" to={listUrl} aria-label={t('chat.back')}>
                     <Icon name="arrow-left" size={20} />
                 </Link>
                 {info ? (
@@ -381,7 +381,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                             {t(closed ? 'chat.closedShort' : 'chat.active')}
                         </span>
                         <details className="chat-menu">
-                            <summary className="chat-round-button" aria-label={t('chat.actions')}>
+                            <summary className="sg-round-button" aria-label={t('chat.actions')}>
                                 <svg
                                     width="24"
                                     height="24"

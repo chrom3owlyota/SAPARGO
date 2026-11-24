@@ -290,25 +290,6 @@
     color: var(--chat-ink);
     text-decoration: none;
 }
-.chat-round-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    flex: 0 0 44px;
-    padding: 0;
-    border: 1px solid var(--chat-border);
-    border-radius: 50%;
-    background: #fff;
-    color: #534237;
-    text-decoration: none;
-    cursor: pointer;
-}
-.chat-round-button:hover {
-    background: var(--chat-peach);
-    color: var(--chat-ink);
-}
 .chat-back {
     display: none;
 }
@@ -630,8 +611,15 @@
 }
 .chat-auto-reply__form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     margin: 0;
+}
+.chat-auto-reply__form textarea {
+    max-width: 100%;
+    max-height: min(12rem, 45dvh);
+    overflow-y: auto;
+    resize: vertical;
 }
 .chat-auto-reply__toggle {
     display: flex;

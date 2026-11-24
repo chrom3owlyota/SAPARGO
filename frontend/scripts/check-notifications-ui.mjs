@@ -10,6 +10,10 @@ for (const key of ['window', 'document', 'localStorage', 'HTMLElement', 'Event',
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+};
 const server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' });
 try {
     const checks = await server.ssrLoadModule('/scripts/notifications-ui-checks.tsx');

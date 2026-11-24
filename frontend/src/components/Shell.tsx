@@ -8,6 +8,7 @@ import { Action, Avatar, DateTime, Icon, Modal } from './ui';
 import { NotificationCount } from './NotificationCount';
 import { ChatCount } from '../chat/ChatCount';
 import { messagesUrl } from '../chat/chat';
+import { notificationsLink } from '../navigation/notificationsReturn';
 import { PageScrolling } from './PageScrolling';
 import logo from '../assets/SaparGo-logo-v5.png';
 import icon from '../assets/SaparGo-icon-v5.png';
@@ -208,7 +209,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         )}
                         <Link
                             className="sg-icon-btn sg-header__bell"
-                            to="/notifications.html"
+                            {...notificationsLink(location)}
                             aria-label={t('shell.notifications')}
                         >
                             <Icon name="bell" />

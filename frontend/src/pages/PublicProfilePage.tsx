@@ -5,7 +5,8 @@ import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { FreeTransport, Page, PublicProfile } from '../types';
-import { Avatar, DateTime, Icon, State } from '../components/ui';
+import { Avatar, DateTime, State } from '../components/ui';
+import { BackLink } from '../components/Back';
 import { ReviewList } from '../components/Reviews';
 import { FreeTransportCard } from '../free-transport/components';
 import { publicProfileBackPath } from '../navigation/profileReturn';
@@ -17,14 +18,12 @@ export default function PublicProfilePage() {
     const { account } = useSession();
     const { t } = useLanguage();
     const backLink = (
-        <Link
+        <BackLink
             className="sg-inline-action public-profile__back"
             to={publicProfileBackPath(params, location.state, account?.id === id)}
+            desktopArrowSize={24}
             replace
-        >
-            <Icon name="arrow-left" />
-            {t('common.back')}
-        </Link>
+        />
     );
     const profile = useQuery({
         queryKey: ['public-profile', id],

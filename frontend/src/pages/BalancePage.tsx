@@ -6,6 +6,7 @@ import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { DateTime, Money, State } from '../components/ui';
+import { BackLink } from '../components/Back';
 import { Pager } from '../admin/common';
 import { useBalance } from '../balance/BalanceNotice';
 import { BalanceTopUp } from '../balance/BalanceTopUp';
@@ -85,9 +86,7 @@ export default function BalancePage() {
                 <h2>{t(id ? 'balance.operation' : 'balance.history')}</h2>
                 {id ? (
                     <>
-                        <Link className="sg-inline-action" to={`/balance.html?page=${page}`}>
-                            {t('common.back')}
-                        </Link>
+                        <BackLink className="sg-inline-action" to={`/balance.html?page=${page}`} />
                         {detail.isPending ? (
                             <State />
                         ) : detail.isError ? (

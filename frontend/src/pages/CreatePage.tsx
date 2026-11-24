@@ -8,6 +8,7 @@ import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { bishkekDateTime, DateTime, Field, FormError, Icon, Money, State } from '../components/ui';
+import { BackLink } from '../components/Back';
 import { PlaceInput } from '../components/PlaceInput';
 import { AnimalRecipientFields, useAnimalRecipient } from '../components/AnimalRecipient';
 import { PhoneField, usePhone } from '../components/PhoneField';
@@ -67,10 +68,11 @@ export default function CreatePage() {
             <div className="sg-container create">
                 <div className="create-page__head">
                     {type && (
-                        <Link className="sg-btn sg-btn--soft create-back" to={back}>
-                            <Icon name="arrow-left" />
-                            {t('common.back')}
-                        </Link>
+                        <BackLink
+                            className="sg-btn sg-btn--soft create-back"
+                            to={back}
+                            desktopArrowSize={24}
+                        />
                     )}
                     <h1>
                         {t(
