@@ -3,7 +3,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { LanguageProvider } from '../src/i18n';
+import { LanguageProvider, useLanguage } from '../src/i18n';
+import { usePageTitle } from '../src/navigation/pageTitle';
 import { SessionProvider } from '../src/session';
 import { LayoutProvider } from '../src/layout';
 import MyPage from '../src/pages/MyPage';
@@ -19,10 +20,16 @@ import {
 } from '../src/navigation/publicationReturn';
 
 let path = '';
+let navigateTo: ((to: string) => void) | undefined;
+let switchLanguage: ((language: 'ru' | 'ky') => void) | undefined;
 function Location() {
     const location = useLocation();
     const navigate = useNavigate();
+    const { setLanguage } = useLanguage();
+    usePageTitle();
     path = location.pathname + location.search + location.hash;
+    navigateTo = (to) => void navigate(to);
+    switchLanguage = setLanguage;
     return (
         <button id="browser-back" onClick={() => navigate(-1)}>
             Browser back
@@ -323,8 +330,43 @@ export async function run() {
         await mount(publicationLink('/details.html?type=trip&id=trip-1', '/favorites.html'));
         await settle(() => !!document.querySelector('.details-layout'));
         assert.equal(document.querySelector(back)!.getAttribute('href'), '/favorites.html');
+        const titles: Record<string, string> = {
+            '/': 'Главная',
+            '/?view=search': 'Поиск',
+            '/?view=my': 'Мои',
+            '/create.html?type=trip': 'Разместить объявление',
+            '/details.html?type=trip&id=trip-1': 'Объявление',
+            '/login.html': 'Вход',
+            '/register.html': 'Регистрация',
+            '/favorites.html': 'Избранное',
+            '/notifications.html': 'Уведомления',
+            '/complaints.html': 'Жалобы',
+            '/balance.html': 'Баланс',
+            '/messages.html': 'Сообщения',
+            '/missing-page.html': 'Страница не найдена',
+        };
+        for (const [url, title] of Object.entries(titles)) {
+            await mount(url);
+            assert.equal(document.title, `${title} · SaparGo`, url);
+        }
+        for (const url of ['/user.html?id=user-1', '/admin.html']) {
+            document.title = 'Own title';
+            await mount(url);
+            assert.equal(document.title, 'Own title', `${url} keeps its own title`);
+        }
+        await mount('/?view=my');
+        await act(async () => navigateTo!('/favorites.html'));
+        assert.equal(document.title, 'Избранное · SaparGo');
+        await click('#browser-back');
+        assert.equal(document.title, 'Мои · SaparGo');
+        await act(async () => switchLanguage!('ky'));
+        assert.equal(document.title, 'Менин · SaparGo');
+        await act(async () => navigateTo!('/login.html'));
+        assert.equal(document.title, 'Кирүү · SaparGo');
+        await act(async () => switchLanguage!('ru'));
+        assert.equal(document.title, 'Вход · SaparGo');
         console.log(
-            'Verified list origin, all My tabs/scopes/page, fresh reloads, favorites parcel resolution, notifications/read/depth, search filters/depth, direct/unsafe links, 403/404 and successful cards.',
+            'Verified list origin, all My tabs/scopes/page, fresh reloads, favorites parcel resolution, notifications/read/depth, search filters/depth, direct/unsafe links, 403/404 and successful cards, tab titles.',
         );
     } finally {
         if (root) await act(async () => root!.unmount());
