@@ -33,7 +33,7 @@ export function RouteMap({
         setInfo(null);
         setMessage('');
         setRouting(false);
-        if (!ref.current || !points.length) return;
+        if (!ref.current || (!points.length && variant !== 'search')) return;
         let map: L.Map;
         try {
             map = L.map(ref.current, {
@@ -68,7 +68,9 @@ export function RouteMap({
                 .bindTooltip(label)
                 .addTo(map);
         });
-        const fit = (bounds: L.LatLngBoundsExpression, maxZoom?: number) =>
+        const fit = (bounds: L.LatLngBounds, maxZoom?: number) => {
+            if (!bounds.isValid()) return;
+            const expanded = !!ref.current?.closest('.search-page--map');
             map.fitBounds(bounds, {
                 paddingTopLeft:
                     variant === 'search'
@@ -76,9 +78,10 @@ export function RouteMap({
                             ? [440, 40]
                             : [30, 65]
                         : [30, 30],
-                paddingBottomRight: [30, variant === 'search' ? 35 : 30],
+                paddingBottomRight: [30, variant === 'search' ? (expanded ? 120 : 35) : 30],
                 maxZoom,
             });
+        };
         let visibleBounds = L.latLngBounds(markers.map((marker) => marker.getLatLng()));
         let visibleZoom: number | undefined = area ? 12 : points.length === 1 ? 11 : 15;
         fit(visibleBounds, visibleZoom);
@@ -137,7 +140,7 @@ export function RouteMap({
         <div className="map-details">
             <h3 className="map-details__title">{t(area ? 'freeTransport.area' : 'mapWidget.routeTitle')}</h3>
             {title && <p className="map-points">{title}</p>}
-            {points.length ? (
+            {points.length || variant === 'search' ? (
                 <div className="map-canvas" ref={ref} />
             ) : (
                 <div className="map-empty" role="status">

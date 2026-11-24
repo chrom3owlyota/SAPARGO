@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { CalendarGrid, displayDate, readDate, validDate } from '../components/DateInput';
+import { CalendarGrid, displayDate, manualDate, validDate } from '../components/DateInput';
 import { Icon, today } from '../components/ui';
 import { useLanguage } from '../i18n';
 
@@ -30,7 +30,7 @@ export function AdminDate({
     const [touched, setTouched] = useState(false);
     const allowed = (day: string) => (!min || day >= min) && (!max || day <= max);
     const invalid = !!value && (!validDate(value) || !allowed(value));
-    const showError = invalid && (touched || displayDate(value).length === 10);
+    const showError = invalid && touched;
 
     useLayoutEffect(() => {
         if (!open) return;
@@ -78,8 +78,16 @@ export function AdminDate({
                     aria-describedby={showError ? id + '-error' : undefined}
                     onFocus={() => setTouched(false)}
                     onBlur={() => setTouched(true)}
-                    onChange={(e) => onChange(readDate(e.target.value))}
+                    onChange={(e) => {
+                        setTouched(false);
+                        onChange(manualDate(e.target.value));
+                    }}
                 />
+                {!value && (
+                    <span className="sg-date__placeholder" aria-hidden="true">
+                        {t('calendar.format')}
+                    </span>
+                )}
                 <button
                     ref={trigger}
                     className="sg-icon-btn"

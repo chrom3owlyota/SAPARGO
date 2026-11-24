@@ -36,7 +36,7 @@ export function readDate(value: string) {
 }
 
 // Keep incomplete text intact so editing a separator or a digit does not move the caret.
-function manualDate(text: string) {
+export function manualDate(text: string) {
     const value = text.trim();
     return /^(?:\d{8}|\d{2}\.\d{2}\.\d{4})$/.test(value) ? readDate(value) : value;
 }
@@ -192,6 +192,11 @@ export function DateInput({
                             if (problem) onError(problem);
                         }}
                     />
+                    {!date && (
+                        <span className="sg-date__placeholder" aria-hidden="true">
+                            {t('calendar.format')}
+                        </span>
+                    )}
                     <button
                         ref={button}
                         type="button"

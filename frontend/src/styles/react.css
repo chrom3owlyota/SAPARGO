@@ -473,20 +473,44 @@ html[data-layout='desktop'] .feed-search--react .feed-search__route .feed-search
     gap: 8px;
 }
 .sg-date__input {
+    --sg-date-icon-space: 46px;
     position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     flex: 1 1 170px;
 }
-.sg-date__input .sg-input {
-    padding-right: 46px;
+.sg-date__input input.sg-input {
+    grid-area: 1 / 1;
+    padding-right: var(--sg-date-icon-space);
     width: 100%;
+    min-width: 0;
+    height: 100%;
+}
+.sg-date__input input.sg-input::placeholder {
+    opacity: 0;
+}
+.sg-date__placeholder {
+    /* Share the input's cell so a wrapped hint can increase the field's height. */
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin: 0 var(--sg-date-icon-space) 0 16px;
+    padding: 6px 0;
+    color: var(--sg-muted);
+    font-size: 16px;
+    line-height: 18px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    pointer-events: none;
 }
 .sg-date__input .sg-icon-btn {
     position: absolute;
     right: 2px;
     top: 2px;
     width: 42px;
-    height: 44px;
+    height: calc(100% - 4px);
     border: 0;
 }
 .sg-date__time {

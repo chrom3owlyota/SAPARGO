@@ -3,7 +3,7 @@ import { PromotionCard } from '../promotions/PromotionCard';
 import { activeEffects, listingTypes, nextExpiry, type Effect } from '../promotions/api';
 import { DateInput, dateError } from '../components/DateInput';
 import { RatingBadge } from '../components/RatingBadge';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { usePublicationLink } from '../navigation/publicationReturn';
 import { useListDepth } from '../navigation/useListDepth';
@@ -254,19 +254,58 @@ export default function SearchPage() {
           : ['passenger', 'parcel', 'freeTransport', 'animals'];
     const requestedMode = params.get('mode') as Mode;
     const mode = available.includes(requestedMode) ? requestedMode : available[0];
+    const title = t(
+        `search.titles.${mode === 'animals' && (role === 'driver' || isAdmin) ? 'animalRequests' : mode}`,
+    );
     const [draft, setDraft] = useState(() => filters(params));
     const [moreFilters, setMoreFilters] = useState(true);
+    const [mapExpanded, setMapExpanded] = useState(false);
+    const mapToggle = useRef<HTMLButtonElement>(null);
+    const mapIsland = useRef<HTMLButtonElement>(null);
+    const wasMapExpanded = useRef(false);
+    const mapPointer = useRef<{ id: number; x: number; y: number } | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
     useEffect(() => {
         const root = document.documentElement;
         const expandOnDesktop = () => {
-            if (root.dataset.layout === 'desktop') setMoreFilters(true);
+            if (root.dataset.layout === 'desktop') {
+                setMoreFilters(true);
+                setMapExpanded(false);
+            }
         };
         const observer = new window.MutationObserver(expandOnDesktop);
         observer.observe(root, { attributes: true, attributeFilter: ['data-layout'] });
         expandOnDesktop();
         return () => observer.disconnect();
     }, []);
+    useEffect(() => {
+        if (!mapExpanded) {
+            if (wasMapExpanded.current && document.documentElement.dataset.layout === 'mobile')
+                mapToggle.current?.focus({ preventScroll: true });
+            wasMapExpanded.current = false;
+            return;
+        }
+        wasMapExpanded.current = true;
+        mapIsland.current?.focus({ preventScroll: true });
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setMapExpanded(false);
+        };
+        window.addEventListener('keydown', escape);
+        return () => window.removeEventListener('keydown', escape);
+    }, [mapExpanded]);
+    function mapPointerDown(event: PointerEvent<HTMLButtonElement>) {
+        if (event.button !== 0 || event.isPrimary === false) return;
+        mapPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+    function mapPointerUp(event: PointerEvent<HTMLButtonElement>, expand: boolean) {
+        const start = mapPointer.current;
+        mapPointer.current = null;
+        if (!start || start.id !== event.pointerId) return;
+        const dy = event.clientY - start.y;
+        if (Math.abs(dy) > Math.abs(event.clientX - start.x) && (expand ? dy > 32 : dy < -32))
+            setMapExpanded(expand);
+    }
     const filterParams = new URLSearchParams(params);
     filterParams.delete('pages');
     filterParams.delete('sort');
@@ -319,6 +358,7 @@ export default function SearchPage() {
                 ? last.page + 1
                 : undefined,
     });
+    const totalFound = results.isSuccess ? results.data.pages[0]?.totalElements : undefined;
     const loadMore = useListDepth(results);
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -382,28 +422,25 @@ export default function SearchPage() {
     );
     return (
         <div className="feed-app search-app">
-            <section className="sg-container search-page" id="search-page">
+            <section
+                className={`sg-container search-page${mapExpanded ? ' search-page--map' : ''}`}
+                id="search-page"
+            >
                 <div className="search-heading">
                     <div>
                         {!isAdmin && (
                             <p className="search-heading__context">{t(`dashboard.context.${role}`)}</p>
                         )}
-                        <h1>{t('dashboard.searchTitle')}</h1>
+                        <h1>{title}</h1>
                     </div>
                 </div>
                 <form className="search-layout" id="search-form" noValidate onSubmit={submit}>
-                    <div className="search-map">
+                    <div className="search-map" id="search-map">
                         <SearchCover
                             from={area ? undefined : draft.from.place}
                             to={area ? undefined : draft.to.place}
                             area={area ? draft.area.place : undefined}
-                            prices={
-                                mode === 'passenger'
-                                    ? (results.data?.pages[0]?.items ?? [])
-                                          .map((item) => (item as Trip).pricePerPassenger)
-                                          .filter((price) => price != null)
-                                    : []
-                            }
+                            expanded={mapExpanded}
                         />
                         <div className="search-mobile-heading">
                             <BackLink
@@ -412,11 +449,31 @@ export default function SearchPage() {
                                 onClick={searchReturn.onClick}
                                 aria-label={t('common.back')}
                             />
-                            <h1>{t('dashboard.searchTitle')}</h1>
+                            <h1>{title}</h1>
                         </div>
                     </div>
-                    <div className="search-sheet">
-                        <div className="search-sheet__handle" aria-hidden="true" />
+                    <div
+                        className="search-sheet"
+                        id="search-menu"
+                        inert={mapExpanded}
+                        aria-hidden={mapExpanded || undefined}
+                    >
+                        <button
+                            ref={mapToggle}
+                            type="button"
+                            className="search-sheet__handle"
+                            id="search-map-toggle"
+                            aria-label={t('search.design.expandMap')}
+                            title={t('search.design.expandMap')}
+                            aria-expanded={mapExpanded}
+                            aria-controls="search-map"
+                            onClick={() => setMapExpanded(true)}
+                            onPointerDown={mapPointerDown}
+                            onPointerUp={(event) => mapPointerUp(event, true)}
+                            onPointerCancel={() => {
+                                mapPointer.current = null;
+                            }}
+                        />
                         <div
                             className="feed-modes search-modes"
                             role="radiogroup"
@@ -607,16 +664,49 @@ export default function SearchPage() {
 
                         <div className="search-submit-bar">
                             <button type="submit" className="sg-btn search-submit" id="search-submit">
-                                <span className="search-submit__step" aria-hidden="true">
-                                    4
-                                </span>
+                                {totalFound !== undefined && (
+                                    <span
+                                        className="search-submit__count"
+                                        role="status"
+                                        aria-label={t('search.foundCount', { count: totalFound })}
+                                    >
+                                        {totalFound}
+                                    </span>
+                                )}
                                 <Icon name="search" size={20} />
                                 {t('search.submit')}
                             </button>
                         </div>
                     </div>
                 </form>
-                <div className="search-results-area" id="search-results">
+                <button
+                    ref={mapIsland}
+                    type="button"
+                    className="search-map-island"
+                    id="search-map-restore"
+                    hidden={!mapExpanded}
+                    aria-label={t('search.design.restoreSearch')}
+                    aria-expanded={!mapExpanded}
+                    aria-controls="search-menu"
+                    onClick={() => setMapExpanded(false)}
+                    onPointerDown={mapPointerDown}
+                    onPointerUp={(event) => mapPointerUp(event, false)}
+                    onPointerCancel={() => {
+                        mapPointer.current = null;
+                    }}
+                >
+                    <span className="search-map-island__handle" aria-hidden="true" />
+                    <span>
+                        <Icon name="chevron-up" size={18} />
+                        {t('search.design.searchOptions')}
+                    </span>
+                </button>
+                <div
+                    className="search-results-area"
+                    id="search-results"
+                    inert={mapExpanded}
+                    aria-hidden={mapExpanded || undefined}
+                >
                     <div className="search-applied" aria-label={t('search.appliedFilters')}>
                         {applied.date && (
                             <span className="sg-chip">

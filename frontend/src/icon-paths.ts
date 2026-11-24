@@ -23,6 +23,7 @@ export const iconPaths: Record<string, string[]> = {
     'chevron-right': ['m9 5 7 7-7 7'],
     'chevron-left': ['m15 5-7 7 7 7'],
     'chevron-down': ['m5 9 7 7 7-7'],
+    'chevron-up': ['m5 15 7-7 7 7'],
     'arrow-right': ['M4 12h16m-6-6 6 6-6 6'],
     'arrow-left': ['M20 12H4m6-6-6 6 6 6'],
     car: [

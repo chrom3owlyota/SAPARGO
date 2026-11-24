@@ -74,6 +74,17 @@ async function click(selector: string) {
         element.click();
     });
 }
+async function change(selector: string, value: string) {
+    await act(async () => {
+        const element = document.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
+        const select = element instanceof HTMLSelectElement;
+        Object.getOwnPropertyDescriptor(
+            select ? HTMLSelectElement.prototype : HTMLInputElement.prototype,
+            'value',
+        )!.set!.call(element, value);
+        element.dispatchEvent(new Event(select ? 'change' : 'input', { bubbles: true }));
+    });
+}
 function backHref() {
     return document.querySelector<HTMLAnchorElement>('.search-back')?.getAttribute('href');
 }
@@ -93,9 +104,11 @@ export async function run() {
     assert.equal(searchBackPath('/index.html?view=my&page=3#orders'), '/?view=my&page=3#orders');
     const requests: URL[] = [];
     let testRole: 'client' | 'driver' = 'client';
+    let tripSearch: ((url: URL) => Promise<Response>) | undefined;
     globalThis.fetch = async (input) => {
         const url = new URL(String(input), 'http://localhost');
         requests.push(url);
+        if (url.pathname === '/api/trips' && tripSearch) return tripSearch(url);
         let data: unknown = { items: [], page: 0, size: 9, totalElements: 0 };
         if (url.pathname === '/api/account')
             data = {
@@ -109,8 +122,22 @@ export async function run() {
                         ? { id: 'car', type: 'CAR', brand: 'Toyota', model: 'Camry', passengerCapacity: 4 }
                         : null,
             };
+        else if (url.pathname === '/api/csrf') data = { headerName: 'X-CSRF-TOKEN', token: 'test-token' };
+        else if (url.pathname === '/api/account/language') data = {};
+        else if (url.pathname === '/api/maps/route')
+            data = {
+                geometry: {
+                    type: 'LineString',
+                    coordinates: [
+                        [74.59, 42.87],
+                        [75.9, 42.49],
+                    ],
+                },
+                distanceMeters: 250000,
+                durationSeconds: 12600,
+            };
         else if (url.pathname.includes('unread-count')) data = { count: 0, dialogs: 0 };
-        else if (url.pathname === '/api/favorites') data = [];
+        else if (url.pathname === '/api/favorites' || url.pathname === '/api/promotions/active') data = [];
         return new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
     };
     let root: Root | null = null;
@@ -231,18 +258,161 @@ export async function run() {
         await click('#search-submit');
         assert.ok(new URL(currentPath, 'http://localhost').searchParams.has('date'));
 
-        for (const [role, mode, seats, endpoint] of [
-            ['client', 'passenger', true, 'trips'],
-            ['client', 'parcel', false, 'trips'],
-            ['client', 'freeTransport', true, 'free-transports'],
-            ['client', 'animals', false, 'animal-requests'],
-            ['driver', 'rides', true, 'ride-requests'],
-            ['driver', 'parcelOrders', false, 'parcel-orders'],
-            ['driver', 'cargo', false, 'cargo-requests'],
-            ['driver', 'animals', false, 'animal-requests'],
+        await change('#search-maxPrice', '750');
+        await change('#search-minSeats', '2');
+        await click('.search-filters-toggle');
+        const beforeMap = {
+            path: currentPath,
+            key: currentKey,
+            date: document.querySelector<HTMLInputElement>('#search-date')!.value,
+        };
+        await settle(() => document.querySelector('.search-submit__count')?.textContent === '0');
+        const readsBeforeMap = requests.length;
+        await click('#search-map-toggle');
+        assert.ok(document.querySelector('.search-page--map'));
+        assert.equal(document.querySelector('#search-menu')?.hasAttribute('inert'), true);
+        assert.equal(document.querySelector('#search-results')?.hasAttribute('inert'), true);
+        assert.equal(document.querySelector<HTMLButtonElement>('#search-map-restore')!.hidden, false);
+        assert.equal(document.activeElement?.id, 'search-map-restore');
+        await settle(() => !!document.querySelector('.search-cover .leaflet-container'));
+        assert.equal(
+            document.querySelector('.search-cover .map-empty'),
+            null,
+            'The full map works before choosing a route',
+        );
+        await click('#search-map-restore');
+        assert.equal(document.querySelector('.search-page--map'), null);
+        assert.equal(document.querySelector('#search-menu')?.hasAttribute('inert'), false);
+        assert.equal(document.activeElement?.id, 'search-map-toggle');
+        assert.equal(document.querySelector<HTMLInputElement>('#search-maxPrice')?.value, '750');
+        assert.equal(document.querySelector<HTMLInputElement>('#search-minSeats')?.value, '2');
+        assert.equal(document.querySelector<HTMLInputElement>('#search-date')?.value, beforeMap.date);
+        assert.equal(document.querySelector<HTMLElement>('#extra-filters')?.hidden, true);
+        assert.deepEqual(
+            { path: currentPath, key: currentKey },
+            { path: beforeMap.path, key: beforeMap.key },
+        );
+        assert.equal(requests.length, readsBeforeMap, 'Map controls do not submit search drafts');
+        await click('#search-map-toggle');
+        await act(async () => window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' })));
+        assert.equal(document.querySelector('.search-page--map'), null);
+        async function swipe(selector: string, start: number, end: number) {
+            const target = document.querySelector<HTMLElement>(selector)!;
+            await act(async () => {
+                for (const [type, y] of [
+                    ['pointerdown', start],
+                    ['pointerup', end],
+                ] as const) {
+                    const event = new MouseEvent(type, { bubbles: true, clientX: 100, clientY: y });
+                    Object.defineProperty(event, 'pointerId', { value: 1 });
+                    target.dispatchEvent(event);
+                }
+            });
+        }
+        await swipe('#search-map-toggle', 100, 155);
+        assert.ok(document.querySelector('.search-page--map'), 'Dragging the handle down opens the map');
+        await swipe('#search-map-restore', 155, 100);
+        assert.equal(
+            document.querySelector('.search-page--map'),
+            null,
+            'Dragging the island up restores search',
+        );
+        await click('#search-map-toggle');
+        await act(async () => {
+            document.documentElement.dataset.layout = 'desktop';
+        });
+        assert.equal(
+            document.querySelector('.search-page--map'),
+            null,
+            'Desktop restores the regular layout',
+        );
+        assert.equal(document.querySelector<HTMLElement>('#extra-filters')?.hidden, false);
+        await act(async () => {
+            document.documentElement.dataset.layout = 'mobile';
+        });
+
+        const routeSearch = new URLSearchParams({
+            view: 'search',
+            mode: 'passenger',
+            fromKey: 'kg:bishkek',
+            fromLabel: 'Бишкек',
+            fromName: 'Бишкек',
+            fromLat: '42.87',
+            fromLon: '74.59',
+            toKey: 'kg:choplon',
+            toLabel: 'Чолпон-Ата',
+            toName: 'Чолпон-Ата',
+            toLat: '42.49',
+            toLon: '75.9',
+        });
+        await mount(`/?${routeSearch}`);
+        await settle(
+            () => document.querySelector('.search-cover .map-info')?.textContent?.includes('250') === true,
+        );
+        const routeCanvas = document.querySelector('.search-cover .leaflet-container');
+        const routeReads = requests.filter((url) => url.pathname === '/api/maps/route').length;
+        await click('#search-map-toggle');
+        assert.equal(document.querySelector('.search-cover .leaflet-container'), routeCanvas);
+        await click('#search-map-restore');
+        assert.equal(
+            document.querySelector('.search-cover .leaflet-container'),
+            routeCanvas,
+            'An existing map stays mounted',
+        );
+        assert.equal(
+            requests.filter((url) => url.pathname === '/api/maps/route').length,
+            routeReads,
+            'Expanding a route does not request it again',
+        );
+        assert.ok(document.querySelector('.search-cover .map-info')?.textContent?.includes('250'));
+        assert.equal(document.querySelector<HTMLInputElement>('#search-from')?.value, 'Бишкек');
+        assert.equal(document.querySelector<HTMLInputElement>('#search-to')?.value, 'Чолпон-Ата');
+
+        await mount('/favorites.html?sort=price');
+        await click('#open-search');
+        await click('#search-map-toggle');
+        await click('.search-back--mobile');
+        await settle(() => currentPath === '/favorites.html?sort=price');
+        assert.equal(
+            document.querySelector('.search-page--map'),
+            null,
+            'Leaving search also releases the full map',
+        );
+
+        for (const [role, mode, seats, endpoint, ruTitle, kyTitle] of [
+            ['client', 'passenger', true, 'trips', 'Найти поездку', 'Сапар табуу'],
+            ['client', 'parcel', false, 'trips', 'Найти перевозку посылки', 'Жөнөтмөгө ташуучу табуу'],
+            [
+                'client',
+                'freeTransport',
+                true,
+                'free-transports',
+                'Найти свободный транспорт',
+                'Бош унаа табуу',
+            ],
+            [
+                'client',
+                'animals',
+                false,
+                'animal-requests',
+                'Найти перевозку животных',
+                'Жаныбарларга ташуучу табуу',
+            ],
+            ['driver', 'rides', true, 'ride-requests', 'Найти пассажиров', 'Жүргүнчүлөрдү табуу'],
+            ['driver', 'parcelOrders', false, 'parcel-orders', 'Найти посылки', 'Жөнөтмөлөрдү табуу'],
+            ['driver', 'cargo', false, 'cargo-requests', 'Найти грузы', 'Жүк табуу'],
+            [
+                'driver',
+                'animals',
+                false,
+                'animal-requests',
+                'Найти заявки на животных',
+                'Жаныбарларга өтүнмө табуу',
+            ],
         ] as const) {
             testRole = role;
             await mount(`/?view=search&mode=${mode}`);
+            await settle(() => !!document.querySelector('.sg-account--authenticated'));
             await settle(
                 () =>
                     document.querySelector(`[data-mode="${mode}"]`)?.getAttribute('aria-checked') === 'true',
@@ -250,22 +420,18 @@ export async function run() {
             assert.equal(!!document.querySelector('#search-minSeats'), seats, `${role}/${mode}: seat filter`);
             assert.ok(document.querySelector('#search-maxPrice'), `${mode}: price filter`);
             assert.ok(document.querySelector('#search-vehicle'), `${mode}: vehicle filter`);
+            assert.equal(document.querySelector('.search-mobile-heading h1')?.textContent, ruTitle);
+            await click('[data-language="ky"]');
+            await settle(() => document.querySelector('.search-mobile-heading h1')?.textContent === kyTitle);
+            assert.equal(document.querySelector('.search-mobile-heading h1')?.textContent, kyTitle);
+            await click('[data-language="ru"]');
+            await settle(() => document.querySelector('.search-mobile-heading h1')?.textContent === ruTitle);
             assert.equal(document.querySelector('.search-back--desktop'), null, 'No desktop back button');
             assert.ok(
                 document.querySelector('.search-back--mobile.sg-round-button'),
                 'Mobile back uses the messages button',
             );
-            const change = async (selector: string, value: string) => {
-                await act(async () => {
-                    const element = document.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
-                    const select = element instanceof HTMLSelectElement;
-                    Object.getOwnPropertyDescriptor(
-                        select ? HTMLSelectElement.prototype : HTMLInputElement.prototype,
-                        'value',
-                    )!.set!.call(element, value);
-                    element.dispatchEvent(new Event(select ? 'change' : 'input', { bubbles: true }));
-                });
-            };
+            await settle(() => document.querySelector('.search-submit__count')?.textContent === '0');
             await change('#search-maxPrice', '500.25');
             const vehicle = mode === 'cargo' || mode === 'animals' ? 'PORTER' : 'CAR';
             await change('#search-vehicle', vehicle);
@@ -290,6 +456,81 @@ export async function run() {
             assert.equal(applied.searchParams.get('vehicleType'), vehicle);
             assert.equal(applied.searchParams.get('minSeats'), seats ? '2' : null);
         }
+
+        testRole = 'client';
+        let resolveSearch!: (response: Response) => void;
+        tripSearch = () =>
+            new Promise((resolve) => {
+                resolveSearch = resolve;
+            });
+        await mount('/?view=search&mode=passenger');
+        await settle(() => !!resolveSearch);
+        assert.equal(
+            document.querySelector('.search-submit__count'),
+            null,
+            'No invented count while loading',
+        );
+        const foundTrip = {
+            id: 'found-trip',
+            publicId: 'SGOTRIP01',
+            driver: { id: 'driver', name: 'Водитель' },
+            from: { label: 'Бишкек', localityKey: 'kg:bishkek', localityName: 'Бишкек' },
+            to: { label: 'Нарын', localityKey: 'kg:naryn', localityName: 'Нарын' },
+            departureAt: '2096-02-29T12:00:00+06:00',
+            pricePerPassenger: '700',
+            availableSeats: 3,
+        };
+        await act(async () => {
+            resolveSearch(Response.json({ items: [foundTrip], page: 0, size: 9, totalElements: 37 }));
+        });
+        await settle(() => document.querySelector('.search-submit__count')?.textContent === '37');
+        assert.equal(
+            document.querySelector('.search-submit__count')?.getAttribute('aria-label'),
+            'Найдено объявлений: 37',
+        );
+        assert.equal(
+            document.querySelectorAll('.feed-card').length,
+            1,
+            'The count is the total, not the loaded cards',
+        );
+        assert.equal(
+            document.querySelector('.search-cover__price'),
+            null,
+            'No duplicate price labels on the cover',
+        );
+        tripSearch = async (url) =>
+            Response.json({
+                items: [{ ...foundTrip, id: 'another-trip' }],
+                page: Number(url.searchParams.get('page')),
+                size: 9,
+                totalElements: 37,
+            });
+        await click('.feed-more button');
+        await settle(() => document.querySelectorAll('.feed-card').length === 2);
+        assert.equal(
+            document.querySelector('.search-submit__count')?.textContent,
+            '37',
+            'Pagination retains the full total',
+        );
+        tripSearch = async () => Response.json({ items: [], page: 0, size: 9, totalElements: 0 });
+        await change('#search-maxPrice', '500');
+        assert.equal(
+            document.querySelector('.search-submit__count')?.textContent,
+            '37',
+            'Draft edits retain the applied result count',
+        );
+        await click('#search-submit');
+        await settle(() => document.querySelector('.search-submit__count')?.textContent === '0');
+        tripSearch = async () => Response.json({ error: 'internal_error' }, { status: 500 });
+        await change('#search-maxPrice', '400');
+        await click('#search-submit');
+        await settle(() => !!document.querySelector('#results .sg-state--error'));
+        assert.equal(
+            document.querySelector('.search-submit__count'),
+            null,
+            'A failed search has no false zero count',
+        );
+        tripSearch = undefined;
 
         const account = { id: 'me', vehicle: { type: 'CAR', passengerCapacity: 4 } } as Account;
         const point = {
@@ -368,7 +609,7 @@ export async function run() {
 
         await settle(() => requests.some((url) => url.pathname === '/api/trips'));
         console.log(
-            'Verified seven entry pages, exact history return after edits, refresh, detail round trips, browser navigation, safe direct links, all client/driver filter combinations, publication field round trips and the full mobile calendar.',
+            'Verified search origins, RU/KY mode titles, full map with tap/swipe/Escape/desktop reset, retained drafts, all filters, result totals and calendars.',
         );
     } finally {
         await unmount();

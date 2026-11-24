@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react';
 import { useLanguage } from '../i18n';
 import type { Place } from '../types';
 import { MapBoundary } from './MapBoundary';
-import { Money } from './ui';
 
 const Map = lazy(async () => ({ default: (await import('./RouteMap')).RouteMap }));
 const located = (place?: Place | null) => place?.latitude != null && place?.longitude != null;
@@ -11,12 +10,12 @@ export function SearchCover({
     from,
     to,
     area,
-    prices,
+    expanded = false,
 }: {
     from?: Place | null;
     to?: Place | null;
     area?: Place | null;
-    prices: (string | number)[];
+    expanded?: boolean;
 }) {
     const { t } = useLanguage();
     const illustration = (
@@ -56,16 +55,11 @@ export function SearchCover({
             </svg>
             {from && <span className="search-cover__city search-cover__city--from">{from.localityName}</span>}
             {to && <span className="search-cover__city search-cover__city--to">{to.localityName}</span>}
-            {prices.slice(0, 3).map((price, index) => (
-                <span className={`search-cover__price search-cover__price--${index + 1}`} key={index}>
-                    <Money value={price} />
-                </span>
-            ))}
         </div>
     );
     return (
         <div className="search-cover">
-            {located(from) || located(to) || located(area) ? (
+            {located(from) || located(to) || located(area) || expanded ? (
                 <MapBoundary>
                     <Suspense fallback={illustration}>
                         <Map from={from} to={to} area={area} variant="search" />

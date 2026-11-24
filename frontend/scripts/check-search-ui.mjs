@@ -34,6 +34,22 @@ globalThis.ResizeObserver = class {
 };
 globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
 dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+// Supply only the geometry Leaflet needs; JSDOM does not lay out map containers.
+Object.defineProperties(dom.window.HTMLElement.prototype, {
+    clientWidth: {
+        configurable: true,
+        get() {
+            return this.classList.contains('map-canvas') ? 390 : 0;
+        },
+    },
+    clientHeight: {
+        configurable: true,
+        get() {
+            return this.classList.contains('map-canvas') ? 244 : 0;
+        },
+    },
+});
+dom.window.SVGSVGElement.prototype.createSVGRect = () => ({});
 dom.window.scrollTo = () => {};
 dom.window.HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
