@@ -12,57 +12,6 @@ html:has(#search-page) body {
     background: var(--search-background);
 }
 
-html:has(#search-page) .sg-header {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    width: calc(100% - 80px);
-    max-width: 1200px;
-    margin-inline: auto;
-    min-height: 72px;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-}
-
-html:has(#search-page) .sg-header__inner {
-    flex: 1;
-    width: auto;
-    min-height: 72px;
-    padding: 0;
-}
-
-html:has(#search-page) .sg-header .sg-logo__image {
-    width: 170px;
-}
-
-html:has(#search-page) .sg-header .sg-nav,
-html:has(#search-page) .sg-header__actions {
-    display: none;
-}
-
-html:has(#search-page) .sg-header__role {
-    flex: 0 0 auto;
-    width: auto;
-    margin: 0;
-    padding: 0;
-}
-
-html:has(#search-page) .sg-role,
-html:has(#search-page) .sg-role__options {
-    margin: 0;
-    background: #f6e3d5;
-    box-shadow: none;
-}
-
-html:has(#search-page) .sg-segmented__option.is-active {
-    color: var(--search-ink);
-    background: white;
-    box-shadow: none;
-}
-
 .search-page.sg-container {
     max-width: 1280px;
     padding: 8px 40px 64px;
@@ -87,29 +36,6 @@ html:has(#search-page) .sg-segmented__option.is-active {
     margin-top: 2px;
     color: var(--search-ink);
     font-size: clamp(28px, 3vw, 36px);
-}
-
-.search-page .search-back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    gap: 8px;
-    min-height: 44px;
-    padding: 10px 16px;
-    margin: 0;
-    border: 1px solid var(--search-border);
-    border-radius: 999px;
-    color: var(--search-ink);
-    background: white;
-    text-decoration: none;
-    font-weight: 600;
-    box-shadow: none;
-}
-
-.search-page .search-back:hover {
-    border-color: var(--search-accent);
-    background: #fffaf6;
 }
 
 .search-layout {
@@ -335,7 +261,11 @@ html:has(#search-page) .sg-segmented__option.is-active {
 }
 
 .search-step__number {
-    display: inline-flex;
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
     align-items: center;
     justify-content: center;
     flex: 0 0 28px;
@@ -552,7 +482,11 @@ html:has(#search-page) .sg-segmented__option.is-active {
     background: #382e27;
 }
 .search-submit__step {
-    display: inline-flex;
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
     align-items: center;
     justify-content: center;
     width: 28px;
@@ -661,12 +595,7 @@ html[data-layout='mobile'] .search-mobile-heading {
     gap: 12px;
     pointer-events: none;
 }
-html[data-layout='mobile'] .search-page .search-back--mobile {
-    width: 44px;
-    height: 44px;
-    min-height: 44px;
-    padding: 0;
-    border: 0;
+html[data-layout='mobile'] .search-back--mobile {
     pointer-events: auto;
 }
 html[data-layout='mobile'] .search-mobile-heading h1 {

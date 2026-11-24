@@ -1,0 +1,2131 @@
+diff --git a/docs/search.md b/docs/search.md
+index 5e95bcd..ef2bbb4 100644
+--- a/docs/search.md
++++ b/docs/search.md
+@@ -19,6 +19,25 @@
+ 
+ При переключении вкладок сохраняются «Откуда», «Куда» и дата. Фильтры, которых нет в новой вкладке, сбрасываются.
+ 
++## Фильтры по местам, типу транспорта и цене
++
++| Вкладка | Места | Тип транспорта | Цена до |
++| --- | --- | --- | --- |
++| Поездки клиента | Свободные места с учётом подтверждённых пассажиров | Машина водителя | Цена за пассажира |
++| Свободный транспорт | Пассажирская вместимость свободной машины | Тип машины из снимка объявления | Опубликованная цена с указанной в карточке единицей |
++| Поездки водителя | Минимальное число пассажиров в заявке | Предпочтительный тип из заявки | Желаемая цена клиента |
++| Посылки клиента | Нет | Машина водителя | Опубликованная `parcelPrice`, отдельно от цены пассажира |
++| Посылки водителя | Нет | Предпочтительный тип из заявки | Бюджет отправителя |
++| Грузы и животные | Нет | Требуемый грузовой транспорт | Бюджет клиента |
++
++Все фильтры применяются совместно **до пагинации**, включая подсчёт общего количества результатов. `minSeats` — целое положительное число, `maxPrice` — неотрицательная сумма с точностью до двух знаков.
++
++В поездке водитель может указать необязательную цену посылки. Если она не задана, карточка показывает договорную цену; при заданном ограничении `maxPrice` такие объявления не попадают в выдачу. Цена пассажира не используется вместо цены посылки.
++
++В заявках пассажиров и отправителей посылок поле `vehicleType` необязательное. Пустое значение означает любой транспорт: такая заявка совместима с любым выбранным типом. Явно указанный тип должен совпадать с фильтром. Новые поля доступны при создании, редактировании и повторе публикации.
++
++На десктопе используется общий навбар сайта, экранной кнопки «Назад» нет. На мобильном общий навбар скрыт; возврат оформлен общей круглой кнопкой, как в сообщениях, и ведёт на страницу, с которой был открыт поиск.
++
+ ## Сортировка грузов
+ 
+ Во вкладках водителя «Грузы» и «Животные» есть выбор сортировки. Он хранится в адресе (`sort`), поэтому сохраняется при подгрузке страниц и при новом поиске с другими фильтрами. При переходе на другую вкладку или по кнопке «Сбросить поиск» сортировка возвращается к варианту по умолчанию.
+diff --git a/frontend/scripts/check-search-ui.mjs b/frontend/scripts/check-search-ui.mjs
+index b89a39e..8b439d6 100644
+--- a/frontend/scripts/check-search-ui.mjs
++++ b/frontend/scripts/check-search-ui.mjs
+@@ -17,6 +17,7 @@ for (const key of [
+     'sessionStorage',
+     'HTMLElement',
+     'HTMLInputElement',
++    'HTMLSelectElement',
+     'HTMLTextAreaElement',
+     'Event',
+     'MouseEvent',
+diff --git a/frontend/scripts/search-ui-checks.tsx b/frontend/scripts/search-ui-checks.tsx
+index 91e88c4..e7a0a21 100644
+--- a/frontend/scripts/search-ui-checks.tsx
++++ b/frontend/scripts/search-ui-checks.tsx
+@@ -1,3 +1,7 @@
++import { collectPublication, draftFromPublication, newDraft } from '../src/publications/draft';
++import { addDays } from '../src/components/DateInput';
++import { today } from '../src/components/ui';
++import type { Account, Trip, Ride, Parcel } from '../src/types';
+ import assert from 'node:assert/strict';
+ import { act } from 'react';
+ import { createRoot, type Root } from 'react-dom/client';
+@@ -88,6 +92,7 @@ export async function run() {
+         assert.equal(searchBackPath(unsafe), null);
+     assert.equal(searchBackPath('/index.html?view=my&page=3#orders'), '/?view=my&page=3#orders');
+     const requests: URL[] = [];
++    let testRole: 'client' | 'driver' = 'client';
+     globalThis.fetch = async (input) => {
+         const url = new URL(String(input), 'http://localhost');
+         requests.push(url);
+@@ -98,8 +103,11 @@ export async function run() {
+                 name: 'Пользователь',
+                 email: 'test@example.test',
+                 language: 'ru',
+-                roles: ['CLIENT'],
+-                vehicle: null,
++                roles: testRole === 'driver' ? ['CLIENT', 'DRIVER'] : ['CLIENT'],
++                vehicle:
++                    testRole === 'driver'
++                        ? { id: 'car', type: 'CAR', brand: 'Toyota', model: 'Camry', passengerCapacity: 4 }
++                        : null,
+             };
+         else if (url.pathname.includes('unread-count')) data = { count: 0, dialogs: 0 };
+         else if (url.pathname === '/api/favorites') data = [];
+@@ -117,6 +125,7 @@ export async function run() {
+     }
+     async function mount(path?: string) {
+         await unmount();
++        localStorage.setItem('sapargo.role.me', testRole);
+         if (path) {
+             sessionStorage.clear();
+             window.history.replaceState(null, '', path);
+@@ -177,7 +186,7 @@ export async function run() {
+         await click('[data-mode="parcel"]');
+         await mount();
+         assert.equal(backHref(), '/favorites.html?sort=price', 'Reload retains the search origin');
+-        await click('.search-back--desktop');
++        await click('.search-back--mobile');
+         await settle(() => currentPath === '/favorites.html?sort=price');
+ 
+         await mount('/profile.html#vehicle');
+@@ -222,9 +231,144 @@ export async function run() {
+         await click('#search-submit');
+         assert.ok(new URL(currentPath, 'http://localhost').searchParams.has('date'));
+ 
++        for (const [role, mode, seats, endpoint] of [
++            ['client', 'passenger', true, 'trips'],
++            ['client', 'parcel', false, 'trips'],
++            ['client', 'freeTransport', true, 'free-transports'],
++            ['client', 'animals', false, 'animal-requests'],
++            ['driver', 'rides', true, 'ride-requests'],
++            ['driver', 'parcelOrders', false, 'parcel-orders'],
++            ['driver', 'cargo', false, 'cargo-requests'],
++            ['driver', 'animals', false, 'animal-requests'],
++        ] as const) {
++            testRole = role;
++            await mount(`/?view=search&mode=${mode}`);
++            await settle(
++                () =>
++                    document.querySelector(`[data-mode="${mode}"]`)?.getAttribute('aria-checked') === 'true',
++            );
++            assert.equal(!!document.querySelector('#search-minSeats'), seats, `${role}/${mode}: seat filter`);
++            assert.ok(document.querySelector('#search-maxPrice'), `${mode}: price filter`);
++            assert.ok(document.querySelector('#search-vehicle'), `${mode}: vehicle filter`);
++            assert.equal(document.querySelector('.search-back--desktop'), null, 'No desktop back button');
++            assert.ok(
++                document.querySelector('.search-back--mobile.sg-round-button'),
++                'Mobile back uses the messages button',
++            );
++            const change = async (selector: string, value: string) => {
++                await act(async () => {
++                    const element = document.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
++                    const select = element instanceof HTMLSelectElement;
++                    Object.getOwnPropertyDescriptor(
++                        select ? HTMLSelectElement.prototype : HTMLInputElement.prototype,
++                        'value',
++                    )!.set!.call(element, value);
++                    element.dispatchEvent(new Event(select ? 'change' : 'input', { bubbles: true }));
++                });
++            };
++            await change('#search-maxPrice', '500.25');
++            const vehicle = mode === 'cargo' || mode === 'animals' ? 'PORTER' : 'CAR';
++            await change('#search-vehicle', vehicle);
++            if (seats) await change('#search-minSeats', '2');
++            const before = requests.length;
++            await click('#search-submit');
++            await settle(() =>
++                requests
++                    .slice(before)
++                    .some(
++                        (url) =>
++                            url.pathname === `/api/${endpoint}` &&
++                            url.searchParams.get('maxPrice') === '500.25',
++                    ),
++            );
++            const applied = requests
++                .slice(before)
++                .find(
++                    (url) =>
++                        url.pathname === `/api/${endpoint}` && url.searchParams.get('maxPrice') === '500.25',
++                )!;
++            assert.equal(applied.searchParams.get('vehicleType'), vehicle);
++            assert.equal(applied.searchParams.get('minSeats'), seats ? '2' : null);
++        }
++
++        const account = { id: 'me', vehicle: { type: 'CAR', passengerCapacity: 4 } } as Account;
++        const point = {
++            label: 'Бишкек',
++            localityName: 'Бишкек',
++            localityKey: 'kg:bishkek',
++            latitude: 42.87,
++            longitude: 74.59,
++        };
++        const form = {
++            ...newDraft(),
++            from: { text: point.label, place: point },
++            to: { text: point.label, place: point },
++            date: addDays(today(), 2),
++            time: '12:00',
++            offeredSeats: '2',
++            pricePerPassenger: '700',
++            parcelPrice: '300.50',
++            allowsParcels: true,
++            contactMethod: 'CALL',
++            vehicleType: 'MINIVAN',
++            category: 'BOX',
++            description: 'Посылка',
++            weightKg: '1',
++            budget: '500',
++        };
++        const trip = collectPublication('trip', form, account);
++        assert.deepEqual(trip.errors, {});
++        assert.equal(trip.body.pricePerPassenger, '700');
++        assert.equal(trip.body.parcelPrice, '300.50', 'Parcel and passenger prices stay separate');
++        assert.equal(
++            collectPublication('trip', { ...form, allowsParcels: false }, account).body.parcelPrice,
++            null,
++        );
++        assert.equal(
++            collectPublication('trip', { ...form, parcelPrice: '-1' }, account).errors.parcelPrice,
++            'invalid_money',
++        );
++        for (const type of ['ride', 'parcel'] as const) {
++            assert.equal(collectPublication(type, form, account).body.vehicleType, 'MINIVAN');
++            assert.equal(
++                collectPublication(type, { ...form, vehicleType: '' }, account).body.vehicleType,
++                null,
++            );
++            assert.equal(
++                collectPublication(type, { ...form, vehicleType: 'PLANE' }, account).errors.vehicleType,
++                'invalid',
++            );
++        }
++        assert.equal(
++            draftFromPublication(
++                'trip',
++                {
++                    ...trip.body,
++                    driver: {},
++                    pricePerPassenger: '700',
++                    parcelPrice: '300.50',
++                } as unknown as Trip,
++                false,
++            ).parcelPrice,
++            '300.50',
++        );
++        assert.equal(
++            draftFromPublication(
++                'ride',
++                { passenger: {}, passengers: 2, vehicleType: 'MINIVAN' } as unknown as Ride,
++                false,
++            ).vehicleType,
++            'MINIVAN',
++        );
++        assert.equal(
++            draftFromPublication('parcel', { sender: {}, vehicleType: 'CAR' } as unknown as Parcel, false)
++                .vehicleType,
++            'CAR',
++        );
++
+         await settle(() => requests.some((url) => url.pathname === '/api/trips'));
+         console.log(
+-            'Verified seven entry pages, exact history return after edits, refresh, detail round trips, browser navigation, safe direct links, responsive filters and the full mobile calendar.',
++            'Verified seven entry pages, exact history return after edits, refresh, detail round trips, browser navigation, safe direct links, all client/driver filter combinations, publication field round trips and the full mobile calendar.',
+         );
+     } finally {
+         await unmount();
+diff --git a/frontend/src/i18n/kg.json b/frontend/src/i18n/kg.json
+index fe1b642..5128bb1 100644
+--- a/frontend/src/i18n/kg.json
++++ b/frontend/src/i18n/kg.json
+@@ -184,6 +184,9 @@
+         "retryLoadMore": "Жүктөө мүмкүн болбоду. Кайра кайталоо"
+     },
+     "fields": {
++        "parcelPrice": "Посылканын баасы, сом",
++        "parcelPriceHint": "Бош калтырып, бааны жөнөтүүчү менен макулдашсаңыз болот.",
++        "preferredVehicleType": "Каалаган транспорттун түрү",
+         "optional": "(милдеттүү эмес)",
+         "name": "Аты-жөнү",
+         "phone": "Байланыш телефону",
+@@ -498,6 +501,7 @@
+         "choosePoints": "Маршрут үчүн эки даректи тандаңыз."
+     },
+     "search": {
++        "minPassengers": "Жүргүнчүлөр, кеминде",
+         "design": {
+             "route": "Багыт",
+             "when": "Качан",
+diff --git a/frontend/src/i18n/ru.json b/frontend/src/i18n/ru.json
+index d779687..a4eaf78 100644
+--- a/frontend/src/i18n/ru.json
++++ b/frontend/src/i18n/ru.json
+@@ -184,6 +184,9 @@
+         "retryLoadMore": "Не удалось загрузить. Повторить"
+     },
+     "fields": {
++        "parcelPrice": "Цена посылки, сом",
++        "parcelPriceHint": "Можно оставить пустым и согласовать цену с отправителем.",
++        "preferredVehicleType": "Предпочтительный тип транспорта",
+         "optional": "(необязательно)",
+         "name": "Имя",
+         "email": "Email",
+@@ -498,6 +501,7 @@
+         "choosePoints": "Выберите два адреса для просмотра маршрута."
+     },
+     "search": {
++        "minPassengers": "Пассажиров от",
+         "design": {
+             "route": "Маршрут",
+             "when": "Когда",
+diff --git a/frontend/src/pages/CreatePage.tsx b/frontend/src/pages/CreatePage.tsx
+index 0b3b040..83be358 100644
+--- a/frontend/src/pages/CreatePage.tsx
++++ b/frontend/src/pages/CreatePage.tsx
+@@ -284,7 +284,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                         className="sg-textarea"
+                         id={id}
+                         name={name}
+-                        value={String(draft[name])}
++                        value={String(draft[name] ?? '')}
+                         maxLength={maxLength}
+                         aria-invalid={!!errors[name]}
+                         onChange={(event) => update(name, event.target.value)}
+@@ -292,7 +292,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                 ) : inputType === 'time' ? (
+                     <TimeInput
+                         id={id}
+-                        value={String(draft[name])}
++                        value={String(draft[name] ?? '')}
+                         date={String(draft.date)}
+                         error={errors[name]}
+                         notPast
+@@ -301,7 +301,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                 ) : inputType === 'date' || inputType === 'datetime-local' ? (
+                     <DateInput
+                         id={id}
+-                        value={String(draft[name])}
++                        value={String(draft[name] ?? '')}
+                         error={errors[name]}
+                         required
+                         onError={(problem) => fieldError(name, problem)}
+@@ -315,7 +315,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                         id={id}
+                         name={name}
+                         type={inputType}
+-                        value={String(draft[name])}
++                        value={String(draft[name] ?? '')}
+                         step={inputType === 'number' ? 'any' : undefined}
+                         min={inputType === 'number' ? '0' : undefined}
+                         maxLength={maxLength}
+@@ -338,7 +338,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                 <select
+                     className="sg-select"
+                     id={`${type}-${name}`}
+-                    value={String(draft[name])}
++                    value={String(draft[name] ?? '')}
+                     onChange={(event) => update(name, event.target.value)}
+                 >
+                     {blank && <option value="">{t('common.choose')}</option>}
+@@ -618,6 +618,28 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                                     field('pickupArea', 'fields.pickupArea', 'text', 200)}
+                             </>
+                         )}
++                        {(type === 'ride' || type === 'parcel') && (
++                            <Field
++                                id={`${type}-vehicleType`}
++                                name="vehicleType"
++                                label="fields.preferredVehicleType"
++                                error={errors.vehicleType}
++                            >
++                                <select
++                                    id={`${type}-vehicleType`}
++                                    className="sg-select"
++                                    value={draft.vehicleType}
++                                    onChange={(event) => update('vehicleType', event.target.value)}
++                                >
++                                    <option value="">{t('search.anyTripVehicle')}</option>
++                                    {['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].map((value) => (
++                                        <option key={value} value={value}>
++                                            {t(`vehicleType.${value}`)}
++                                        </option>
++                                    ))}
++                                </select>
++                            </Field>
++                        )}
+                         {type === 'animals' && (
+                             <div className="sg-form-grid sg-form-grid--2">
+                                 <CatalogSelect
+@@ -675,7 +697,10 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                                                     aria-invalid={!!errors[name]}
+                                                     onChange={(event) => update(name, event.target.value)}
+                                                     onBlur={() => {
+-                                                        fieldError(name, draft[name] ? sizeError(draft[name]) : '');
++                                                        fieldError(
++                                                            name,
++                                                            draft[name] ? sizeError(draft[name]) : '',
++                                                        );
+                                                     }}
+                                                 />
+                                             </Field>
+@@ -683,7 +708,9 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                                     </div>
+                                     <p className="sg-hint">{t('fields.cargoSizeHint')}</p>
+                                     {draft.dimensions && (
+-                                        <p className="sg-hint">{t('fields.previousCargoSize')} {draft.dimensions}</p>
++                                        <p className="sg-hint">
++                                            {t('fields.previousCargoSize')} {draft.dimensions}
++                                        </p>
+                                     )}
+                                 </fieldset>
+                                 <label className="sg-check create-switch">
+@@ -692,7 +719,9 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                                         role="switch"
+                                         name="needsLoaders"
+                                         checked={Number(draft.loaders) > 0}
+-                                        onChange={(event) => update('loaders', event.target.checked ? '1' : '0')}
++                                        onChange={(event) =>
++                                            update('loaders', event.target.checked ? '1' : '0')
++                                        }
+                                     />
+                                     <span>
+                                         <strong>{t('fields.needsLoaders')}</strong>
+@@ -745,6 +774,12 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                         {type === 'trip' &&
+                             seats > 0 &&
+                             field('pricePerPassenger', 'fields.pricePerPassenger', 'number')}
++                        {type === 'trip' && draft.allowsParcels && (
++                            <>
++                                {field('parcelPrice', 'fields.parcelPrice', 'number')}
++                                <p className="sg-hint">{t('fields.parcelPriceHint')}</p>
++                            </>
++                        )}
+                         {(type === 'cargo' || type === 'animals' || type === 'parcel') &&
+                             field('budget', 'fields.budget', 'number')}
+                         {type === 'ride' && field('desiredPrice', 'fields.desiredPrice', 'number')}
+@@ -850,7 +885,9 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                                     {summary('future.animals.count', draft.animalCount)}
+                                 </>
+                             )}
+-                            {(type === 'cargo' || type === 'animals') &&
++                            {(type === 'cargo' ||
++                                type === 'animals' ||
++                                ((type === 'ride' || type === 'parcel') && draft.vehicleType)) &&
+                                 summary(
+                                     'vehicle.fields.type',
+                                     draft.vehicleType && t(`vehicleType.${draft.vehicleType}`),
+@@ -902,6 +939,10 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
+                                         <Money value={price} />
+                                     ) : null,
+                                 )}
++                            {type === 'trip' &&
++                                draft.allowsParcels &&
++                                draft.parcelPrice &&
++                                summary('fields.parcelPrice', <Money value={draft.parcelPrice} />)}
+                             {free &&
+                                 summary(
+                                     'freeTransport.priceUnit',
+diff --git a/frontend/src/pages/DetailsPage.tsx b/frontend/src/pages/DetailsPage.tsx
+index b8da558..83e94f0 100644
+--- a/frontend/src/pages/DetailsPage.tsx
++++ b/frontend/src/pages/DetailsPage.tsx
+@@ -186,6 +186,9 @@ export default function DetailsPage() {
+                                             item.offeredSeats <= 1 &&
+                                             row('fields.onePassenger', yesNo(item.offeredSeats > 0))}
+                                         {row('fields.availableSeats', item.availableSeats)}
++                                        {item.allowsParcels &&
++                                            item.parcelPrice != null &&
++                                            row('fields.parcelPrice', <Money value={item.parcelPrice} />)}
+                                         {item.allowsPickupAtAddress &&
+                                             item.pickupArea &&
+                                             row('fields.pickupArea', item.pickupArea)}
+@@ -199,8 +202,14 @@ export default function DetailsPage() {
+                                 )}
+                                 {'vehicleType' in item && (
+                                     <>
+-                                        {row('vehicle.fields.type', t(`vehicleType.${item.vehicleType}`))}
+-                                        {type !== 'animals' &&
++                                        {row(
++                                            'vehicle.fields.type',
++                                            item.vehicleType
++                                                ? t(`vehicleType.${item.vehicleType}`)
++                                                : t('search.anyTripVehicle'),
++                                        )}
++                                        {'loaders' in item &&
++                                            type !== 'animals' &&
+                                             row('fields.needsLoaders', yesNo(item.loaders > 0))}
+                                     </>
+                                 )}
+diff --git a/frontend/src/pages/SearchPage.tsx b/frontend/src/pages/SearchPage.tsx
+index bc0571d..fdb0027 100644
+--- a/frontend/src/pages/SearchPage.tsx
++++ b/frontend/src/pages/SearchPage.tsx
+@@ -218,8 +218,18 @@ export function PublicationCard({
+                 <RatingBadge userId={person.id} />
+             </div>
+             <div className="feed-card__footer">
+-                <strong className={`feed-card__price${mode === 'parcel' ? ' feed-card__price--muted' : ''}`}>
+-                    {mode === 'parcel' ? t('card.parcelPriceNegotiable') : <Money value={price} />}
++                <strong
++                    className={`feed-card__price${mode === 'parcel' && trip.parcelPrice == null ? ' feed-card__price--muted' : ''}`}
++                >
++                    {mode === 'parcel' ? (
++                        trip.parcelPrice == null ? (
++                            t('card.parcelPriceNegotiable')
++                        ) : (
++                            <Money value={trip.parcelPrice} />
++                        )
++                    ) : (
++                        <Money value={price} />
++                    )}
+                 </strong>
+                 <Link
+                     className="sg-btn sg-btn--outline sg-btn--sm feed-card__details"
+@@ -266,7 +276,7 @@ export default function SearchPage() {
+         setErrors({});
+     }, [filterQuery]);
+     const applied = filters(params);
+-    const hasFilters = ['passenger', 'parcel', 'cargo', 'animals', 'freeTransport'].includes(mode);
++    const seatFilter = mode === 'passenger' || mode === 'freeTransport' || mode === 'rides';
+     const free = mode === 'freeTransport';
+     const area = free && draft.freeMode === 'AREA';
+     const rawSort = params.get('sort');
+@@ -276,11 +286,9 @@ export default function SearchPage() {
+         fromLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.from.place?.localityKey,
+         toLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.to.place?.localityKey,
+         date: applied.date,
+-        vehicleType: ['cargo', 'animals', 'passenger', 'parcel', 'freeTransport'].includes(mode)
+-            ? applied.vehicleType
+-            : undefined,
+-        minSeats: mode === 'passenger' ? applied.minSeats : undefined,
+-        maxPrice: mode === 'passenger' ? applied.maxPrice : undefined,
++        vehicleType: applied.vehicleType,
++        minSeats: seatFilter ? applied.minSeats : undefined,
++        maxPrice: applied.maxPrice,
+         mode: free ? applied.freeMode : mode === 'passenger' || mode === 'parcel' ? mode : undefined,
+         areaLocalityKey: free && applied.freeMode === 'AREA' ? applied.area.place?.localityKey : undefined,
+         sort: sort || undefined,
+@@ -320,12 +328,14 @@ export default function SearchPage() {
+         const dateProblem = dateError(draft.date, false, today());
+         if (dateProblem) invalid.date = dateProblem;
+         if (
+-            mode === 'passenger' &&
++            seatFilter &&
+             draft.minSeats &&
+-            (!/^\d+$/.test(draft.minSeats) || Number(draft.minSeats) < 1)
++            (!/^\d+$/.test(draft.minSeats) ||
++                Number(draft.minSeats) < 1 ||
++                Number(draft.minSeats) > 2147483647)
+         )
+             invalid.minSeats = 'out_of_range';
+-        if (mode === 'passenger' && draft.maxPrice && !/^\d{1,10}(\.\d{1,2})?$/.test(draft.maxPrice))
++        if (draft.maxPrice && !/^\d{1,10}(\.\d{1,2})?$/.test(draft.maxPrice))
+             invalid.maxPrice = 'invalid_money';
+         setErrors(invalid);
+         if (invalid.minSeats || invalid.maxPrice) setMoreFilters(true);
+@@ -340,7 +350,8 @@ export default function SearchPage() {
+             if (place) writePlace(next, name, place);
+         }
+         for (const name of ['date', 'vehicleType', 'minSeats', 'maxPrice', 'freeMode'] as const)
+-            if (draft[name]) next.set(name, draft[name]);
++            if (draft[name] && (name !== 'minSeats' || seatFilter) && (name !== 'freeMode' || free))
++                next.set(name, draft[name]);
+         if (sort) next.set('sort', sort);
+         setParams(next);
+         // Run after the router's normal scroll reset for the new query string.
+@@ -379,19 +390,8 @@ export default function SearchPage() {
+                         )}
+                         <h1>{t('dashboard.searchTitle')}</h1>
+                     </div>
+-                    <BackLink
+-                        className="search-back search-back--desktop"
+-                        to={searchReturn.href}
+-                        onClick={searchReturn.onClick}
+-                        desktopArrowSize={20}
+-                    />
+                 </div>
+-                <form
+-                    className={`search-layout${hasFilters ? '' : ' search-layout--simple'}`}
+-                    id="search-form"
+-                    noValidate
+-                    onSubmit={submit}
+-                >
++                <form className="search-layout" id="search-form" noValidate onSubmit={submit}>
+                     <div className="search-map">
+                         <SearchCover
+                             from={area ? undefined : draft.from.place}
+@@ -407,7 +407,7 @@ export default function SearchPage() {
+                         />
+                         <div className="search-mobile-heading">
+                             <BackLink
+-                                className="search-back search-back--mobile"
++                                className="search-back search-back--mobile sg-round-button"
+                                 to={searchReturn.href}
+                                 onClick={searchReturn.onClick}
+                                 aria-label={t('common.back')}
+@@ -520,94 +520,95 @@ export default function SearchPage() {
+                                 />
+                             </Field>
+                         </section>
+-                        {hasFilters && (
+-                            <section
+-                                className="search-filters search-panel"
+-                                aria-labelledby="search-filters-title"
+-                            >
+-                                <div className="search-filters__head">
+-                                    <h2 className="search-step" id="search-filters-title">
+-                                        <span className="search-step__number" aria-hidden="true">
+-                                            3
+-                                        </span>
+-                                        {t('search.design.filters')}
+-                                    </h2>
+-                                    <button
+-                                        type="button"
+-                                        className="search-filters-toggle sg-btn--outline"
+-                                        aria-expanded={moreFilters}
+-                                        aria-controls="extra-filters"
+-                                        onClick={() => setMoreFilters(!moreFilters)}
+-                                    >
+-                                        {t(moreFilters ? 'search.design.hide' : 'search.design.show')}
+-                                    </button>
+-                                </div>
+-                                <div
+-                                    id="extra-filters"
+-                                    className="search-filters__fields"
+-                                    hidden={!moreFilters}
++                        <section
++                            className="search-filters search-panel"
++                            aria-labelledby="search-filters-title"
++                        >
++                            <div className="search-filters__head">
++                                <h2 className="search-step" id="search-filters-title">
++                                    <span className="search-step__number" aria-hidden="true">
++                                        3
++                                    </span>
++                                    {t('search.design.filters')}
++                                </h2>
++                                <button
++                                    type="button"
++                                    className="search-filters-toggle sg-btn--outline"
++                                    aria-expanded={moreFilters}
++                                    aria-controls="extra-filters"
++                                    onClick={() => setMoreFilters(!moreFilters)}
+                                 >
+-                                    {mode === 'passenger' &&
+-                                        (['minSeats', 'maxPrice'] as const).map((name) => (
+-                                            <Field
+-                                                key={name}
+-                                                id={`search-${name}`}
+-                                                name={name}
+-                                                label={`search.${name}`}
+-                                                error={errors[name]}
+-                                            >
+-                                                <input
+-                                                    className="sg-input"
+-                                                    id={`search-${name}`}
+-                                                    type="number"
+-                                                    inputMode={name === 'minSeats' ? 'numeric' : 'decimal'}
+-                                                    min={name === 'minSeats' ? '1' : '0'}
+-                                                    step={name === 'minSeats' ? '1' : '0.01'}
+-                                                    value={draft[name]}
+-                                                    onChange={(event) =>
+-                                                        setDraft({ ...draft, [name]: event.target.value })
+-                                                    }
+-                                                    placeholder={t(`search.${name}Placeholder`)}
+-                                                />
+-                                            </Field>
+-                                        ))}
++                                    {t(moreFilters ? 'search.design.hide' : 'search.design.show')}
++                                </button>
++                            </div>
++                            <div id="extra-filters" className="search-filters__fields" hidden={!moreFilters}>
++                                {(seatFilter
++                                    ? (['minSeats', 'maxPrice'] as const)
++                                    : (['maxPrice'] as const)
++                                ).map((name) => (
+                                     <Field
+-                                        id="search-vehicle"
+-                                        label="search.vehicleType"
+-                                        className="search-filters__vehicle"
++                                        key={name}
++                                        id={`search-${name}`}
++                                        name={name}
++                                        label={
++                                            name === 'minSeats' && mode === 'rides'
++                                                ? 'search.minPassengers'
++                                                : `search.${name}`
++                                        }
++                                        error={errors[name]}
+                                     >
+-                                        <select
+-                                            className="sg-select"
+-                                            id="search-vehicle"
+-                                            value={draft.vehicleType}
++                                        <input
++                                            className="sg-input"
++                                            id={`search-${name}`}
++                                            type="number"
++                                            inputMode={name === 'minSeats' ? 'numeric' : 'decimal'}
++                                            min={name === 'minSeats' ? '1' : '0'}
++                                            step={name === 'minSeats' ? '1' : '0.01'}
++                                            value={draft[name]}
+                                             onChange={(event) =>
+-                                                setDraft({ ...draft, vehicleType: event.target.value })
++                                                setDraft({ ...draft, [name]: event.target.value })
+                                             }
+-                                        >
+-                                            <option value="">
+-                                                {t(
+-                                                    mode === 'cargo' || mode === 'animals'
+-                                                        ? 'search.anyVehicle'
+-                                                        : 'search.anyTripVehicle',
+-                                                )}
+-                                            </option>
+-                                            {(mode === 'cargo' || mode === 'animals'
+-                                                ? ['PORTER', 'GAZELLE', 'TRUCK']
+-                                                : ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK']
+-                                            ).map((value) => (
+-                                                <option key={value} value={value}>
+-                                                    {t(`vehicleType.${value}`)}
+-                                                </option>
+-                                            ))}
+-                                        </select>
++                                            placeholder={t(`search.${name}Placeholder`)}
++                                        />
+                                     </Field>
+-                                </div>
+-                            </section>
+-                        )}
++                                ))}
++                                <Field
++                                    id="search-vehicle"
++                                    label="search.vehicleType"
++                                    className="search-filters__vehicle"
++                                >
++                                    <select
++                                        className="sg-select"
++                                        id="search-vehicle"
++                                        value={draft.vehicleType}
++                                        onChange={(event) =>
++                                            setDraft({ ...draft, vehicleType: event.target.value })
++                                        }
++                                    >
++                                        <option value="">
++                                            {t(
++                                                mode === 'cargo' || mode === 'animals'
++                                                    ? 'search.anyVehicle'
++                                                    : 'search.anyTripVehicle',
++                                            )}
++                                        </option>
++                                        {(mode === 'cargo' || mode === 'animals'
++                                            ? ['PORTER', 'GAZELLE', 'TRUCK']
++                                            : ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK']
++                                        ).map((value) => (
++                                            <option key={value} value={value}>
++                                                {t(`vehicleType.${value}`)}
++                                            </option>
++                                        ))}
++                                    </select>
++                                </Field>
++                            </div>
++                        </section>
++
+                         <div className="search-submit-bar">
+                             <button type="submit" className="sg-btn search-submit" id="search-submit">
+                                 <span className="search-submit__step" aria-hidden="true">
+-                                    {hasFilters ? '4' : '3'}
++                                    4
+                                 </span>
+                                 <Icon name="search" size={20} />
+                                 {t('search.submit')}
+@@ -622,16 +623,16 @@ export default function SearchPage() {
+                                 <DateTime value={applied.date} numeric />
+                             </span>
+                         )}
+-                        {applied.vehicleType &&
+-                            ['passenger', 'parcel', 'cargo', 'animals', 'freeTransport'].includes(mode) && (
+-                                <span className="sg-chip">{t(`vehicleType.${applied.vehicleType}`)}</span>
+-                            )}
+-                        {mode === 'passenger' && applied.minSeats && (
++                        {applied.vehicleType && (
++                            <span className="sg-chip">{t(`vehicleType.${applied.vehicleType}`)}</span>
++                        )}
++                        {seatFilter && applied.minSeats && (
+                             <span className="sg-chip">
+-                                {t('search.minSeats')}: {applied.minSeats}
++                                {t(mode === 'rides' ? 'search.minPassengers' : 'search.minSeats')}:{' '}
++                                {applied.minSeats}
+                             </span>
+                         )}
+-                        {mode === 'passenger' && applied.maxPrice && (
++                        {applied.maxPrice && (
+                             <span className="sg-chip">
+                                 {t('search.maxPrice')}: <Money value={applied.maxPrice} />
+                             </span>
+diff --git a/frontend/src/publications/draft.ts b/frontend/src/publications/draft.ts
+index 3bc35b8..0a8b534 100644
+--- a/frontend/src/publications/draft.ts
++++ b/frontend/src/publications/draft.ts
+@@ -20,6 +20,7 @@ export interface PublicationDraft {
+     offeredSeats: string;
+     onePassenger: boolean;
+     pricePerPassenger: string;
++    parcelPrice: string;
+     allowsParcels: boolean;
+     allowsBaggage: boolean;
+     allowsSmallCargo: boolean;
+@@ -61,6 +62,7 @@ export const newDraft = (): PublicationDraft => ({
+     offeredSeats: '1',
+     onePassenger: false,
+     pricePerPassenger: '',
++    parcelPrice: '',
+     allowsParcels: false,
+     allowsBaggage: true,
+     allowsSmallCargo: false,
+@@ -118,6 +120,12 @@ export function prefillDraft(
+     const vehicle = params.get('vehicleType');
+     if ((type === 'cargo' || type === 'animals') && vehicle && cargoVehicle(vehicle))
+         result.vehicleType = vehicle;
++    if (
++        (type === 'ride' || type === 'parcel') &&
++        vehicle &&
++        ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].includes(vehicle)
++    )
++        result.vehicleType = vehicle;
+     if (type === 'trip' && params.get('mode') === 'parcelOrders') result.allowsParcels = true;
+     const date = params.get('date');
+     if (date && validDate(date) && date >= today()) {
+@@ -161,6 +169,7 @@ export function draftFromPublication(
+         return {
+             ...result,
+             date: keepDates ? item.date : '',
++            vehicleType: item.vehicleType ?? '',
+             category: item.category,
+             description: item.description,
+             weightKg: item.weightKg,
+@@ -174,6 +183,7 @@ export function draftFromPublication(
+             offeredSeats: String(item.offeredSeats),
+             onePassenger: item.offeredSeats > 0,
+             pricePerPassenger: item.pricePerPassenger ?? '',
++            parcelPrice: item.parcelPrice ?? '',
+             allowsParcels: item.allowsParcels,
+             allowsBaggage: item.allowsBaggage,
+             allowsSmallCargo: item.allowsSmallCargo,
+@@ -184,6 +194,7 @@ export function draftFromPublication(
+     if ('passenger' in item)
+         return {
+             ...result,
++            vehicleType: item.vehicleType ?? '',
+             passengers: String(item.passengers),
+             baggage: item.baggage,
+             desiredPrice: item.desiredPrice ?? '',
+@@ -240,8 +251,11 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
+         else if (!value.place) errors[name] = 'choose_place';
+         return value.place;
+     };
+-    const amount = (name: 'price' | 'pricePerPassenger' | 'budget' | 'desiredPrice', optional = false) => {
+-        const value = draft[name].trim();
++    const amount = (
++        name: 'price' | 'pricePerPassenger' | 'parcelPrice' | 'budget' | 'desiredPrice',
++        optional = false,
++    ) => {
++        const value = (draft[name] ?? '').trim();
+         if (!value && !optional) errors[name] = 'required';
+         else if (value && !money(value)) errors[name] = 'invalid_money';
+         return value || null;
+@@ -300,6 +314,7 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
+                 offeredSeats: seats,
+                 pricePerPassenger: seats ? amount('pricePerPassenger') : null,
+                 allowsParcels: draft.allowsParcels,
++                parcelPrice: draft.allowsParcels ? amount('parcelPrice', true) : null,
+                 allowsBaggage: draft.allowsBaggage,
+                 allowsSmallCargo: draft.allowsParcels && draft.allowsSmallCargo,
+                 allowsPickupAtAddress: draft.allowsPickupAtAddress,
+@@ -354,6 +369,14 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
+             });
+         }
+     }
++    if (type === 'ride' || type === 'parcel') {
++        if (
++            draft.vehicleType &&
++            !['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType)
++        )
++            errors.vehicleType = 'invalid';
++        body.vehicleType = draft.vehicleType || null;
++    }
+     if (!['CALL', 'WHATSAPP', 'TELEGRAM'].includes(draft.contactMethod)) errors.contactMethod = 'required';
+     if (draft.contactMethod === 'TELEGRAM') {
+         const contact = normalizeTelegram(draft.telegramContact);
+diff --git a/frontend/src/styles/integration.css b/frontend/src/styles/integration.css
+index bca03ab..bd6604b 100644
+--- a/frontend/src/styles/integration.css
++++ b/frontend/src/styles/integration.css
+@@ -108,13 +108,20 @@
+     position: absolute;
+     top: -3px;
+     right: -4px;
+-    padding: 1px 5px;
+-    min-width: 18px;
++    display: inline-grid;
++    place-items: center;
++    height: 20px;
++    padding: 0 5px;
++    box-sizing: border-box;
++    text-align: center;
++    font-family: var(--sg-font);
++    font-variant-numeric: tabular-nums;
++    min-width: 20px;
+     border-radius: 20px;
+     color: #fff;
+     background: #b64616;
+     font-size: 11px;
+-    line-height: 17px;
++    line-height: 1;
+ }
+ .restriction-banner {
+     padding: 16px;
+diff --git a/frontend/src/styles/publication-form.css b/frontend/src/styles/publication-form.css
+index 79ef549..46deff2 100644
+--- a/frontend/src/styles/publication-form.css
++++ b/frontend/src/styles/publication-form.css
+@@ -400,8 +400,7 @@ html[data-layout='mobile'] .create-chooser {
+     min-width: 0;
+ }
+ 
+-.create-page__head .create-back,
+-.search-page .search-back {
++.create-page__head .create-back {
+     justify-self: start;
+     gap: 8px;
+     min-height: 44px;
+@@ -411,7 +410,6 @@ html[data-layout='mobile'] .create-chooser {
+     border: 1px solid var(--sg-border-strong);
+     color: var(--sg-ink);
+ }
+-.create-page__head .create-back:hover,
+-.search-page .search-back:hover {
++.create-page__head .create-back:hover {
+     background: var(--sg-peach-gradient);
+ }
+diff --git a/frontend/src/styles/search.css b/frontend/src/styles/search.css
+index 80e5c03..c4de171 100644
+--- a/frontend/src/styles/search.css
++++ b/frontend/src/styles/search.css
+@@ -12,57 +12,6 @@ html:has(#search-page) body {
+     background: var(--search-background);
+ }
+ 
+-html:has(#search-page) .sg-header {
+-    position: relative;
+-    display: flex;
+-    align-items: center;
+-    gap: 20px;
+-    width: calc(100% - 80px);
+-    max-width: 1200px;
+-    margin-inline: auto;
+-    min-height: 72px;
+-    border: 0;
+-    background: transparent;
+-    box-shadow: none;
+-    backdrop-filter: none;
+-}
+-
+-html:has(#search-page) .sg-header__inner {
+-    flex: 1;
+-    width: auto;
+-    min-height: 72px;
+-    padding: 0;
+-}
+-
+-html:has(#search-page) .sg-header .sg-logo__image {
+-    width: 170px;
+-}
+-
+-html:has(#search-page) .sg-header .sg-nav,
+-html:has(#search-page) .sg-header__actions {
+-    display: none;
+-}
+-
+-html:has(#search-page) .sg-header__role {
+-    flex: 0 0 auto;
+-    width: auto;
+-    margin: 0;
+-    padding: 0;
+-}
+-
+-html:has(#search-page) .sg-role,
+-html:has(#search-page) .sg-role__options {
+-    margin: 0;
+-    background: #f6e3d5;
+-    box-shadow: none;
+-}
+-
+-html:has(#search-page) .sg-segmented__option.is-active {
+-    color: var(--search-ink);
+-    background: white;
+-    box-shadow: none;
+-}
+-
+ .search-page.sg-container {
+     max-width: 1280px;
+     padding: 8px 40px 64px;
+@@ -89,29 +38,6 @@ html:has(#search-page) .sg-segmented__option.is-active {
+     font-size: clamp(28px, 3vw, 36px);
+ }
+ 
+-.search-page .search-back {
+-    display: inline-flex;
+-    align-items: center;
+-    justify-content: center;
+-    flex: 0 0 auto;
+-    gap: 8px;
+-    min-height: 44px;
+-    padding: 10px 16px;
+-    margin: 0;
+-    border: 1px solid var(--search-border);
+-    border-radius: 999px;
+-    color: var(--search-ink);
+-    background: white;
+-    text-decoration: none;
+-    font-weight: 600;
+-    box-shadow: none;
+-}
+-
+-.search-page .search-back:hover {
+-    border-color: var(--search-accent);
+-    background: #fffaf6;
+-}
+-
+ .search-layout {
+     display: grid;
+     grid-template-columns: repeat(2, minmax(0, 1fr));
+@@ -335,7 +261,11 @@ html:has(#search-page) .sg-segmented__option.is-active {
+ }
+ 
+ .search-step__number {
+-    display: inline-flex;
++    display: inline-grid;
++    place-items: center;
++    padding: 0;
++    line-height: 1;
++    font-variant-numeric: tabular-nums;
+     align-items: center;
+     justify-content: center;
+     flex: 0 0 28px;
+@@ -552,7 +482,11 @@ html:has(#search-page) .sg-segmented__option.is-active {
+     background: #382e27;
+ }
+ .search-submit__step {
+-    display: inline-flex;
++    display: inline-grid;
++    place-items: center;
++    padding: 0;
++    line-height: 1;
++    font-variant-numeric: tabular-nums;
+     align-items: center;
+     justify-content: center;
+     width: 28px;
+@@ -661,12 +595,7 @@ html[data-layout='mobile'] .search-mobile-heading {
+     gap: 12px;
+     pointer-events: none;
+ }
+-html[data-layout='mobile'] .search-page .search-back--mobile {
+-    width: 44px;
+-    height: 44px;
+-    min-height: 44px;
+-    padding: 0;
+-    border: 0;
++html[data-layout='mobile'] .search-back--mobile {
+     pointer-events: auto;
+ }
+ html[data-layout='mobile'] .search-mobile-heading h1 {
+diff --git a/frontend/src/types.ts b/frontend/src/types.ts
+index 4687147..69f7224 100644
+--- a/frontend/src/types.ts
++++ b/frontend/src/types.ts
+@@ -129,6 +129,7 @@ export interface Trip extends TimedRoute {
+     offeredSeats: number;
+     availableSeats: number;
+     pricePerPassenger: string;
++    parcelPrice?: string | null;
+     allowsParcels: boolean;
+     allowsBaggage: boolean;
+     allowsPickupAtAddress: boolean;
+@@ -155,6 +156,7 @@ export interface Cargo extends TimedRoute {
+     acceptingOffers: boolean;
+ }
+ export interface Parcel {
++    vehicleType?: VehicleType | null;
+     contactMethod?: ContactMethod | null;
+     id: string;
+     publicId: string;
+@@ -173,6 +175,7 @@ export interface Parcel {
+     updatedAt: string;
+ }
+ export interface Ride extends TimedRoute {
++    vehicleType?: VehicleType | null;
+     passenger: Person;
+     passengers: number;
+     baggage: boolean;
+diff --git a/src/main/java/kg/attractor/sapargo/controller/AnimalRequestController.java b/src/main/java/kg/attractor/sapargo/controller/AnimalRequestController.java
+index 6be4171..68f01aa 100644
+--- a/src/main/java/kg/attractor/sapargo/controller/AnimalRequestController.java
++++ b/src/main/java/kg/attractor/sapargo/controller/AnimalRequestController.java
+@@ -62,7 +62,7 @@ public class AnimalRequestController {
+     }
+ 
+     @Operation(summary = "Найти заявки на перевозку животных",
+-            description = "Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `sort` (DEPARTURE, PUBLISHED, PRICE_ASC, PRICE_DESC), `page`, `size`. фильтры действуют совместно.")
++            description = "Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `maxPrice`, `sort` (DEPARTURE, PUBLISHED, PRICE_ASC, PRICE_DESC), `page`, `size`. фильтры действуют совместно.")
+     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+     @GetMapping("/api/animal-requests")
+     public PageResponse<CargoRequestResponse> search(
+@@ -71,9 +71,11 @@ public class AnimalRequestController {
+             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+             @RequestParam(required = false) VehicleType vehicleType,
+             @RequestParam(required = false) CargoSort sort,
++            @RequestParam(required = false) String maxPrice,
+             @RequestParam(defaultValue = "0") int page,
+             @RequestParam(defaultValue = "20") int size) {
+-        return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
++        if (maxPrice == null) return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
++        return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType, sort, SearchFilterValues.maxPrice(maxPrice), page, size);
+     }
+ 
+     @Operation(summary = "Получить карточку перевозки животных",
+diff --git a/src/main/java/kg/attractor/sapargo/controller/CargoRequestController.java b/src/main/java/kg/attractor/sapargo/controller/CargoRequestController.java
+index 3b9fcba..2ed7f17 100644
+--- a/src/main/java/kg/attractor/sapargo/controller/CargoRequestController.java
++++ b/src/main/java/kg/attractor/sapargo/controller/CargoRequestController.java
+@@ -35,7 +35,7 @@ public class CargoRequestController {
+         return publications.updateCargo(id, request);
+     }
+     @Operation(summary = "Найти грузовые заявки",
+-            description = "Все. фильтры поиска и sort: DEPARTURE (по умолчанию), PUBLISHED, PRICE_ASC, PRICE_DESC. 200 страница CargoRequestResponse.")
++            description = "Все. фильтры поиска, maxPrice и sort: DEPARTURE (по умолчанию), PUBLISHED, PRICE_ASC, PRICE_DESC. 200 страница CargoRequestResponse.")
+     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
+     @GetMapping("/api/cargo-requests")
+@@ -44,8 +44,10 @@ public class CargoRequestController {
+             @RequestParam(required = false) String toLocalityKey,
+             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+             @RequestParam(required = false) VehicleType vehicleType, @RequestParam(required = false) CargoSort sort,
++            @RequestParam(required = false) String maxPrice,
+             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+-        return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
++        if (maxPrice == null) return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
++        return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType, sort, SearchFilterValues.maxPrice(maxPrice), page, size);
+     }
+     @Operation(summary = "Открыть грузовую заявку",
+             description = "Все. ID заявки. 200 CargoRequestResponse.")
+diff --git a/src/main/java/kg/attractor/sapargo/controller/FreeTransportController.java b/src/main/java/kg/attractor/sapargo/controller/FreeTransportController.java
+index 4bc5632..7a38a24 100644
+--- a/src/main/java/kg/attractor/sapargo/controller/FreeTransportController.java
++++ b/src/main/java/kg/attractor/sapargo/controller/FreeTransportController.java
+@@ -49,7 +49,7 @@ public class FreeTransportController {
+     }
+ 
+     @Operation(summary = "Найти свободный транспорт",
+-            description = "Все. mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, page, size. 200 страница FreeTransportResponse.")
++            description = "Все. mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, minSeats, maxPrice, page, size. 200 страница FreeTransportResponse.")
+     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
+     @GetMapping("/api/free-transports")
+@@ -60,10 +60,13 @@ public class FreeTransportController {
+             @RequestParam(required = false) String areaLocalityKey,
+             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+             @RequestParam(required = false) VehicleType vehicleType,
++            @RequestParam(required = false) String minSeats,
++            @RequestParam(required = false) String maxPrice,
+             @RequestParam(defaultValue = "0") int page,
+             @RequestParam(defaultValue = "20") int size) {
+-        return transports.search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey,
++        if (minSeats == null && maxPrice == null) return transports.search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey,
+                 date, vehicleType, page, size);
++        return transports.search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, SearchFilterValues.minSeats(minSeats), SearchFilterValues.maxPrice(maxPrice), page, size);
+     }
+ 
+     @Operation(summary = "Посмотреть объявление о транспорте",
+diff --git a/src/main/java/kg/attractor/sapargo/controller/ParcelOrderController.java b/src/main/java/kg/attractor/sapargo/controller/ParcelOrderController.java
+index f63d2dd..bc63b9d 100644
+--- a/src/main/java/kg/attractor/sapargo/controller/ParcelOrderController.java
++++ b/src/main/java/kg/attractor/sapargo/controller/ParcelOrderController.java
+@@ -1,5 +1,6 @@
+ package kg.attractor.sapargo.controller;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import io.swagger.v3.oas.annotations.Operation;
+ import io.swagger.v3.oas.annotations.responses.ApiResponse;
+ import io.swagger.v3.oas.annotations.tags.Tag;
+@@ -46,7 +47,7 @@ public class ParcelOrderController {
+     }
+ 
+     @Operation(summary = "Найти объявления о посылках",
+-            description = "Все. fromLocalityKey, toLocalityKey, date, page, size. 200 страница ParcelOrderResponse.")
++            description = "Все. fromLocalityKey, toLocalityKey, date, vehicleType, maxPrice, page, size. 200 страница ParcelOrderResponse.")
+     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
+     @GetMapping("/api/parcel-orders")
+@@ -54,9 +55,12 @@ public class ParcelOrderController {
+             @RequestParam(required = false) String fromLocalityKey,
+             @RequestParam(required = false) String toLocalityKey,
+             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
++            @RequestParam(required = false) String maxPrice,
++            @RequestParam(required = false) VehicleType vehicleType,
+             @RequestParam(defaultValue = "0") int page,
+             @RequestParam(defaultValue = "20") int size) {
+-        return orders.search(fromLocalityKey, toLocalityKey, date, page, size);
++        if (maxPrice == null && vehicleType == null) return orders.search(fromLocalityKey, toLocalityKey, date, page, size);
++        return orders.search(fromLocalityKey, toLocalityKey, date, vehicleType, SearchFilterValues.maxPrice(maxPrice), page, size);
+     }
+ 
+     @Operation(summary = "Открыть объявление о посылке",
+diff --git a/src/main/java/kg/attractor/sapargo/controller/RideRequestController.java b/src/main/java/kg/attractor/sapargo/controller/RideRequestController.java
+index f04f619..91e2e18 100644
+--- a/src/main/java/kg/attractor/sapargo/controller/RideRequestController.java
++++ b/src/main/java/kg/attractor/sapargo/controller/RideRequestController.java
+@@ -1,5 +1,6 @@
+ package kg.attractor.sapargo.controller;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import io.swagger.v3.oas.annotations.Operation;
+ import io.swagger.v3.oas.annotations.responses.ApiResponse;
+ import io.swagger.v3.oas.annotations.tags.Tag;
+@@ -47,7 +48,7 @@ public class RideRequestController {
+     }
+ 
+     @Operation(summary = "Найти заявки пассажиров",
+-            description = "Все. fromLocalityKey, toLocalityKey, date, page, size. 200 страница RideRequestResponse.")
++            description = "Все. fromLocalityKey, toLocalityKey, date, minSeats (число пассажиров от), maxPrice, vehicleType, page, size. 200 страница RideRequestResponse.")
+     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
+     @GetMapping("/api/ride-requests")
+@@ -55,9 +56,13 @@ public class RideRequestController {
+             @RequestParam(required = false) String fromLocalityKey,
+             @RequestParam(required = false) String toLocalityKey,
+             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
++            @RequestParam(required = false) String minSeats,
++            @RequestParam(required = false) String maxPrice,
++            @RequestParam(required = false) VehicleType vehicleType,
+             @RequestParam(defaultValue = "0") int page,
+             @RequestParam(defaultValue = "20") int size) {
+-        return rideRequests.search(fromLocalityKey, toLocalityKey, date, page, size);
++        if (minSeats == null && maxPrice == null && vehicleType == null) return rideRequests.search(fromLocalityKey, toLocalityKey, date, page, size);
++        return rideRequests.search(fromLocalityKey, toLocalityKey, date, SearchFilterValues.minSeats(minSeats), SearchFilterValues.maxPrice(maxPrice), vehicleType, page, size);
+     }
+ 
+     @Operation(summary = "Открыть заявку пассажира",
+diff --git a/src/main/java/kg/attractor/sapargo/dto/ParcelOrderCreateRequest.java b/src/main/java/kg/attractor/sapargo/dto/ParcelOrderCreateRequest.java
+index ee048bf..c8aa29c 100644
+--- a/src/main/java/kg/attractor/sapargo/dto/ParcelOrderCreateRequest.java
++++ b/src/main/java/kg/attractor/sapargo/dto/ParcelOrderCreateRequest.java
+@@ -1,5 +1,6 @@
+ package kg.attractor.sapargo.dto;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import kg.attractor.sapargo.models.enums.ContactMethod;
+ import jakarta.validation.Valid;
+ import jakarta.validation.constraints.DecimalMin;
+@@ -21,8 +22,14 @@ public record ParcelOrderCreateRequest(
+         @NotNull LocalDate date,
+         @NotNull @Digits(integer = 10, fraction = 2) @DecimalMin("0.00") BigDecimal budget,
+         ContactMethod contactMethod,
+-        @Size(max = 100) String telegramContact
++        @Size(max = 100) String telegramContact,
++        VehicleType vehicleType
+ ) {
++    public ParcelOrderCreateRequest(LocationRequest from, LocationRequest to, String category, String description,
++            BigDecimal weightKg, String dimensions, LocalDate date, BigDecimal budget,
++            ContactMethod contactMethod, String telegramContact) {
++        this(from, to, category, description, weightKg, dimensions, date, budget, contactMethod, telegramContact, null);
++    }
+     public ParcelOrderCreateRequest(LocationRequest from, LocationRequest to, String category, String description,
+             BigDecimal weightKg, String dimensions, LocalDate date, BigDecimal budget) {
+         this(from, to, category, description, weightKg, dimensions, date, budget, null, null);
+diff --git a/src/main/java/kg/attractor/sapargo/dto/ParcelOrderResponse.java b/src/main/java/kg/attractor/sapargo/dto/ParcelOrderResponse.java
+index 53b0423..5783e5a 100644
+--- a/src/main/java/kg/attractor/sapargo/dto/ParcelOrderResponse.java
++++ b/src/main/java/kg/attractor/sapargo/dto/ParcelOrderResponse.java
+@@ -1,5 +1,6 @@
+ package kg.attractor.sapargo.dto;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import io.swagger.v3.oas.annotations.media.Schema;
+ 
+ import kg.attractor.sapargo.models.enums.ContactMethod;
+@@ -26,8 +27,16 @@ public record ParcelOrderResponse(
+         boolean active,
+         OffsetDateTime createdAt,
+         OffsetDateTime updatedAt,
+-        ContactMethod contactMethod
++        ContactMethod contactMethod,
++        VehicleType vehicleType
+ ) {
++    public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from,
++            LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions,
++            LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt,
++            OffsetDateTime updatedAt, ContactMethod contactMethod) {
++        this(id, publicId, sender, from, to, category, description, weightKg, dimensions, date, budget, status,
++                active, createdAt, updatedAt, contactMethod, null);
++    }
+     public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from,
+             LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions,
+             LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt,
+diff --git a/src/main/java/kg/attractor/sapargo/dto/RideRequestCreateRequest.java b/src/main/java/kg/attractor/sapargo/dto/RideRequestCreateRequest.java
+index ff036cb..1dfd8d1 100644
+--- a/src/main/java/kg/attractor/sapargo/dto/RideRequestCreateRequest.java
++++ b/src/main/java/kg/attractor/sapargo/dto/RideRequestCreateRequest.java
+@@ -1,5 +1,6 @@
+ package kg.attractor.sapargo.dto;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import com.fasterxml.jackson.annotation.JsonFormat;
+ import jakarta.validation.Valid;
+ import jakarta.validation.constraints.*;
+@@ -19,5 +20,12 @@ public record RideRequestCreateRequest(
+         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal desiredPrice,
+         @Size(max = 1000) String comment,
+         @NotNull ContactMethod contactMethod,
+-        @Size(max = 100) String telegramContact
+-) {}
++        @Size(max = 100) String telegramContact,
++        VehicleType vehicleType
++) {
++    public RideRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
++            Integer passengers, Boolean baggage, BigDecimal desiredPrice, String comment,
++            ContactMethod contactMethod, String telegramContact) {
++        this(from, to, departureAt, passengers, baggage, desiredPrice, comment, contactMethod, telegramContact, null);
++    }
++}
+diff --git a/src/main/java/kg/attractor/sapargo/dto/RideRequestResponse.java b/src/main/java/kg/attractor/sapargo/dto/RideRequestResponse.java
+index 82e3a34..df3f1da 100644
+--- a/src/main/java/kg/attractor/sapargo/dto/RideRequestResponse.java
++++ b/src/main/java/kg/attractor/sapargo/dto/RideRequestResponse.java
+@@ -1,5 +1,6 @@
+ package kg.attractor.sapargo.dto;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import io.swagger.v3.oas.annotations.media.Schema;
+ 
+ import com.fasterxml.jackson.annotation.JsonFormat;
+@@ -24,5 +25,14 @@ public record RideRequestResponse(
+         RideRequestStatus status,
+         boolean active,
+         OffsetDateTime createdAt,
+-        OffsetDateTime updatedAt
+-) {}
++        OffsetDateTime updatedAt,
++        VehicleType vehicleType
++) {
++    public RideRequestResponse(UUID id, String publicId, UserSummaryResponse passenger, LocationResponse from,
++            LocationResponse to, OffsetDateTime departureAt, int passengers, boolean baggage, BigDecimal desiredPrice,
++            String comment, ContactMethod contactMethod, RideRequestStatus status, boolean active,
++            OffsetDateTime createdAt, OffsetDateTime updatedAt) {
++        this(id, publicId, passenger, from, to, departureAt, passengers, baggage, desiredPrice, comment,
++                contactMethod, status, active, createdAt, updatedAt, null);
++    }
++}
+diff --git a/src/main/java/kg/attractor/sapargo/dto/TripCreateRequest.java b/src/main/java/kg/attractor/sapargo/dto/TripCreateRequest.java
+index a6eb4ff..cf00b0a 100644
+--- a/src/main/java/kg/attractor/sapargo/dto/TripCreateRequest.java
++++ b/src/main/java/kg/attractor/sapargo/dto/TripCreateRequest.java
+@@ -59,8 +59,17 @@ public record TripCreateRequest(
+ 
+         Boolean allowsAnimals,
+         ContactMethod contactMethod,
+-        @Size(max = 100) String telegramContact
++        @Size(max = 100) String telegramContact,
++        @Digits(integer = 10, fraction = 2) @DecimalMin("0.00") BigDecimal parcelPrice
+ ) {
++    public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
++            BigDecimal offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
++            BigDecimal pricePerPassenger, Boolean allowsPickupAtAddress, String pickupArea,
++            Boolean allowsSmallCargo, Boolean allowsAnimals, ContactMethod contactMethod, String telegramContact) {
++        this(vehicleId, from, to, departureAt, offeredSeats, allowsParcels, allowsBaggage, comment,
++                pricePerPassenger, allowsPickupAtAddress, pickupArea, allowsSmallCargo, allowsAnimals,
++                contactMethod, telegramContact, null);
++    }
+     public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
+             BigDecimal offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
+             BigDecimal pricePerPassenger, Boolean allowsPickupAtAddress, String pickupArea,
+diff --git a/src/main/java/kg/attractor/sapargo/dto/TripResponse.java b/src/main/java/kg/attractor/sapargo/dto/TripResponse.java
+index 84256f3..08d6975 100644
+--- a/src/main/java/kg/attractor/sapargo/dto/TripResponse.java
++++ b/src/main/java/kg/attractor/sapargo/dto/TripResponse.java
+@@ -16,4 +16,15 @@ public record TripResponse(UUID id, String publicId, UserSummaryResponse driver,
+                            boolean allowsPickupAtAddress, String pickupArea, boolean allowsSmallCargo,
+                            boolean allowsAnimals, String comment, TripStatus status,
+                            boolean acceptingRequests, OffsetDateTime createdAt, OffsetDateTime updatedAt,
+-                           ContactMethod contactMethod) {}
++                           ContactMethod contactMethod,
++                           @Schema(type = "string") @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal parcelPrice) {
++    public TripResponse(UUID id, String publicId, UserSummaryResponse driver, PublicVehicleResponse vehicle,
++            LocationResponse from, LocationResponse to, OffsetDateTime departureAt, int offeredSeats, int availableSeats,
++            BigDecimal pricePerPassenger, boolean allowsParcels, boolean allowsBaggage, boolean allowsPickupAtAddress,
++            String pickupArea, boolean allowsSmallCargo, boolean allowsAnimals, String comment, TripStatus status,
++            boolean acceptingRequests, OffsetDateTime createdAt, OffsetDateTime updatedAt, ContactMethod contactMethod) {
++        this(id, publicId, driver, vehicle, from, to, departureAt, offeredSeats, availableSeats, pricePerPassenger,
++                allowsParcels, allowsBaggage, allowsPickupAtAddress, pickupArea, allowsSmallCargo, allowsAnimals,
++                comment, status, acceptingRequests, createdAt, updatedAt, contactMethod, null);
++    }
++}
+diff --git a/src/main/java/kg/attractor/sapargo/models/ParcelOrder.java b/src/main/java/kg/attractor/sapargo/models/ParcelOrder.java
+index d157b01..2dde19d 100644
+--- a/src/main/java/kg/attractor/sapargo/models/ParcelOrder.java
++++ b/src/main/java/kg/attractor/sapargo/models/ParcelOrder.java
+@@ -1,5 +1,6 @@
+ package kg.attractor.sapargo.models;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import kg.attractor.sapargo.models.enums.ContactMethod;
+ import org.hibernate.annotations.Formula;
+ import jakarta.persistence.*;
+@@ -65,6 +66,10 @@ public class ParcelOrder {
+     })
+     private Location to;
+ 
++    @Enumerated(EnumType.STRING)
++    @Column(name = "vehicle_type", length = 32)
++    private VehicleType vehicleType;
++
+     @Column(nullable = false, length = 30)
+     private String category;
+ 
+diff --git a/src/main/java/kg/attractor/sapargo/models/RideRequest.java b/src/main/java/kg/attractor/sapargo/models/RideRequest.java
+index a76cef4..56e98c3 100644
+--- a/src/main/java/kg/attractor/sapargo/models/RideRequest.java
++++ b/src/main/java/kg/attractor/sapargo/models/RideRequest.java
+@@ -1,5 +1,6 @@
+ package kg.attractor.sapargo.models;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import org.hibernate.annotations.Formula;
+ import jakarta.persistence.*;
+ import org.hibernate.annotations.Generated;
+@@ -60,6 +61,10 @@ public class RideRequest {
+     @Column(name = "departure_at", nullable = false)
+     private OffsetDateTime departureAt;
+ 
++    @Enumerated(EnumType.STRING)
++    @Column(name = "vehicle_type", length = 32)
++    private VehicleType vehicleType;
++
+     @Column(nullable = false)
+     private int passengers;
+ 
+diff --git a/src/main/java/kg/attractor/sapargo/models/Trip.java b/src/main/java/kg/attractor/sapargo/models/Trip.java
+index abf4bad..7d20523 100644
+--- a/src/main/java/kg/attractor/sapargo/models/Trip.java
++++ b/src/main/java/kg/attractor/sapargo/models/Trip.java
+@@ -140,6 +140,9 @@ public class Trip {
+     @Column(length = 1000)
+     private String comment;
+ 
++    @Column(name = "parcel_price", precision = 12, scale = 2)
++    private BigDecimal parcelPrice;
++
+     @Column(name = "price_per_passenger", precision = 12, scale = 2)
+     private BigDecimal pricePerPassenger;
+ 
+diff --git a/src/main/java/kg/attractor/sapargo/repository/CargoRequestRepository.java b/src/main/java/kg/attractor/sapargo/repository/CargoRequestRepository.java
+index 4ed0f0d..73d1ff7 100644
+--- a/src/main/java/kg/attractor/sapargo/repository/CargoRequestRepository.java
++++ b/src/main/java/kg/attractor/sapargo/repository/CargoRequestRepository.java
+@@ -14,6 +14,7 @@ import org.springframework.data.jpa.repository.Query;
+ import org.springframework.data.repository.query.Param;
+ 
+ import java.time.OffsetDateTime;
++import java.math.BigDecimal;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
+@@ -32,6 +33,7 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
+           and (:filterDate = false or (c.departureAt >= :dateFrom and c.departureAt < :dateTo))
+           and c.vehicleType = coalesce(:vehicleType, c.vehicleType)
+           and c.requestType = :requestType
++          and (:maxPrice is null or c.budget <= :maxPrice)
+           and c.removedAt is null and not exists (select r.id from UserRestriction r where r.user = c.client
+             and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))
+         """)
+@@ -39,7 +41,13 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
+                               @Param("fromKey") String fromKey, @Param("toKey") String toKey,
+                               @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
+                               @Param("dateTo") OffsetDateTime dateTo, @Param("vehicleType") VehicleType vehicleType,
+-                              @Param("requestType") CargoRequestKind requestType, Pageable pageable);
++                              @Param("requestType") CargoRequestKind requestType, @Param("maxPrice") BigDecimal maxPrice, Pageable pageable);
++
++    default Page<CargoRequest> search(CargoRequestStatus status, OffsetDateTime now, String fromKey, String toKey,
++            boolean filterDate, OffsetDateTime dateFrom, OffsetDateTime dateTo, VehicleType vehicleType,
++            CargoRequestKind requestType, Pageable pageable) {
++        return search(status, now, fromKey, toKey, filterDate, dateFrom, dateTo, vehicleType, requestType, null, pageable);
++    }
+ 
+     @EntityGraph(attributePaths = "client")
+     @Query("""
+diff --git a/src/main/java/kg/attractor/sapargo/repository/ParcelOrderRepository.java b/src/main/java/kg/attractor/sapargo/repository/ParcelOrderRepository.java
+index 7728520..cddce6b 100644
+--- a/src/main/java/kg/attractor/sapargo/repository/ParcelOrderRepository.java
++++ b/src/main/java/kg/attractor/sapargo/repository/ParcelOrderRepository.java
+@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
+ import org.springframework.data.repository.query.Param;
+ 
+ import java.time.LocalDate;
++import java.math.BigDecimal;
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
+@@ -24,12 +26,20 @@ public interface ParcelOrderRepository extends JpaRepository<ParcelOrder, UUID>
+               and p.from.localityKey = coalesce(:fromKey, p.from.localityKey)
+               and p.to.localityKey = coalesce(:toKey, p.to.localityKey)
+               and p.deliveryDate = coalesce(:date, p.deliveryDate)
++              and (:maxPrice is null or p.budget <= :maxPrice)
++              and (:vehicleType is null or p.vehicleType is null or p.vehicleType = :vehicleType)
+               and p.removedAt is null and not exists (select r.id from UserRestriction r where r.user = p.sender
+                 and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))
+             """)
+     Page<ParcelOrder> search(@Param("status") ParcelOrderStatus status,
+             @Param("today") LocalDate today, @Param("fromKey") String fromKey,
+-            @Param("toKey") String toKey, @Param("date") LocalDate date, Pageable pageable);
++            @Param("toKey") String toKey, @Param("date") LocalDate date,
++            @Param("vehicleType") VehicleType vehicleType, @Param("maxPrice") BigDecimal maxPrice, Pageable pageable);
++
++    default Page<ParcelOrder> search(ParcelOrderStatus status, LocalDate today, String fromKey,
++            String toKey, LocalDate date, Pageable pageable) {
++        return search(status, today, fromKey, toKey, date, null, null, pageable);
++    }
+ 
+     @EntityGraph(attributePaths = "sender")
+     @Query("""
+diff --git a/src/main/java/kg/attractor/sapargo/repository/RideRequestRepository.java b/src/main/java/kg/attractor/sapargo/repository/RideRequestRepository.java
+index 86d6439..8bc8119 100644
+--- a/src/main/java/kg/attractor/sapargo/repository/RideRequestRepository.java
++++ b/src/main/java/kg/attractor/sapargo/repository/RideRequestRepository.java
+@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
+ import org.springframework.data.repository.query.Param;
+ 
+ import java.time.OffsetDateTime;
++import java.math.BigDecimal;
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
+@@ -25,6 +27,9 @@ public interface RideRequestRepository extends JpaRepository<RideRequest, UUID>
+           and r.from.localityKey = coalesce(:fromKey, r.from.localityKey)
+           and r.to.localityKey = coalesce(:toKey, r.to.localityKey)
+           and (:filterDate = false or (r.departureAt >= :dateFrom and r.departureAt < :dateTo))
++          and (:minSeats is null or r.passengers >= :minSeats)
++          and (:maxPrice is null or r.desiredPrice <= :maxPrice)
++          and (:vehicleType is null or r.vehicleType is null or r.vehicleType = :vehicleType)
+           and r.removedAt is null and not exists (select x.id from UserRestriction x where x.user = r.passenger
+             and x.liftedAt is null and (x.endsAt is null or x.endsAt > current_timestamp))
+         """, countQuery = """
+@@ -33,13 +38,22 @@ public interface RideRequestRepository extends JpaRepository<RideRequest, UUID>
+           and r.from.localityKey = coalesce(:fromKey, r.from.localityKey)
+           and r.to.localityKey = coalesce(:toKey, r.to.localityKey)
+           and (:filterDate = false or (r.departureAt >= :dateFrom and r.departureAt < :dateTo))
++          and (:minSeats is null or r.passengers >= :minSeats)
++          and (:maxPrice is null or r.desiredPrice <= :maxPrice)
++          and (:vehicleType is null or r.vehicleType is null or r.vehicleType = :vehicleType)
+           and r.removedAt is null and not exists (select x.id from UserRestriction x where x.user = r.passenger
+             and x.liftedAt is null and (x.endsAt is null or x.endsAt > current_timestamp))
+         """)
+     Page<RideRequest> search(@Param("status") RideRequestStatus status, @Param("now") OffsetDateTime now,
+             @Param("fromKey") String fromKey, @Param("toKey") String toKey,
+             @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
+-            @Param("dateTo") OffsetDateTime dateTo, Pageable pageable);
++            @Param("dateTo") OffsetDateTime dateTo, @Param("minSeats") Integer minSeats,
++            @Param("maxPrice") BigDecimal maxPrice, @Param("vehicleType") VehicleType vehicleType, Pageable pageable);
++
++    default Page<RideRequest> search(RideRequestStatus status, OffsetDateTime now, String fromKey, String toKey,
++            boolean filterDate, OffsetDateTime dateFrom, OffsetDateTime dateTo, Pageable pageable) {
++        return search(status, now, fromKey, toKey, filterDate, dateFrom, dateTo, null, null, null, pageable);
++    }
+ 
+     @EntityGraph(attributePaths = "passenger")
+     @Query("""
+diff --git a/src/main/java/kg/attractor/sapargo/repository/TripRepository.java b/src/main/java/kg/attractor/sapargo/repository/TripRepository.java
+index b1ff97f..f8628dc 100644
+--- a/src/main/java/kg/attractor/sapargo/repository/TripRepository.java
++++ b/src/main/java/kg/attractor/sapargo/repository/TripRepository.java
+@@ -37,7 +37,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
+                 (select count(p) from PassengerRequest p where p.trip = t and p.status = :confirmed)))
+           and (:minSeats is null or (t.offeredSeats -
+                 (select count(p) from PassengerRequest p where p.trip = t and p.status = :confirmed)) >= :minSeats)
+-          and (:maxPrice is null or t.pricePerPassenger <= :maxPrice)
++          and (:maxPrice is null or (:parcelsOnly = true and t.parcelPrice <= :maxPrice)
++            or (:parcelsOnly = false and t.pricePerPassenger <= :maxPrice))
+           and (:vehicleType is null or t.vehicle.type = :vehicleType)
+           and (:allowsAnimals is null or t.allowsAnimals = :allowsAnimals)
+           and t.removedAt is null and not exists (select r.id from UserRestriction r where r.user = t.driver
+diff --git a/src/main/java/kg/attractor/sapargo/service/FreeTransportService.java b/src/main/java/kg/attractor/sapargo/service/FreeTransportService.java
+index a109fbc..a754738 100644
+--- a/src/main/java/kg/attractor/sapargo/service/FreeTransportService.java
++++ b/src/main/java/kg/attractor/sapargo/service/FreeTransportService.java
+@@ -1,5 +1,6 @@
+ package kg.attractor.sapargo.service;
+ 
++import java.math.BigDecimal;
+ import kg.attractor.sapargo.dto.FreeTransportCreateRequest;
+ import kg.attractor.sapargo.dto.FreeTransportResponse;
+ import kg.attractor.sapargo.dto.MyScope;
+@@ -25,4 +26,6 @@ public interface FreeTransportService {
+     PageResponse<FreeTransportResponse> findByDriver(UUID driverId, int page, int size);
+ 
+     FreeTransportResponse withdraw(UUID id);
++    PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey, String toLocalityKey, String areaLocalityKey,
++            LocalDate date, VehicleType vehicleType, Integer minSeats, BigDecimal maxPrice, int page, int size);
+ }
+diff --git a/src/main/java/kg/attractor/sapargo/service/ParcelOrderService.java b/src/main/java/kg/attractor/sapargo/service/ParcelOrderService.java
+index c8d8d1b..235dcf2 100644
+--- a/src/main/java/kg/attractor/sapargo/service/ParcelOrderService.java
++++ b/src/main/java/kg/attractor/sapargo/service/ParcelOrderService.java
+@@ -1,5 +1,7 @@
+ package kg.attractor.sapargo.service;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
++import java.math.BigDecimal;
+ import kg.attractor.sapargo.dto.PageResponse;
+ import kg.attractor.sapargo.dto.ParcelOrderCreateRequest;
+ import kg.attractor.sapargo.dto.ParcelOrderResponse;
+@@ -14,4 +16,6 @@ public interface ParcelOrderService {
+     PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date, int page, int size);
+     PageResponse<ParcelOrderResponse> findMine(int page, int size);
+     ParcelOrderResponse cancel(UUID id);
++    PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date,
++            VehicleType vehicleType, BigDecimal maxPrice, int page, int size);
+ }
+diff --git a/src/main/java/kg/attractor/sapargo/service/RideRequestService.java b/src/main/java/kg/attractor/sapargo/service/RideRequestService.java
+index ef64d33..69a88db 100644
+--- a/src/main/java/kg/attractor/sapargo/service/RideRequestService.java
++++ b/src/main/java/kg/attractor/sapargo/service/RideRequestService.java
+@@ -1,5 +1,7 @@
+ package kg.attractor.sapargo.service;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
++import java.math.BigDecimal;
+ import kg.attractor.sapargo.dto.PageResponse;
+ import kg.attractor.sapargo.dto.RideRequestCreateRequest;
+ import kg.attractor.sapargo.dto.RideRequestResponse;
+@@ -21,4 +23,6 @@ public interface RideRequestService {
+ 
+     @Transactional
+     RideRequestResponse complete(UUID id);
++    PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
++            Integer minSeats, BigDecimal maxPrice, VehicleType vehicleType, int page, int size);
+ }
+diff --git a/src/main/java/kg/attractor/sapargo/service/impl/FreeTransportServiceImpl.java b/src/main/java/kg/attractor/sapargo/service/impl/FreeTransportServiceImpl.java
+index 4d2c7cd..383d220 100644
+--- a/src/main/java/kg/attractor/sapargo/service/impl/FreeTransportServiceImpl.java
++++ b/src/main/java/kg/attractor/sapargo/service/impl/FreeTransportServiceImpl.java
+@@ -143,6 +143,12 @@ public class FreeTransportServiceImpl implements FreeTransportService {
+     public PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey,
+                                                       String toLocalityKey, String areaLocalityKey, LocalDate date, VehicleType vehicleType,
+                                                       int page, int size) {
++        return search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, null, null, page, size);
++    }
++
++    @Override
++    public PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey, String toLocalityKey, String areaLocalityKey,
++            LocalDate date, VehicleType vehicleType, Integer minSeats, BigDecimal maxPrice, int page, int size) {
+         pageRequest(page, size);
+         String fromKey = key(fromLocalityKey);
+         String toKey = key(toLocalityKey);
+@@ -168,7 +174,12 @@ public class FreeTransportServiceImpl implements FreeTransportService {
+             if (toKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("to").get("localityKey"), toKey));
+             if (areaKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("area").get("localityKey"), areaKey));
+         }
+-        if (vehicleType != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("vehicle").get("type"), vehicleType));
++        if (vehicleType != null) filter = filter.and((root, query, cb) -> cb.equal(
++                cb.coalesce(root.get("vehicleSnapshot").get("type"), root.get("vehicle").get("type")), vehicleType));
++        if (minSeats != null) filter = filter.and((root, query, cb) -> cb.ge(
++                cb.coalesce(root.get("vehicleSnapshot").<Integer>get("passengerCapacity"),
++                        root.get("vehicle").<Integer>get("passengerCapacity")), minSeats));
++        if (maxPrice != null) filter = filter.and((root, query, cb) -> cb.le(root.<BigDecimal>get("price"), maxPrice));
+         if (date != null) {
+             OffsetDateTime start;
+             OffsetDateTime end;
+diff --git a/src/main/java/kg/attractor/sapargo/service/impl/ParcelOrderServiceImpl.java b/src/main/java/kg/attractor/sapargo/service/impl/ParcelOrderServiceImpl.java
+index e301acb..d1ef7b6 100644
+--- a/src/main/java/kg/attractor/sapargo/service/impl/ParcelOrderServiceImpl.java
++++ b/src/main/java/kg/attractor/sapargo/service/impl/ParcelOrderServiceImpl.java
+@@ -1,5 +1,7 @@
+ package kg.attractor.sapargo.service.impl;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
++import java.math.BigDecimal;
+ import kg.attractor.sapargo.validation.TelegramContacts;
+ import kg.attractor.sapargo.models.enums.RoleName;
+ import kg.attractor.sapargo.models.enums.OrderType;
+@@ -108,6 +110,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
+         order.setDimensions(OfferMapper.trimToNull(request.dimensions()));
+         order.setDeliveryDate(request.date());
+         order.setBudget(OfferMapper.money(request.budget()));
++        order.setVehicleType(request.vehicleType());
+     }
+ 
+     @Override
+@@ -118,11 +121,17 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
+ 
+     @Override
+     public PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date, int page, int size) {
++        return search(fromKey, toKey, date, null, null, page, size);
++    }
++
++    @Override
++    public PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date,
++            VehicleType vehicleType, BigDecimal maxPrice, int page, int size) {
+         OfferMapper.pageRequest(page, size);
+         LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
+         var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("deliveryDate"), Sort.Order.asc("id")));
+         return OfferMapper.toPage(orders.search(ParcelOrderStatus.OPEN, today,
+-                searchKey(fromKey), searchKey(toKey), date, pageable), order -> toResponse(order, today));
++                searchKey(fromKey), searchKey(toKey), date, vehicleType, maxPrice, pageable), order -> toResponse(order, today));
+     }
+ 
+     @Override
+@@ -192,7 +201,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
+                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
+                 order.getDeliveryDate(), OfferMapper.money(order.getBudget()), order.getStatus(),
+                 isActive(order, today) && order.getRemovedAt() == null, OfferMapper.toBishkek(order.getCreatedAt()),
+-                OfferMapper.toBishkek(order.getUpdatedAt()), order.getContactMethod());
++                OfferMapper.toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType());
+     }
+ 
+     private static Location toLocation(LocationRequest request) {
+diff --git a/src/main/java/kg/attractor/sapargo/service/impl/PublicationService.java b/src/main/java/kg/attractor/sapargo/service/impl/PublicationService.java
+index 9c92654..d7e8c9d 100644
+--- a/src/main/java/kg/attractor/sapargo/service/impl/PublicationService.java
++++ b/src/main/java/kg/attractor/sapargo/service/impl/PublicationService.java
+@@ -122,7 +122,7 @@ public class PublicationService {
+                                                   String mode, Integer minSeats, BigDecimal maxPrice,
+                                                   VehicleType vehicleType, Boolean allowsAnimals, int page, int size) {
+         if (!"passenger".equals(mode) && !"parcel".equals(mode)) throw invalid("mode");
+-        if ("parcel".equals(mode) && (minSeats != null || maxPrice != null || allowsAnimals != null)) {
++        if ("parcel".equals(mode) && (minSeats != null || allowsAnimals != null)) {
+             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
+         }
+         Pageable pageable = searchPage(page, size);
+@@ -141,12 +141,17 @@ public class PublicationService {
+ 
+     public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
+                                                           VehicleType type, CargoSort sort, int page, int size) {
++        return searchCargo(from, to, date, type, sort, null, page, size);
++    }
++
++    public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
++            VehicleType type, CargoSort sort, BigDecimal maxPrice, int page, int size) {
+         Pageable pageable = cargoPage(page, size, sort);
+         OffsetDateTime now = OffsetDateTime.now();
+         OffsetDateTime dateFrom = date == null ? now : start(date);
+         OffsetDateTime dateTo = dateFrom.plusDays(1);
+         return toPage(cargo.search(CargoRequestStatus.OPEN, now, trimToNull(from), trimToNull(to),
+-                date != null, dateFrom, dateTo, type, CargoRequestKind.CARGO, pageable), this::cargoResponse);
++                date != null, dateFrom, dateTo, type, CargoRequestKind.CARGO, maxPrice, pageable), this::cargoResponse);
+     }
+ 
+     public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date,
+@@ -156,12 +161,17 @@ public class PublicationService {
+ 
+     public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date,
+                                                             VehicleType type, CargoSort sort, int page, int size) {
++        return searchAnimals(from, to, date, type, sort, null, page, size);
++    }
++
++    public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date,
++            VehicleType type, CargoSort sort, BigDecimal maxPrice, int page, int size) {
+         Pageable pageable = cargoPage(page, size, sort);
+         OffsetDateTime now = OffsetDateTime.now();
+         OffsetDateTime dateFrom = date == null ? now : start(date);
+         OffsetDateTime dateTo = dateFrom.plusDays(1);
+         return toPage(cargo.search(CargoRequestStatus.OPEN, now, trimToNull(from), trimToNull(to),
+-                date != null, dateFrom, dateTo, type, CargoRequestKind.ANIMALS, pageable), this::cargoResponse);
++                date != null, dateFrom, dateTo, type, CargoRequestKind.ANIMALS, maxPrice, pageable), this::cargoResponse);
+     }
+ 
+     public PageResponse<CargoRequestResponse> myAnimals(int page, int size) {
+@@ -341,7 +351,7 @@ public class PublicationService {
+                 trip.isAllowsAnimals(), trip.getComment(), trip.getStatus(),
+                 trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now())
+                         && trip.getRemovedAt() == null,
+-                toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()), trip.getContactMethod());
++                toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()), trip.getContactMethod(), trip.getParcelPrice());
+     }
+     private CargoRequestResponse cargoResponse(CargoRequest request) {
+         return new CargoRequestResponse(request.getId(), request.getPublicId(), toSummary(request.getClient()),
+diff --git a/src/main/java/kg/attractor/sapargo/service/impl/RideRequestServiceImpl.java b/src/main/java/kg/attractor/sapargo/service/impl/RideRequestServiceImpl.java
+index 6d8a381..787bfb6 100644
+--- a/src/main/java/kg/attractor/sapargo/service/impl/RideRequestServiceImpl.java
++++ b/src/main/java/kg/attractor/sapargo/service/impl/RideRequestServiceImpl.java
+@@ -1,5 +1,6 @@
+ package kg.attractor.sapargo.service.impl;
+ 
++import kg.attractor.sapargo.models.enums.VehicleType;
+ import kg.attractor.sapargo.models.enums.RoleName;
+ import java.math.BigDecimal;
+ 
+@@ -122,6 +123,7 @@ public class RideRequestServiceImpl implements RideRequestService {
+         ride.setDepartureAt(departureAt);
+         ride.setPassengers(request.passengers());
+         ride.setBaggage(request.baggage());
++        ride.setVehicleType(request.vehicleType());
+         ride.setDesiredPrice(request.desiredPrice());
+         ride.setComment(trimToNull(request.comment()));
+         ride.setContactMethod(request.contactMethod());
+@@ -135,6 +137,12 @@ public class RideRequestServiceImpl implements RideRequestService {
+     @Override
+     public PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
+                                                     int page, int size) {
++        return search(fromLocalityKey, toLocalityKey, date, null, null, null, page, size);
++    }
++
++    @Override
++    public PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
++            Integer minSeats, BigDecimal maxPrice, VehicleType vehicleType, int page, int size) {
+         pageRequest(page, size);
+         String fromKey = key(fromLocalityKey);
+         String toKey = key(toLocalityKey);
+@@ -142,7 +150,7 @@ public class RideRequestServiceImpl implements RideRequestService {
+         OffsetDateTime dateFrom = date == null ? now : date.atStartOfDay(BISHKEK).toOffsetDateTime();
+         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
+         return toPage(rideRequests.search(RideRequestStatus.OPEN, now, fromKey, toKey, date != null,
+-                dateFrom, dateFrom.plusDays(1), pageable), this::response);
++                dateFrom, dateFrom.plusDays(1), minSeats, maxPrice, vehicleType, pageable), this::response);
+     }
+ 
+     @Override
+@@ -292,7 +300,7 @@ public class RideRequestServiceImpl implements RideRequestService {
+                 location(ride.getTo()), toBishkek(ride.getDepartureAt()), ride.getPassengers(), ride.isBaggage(),
+                 ride.getDesiredPrice() == null ? null : money(ride.getDesiredPrice()), ride.getComment(),
+                 ride.getContactMethod(), ride.getStatus(), isActive(ride),
+-                toBishkek(ride.getCreatedAt()), toBishkek(ride.getUpdatedAt()));
++                toBishkek(ride.getCreatedAt()), toBishkek(ride.getUpdatedAt()), ride.getVehicleType());
+     }
+ 
+     @Override
+diff --git a/src/main/java/kg/attractor/sapargo/service/impl/TripMatchServiceImpl.java b/src/main/java/kg/attractor/sapargo/service/impl/TripMatchServiceImpl.java
+index 73ec872..778e7be 100644
+--- a/src/main/java/kg/attractor/sapargo/service/impl/TripMatchServiceImpl.java
++++ b/src/main/java/kg/attractor/sapargo/service/impl/TripMatchServiceImpl.java
+@@ -122,7 +122,7 @@ public class TripMatchServiceImpl implements TripMatchService {
+                 location(ride.getTo()), toBishkek(ride.getDepartureAt()), ride.getPassengers(), ride.isBaggage(),
+                 ride.getDesiredPrice() == null ? null : money(ride.getDesiredPrice()), ride.getComment(),
+                 ride.getContactMethod(), ride.getStatus(), true,
+-                toBishkek(ride.getCreatedAt()), toBishkek(ride.getUpdatedAt()));
++                toBishkek(ride.getCreatedAt()), toBishkek(ride.getUpdatedAt()), ride.getVehicleType());
+     }
+ 
+     private static ParcelOrderResponse parcelResponse(ParcelOrder order) {
+@@ -130,7 +130,7 @@ public class TripMatchServiceImpl implements TripMatchService {
+                 location(order.getFrom()), location(order.getTo()), order.getCategory(),
+                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
+                 order.getDeliveryDate(), money(order.getBudget()), order.getStatus(), true,
+-                toBishkek(order.getCreatedAt()), toBishkek(order.getUpdatedAt()), order.getContactMethod());
++                toBishkek(order.getCreatedAt()), toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType());
+     }
+ 
+     private static CargoRequestResponse cargoResponse(CargoRequest request) {
+diff --git a/src/main/java/kg/attractor/sapargo/service/impl/TripServiceImpl.java b/src/main/java/kg/attractor/sapargo/service/impl/TripServiceImpl.java
+index b62d1b4..9fa50be 100644
+--- a/src/main/java/kg/attractor/sapargo/service/impl/TripServiceImpl.java
++++ b/src/main/java/kg/attractor/sapargo/service/impl/TripServiceImpl.java
+@@ -121,6 +121,7 @@ public class TripServiceImpl implements TripService {
+         trip.setDepartureAt(request.departureAt());
+         trip.setOfferedSeats(seats);
+         trip.setAllowsParcels(request.allowsParcels());
++        trip.setParcelPrice(request.allowsParcels() && request.parcelPrice() != null ? OfferMapper.money(request.parcelPrice()) : null);
+         trip.setAllowsBaggage(request.allowsBaggage());
+         trip.setAllowsPickupAtAddress(pickupAtAddress);
+         trip.setPickupArea(pickupAtAddress ? OfferMapper.trimToNull(request.pickupArea()) : null);
+diff --git a/src/test/java/kg/attractor/sapargo/TripSearchFiltersIntegrationTest.java b/src/test/java/kg/attractor/sapargo/TripSearchFiltersIntegrationTest.java
+index 6b9a1f5..e1ed8c8 100644
+--- a/src/test/java/kg/attractor/sapargo/TripSearchFiltersIntegrationTest.java
++++ b/src/test/java/kg/attractor/sapargo/TripSearchFiltersIntegrationTest.java
+@@ -108,6 +108,26 @@ class TripSearchFiltersIntegrationTest {
+         assertEquals(Set.of(), ids(search(2, new BigDecimal("800.00"), VehicleType.MINIVAN, false, true)));
+     }
+ 
++    @Test
++    void parcelPriceFilterUsesThePublishedParcelPriceRatherThanAPassengerFare() {
++        carTrip.setParcelPrice(new BigDecimal("300.00"));
++        minivanTrip.setParcelPrice(new BigDecimal("900.00"));
++        tripRepository.saveAndFlush(carTrip);
++        tripRepository.saveAndFlush(minivanTrip);
++        assertEquals(Set.of(carTrip.getId()), ids(search(null, new BigDecimal("400.00"), null, true)));
++        assertEquals(Set.of(), ids(search(null, new BigDecimal("400.00"), null, false)));
++    }
++
++    @Test
++    void negotiatedParcelPricesAreVisibleWithoutALimitAndExcludedWhenAPriceLimitIsSet() {
++        carTrip.setParcelPrice(null);
++        minivanTrip.setParcelPrice(null);
++        tripRepository.saveAndFlush(carTrip);
++        tripRepository.saveAndFlush(minivanTrip);
++        assertEquals(Set.of(carTrip.getId(), minivanTrip.getId()), ids(search(null, null, null, true)));
++        assertEquals(Set.of(), ids(search(null, new BigDecimal("1000.00"), null, true)));
++    }
++
+     private PassengerRequest confirmedPassenger(Trip trip) {
+         User passenger = new User();
+         passenger.setName("Search Test Passenger");
+diff --git a/src/test/java/kg/attractor/sapargo/controller/CargoRequestControllerTest.java b/src/test/java/kg/attractor/sapargo/controller/CargoRequestControllerTest.java
+index 34b3dc7..babcf3c 100644
+--- a/src/test/java/kg/attractor/sapargo/controller/CargoRequestControllerTest.java
++++ b/src/test/java/kg/attractor/sapargo/controller/CargoRequestControllerTest.java
+@@ -20,6 +20,6 @@ class CargoRequestControllerTest {
+         when(publications.searchCargo("kg:bishkek", "kg:naryn", date, VehicleType.PORTER, CargoSort.PRICE_ASC, 2, 10))
+                 .thenReturn(page);
+         assertSame(page, new CargoRequestController(publications)
+-                .search("kg:bishkek", "kg:naryn", date, VehicleType.PORTER, CargoSort.PRICE_ASC, 2, 10));
++                .search("kg:bishkek", "kg:naryn", date, VehicleType.PORTER, CargoSort.PRICE_ASC, null, 2, 10));
+     }
+ }
+\ No newline at end of file
+diff --git a/src/test/java/kg/attractor/sapargo/service/impl/ParcelOrderServiceImplTest.java b/src/test/java/kg/attractor/sapargo/service/impl/ParcelOrderServiceImplTest.java
+index 9d46275..412c6ef 100644
+--- a/src/test/java/kg/attractor/sapargo/service/impl/ParcelOrderServiceImplTest.java
++++ b/src/test/java/kg/attractor/sapargo/service/impl/ParcelOrderServiceImplTest.java
+@@ -116,10 +116,10 @@ class ParcelOrderServiceImplTest {
+ 
+     @Test
+     void searchUsesBishkekTodayAndStableDateSorting() {
+-        when(orders.search(eq(ParcelOrderStatus.OPEN), eq(today()), eq("kg:bishkek"), isNull(), isNull(), any()))
++        when(orders.search(eq(ParcelOrderStatus.OPEN), eq(today()), eq("kg:bishkek"), isNull(), isNull(), isNull(), isNull(), any()))
+                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+         service.search(" kg:bishkek ", " ", null, 0, 20);
+-        verify(orders).search(eq(ParcelOrderStatus.OPEN), eq(today()), eq("kg:bishkek"), isNull(), isNull(),
++        verify(orders).search(eq(ParcelOrderStatus.OPEN), eq(today()), eq("kg:bishkek"), isNull(), isNull(), isNull(), isNull(),
+                 argThat(page -> page.getSort().getOrderFor("deliveryDate").isAscending()
+                         && page.getSort().getOrderFor("id").isAscending()));
+     }
+diff --git a/src/main/java/kg/attractor/sapargo/controller/SearchFilterValues.java b/src/main/java/kg/attractor/sapargo/controller/SearchFilterValues.java
+new file mode 100644
+index 0000000..0f6b0b7
+--- /dev/null
++++ b/src/main/java/kg/attractor/sapargo/controller/SearchFilterValues.java
+@@ -0,0 +1,31 @@
++package kg.attractor.sapargo.controller;
++
++import java.math.BigDecimal;
++import kg.attractor.sapargo.exception.ApiException;
++import org.springframework.http.HttpStatus;
++
++final class SearchFilterValues {
++    private SearchFilterValues() {}
++
++    static Integer minSeats(String value) {
++        if (value == null) return null;
++        try {
++            if (!value.matches("[0-9]+")) throw invalid();
++            int parsed = Integer.parseInt(value);
++            if (parsed < 1) throw invalid();
++            return parsed;
++        } catch (NumberFormatException exception) {
++            throw invalid();
++        }
++    }
++
++    static BigDecimal maxPrice(String value) {
++        if (value == null) return null;
++        if (!value.matches("[0-9]{1,10}(?:\\.[0-9]{1,2})?")) throw invalid();
++        return new BigDecimal(value);
++    }
++
++    private static ApiException invalid() {
++        return new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
++    }
++}
+diff --git a/src/main/resources/db/changelog/changes/036-search-filter-fields.sql b/src/main/resources/db/changelog/changes/036-search-filter-fields.sql
+new file mode 100644
+index 0000000..874222d
+--- /dev/null
++++ b/src/main/resources/db/changelog/changes/036-search-filter-fields.sql
+@@ -0,0 +1,9 @@
++--liquibase formatted sql
++--changeset sapargo:036-search-filter-fields
++ALTER TABLE trips ADD COLUMN parcel_price NUMERIC(12, 2);
++ALTER TABLE trips ADD CONSTRAINT trips_parcel_price_nonnegative CHECK (parcel_price IS NULL OR parcel_price >= 0);
++ALTER TABLE ride_requests ADD COLUMN vehicle_type VARCHAR(32);
++ALTER TABLE parcel_orders ADD COLUMN vehicle_type VARCHAR(32);
++--rollback ALTER TABLE parcel_orders DROP COLUMN vehicle_type;
++--rollback ALTER TABLE ride_requests DROP COLUMN vehicle_type;
++--rollback ALTER TABLE trips DROP COLUMN parcel_price;
+diff --git a/src/test/java/kg/attractor/sapargo/controller/SearchFiltersControllerTest.java b/src/test/java/kg/attractor/sapargo/controller/SearchFiltersControllerTest.java
+new file mode 100644
+index 0000000..ed6cd15
+--- /dev/null
++++ b/src/test/java/kg/attractor/sapargo/controller/SearchFiltersControllerTest.java
+@@ -0,0 +1,85 @@
++package kg.attractor.sapargo.controller;
++
++import kg.attractor.sapargo.dto.*;
++import kg.attractor.sapargo.exception.ApiException;
++import kg.attractor.sapargo.models.enums.*;
++import kg.attractor.sapargo.service.*;
++import kg.attractor.sapargo.service.impl.PublicationService;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++
++import java.math.BigDecimal;
++import java.time.LocalDate;
++import java.util.List;
++
++import static org.junit.jupiter.api.Assertions.*;
++import static org.mockito.Mockito.*;
++
++@ExtendWith(MockitoExtension.class)
++class SearchFiltersControllerTest {
++    @Mock PublicationService publications;
++    @Mock CargoRequestService cargo;
++    @Mock RideRequestService rides;
++    @Mock ParcelOrderService parcels;
++    @Mock FreeTransportService transports;
++    private final LocalDate date = LocalDate.of(2030, 5, 15);
++    private final BigDecimal limit = new BigDecimal("500.25");
++
++    @Test void passengerRequestsCombineSeatsPriceVehicleAndPagination() {
++        var page = new PageResponse<RideRequestResponse>(List.of(), 2, 10, 31);
++        when(rides.search("from", "to", date, 3, limit, VehicleType.MINIVAN, 2, 10)).thenReturn(page);
++        assertSame(page, new RideRequestController(rides).search("from", "to", date,
++                "3", "500.25", VehicleType.MINIVAN, 2, 10));
++    }
++
++    @Test void parcelRequestsCombinePriceVehicleAndPagination() {
++        var page = new PageResponse<ParcelOrderResponse>(List.of(), 2, 10, 31);
++        when(parcels.search("from", "to", date, VehicleType.CAR, limit, 2, 10)).thenReturn(page);
++        assertSame(page, new ParcelOrderController(parcels).search("from", "to", date,
++                "500.25", VehicleType.CAR, 2, 10));
++    }
++
++    @Test void freeTransportCombinesCapacityPriceRouteAndPagination() {
++        var page = new PageResponse<FreeTransportResponse>(List.of(), 2, 10, 31);
++        when(transports.search(FreeTransportMode.ROUTE, "from", "to", null, date,
++                VehicleType.MINIVAN, 3, limit, 2, 10)).thenReturn(page);
++        assertSame(page, new FreeTransportController(transports).search(FreeTransportMode.ROUTE,
++                "from", "to", null, date, VehicleType.MINIVAN, "3", "500.25", 2, 10));
++    }
++
++    @Test void cargoAndAnimalPricesKeepTheirExistingSortAndPaging() {
++        var page = new PageResponse<CargoRequestResponse>(List.of(), 2, 10, 31);
++        when(publications.searchCargo("from", "to", date, VehicleType.PORTER,
++                CargoSort.PRICE_DESC, limit, 2, 10)).thenReturn(page);
++        assertSame(page, new CargoRequestController(publications).search("from", "to", date,
++                VehicleType.PORTER, CargoSort.PRICE_DESC, "500.25", 2, 10));
++        when(publications.searchAnimals("from", "to", date, VehicleType.TRUCK,
++                CargoSort.PUBLISHED, limit, 2, 10)).thenReturn(page);
++        assertSame(page, new AnimalRequestController(publications, cargo).search("from", "to", date,
++                VehicleType.TRUCK, CargoSort.PUBLISHED, "500.25", 2, 10));
++    }
++
++    @Test void invalidNumericFiltersNeverReachTheServices() {
++        for (String value : List.of("-1", "1.1", "0", "NaN", "2147483648", "")) {
++            assertThrows(ApiException.class, () -> new RideRequestController(rides)
++                    .search(null, null, null, value, null, null, 0, 20));
++            assertThrows(ApiException.class, () -> new FreeTransportController(transports)
++                    .search(null, null, null, null, null, null, value, null, 0, 20));
++        }
++        for (String value : List.of("-1", "NaN", "1e3", "10,5", "1.001", "10000000000", "")) {
++            assertThrows(ApiException.class, () -> new ParcelOrderController(parcels)
++                    .search(null, null, null, value, null, 0, 20));
++            assertThrows(ApiException.class, () -> new AnimalRequestController(publications, cargo)
++                    .search(null, null, null, null, null, value, 0, 20));
++        }
++        verifyNoInteractions(rides, parcels, transports, publications);
++    }
++
++    @Test void aZeroPriceLimitIsAllowed() {
++        assertEquals(BigDecimal.ZERO, SearchFilterValues.maxPrice("0"));
++        assertNull(SearchFilterValues.maxPrice(null));
++        assertNull(SearchFilterValues.minSeats(null));
++    }
++}
+diff --git a/src/test/java/kg/attractor/sapargo/service/impl/SearchRepositoryQueryTest.java b/src/test/java/kg/attractor/sapargo/service/impl/SearchRepositoryQueryTest.java
+new file mode 100644
+index 0000000..12b7fc8
+--- /dev/null
++++ b/src/test/java/kg/attractor/sapargo/service/impl/SearchRepositoryQueryTest.java
+@@ -0,0 +1,79 @@
++package kg.attractor.sapargo.service.impl;
++
++import jakarta.persistence.Entity;
++import kg.attractor.sapargo.models.FreeTransport;
++import kg.attractor.sapargo.models.enums.VehicleType;
++import kg.attractor.sapargo.repository.*;
++import kg.attractor.sapargo.service.*;
++import org.hibernate.boot.MetadataSources;
++import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
++import org.hibernate.engine.spi.SessionFactoryImplementor;
++import org.junit.jupiter.api.Test;
++import org.mockito.ArgumentCaptor;
++import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
++import org.springframework.core.type.filter.AnnotationTypeFilter;
++import org.springframework.data.domain.Page;
++import org.springframework.data.domain.Pageable;
++import org.springframework.data.jpa.domain.Specification;
++import org.springframework.data.jpa.repository.Query;
++
++import java.math.BigDecimal;
++import java.time.Clock;
++
++import static org.junit.jupiter.api.Assertions.*;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.Mockito.*;
++
++class SearchRepositoryQueryTest {
++    @Test void filteredQueriesAndFreeTransportCriteriaCompileWithoutADatabase() throws Exception {
++        var registry = new StandardServiceRegistryBuilder()
++                .applySetting("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect")
++                .applySetting("hibernate.boot.allow_jdbc_metadata_access", false)
++                .applySetting("hibernate.connection.provider_class", "org.hibernate.engine.jdbc.connections.internal.UserSuppliedConnectionProviderImpl")
++                .applySetting("hibernate.hbm2ddl.auto", "none")
++                .build();
++        try {
++            var sources = new MetadataSources(registry);
++            var scanner = new ClassPathScanningCandidateComponentProvider(false);
++            scanner.addIncludeFilter(new AnnotationTypeFilter(Entity.class));
++            for (var bean : scanner.findCandidateComponents("kg.attractor.sapargo.models")) {
++                sources.addAnnotatedClass(Class.forName(bean.getBeanClassName()));
++            }
++            try (var factory = (SessionFactoryImplementor) sources.buildMetadata().buildSessionFactory()) {
++                int checked = 0;
++                for (var repository : new Class<?>[]{TripRepository.class, RideRequestRepository.class,
++                        ParcelOrderRepository.class, CargoRequestRepository.class}) {
++                    for (var method : repository.getDeclaredMethods()) {
++                        var query = method.getAnnotation(Query.class);
++                        if (!method.getName().equals("search") || query == null) continue;
++                        assertDoesNotThrow(() -> factory.getQueryEngine().getHqlTranslator().translate(query.value(), null), repository.getSimpleName());
++                        checked++;
++                        if (!query.countQuery().isBlank()) {
++                            assertDoesNotThrow(() -> factory.getQueryEngine().getHqlTranslator().translate(query.countQuery(), Long.class));
++                            checked++;
++                        }
++                    }
++                }
++                assertTrue(checked >= 5);
++
++                var transports = mock(FreeTransportRepository.class);
++                when(transports.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
++                var service = new FreeTransportServiceImpl(transports, mock(VehicleService.class),
++                        mock(UserService.class), mock(FreeTransportRequestRepository.class), mock(RestrictionService.class), Clock.systemUTC());
++                service.search(null, null, null, null, null, VehicleType.MINIVAN, 3, new BigDecimal("500.25"), 0, 20);
++                @SuppressWarnings("unchecked")
++                ArgumentCaptor<Specification<FreeTransport>> capture = ArgumentCaptor.forClass(Specification.class);
++                verify(transports).findAll(capture.capture(), any(Pageable.class));
++                try (var em = factory.createEntityManager()) {
++                    var cb = em.getCriteriaBuilder();
++                    var criteria = cb.createQuery(FreeTransport.class);
++                    var root = criteria.from(FreeTransport.class);
++                    criteria.select(root).where(capture.getValue().toPredicate(root, criteria, cb));
++                    assertDoesNotThrow(() -> em.createQuery(criteria));
++                }
++            }
++        } finally {
++            StandardServiceRegistryBuilder.destroy(registry);
++        }
++    }
++}

@@ -35,7 +35,7 @@ public class CargoRequestController {
         return publications.updateCargo(id, request);
     }
     @Operation(summary = "Найти грузовые заявки",
-            description = "Все. фильтры поиска и sort: DEPARTURE (по умолчанию), PUBLISHED, PRICE_ASC, PRICE_DESC. 200 страница CargoRequestResponse.")
+            description = "Все. фильтры поиска, maxPrice и sort: DEPARTURE (по умолчанию), PUBLISHED, PRICE_ASC, PRICE_DESC. 200 страница CargoRequestResponse.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @GetMapping("/api/cargo-requests")
@@ -44,8 +44,10 @@ public class CargoRequestController {
             @RequestParam(required = false) String toLocalityKey,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) VehicleType vehicleType, @RequestParam(required = false) CargoSort sort,
+            @RequestParam(required = false) String maxPrice,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
+        if (maxPrice == null) return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
+        return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType, sort, SearchFilterValues.maxPrice(maxPrice), page, size);
     }
     @Operation(summary = "Открыть грузовую заявку",
             description = "Все. ID заявки. 200 CargoRequestResponse.")

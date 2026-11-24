@@ -143,6 +143,12 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     public PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey,
                                                       String toLocalityKey, String areaLocalityKey, LocalDate date, VehicleType vehicleType,
                                                       int page, int size) {
+        return search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, null, null, page, size);
+    }
+
+    @Override
+    public PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey, String toLocalityKey, String areaLocalityKey,
+            LocalDate date, VehicleType vehicleType, Integer minSeats, BigDecimal maxPrice, int page, int size) {
         pageRequest(page, size);
         String fromKey = key(fromLocalityKey);
         String toKey = key(toLocalityKey);
@@ -168,7 +174,12 @@ public class FreeTransportServiceImpl implements FreeTransportService {
             if (toKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("to").get("localityKey"), toKey));
             if (areaKey != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("area").get("localityKey"), areaKey));
         }
-        if (vehicleType != null) filter = filter.and((root, query, cb) -> cb.equal(root.get("vehicle").get("type"), vehicleType));
+        if (vehicleType != null) filter = filter.and((root, query, cb) -> cb.equal(
+                cb.coalesce(root.get("vehicleSnapshot").get("type"), root.get("vehicle").get("type")), vehicleType));
+        if (minSeats != null) filter = filter.and((root, query, cb) -> cb.ge(
+                cb.coalesce(root.get("vehicleSnapshot").<Integer>get("passengerCapacity"),
+                        root.get("vehicle").<Integer>get("passengerCapacity")), minSeats));
+        if (maxPrice != null) filter = filter.and((root, query, cb) -> cb.le(root.<BigDecimal>get("price"), maxPrice));
         if (date != null) {
             OffsetDateTime start;
             OffsetDateTime end;

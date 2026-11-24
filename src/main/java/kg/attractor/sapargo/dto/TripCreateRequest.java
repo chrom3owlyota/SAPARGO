@@ -59,8 +59,17 @@ public record TripCreateRequest(
 
         Boolean allowsAnimals,
         ContactMethod contactMethod,
-        @Size(max = 100) String telegramContact
+        @Size(max = 100) String telegramContact,
+        @Digits(integer = 10, fraction = 2) @DecimalMin("0.00") BigDecimal parcelPrice
 ) {
+    public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
+            BigDecimal offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
+            BigDecimal pricePerPassenger, Boolean allowsPickupAtAddress, String pickupArea,
+            Boolean allowsSmallCargo, Boolean allowsAnimals, ContactMethod contactMethod, String telegramContact) {
+        this(vehicleId, from, to, departureAt, offeredSeats, allowsParcels, allowsBaggage, comment,
+                pricePerPassenger, allowsPickupAtAddress, pickupArea, allowsSmallCargo, allowsAnimals,
+                contactMethod, telegramContact, null);
+    }
     public TripCreateRequest(UUID vehicleId, LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
             BigDecimal offeredSeats, boolean allowsParcels, boolean allowsBaggage, String comment,
             BigDecimal pricePerPassenger, Boolean allowsPickupAtAddress, String pickupArea,

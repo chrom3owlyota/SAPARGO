@@ -20,6 +20,6 @@ class CargoRequestControllerTest {
         when(publications.searchCargo("kg:bishkek", "kg:naryn", date, VehicleType.PORTER, CargoSort.PRICE_ASC, 2, 10))
                 .thenReturn(page);
         assertSame(page, new CargoRequestController(publications)
-                .search("kg:bishkek", "kg:naryn", date, VehicleType.PORTER, CargoSort.PRICE_ASC, 2, 10));
+                .search("kg:bishkek", "kg:naryn", date, VehicleType.PORTER, CargoSort.PRICE_ASC, null, 2, 10));
     }
 }

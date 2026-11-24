@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service;
 
+import java.math.BigDecimal;
 import kg.attractor.sapargo.dto.FreeTransportCreateRequest;
 import kg.attractor.sapargo.dto.FreeTransportResponse;
 import kg.attractor.sapargo.dto.MyScope;
@@ -25,4 +26,6 @@ public interface FreeTransportService {
     PageResponse<FreeTransportResponse> findByDriver(UUID driverId, int page, int size);
 
     FreeTransportResponse withdraw(UUID id);
+    PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey, String toLocalityKey, String areaLocalityKey,
+            LocalDate date, VehicleType vehicleType, Integer minSeats, BigDecimal maxPrice, int page, int size);
 }

@@ -284,7 +284,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         className="sg-textarea"
                         id={id}
                         name={name}
-                        value={String(draft[name])}
+                        value={String(draft[name] ?? '')}
                         maxLength={maxLength}
                         aria-invalid={!!errors[name]}
                         onChange={(event) => update(name, event.target.value)}
@@ -292,7 +292,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                 ) : inputType === 'time' ? (
                     <TimeInput
                         id={id}
-                        value={String(draft[name])}
+                        value={String(draft[name] ?? '')}
                         date={String(draft.date)}
                         error={errors[name]}
                         notPast
@@ -301,7 +301,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                 ) : inputType === 'date' || inputType === 'datetime-local' ? (
                     <DateInput
                         id={id}
-                        value={String(draft[name])}
+                        value={String(draft[name] ?? '')}
                         error={errors[name]}
                         required
                         onError={(problem) => fieldError(name, problem)}
@@ -315,7 +315,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         id={id}
                         name={name}
                         type={inputType}
-                        value={String(draft[name])}
+                        value={String(draft[name] ?? '')}
                         step={inputType === 'number' ? 'any' : undefined}
                         min={inputType === 'number' ? '0' : undefined}
                         maxLength={maxLength}
@@ -338,7 +338,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                 <select
                     className="sg-select"
                     id={`${type}-${name}`}
-                    value={String(draft[name])}
+                    value={String(draft[name] ?? '')}
                     onChange={(event) => update(name, event.target.value)}
                 >
                     {blank && <option value="">{t('common.choose')}</option>}
@@ -618,6 +618,28 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                     field('pickupArea', 'fields.pickupArea', 'text', 200)}
                             </>
                         )}
+                        {(type === 'ride' || type === 'parcel') && (
+                            <Field
+                                id={`${type}-vehicleType`}
+                                name="vehicleType"
+                                label="fields.preferredVehicleType"
+                                error={errors.vehicleType}
+                            >
+                                <select
+                                    id={`${type}-vehicleType`}
+                                    className="sg-select"
+                                    value={draft.vehicleType}
+                                    onChange={(event) => update('vehicleType', event.target.value)}
+                                >
+                                    <option value="">{t('search.anyTripVehicle')}</option>
+                                    {['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].map((value) => (
+                                        <option key={value} value={value}>
+                                            {t(`vehicleType.${value}`)}
+                                        </option>
+                                    ))}
+                                </select>
+                            </Field>
+                        )}
                         {type === 'animals' && (
                             <div className="sg-form-grid sg-form-grid--2">
                                 <CatalogSelect
@@ -675,7 +697,10 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                                     aria-invalid={!!errors[name]}
                                                     onChange={(event) => update(name, event.target.value)}
                                                     onBlur={() => {
-                                                        fieldError(name, draft[name] ? sizeError(draft[name]) : '');
+                                                        fieldError(
+                                                            name,
+                                                            draft[name] ? sizeError(draft[name]) : '',
+                                                        );
                                                     }}
                                                 />
                                             </Field>
@@ -683,7 +708,9 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                     </div>
                                     <p className="sg-hint">{t('fields.cargoSizeHint')}</p>
                                     {draft.dimensions && (
-                                        <p className="sg-hint">{t('fields.previousCargoSize')} {draft.dimensions}</p>
+                                        <p className="sg-hint">
+                                            {t('fields.previousCargoSize')} {draft.dimensions}
+                                        </p>
                                     )}
                                 </fieldset>
                                 <label className="sg-check create-switch">
@@ -692,7 +719,9 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                         role="switch"
                                         name="needsLoaders"
                                         checked={Number(draft.loaders) > 0}
-                                        onChange={(event) => update('loaders', event.target.checked ? '1' : '0')}
+                                        onChange={(event) =>
+                                            update('loaders', event.target.checked ? '1' : '0')
+                                        }
                                     />
                                     <span>
                                         <strong>{t('fields.needsLoaders')}</strong>
@@ -745,6 +774,12 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         {type === 'trip' &&
                             seats > 0 &&
                             field('pricePerPassenger', 'fields.pricePerPassenger', 'number')}
+                        {type === 'trip' && draft.allowsParcels && (
+                            <>
+                                {field('parcelPrice', 'fields.parcelPrice', 'number')}
+                                <p className="sg-hint">{t('fields.parcelPriceHint')}</p>
+                            </>
+                        )}
                         {(type === 'cargo' || type === 'animals' || type === 'parcel') &&
                             field('budget', 'fields.budget', 'number')}
                         {type === 'ride' && field('desiredPrice', 'fields.desiredPrice', 'number')}
@@ -850,7 +885,9 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                     {summary('future.animals.count', draft.animalCount)}
                                 </>
                             )}
-                            {(type === 'cargo' || type === 'animals') &&
+                            {(type === 'cargo' ||
+                                type === 'animals' ||
+                                ((type === 'ride' || type === 'parcel') && draft.vehicleType)) &&
                                 summary(
                                     'vehicle.fields.type',
                                     draft.vehicleType && t(`vehicleType.${draft.vehicleType}`),
@@ -902,6 +939,10 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                         <Money value={price} />
                                     ) : null,
                                 )}
+                            {type === 'trip' &&
+                                draft.allowsParcels &&
+                                draft.parcelPrice &&
+                                summary('fields.parcelPrice', <Money value={draft.parcelPrice} />)}
                             {free &&
                                 summary(
                                     'freeTransport.priceUnit',

@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.models;
 
+import kg.attractor.sapargo.models.enums.VehicleType;
 import org.hibernate.annotations.Formula;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Generated;
@@ -59,6 +60,10 @@ public class RideRequest {
 
     @Column(name = "departure_at", nullable = false)
     private OffsetDateTime departureAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vehicle_type", length = 32)
+    private VehicleType vehicleType;
 
     @Column(nullable = false)
     private int passengers;

@@ -108,6 +108,26 @@ class TripSearchFiltersIntegrationTest {
         assertEquals(Set.of(), ids(search(2, new BigDecimal("800.00"), VehicleType.MINIVAN, false, true)));
     }
 
+    @Test
+    void parcelPriceFilterUsesThePublishedParcelPriceRatherThanAPassengerFare() {
+        carTrip.setParcelPrice(new BigDecimal("300.00"));
+        minivanTrip.setParcelPrice(new BigDecimal("900.00"));
+        tripRepository.saveAndFlush(carTrip);
+        tripRepository.saveAndFlush(minivanTrip);
+        assertEquals(Set.of(carTrip.getId()), ids(search(null, new BigDecimal("400.00"), null, true)));
+        assertEquals(Set.of(), ids(search(null, new BigDecimal("400.00"), null, false)));
+    }
+
+    @Test
+    void negotiatedParcelPricesAreVisibleWithoutALimitAndExcludedWhenAPriceLimitIsSet() {
+        carTrip.setParcelPrice(null);
+        minivanTrip.setParcelPrice(null);
+        tripRepository.saveAndFlush(carTrip);
+        tripRepository.saveAndFlush(minivanTrip);
+        assertEquals(Set.of(carTrip.getId(), minivanTrip.getId()), ids(search(null, null, null, true)));
+        assertEquals(Set.of(), ids(search(null, new BigDecimal("1000.00"), null, true)));
+    }
+
     private PassengerRequest confirmedPassenger(Trip trip) {
         User passenger = new User();
         passenger.setName("Search Test Passenger");

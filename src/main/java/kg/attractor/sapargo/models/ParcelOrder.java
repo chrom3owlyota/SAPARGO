@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.models;
 
+import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import org.hibernate.annotations.Formula;
 import jakarta.persistence.*;
@@ -64,6 +65,10 @@ public class ParcelOrder {
             @AttributeOverride(name = "localityName", column = @Column(name = "to_locality_name", nullable = false, length = 100))
     })
     private Location to;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vehicle_type", length = 32)
+    private VehicleType vehicleType;
 
     @Column(nullable = false, length = 30)
     private String category;

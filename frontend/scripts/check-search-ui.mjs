@@ -17,6 +17,7 @@ for (const key of [
     'sessionStorage',
     'HTMLElement',
     'HTMLInputElement',
+    'HTMLSelectElement',
     'HTMLTextAreaElement',
     'Event',
     'MouseEvent',

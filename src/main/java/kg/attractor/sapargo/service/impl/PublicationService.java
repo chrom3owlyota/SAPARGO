@@ -122,7 +122,7 @@ public class PublicationService {
                                                   String mode, Integer minSeats, BigDecimal maxPrice,
                                                   VehicleType vehicleType, Boolean allowsAnimals, int page, int size) {
         if (!"passenger".equals(mode) && !"parcel".equals(mode)) throw invalid("mode");
-        if ("parcel".equals(mode) && (minSeats != null || maxPrice != null || allowsAnimals != null)) {
+        if ("parcel".equals(mode) && (minSeats != null || allowsAnimals != null)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
         Pageable pageable = searchPage(page, size);
@@ -141,12 +141,17 @@ public class PublicationService {
 
     public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
                                                           VehicleType type, CargoSort sort, int page, int size) {
+        return searchCargo(from, to, date, type, sort, null, page, size);
+    }
+
+    public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
+            VehicleType type, CargoSort sort, BigDecimal maxPrice, int page, int size) {
         Pageable pageable = cargoPage(page, size, sort);
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime dateFrom = date == null ? now : start(date);
         OffsetDateTime dateTo = dateFrom.plusDays(1);
         return toPage(cargo.search(CargoRequestStatus.OPEN, now, trimToNull(from), trimToNull(to),
-                date != null, dateFrom, dateTo, type, CargoRequestKind.CARGO, pageable), this::cargoResponse);
+                date != null, dateFrom, dateTo, type, CargoRequestKind.CARGO, maxPrice, pageable), this::cargoResponse);
     }
 
     public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date,
@@ -156,12 +161,17 @@ public class PublicationService {
 
     public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date,
                                                             VehicleType type, CargoSort sort, int page, int size) {
+        return searchAnimals(from, to, date, type, sort, null, page, size);
+    }
+
+    public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date,
+            VehicleType type, CargoSort sort, BigDecimal maxPrice, int page, int size) {
         Pageable pageable = cargoPage(page, size, sort);
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime dateFrom = date == null ? now : start(date);
         OffsetDateTime dateTo = dateFrom.plusDays(1);
         return toPage(cargo.search(CargoRequestStatus.OPEN, now, trimToNull(from), trimToNull(to),
-                date != null, dateFrom, dateTo, type, CargoRequestKind.ANIMALS, pageable), this::cargoResponse);
+                date != null, dateFrom, dateTo, type, CargoRequestKind.ANIMALS, maxPrice, pageable), this::cargoResponse);
     }
 
     public PageResponse<CargoRequestResponse> myAnimals(int page, int size) {
@@ -341,7 +351,7 @@ public class PublicationService {
                 trip.isAllowsAnimals(), trip.getComment(), trip.getStatus(),
                 trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now())
                         && trip.getRemovedAt() == null,
-                toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()), trip.getContactMethod());
+                toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()), trip.getContactMethod(), trip.getParcelPrice());
     }
     private CargoRequestResponse cargoResponse(CargoRequest request) {
         return new CargoRequestResponse(request.getId(), request.getPublicId(), toSummary(request.getClient()),

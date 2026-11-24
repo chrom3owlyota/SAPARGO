@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -21,8 +22,14 @@ public record ParcelOrderCreateRequest(
         @NotNull LocalDate date,
         @NotNull @Digits(integer = 10, fraction = 2) @DecimalMin("0.00") BigDecimal budget,
         ContactMethod contactMethod,
-        @Size(max = 100) String telegramContact
+        @Size(max = 100) String telegramContact,
+        VehicleType vehicleType
 ) {
+    public ParcelOrderCreateRequest(LocationRequest from, LocationRequest to, String category, String description,
+            BigDecimal weightKg, String dimensions, LocalDate date, BigDecimal budget,
+            ContactMethod contactMethod, String telegramContact) {
+        this(from, to, category, description, weightKg, dimensions, date, budget, contactMethod, telegramContact, null);
+    }
     public ParcelOrderCreateRequest(LocationRequest from, LocationRequest to, String category, String description,
             BigDecimal weightKg, String dimensions, LocalDate date, BigDecimal budget) {
         this(from, to, category, description, weightKg, dimensions, date, budget, null, null);

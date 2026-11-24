@@ -1,3 +1,7 @@
+import { collectPublication, draftFromPublication, newDraft } from '../src/publications/draft';
+import { addDays } from '../src/components/DateInput';
+import { today } from '../src/components/ui';
+import type { Account, Trip, Ride, Parcel } from '../src/types';
 import assert from 'node:assert/strict';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -88,6 +92,7 @@ export async function run() {
         assert.equal(searchBackPath(unsafe), null);
     assert.equal(searchBackPath('/index.html?view=my&page=3#orders'), '/?view=my&page=3#orders');
     const requests: URL[] = [];
+    let testRole: 'client' | 'driver' = 'client';
     globalThis.fetch = async (input) => {
         const url = new URL(String(input), 'http://localhost');
         requests.push(url);
@@ -98,8 +103,11 @@ export async function run() {
                 name: 'Пользователь',
                 email: 'test@example.test',
                 language: 'ru',
-                roles: ['CLIENT'],
-                vehicle: null,
+                roles: testRole === 'driver' ? ['CLIENT', 'DRIVER'] : ['CLIENT'],
+                vehicle:
+                    testRole === 'driver'
+                        ? { id: 'car', type: 'CAR', brand: 'Toyota', model: 'Camry', passengerCapacity: 4 }
+                        : null,
             };
         else if (url.pathname.includes('unread-count')) data = { count: 0, dialogs: 0 };
         else if (url.pathname === '/api/favorites') data = [];
@@ -117,6 +125,7 @@ export async function run() {
     }
     async function mount(path?: string) {
         await unmount();
+        localStorage.setItem('sapargo.role.me', testRole);
         if (path) {
             sessionStorage.clear();
             window.history.replaceState(null, '', path);
@@ -177,7 +186,7 @@ export async function run() {
         await click('[data-mode="parcel"]');
         await mount();
         assert.equal(backHref(), '/favorites.html?sort=price', 'Reload retains the search origin');
-        await click('.search-back--desktop');
+        await click('.search-back--mobile');
         await settle(() => currentPath === '/favorites.html?sort=price');
 
         await mount('/profile.html#vehicle');
@@ -222,9 +231,144 @@ export async function run() {
         await click('#search-submit');
         assert.ok(new URL(currentPath, 'http://localhost').searchParams.has('date'));
 
+        for (const [role, mode, seats, endpoint] of [
+            ['client', 'passenger', true, 'trips'],
+            ['client', 'parcel', false, 'trips'],
+            ['client', 'freeTransport', true, 'free-transports'],
+            ['client', 'animals', false, 'animal-requests'],
+            ['driver', 'rides', true, 'ride-requests'],
+            ['driver', 'parcelOrders', false, 'parcel-orders'],
+            ['driver', 'cargo', false, 'cargo-requests'],
+            ['driver', 'animals', false, 'animal-requests'],
+        ] as const) {
+            testRole = role;
+            await mount(`/?view=search&mode=${mode}`);
+            await settle(
+                () =>
+                    document.querySelector(`[data-mode="${mode}"]`)?.getAttribute('aria-checked') === 'true',
+            );
+            assert.equal(!!document.querySelector('#search-minSeats'), seats, `${role}/${mode}: seat filter`);
+            assert.ok(document.querySelector('#search-maxPrice'), `${mode}: price filter`);
+            assert.ok(document.querySelector('#search-vehicle'), `${mode}: vehicle filter`);
+            assert.equal(document.querySelector('.search-back--desktop'), null, 'No desktop back button');
+            assert.ok(
+                document.querySelector('.search-back--mobile.sg-round-button'),
+                'Mobile back uses the messages button',
+            );
+            const change = async (selector: string, value: string) => {
+                await act(async () => {
+                    const element = document.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
+                    const select = element instanceof HTMLSelectElement;
+                    Object.getOwnPropertyDescriptor(
+                        select ? HTMLSelectElement.prototype : HTMLInputElement.prototype,
+                        'value',
+                    )!.set!.call(element, value);
+                    element.dispatchEvent(new Event(select ? 'change' : 'input', { bubbles: true }));
+                });
+            };
+            await change('#search-maxPrice', '500.25');
+            const vehicle = mode === 'cargo' || mode === 'animals' ? 'PORTER' : 'CAR';
+            await change('#search-vehicle', vehicle);
+            if (seats) await change('#search-minSeats', '2');
+            const before = requests.length;
+            await click('#search-submit');
+            await settle(() =>
+                requests
+                    .slice(before)
+                    .some(
+                        (url) =>
+                            url.pathname === `/api/${endpoint}` &&
+                            url.searchParams.get('maxPrice') === '500.25',
+                    ),
+            );
+            const applied = requests
+                .slice(before)
+                .find(
+                    (url) =>
+                        url.pathname === `/api/${endpoint}` && url.searchParams.get('maxPrice') === '500.25',
+                )!;
+            assert.equal(applied.searchParams.get('vehicleType'), vehicle);
+            assert.equal(applied.searchParams.get('minSeats'), seats ? '2' : null);
+        }
+
+        const account = { id: 'me', vehicle: { type: 'CAR', passengerCapacity: 4 } } as Account;
+        const point = {
+            label: 'Бишкек',
+            localityName: 'Бишкек',
+            localityKey: 'kg:bishkek',
+            latitude: 42.87,
+            longitude: 74.59,
+        };
+        const form = {
+            ...newDraft(),
+            from: { text: point.label, place: point },
+            to: { text: point.label, place: point },
+            date: addDays(today(), 2),
+            time: '12:00',
+            offeredSeats: '2',
+            pricePerPassenger: '700',
+            parcelPrice: '300.50',
+            allowsParcels: true,
+            contactMethod: 'CALL',
+            vehicleType: 'MINIVAN',
+            category: 'BOX',
+            description: 'Посылка',
+            weightKg: '1',
+            budget: '500',
+        };
+        const trip = collectPublication('trip', form, account);
+        assert.deepEqual(trip.errors, {});
+        assert.equal(trip.body.pricePerPassenger, '700');
+        assert.equal(trip.body.parcelPrice, '300.50', 'Parcel and passenger prices stay separate');
+        assert.equal(
+            collectPublication('trip', { ...form, allowsParcels: false }, account).body.parcelPrice,
+            null,
+        );
+        assert.equal(
+            collectPublication('trip', { ...form, parcelPrice: '-1' }, account).errors.parcelPrice,
+            'invalid_money',
+        );
+        for (const type of ['ride', 'parcel'] as const) {
+            assert.equal(collectPublication(type, form, account).body.vehicleType, 'MINIVAN');
+            assert.equal(
+                collectPublication(type, { ...form, vehicleType: '' }, account).body.vehicleType,
+                null,
+            );
+            assert.equal(
+                collectPublication(type, { ...form, vehicleType: 'PLANE' }, account).errors.vehicleType,
+                'invalid',
+            );
+        }
+        assert.equal(
+            draftFromPublication(
+                'trip',
+                {
+                    ...trip.body,
+                    driver: {},
+                    pricePerPassenger: '700',
+                    parcelPrice: '300.50',
+                } as unknown as Trip,
+                false,
+            ).parcelPrice,
+            '300.50',
+        );
+        assert.equal(
+            draftFromPublication(
+                'ride',
+                { passenger: {}, passengers: 2, vehicleType: 'MINIVAN' } as unknown as Ride,
+                false,
+            ).vehicleType,
+            'MINIVAN',
+        );
+        assert.equal(
+            draftFromPublication('parcel', { sender: {}, vehicleType: 'CAR' } as unknown as Parcel, false)
+                .vehicleType,
+            'CAR',
+        );
+
         await settle(() => requests.some((url) => url.pathname === '/api/trips'));
         console.log(
-            'Verified seven entry pages, exact history return after edits, refresh, detail round trips, browser navigation, safe direct links, responsive filters and the full mobile calendar.',
+            'Verified seven entry pages, exact history return after edits, refresh, detail round trips, browser navigation, safe direct links, all client/driver filter combinations, publication field round trips and the full mobile calendar.',
         );
     } finally {
         await unmount();

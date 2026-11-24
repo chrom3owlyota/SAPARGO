@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.models.enums.VehicleType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import kg.attractor.sapargo.models.enums.ContactMethod;
@@ -26,8 +27,16 @@ public record ParcelOrderResponse(
         boolean active,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
-        ContactMethod contactMethod
+        ContactMethod contactMethod,
+        VehicleType vehicleType
 ) {
+    public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from,
+            LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions,
+            LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt,
+            OffsetDateTime updatedAt, ContactMethod contactMethod) {
+        this(id, publicId, sender, from, to, category, description, weightKg, dimensions, date, budget, status,
+                active, createdAt, updatedAt, contactMethod, null);
+    }
     public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from,
             LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions,
             LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt,

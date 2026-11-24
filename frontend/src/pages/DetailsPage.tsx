@@ -186,6 +186,9 @@ export default function DetailsPage() {
                                             item.offeredSeats <= 1 &&
                                             row('fields.onePassenger', yesNo(item.offeredSeats > 0))}
                                         {row('fields.availableSeats', item.availableSeats)}
+                                        {item.allowsParcels &&
+                                            item.parcelPrice != null &&
+                                            row('fields.parcelPrice', <Money value={item.parcelPrice} />)}
                                         {item.allowsPickupAtAddress &&
                                             item.pickupArea &&
                                             row('fields.pickupArea', item.pickupArea)}
@@ -199,8 +202,14 @@ export default function DetailsPage() {
                                 )}
                                 {'vehicleType' in item && (
                                     <>
-                                        {row('vehicle.fields.type', t(`vehicleType.${item.vehicleType}`))}
-                                        {type !== 'animals' &&
+                                        {row(
+                                            'vehicle.fields.type',
+                                            item.vehicleType
+                                                ? t(`vehicleType.${item.vehicleType}`)
+                                                : t('search.anyTripVehicle'),
+                                        )}
+                                        {'loaders' in item &&
+                                            type !== 'animals' &&
                                             row('fields.needsLoaders', yesNo(item.loaders > 0))}
                                     </>
                                 )}

@@ -400,8 +400,7 @@ html[data-layout='mobile'] .create-chooser {
     min-width: 0;
 }
 
-.create-page__head .create-back,
-.search-page .search-back {
+.create-page__head .create-back {
     justify-self: start;
     gap: 8px;
     min-height: 44px;
@@ -411,7 +410,6 @@ html[data-layout='mobile'] .create-chooser {
     border: 1px solid var(--sg-border-strong);
     color: var(--sg-ink);
 }
-.create-page__head .create-back:hover,
-.search-page .search-back:hover {
+.create-page__head .create-back:hover {
     background: var(--sg-peach-gradient);
 }
