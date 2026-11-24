@@ -395,13 +395,13 @@ Email, телефон, госномер, язык и роли в публичн�
 
 | Запись | active | history |
 | --- | --- | --- |
-| Trip | PUBLISHED | COMPLETED, CANCELLED |
+| Trip | PUBLISHED с departureAt позже текущего времени; PUBLISHED с прошедшим departureAt, если есть подтверждённый пассажир или посылка (CONFIRMED) | COMPLETED, CANCELLED; PUBLISHED с прошедшим departureAt без подтверждённых пассажиров и посылок |
 | CargoRequest | OPEN с departureAt позже текущего времени; DRIVER_SELECTED | COMPLETED, CANCELLED; OPEN с прошедшим departureAt (исполнитель не выбран) |
 | PassengerRequest | PENDING, CONFIRMED | COMPLETED, CANCELLED, REJECTED, CLOSED |
 | ParcelRequest | WAITING_PRICE, PRICE_OFFERED, CONFIRMED | COMPLETED, CANCELLED, REJECTED, CLOSED |
 | CargoOffer | PENDING; ACCEPTED, если родительская заявка DRIVER_SELECTED | NOT_SELECTED, WITHDRAWN; ACCEPTED, если родительская заявка COMPLETED или CANCELLED |
 
-Опубликованная поездка с прошедшим временем отправления остаётся активной, пока водитель не отметит её завершённой или отменённой. Перед фильтрацией выполняется та же проверка времени, что и при чтении: ожидающие заявки прошедших поездок получают CLOSED и попадают в history.
+Прошедшая поездка без подтверждённых пассажиров и посылок переходит в history, в `/api/my/activity` она получает статус `EXPIRED`. Статус поездки и заявок при этом не меняется, заказ не завершается, комиссия не начисляется. Прошедшая поездка с подтверждённым пассажиром или посылкой остаётся в active, пока водитель не завершит или не отменит её по обычным правилам. Одна поездка всегда попадает только в один из двух списков. Перед фильтрацией выполняется та же проверка времени, что и при чтении: ожидающие заявки прошедших поездок получают CLOSED и попадают в history.
 
 ### Избранное
 
