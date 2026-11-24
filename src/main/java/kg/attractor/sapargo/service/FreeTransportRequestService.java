@@ -11,6 +11,7 @@ public interface FreeTransportRequestService {
     PageResponse<FreeTransportRequestResponse> findByTransport(UUID transportId, int page, int size);
     PageResponse<FreeTransportRequestResponse> findMine(MyScope scope, UUID transportId, int page, int size);
     FreeTransportRequestResponse accept(UUID id);
+    FreeTransportRequestResponse accept(UUID id, BigDecimal agreedPrice);
     FreeTransportRequestResponse reject(UUID id);
     FreeTransportRequestResponse cancel(UUID id);
     FreeTransportRequestResponse complete(UUID id);

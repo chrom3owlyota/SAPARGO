@@ -84,6 +84,7 @@
     "reason": "NO_SHOW",
     "description": "Водитель не приехал к согласованному времени."
   },
+  "AcceptTransportRequest": {"agreedPrice": 2400},
   "CompleteTransportRequest": {"totalPrice": 1600},
   "CreateRequest": {"kind": "BOOST", "expectedPrice": 100},
   "FavoriteCreateRequest": {"listingType": "TRIP", "listingId": "123e4567-e89b-42d3-a456-426614174000"},

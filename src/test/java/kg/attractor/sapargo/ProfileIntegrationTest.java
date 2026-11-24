@@ -162,6 +162,7 @@ class ProfileIntegrationTest {
         mvc.perform(json(put("/api/account/vehicle"), changed).with(user(driver.getEmail())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("vehicle_in_use"));
+        Departures.cargo(jdbc, cargo.id());
         as(driver, () -> publications.finishCargo(cargo.id(), true));
         mvc.perform(json(put("/api/account/vehicle"), changed).with(user(driver.getEmail())))
                 .andExpect(status().isOk())
@@ -193,6 +194,7 @@ class ProfileIntegrationTest {
                 .andExpect(jsonPath("$.rating").isEmpty())
                 .andExpect(jsonPath("$.reviewsCount").value(0));
 
+        Departures.trip(jdbc, trip.id());
         as(driver, () -> publications.finishTrip(trip.id(), true));
         mvc.perform(get("/api/users/{id}", driver.getId()))
                 .andExpect(jsonPath("$.completedTransports").value(1));
@@ -215,6 +217,7 @@ class ProfileIntegrationTest {
                 new CargoOfferCreateRequest(new BigDecimal("2000"), null))).id();
         as(other, () -> offers.create(cargo.id(), new CargoOfferCreateRequest(new BigDecimal("1800"), null)));
         as(client, () -> offers.accept(chosen));
+        Departures.cargo(jdbc, cargo.id());
         as(driver, () -> publications.finishCargo(cargo.id(), true));
 
         mvc.perform(get("/api/users/{id}", client.getId())).andExpect(jsonPath("$.completedTransports").value(1));
@@ -233,6 +236,7 @@ class ProfileIntegrationTest {
         as(driver, () -> passengers.confirm(seat));
         as(driver, () -> parcels.quote(parcel, new PriceRequest(new BigDecimal("200.00"))));
         as(sender, () -> parcels.accept(parcel));
+        Departures.trip(jdbc, trip.id());
         as(driver, () -> publications.finishTrip(trip.id(), true));
         assertEquals(1, statistics.completedBy(driver.getId()));
         assertEquals(1, statistics.completedBy(passenger.getId()));
@@ -261,6 +265,7 @@ class ProfileIntegrationTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/my/activity").with(user(passenger.getEmail())).param("role", "admin"))
                 .andExpect(status().isBadRequest());
+        Departures.trip(jdbc, trip.id());
         as(driver, () -> publications.finishTrip(trip.id(), true));
 
         assertTrue(as(driver, () -> publications.myTrips(MyScope.ACTIVE, 0, 20)).items().isEmpty());
@@ -291,6 +296,7 @@ class ProfileIntegrationTest {
 
         as(client, () -> offers.accept(offer));
         assertIds(List.of(offer), as(driver, () -> offers.findMine(MyScope.ACTIVE, 0, 20)).items(), CargoOfferResponse::id);
+        Departures.cargo(jdbc, open.id());
         as(driver, () -> publications.finishCargo(open.id(), true));
 
         assertTrue(as(driver, () -> offers.findMine(MyScope.ACTIVE, 0, 20)).items().isEmpty());

@@ -39,6 +39,15 @@ public class FreeTransportController {
         return transports.create(request);
     }
 
+    @Operation(summary = "Изменить свободный транспорт",
+            description = "Только водитель-автор. Тело как при публикации, поля проверяются заново. Доступно, пока заявка клиента не принята.")
+    @ApiResponse(responseCode = "200", description = "Обновлённое объявление", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "409", description = "publication_locked — заявка клиента уже принята; publication_closed — объявление завершено, снято или истекло")
+    @PutMapping("/api/free-transports/{id}")
+    public FreeTransportResponse update(@PathVariable UUID id, @Valid @RequestBody FreeTransportCreateRequest request) {
+        return transports.update(id, request);
+    }
+
     @Operation(summary = "Найти свободный транспорт",
             description = "Все. mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, page, size. 200 страница FreeTransportResponse.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)

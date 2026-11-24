@@ -1,17 +1,25 @@
 import { Link, useNavigate } from 'react-router';
 import { useState } from 'react';
-import { useFavorites, FavoriteButton, type Favorite } from '../components/Favorites';
+import { useFavorites, FavoriteButton, type Favorite, type FavoriteState } from '../components/Favorites';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { request } from '../api';
 import { FormError, Guest, Money, State } from '../components/ui';
 import { usePublicationLink } from '../navigation/publicationReturn';
+import { Price } from '../free-transport/components';
 const types: Record<string, string> = {
     TRIP: 'trip',
     CARGO_REQUEST: 'cargo',
     PARCEL_ORDER: 'parcel',
     RIDE_REQUEST: 'ride',
     FREE_TRANSPORT: 'free-transport',
+};
+const stateTones: Record<FavoriteState, string> = {
+    ACTIVE: 'active',
+    WITHDRAWN: 'muted',
+    COMPLETED: 'neutral',
+    EXPIRED: 'waiting',
+    DELETED: 'danger',
 };
 export default function FavoritesPage() {
     const { account } = useSession();
@@ -48,6 +56,13 @@ export default function FavoritesPage() {
                                     <strong>{t(`favorites.types.${item.listingType}`)}</strong>
                                     <FavoriteButton id={item.listingId} entry={item} />
                                 </div>
+                                {item.state && (
+                                    <p>
+                                        <span className={`sg-status sg-status--${stateTones[item.state]}`}>
+                                            {t(`favorites.states.${item.state}`)}
+                                        </span>
+                                    </p>
+                                )}
                                 {item.available ? (
                                     <>
                                         <p>
@@ -55,7 +70,13 @@ export default function FavoritesPage() {
                                             {item.to ? ` → ${item.to}` : ''}
                                         </p>
                                         <p>
-                                            <Money value={item.price} />
+                                            {item.listingType === 'FREE_TRANSPORT' && item.priceUnit ? (
+                                                <Price
+                                                    item={{ price: item.price, priceUnit: item.priceUnit }}
+                                                />
+                                            ) : (
+                                                <Money value={item.price} />
+                                            )}
                                         </p>
                                         {item.listingType === 'PARCEL_REQUEST' ? (
                                             <button

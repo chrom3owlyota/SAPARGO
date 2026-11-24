@@ -265,6 +265,7 @@ class ChatIntegrationTest {
         send(driver, "PASSENGER", cancelled, UUID.randomUUID(), "Жаль")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("chat_closed"));
 
+        Departures.trip(jdbc, trip.getId());
         mvc.perform(post("/api/trips/{id}/complete", trip.getId()).with(csrf()).with(as(driver)))
                 .andExpect(status().isOk());
         send(first, "PASSENGER", completed, UUID.randomUUID(), "Спасибо")
@@ -347,6 +348,7 @@ class ChatIntegrationTest {
                         .with(as(admin)))
                 .andExpect(status().isForbidden());
 
+        Departures.ride(jdbc, rideId);
         mvc.perform(post("/api/ride-requests/{id}/complete", rideId).with(csrf()).with(as(driver)))
                 .andExpect(status().isOk());
         send(passenger, "RIDE", rideId, UUID.randomUUID(), "Спасибо")

@@ -248,6 +248,8 @@ class AnimalRecipientIntegrationTest {
         UUID id = create(otherRecipient());
         UUID selected = offer(id, driver);
         accept(selected);
+        Departures.reach(jdbc);
+        entities.clear();
         mvc.perform(post("/api/animal-requests/" + id + "/complete").with(user(driver.getEmail())).with(csrf()))
                 .andExpect(status().isOk());
         mvc.perform(get(path(id)).with(user(driver.getEmail())))

@@ -41,6 +41,15 @@ public class AnimalRequestController {
         return publications.createAnimalRequest(request);
     }
 
+    @Operation(summary = "Изменить заявку на перевозку животных",
+            description = "Только автор. Тело как при публикации, получатель меняется отдельным запросом. Доступно, пока водитель не выбран.")
+    @ApiResponse(responseCode = "200", description = "Обновлённая заявка", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "409", description = "publication_locked — исполнитель уже выбран или есть подтверждённые участники; publication_closed — объявление завершено, отменено или истекло")
+    @PutMapping("/api/animal-requests/{id}")
+    public CargoRequestResponse update(@PathVariable UUID id, @Valid @RequestBody AnimalRequestCreateRequest request) {
+        return publications.updateAnimalRequest(id, request);
+    }
+
     @Operation(summary = "Изменить количество животных",
             description = "Отправитель может изменить число животных до закрытия публикации. Постороннему пользователю возвращается 404.")
     @ApiResponse(responseCode = "204", description = "Операция выполнена, тело ответа отсутствует")

@@ -74,13 +74,32 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
             throw OfferMapper.conflict("phone_required");
         }
         LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
+        ParcelOrder order = new ParcelOrder();
+        order.setSender(sender);
+        fill(order, request, today);
+        return toResponse(orders.saveAndFlush(order), today);
+    }
+
+    @Override
+    @Transactional
+    public ParcelOrderResponse update(UUID id, ParcelOrderCreateRequest request) {
+        User sender = users.getCurrentUser();
+        ParcelOrder order = orders.findByIdForUpdate(id).orElseThrow(OfferMapper::notFound);
+        if (!order.getSender().getId().equals(sender.getId())) throw OfferMapper.forbidden();
+        restrictions.requireCanAct(sender);
+        LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
+        if (order.getStatus() == ParcelOrderStatus.DRIVER_SELECTED) throw OfferMapper.conflict("publication_locked");
+        if (!isActive(order, today) || order.getRemovedAt() != null) throw OfferMapper.conflict("publication_closed");
+        fill(order, request, today);
+        return toResponse(orders.saveAndFlush(order), today);
+    }
+
+    private void fill(ParcelOrder order, ParcelOrderCreateRequest request, LocalDate today) {
         if (request.date() == null || request.date().isBefore(today)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("date", "invalid"));
         }
-        ParcelOrder order = new ParcelOrder();
         order.setContactMethod(request.contactMethod());
         order.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
-        order.setSender(sender);
         order.setFrom(toLocation(request.from()));
         order.setTo(toLocation(request.to()));
         order.setCategory(catalog.requireActive(CatalogKind.PARCEL_CATEGORY, request.category(), "category"));
@@ -89,7 +108,6 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         order.setDimensions(OfferMapper.trimToNull(request.dimensions()));
         order.setDeliveryDate(request.date());
         order.setBudget(OfferMapper.money(request.budget()));
-        return toResponse(orders.saveAndFlush(order), today);
     }
 
     @Override

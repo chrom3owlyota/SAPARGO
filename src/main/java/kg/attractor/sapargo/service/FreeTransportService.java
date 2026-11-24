@@ -12,6 +12,7 @@ import java.util.UUID;
 
 public interface FreeTransportService {
     FreeTransportResponse create(FreeTransportCreateRequest request);
+    FreeTransportResponse update(UUID id, FreeTransportCreateRequest request);
 
     FreeTransportResponse findById(UUID id);
 

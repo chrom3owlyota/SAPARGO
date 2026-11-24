@@ -63,6 +63,7 @@ class DriverBalanceIntegrationTest {
     @Test
     void initializesExistingAndNewDriversWithoutChargingOldOrders() throws Exception {
         balance(0);
+        Departures.reach(jdbc);
         postAs(OTHER, "/api/free-transport-requests/5f31be90-cb5e-5f80-94ea-82aef2f17313/complete", null)
                 .andExpect(status().isOk());
         assertEquals(0, count());
@@ -80,6 +81,7 @@ class DriverBalanceIntegrationTest {
         List<String> paths = List.of("/api/trips/" + TRIP, "/api/cargo-requests/" + CARGO,
                 "/api/animal-requests/" + ANIMALS, "/api/parcel-orders/" + PARCEL,
                 "/api/ride-requests/" + RIDE, "/api/free-transport-requests/" + FREE);
+        Departures.reach(jdbc);
         for (String path : paths) {
             postAs(DRIVER, path + "/complete", null).andExpect(status().isOk());
             postAs(DRIVER, path + "/complete", null).andExpect(status().isOk());
@@ -96,6 +98,7 @@ class DriverBalanceIntegrationTest {
     @Test
     void passengerGroupUsesTheTotalForAllSeats() throws Exception {
         jdbc.update("update ride_requests set passengers = 3 where id = ?", UUID.fromString(RIDE));
+        Departures.reach(jdbc);
         postAs(DRIVER, "/api/ride-requests/" + RIDE + "/complete", null).andExpect(status().isOk());
         balance(-210);
         assertEquals(new BigDecimal("2100.00"), jdbc.queryForObject("select order_amount from balance_operations", BigDecimal.class));
@@ -112,6 +115,7 @@ class DriverBalanceIntegrationTest {
     @Test
     void zeroAndDisabledSettingsProduceZeroOperations() throws Exception {
         setting("{\"scope\":\"GENERAL\",\"enabled\":true,\"percent\":0}");
+        Departures.reach(jdbc);
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", null).andExpect(status().isOk());
         setting("{\"scope\":\"GENERAL\",\"enabled\":false}");
         postAs(DRIVER, "/api/cargo-requests/" + CARGO + "/complete", null).andExpect(status().isOk());
@@ -125,6 +129,7 @@ class DriverBalanceIntegrationTest {
     void roundsHalfUpAndNeverRepricesExistingOperations() throws Exception {
         setting("{\"scope\":\"GENERAL\",\"enabled\":true,\"percent\":3}");
         jdbc.update("update free_transports set price = 0.50 where id = ?", FREE_LISTING);
+        Departures.reach(jdbc);
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", null).andExpect(status().isOk());
         balance(-0.02);
         setting("{\"scope\":\"GENERAL\",\"enabled\":true,\"percent\":90}");
@@ -138,6 +143,7 @@ class DriverBalanceIntegrationTest {
     void snapshotsVehicleSettingAndPreventsHourlyRateBeingChargedAsATotal() throws Exception {
         setting("{\"scope\":\"VEHICLE\",\"vehicleType\":\"PORTER\",\"enabled\":true,\"percent\":5}");
         jdbc.update("update free_transports set price_unit = 'PER_HOUR', price = 800 where id = ?", FREE_LISTING);
+        Departures.reach(jdbc);
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":2400}")
                 .andExpect(status().isOk());
         balance(-120);
@@ -148,6 +154,7 @@ class DriverBalanceIntegrationTest {
     @Test
     void missingHourlyTotalLeavesOrderAndBalanceUnchanged() throws Exception {
         jdbc.update("update free_transports set price_unit = 'PER_HOUR' where id = ?", FREE_LISTING);
+        Departures.reach(jdbc);
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", null)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("order_total_required"));
         assertEquals("ACCEPTED", jdbc.queryForObject("select status from free_transport_requests where id = ?",
@@ -158,6 +165,7 @@ class DriverBalanceIntegrationTest {
 
     @Test
     void rejectsInvalidTotalAndCannotOverrideFixedPrice() throws Exception {
+        Departures.reach(jdbc);
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":-1}")
                 .andExpect(status().isBadRequest());
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":1.001}")
@@ -169,6 +177,7 @@ class DriverBalanceIntegrationTest {
 
     @Test
     void historyIsPrivatePaginatedAndCannotBeChangedThroughApi() throws Exception {
+        Departures.reach(jdbc);
         postAs(DRIVER, "/api/trips/" + TRIP + "/complete", null).andExpect(status().isOk());
         var first = mvc.perform(get("/api/balance/operations?size=1").with(user(DRIVER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))

@@ -24,7 +24,7 @@ public class CancellationStatsRepository {
                 insert into order_cancellations
                     (order_type, order_id, initiator_id, initiator_role, kind, reason, cancelled_at)
                 values (:type, :orderId, :initiatorId, :role, :kind, :reason, :cancelledAt)
-                on conflict (order_type, order_id) do nothing
+                on conflict (order_type, order_id, initiator_id) do nothing
                 """, new MapSqlParameterSource()
                 .addValue("type", type.name())
                 .addValue("orderId", orderId)

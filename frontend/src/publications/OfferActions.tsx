@@ -10,8 +10,11 @@ import { ChatLink } from '../chat/ChatLink';
 import { OrderHistory } from '../components/OrderHistory';
 import { OrderReview } from '../components/Reviews';
 import { ReturnOrders } from './RelatedOrders';
+import { PublicationEditing } from './PublicationEditing';
 import {
     ActionForm,
+    CompletionWait,
+    departed,
     Panel,
     PersonLink,
     RolePrompt,
@@ -56,6 +59,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
         offers.data.some(
             (offer) => offer.status === 'ACCEPTED' || (type === 'ride' && offer.status === 'CANCELLED'),
         );
+    const assigned = !owner && offers.data.some((offer) => offer.status === 'ACCEPTED');
     const prefix =
         type === 'cargo' ? 'details.offers' : type === 'parcel' ? 'details.parcelOffer' : 'rideOffers';
     const fields: ActionField[] = [
@@ -86,7 +90,13 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
             ? 'details.cargo.cancelTransport'
             : type === 'parcel'
               ? 'details.parcelOrder.cancel'
-              : 'rideOffers.cancel';
+              : assigned && type === 'ride'
+                ? 'rideOffers.refuse'
+                : 'rideOffers.cancel';
+    const departure =
+        'departureAt' in item
+            ? item.departureAt
+            : offers.data.find((offer) => offer.status === 'ACCEPTED')?.pickupAt;
     return (
         <>
             {(owner || selected) && (
@@ -109,7 +119,10 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                         />
                     )}
                     <Status kind={type === 'parcel' ? 'parcelOrder' : type} status={item.status} />
-                    {selected && item.status === 'DRIVER_SELECTED' && (
+                    {assigned && item.status === 'DRIVER_SELECTED' && !departed(departure) && (
+                        <CompletionWait at={departure} />
+                    )}
+                    {assigned && item.status === 'DRIVER_SELECTED' && departed(departure) && (
                         <Action
                             label={
                                 type === 'cargo'
@@ -129,7 +142,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                         />
                     )}
                     {((owner && ['OPEN', 'DRIVER_SELECTED'].includes(item.status)) ||
-                        (selected && item.status === 'DRIVER_SELECTED')) && (
+                        (assigned && item.status === 'DRIVER_SELECTED')) && (
                         <Action
                             label={cancelLabel}
                             confirm={
@@ -137,9 +150,20 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                                     ? 'details.cargo.cancelConfirm'
                                     : type === 'parcel'
                                       ? 'details.parcelOrder.cancelConfirm'
-                                      : 'rideOffers.cancelConfirm'
+                                      : assigned
+                                        ? 'rideOffers.refuseConfirm'
+                                        : 'rideOffers.cancelConfirm'
                             }
                             action={() => act(`/api/${endpoints[type]}/${item.id}/cancel`)}
+                        />
+                    )}
+                    {owner && (
+                        <PublicationEditing
+                            type={animals ? 'animals' : type}
+                            id={item.id}
+                            state={
+                                item.status === 'DRIVER_SELECTED' ? 'locked' : open ? 'editable' : 'closed'
+                            }
                         />
                     )}
                 </Panel>
