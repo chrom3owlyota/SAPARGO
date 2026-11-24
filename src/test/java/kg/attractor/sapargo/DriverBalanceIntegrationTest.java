@@ -20,6 +20,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -31,7 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@Sql({"/db/reusable-demo-data.sql", "/db/mentor/free-transport-demo.sql", "/db/complaints-accepted-orders.sql"})
+@Sql({"/db/reusable-demo-data.sql", "/db/mentor/free-transport-demo.sql", "/db/complaints-accepted-orders.sql",
+        "/db/unrelated-balance-operations.sql"})
 class DriverBalanceIntegrationTest {
     private static final String DRIVER = "driver2@demo.test";
     private static final UUID DRIVER_ID = UUID.fromString("ff257abe-945f-59c9-ad46-a689176ba186");
@@ -63,10 +65,11 @@ class DriverBalanceIntegrationTest {
     @Test
     void initializesExistingAndNewDriversWithoutChargingOldOrders() throws Exception {
         balance(0);
+        var operationsBefore = jdbc.queryForList("select * from balance_operations order by id");
         Departures.reach(jdbc);
         postAs(OTHER, "/api/free-transport-requests/5f31be90-cb5e-5f80-94ea-82aef2f17313/complete", null)
                 .andExpect(status().isOk());
-        assertEquals(0, count());
+        assertEquals(operationsBefore, jdbc.queryForList("select * from balance_operations order by id"));
         var driver = users.create("Driver", "balance-" + UUID.randomUUID() + "@test.local", "unused",
                 "+996700000001", Language.RU, RoleName.DRIVER);
         assertEquals(new BigDecimal("0.00"), jdbc.queryForObject(
@@ -89,7 +92,9 @@ class DriverBalanceIntegrationTest {
         assertEquals(7, count());
         balance(-830);
         assertEquals(Set.of("PASSENGER", "PARCEL", "CARGO", "ANIMALS", "PARCEL_ORDER", "RIDE", "FREE_TRANSPORT"),
-                new HashSet<>(jdbc.queryForList("select order_type from balance_operations", String.class)));
+                new HashSet<>(jdbc.queryForList(
+                        "select order_type from balance_operations where driver_id = ? and type = 'COMMISSION'",
+                        String.class, DRIVER_ID)));
         entities.clear();
         mvc.perform(get("/api/balance/operations").with(user(DRIVER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(7));
@@ -101,7 +106,7 @@ class DriverBalanceIntegrationTest {
         Departures.reach(jdbc);
         postAs(DRIVER, "/api/ride-requests/" + RIDE + "/complete", null).andExpect(status().isOk());
         balance(-210);
-        assertEquals(new BigDecimal("2100.00"), jdbc.queryForObject("select order_amount from balance_operations", BigDecimal.class));
+        assertEquals(new BigDecimal("2100.00"), commission("RIDE", RIDE).get("order_amount"));
     }
 
     @Test
@@ -121,8 +126,9 @@ class DriverBalanceIntegrationTest {
         postAs(DRIVER, "/api/cargo-requests/" + CARGO + "/complete", null).andExpect(status().isOk());
         balance(0);
         assertEquals(2, count());
-        assertEquals(1, jdbc.queryForObject("select count(*) from balance_operations where commission_enabled = false",
-                Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from balance_operations where driver_id = ? and type = 'COMMISSION' and commission_enabled = false",
+                Integer.class, DRIVER_ID));
     }
 
     @Test
@@ -135,8 +141,7 @@ class DriverBalanceIntegrationTest {
         setting("{\"scope\":\"GENERAL\",\"enabled\":true,\"percent\":90}");
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", null).andExpect(status().isOk());
         balance(-0.02);
-        assertEquals(new BigDecimal("3.00"), jdbc.queryForObject(
-                "select commission_percent from balance_operations", BigDecimal.class));
+        assertEquals(new BigDecimal("3.00"), commission("FREE_TRANSPORT", FREE).get("commission_percent"));
     }
 
     @Test
@@ -147,8 +152,9 @@ class DriverBalanceIntegrationTest {
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":2400}")
                 .andExpect(status().isOk());
         balance(-120);
-        assertEquals(new BigDecimal("2400.00"), jdbc.queryForObject("select order_amount from balance_operations", BigDecimal.class));
-        assertEquals("VEHICLE", jdbc.queryForObject("select commission_scope from balance_operations", String.class));
+        var operation = commission("FREE_TRANSPORT", FREE);
+        assertEquals(new BigDecimal("2400.00"), operation.get("order_amount"));
+        assertEquals("VEHICLE", operation.get("commission_scope"));
     }
 
     @Test
@@ -213,6 +219,10 @@ class DriverBalanceIntegrationTest {
     @Test
     void rejectsNewDriverActionsAndRestoresAccessAtZero() throws Exception {
         balance(0);
+        // The balance check requires a publication that is still open, even when
+        // these demo rows already exist with an old departure date in the test DB.
+        jdbc.update("update trips set status = 'PUBLISHED', removed_at = null, departure_at = ? where id = ?",
+                OffsetDateTime.now().plusDays(7), UUID.fromString(TRIP));
         jdbc.update("update driver_balances set amount = -1 where driver_id = ?", DRIVER_ID);
         jdbc.update("update parcel_requests set status = 'WAITING_PRICE', price = null where id = ?",
                 UUID.fromString("b3893085-6573-51d3-a45c-3098a7fa77fa"));
@@ -242,6 +252,14 @@ class DriverBalanceIntegrationTest {
     }
 
     private int count() {
-        return jdbc.queryForObject("select count(*) from balance_operations where type = 'COMMISSION'", Integer.class);
+        return jdbc.queryForObject(
+                "select count(*) from balance_operations where driver_id = ? and type = 'COMMISSION'",
+                Integer.class, DRIVER_ID);
+    }
+
+    private Map<String, Object> commission(String type, String orderId) {
+        return jdbc.queryForMap(
+                "select * from balance_operations where driver_id = ? and type = 'COMMISSION' and order_type = ? and order_id = ?",
+                DRIVER_ID, type, UUID.fromString(orderId));
     }
 }
