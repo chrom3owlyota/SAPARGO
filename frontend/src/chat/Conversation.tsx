@@ -6,6 +6,7 @@ import { hasTranslation, useLanguage } from '../i18n';
 import { useLayout } from '../layout';
 import { useSession } from '../session';
 import { Avatar, DateTime, Icon, State } from '../components/ui';
+import { usePublicationLink } from '../navigation/publicationReturn';
 import { chatListUrl, chatPath, clock, MAX_LENGTH, merge, newId, sameDay } from './chat';
 import { Completion } from './Completion';
 import type { ChatHeader, ChatMessage, ChatMessagePage, PendingMessage } from './types';
@@ -22,6 +23,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     const { choice } = useLayout();
     const [params] = useSearchParams();
     const listUrl = chatListUrl(params);
+    const publicationLink = usePublicationLink();
     const client = useQueryClient();
     const path = chatPath(type, id);
     const header = useQuery({
@@ -248,10 +250,18 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     async function send(value: string, clientMessageId: string) {
         if (closed || !value.trim() || value.length > MAX_LENGTH) return;
         stick.current = true;
-        setPending((current) => [
-            ...current.filter((item) => item.clientMessageId !== clientMessageId),
-            { clientMessageId, text: value, failed: '' },
-        ]);
+        setPending((current) => {
+            const previous = current.find((item) => item.clientMessageId === clientMessageId);
+            return [
+                ...current.filter((item) => item.clientMessageId !== clientMessageId),
+                {
+                    clientMessageId,
+                    text: value,
+                    createdAt: previous?.createdAt || new Date().toISOString(),
+                    failed: '',
+                },
+            ];
+        });
         try {
             const message = await request<ChatMessage>(`${path}/messages`, {
                 method: 'POST',
@@ -369,7 +379,10 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                             {t(closed ? 'chat.closedShort' : 'chat.active')}
                         </span>
                         {info.link && (
-                            <Link className="chat-outline-button chat-head__order-link" to={info.link}>
+                            <Link
+                                className="chat-outline-button chat-head__order-link"
+                                to={publicationLink(info.link)}
+                            >
                                 {t('chat.openOrder')}
                             </Link>
                         )}
@@ -389,7 +402,9 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                             </summary>
                             <div className="chat-menu__items">
                                 <Link to={`/user.html?id=${info.interlocutor.id}`}>{t('chat.profile')}</Link>
-                                {info.link && <Link to={info.link}>{t('chat.openOrder')}</Link>}
+                                {info.link && (
+                                    <Link to={publicationLink(info.link)}>{t('chat.openOrder')}</Link>
+                                )}
                             </div>
                         </details>
                     </>
@@ -417,7 +432,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                         </span>
                     </div>
                     {info.link && (
-                        <Link className="chat-outline-button" to={info.link}>
+                        <Link className="chat-outline-button" to={publicationLink(info.link)}>
                             {t('chat.openShort')}
                         </Link>
                     )}
@@ -494,51 +509,69 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                 </div>
                             </Fragment>
                         ))}
-                        {pending.map((item) => (
-                            <div
-                                key={item.clientMessageId}
-                                className={`chat-message chat-message--mine chat-message--pending${item.failed ? ' is-failed' : ''}`}
-                            >
-                                <div className="chat-bubble">
-                                    <p className="chat-bubble__text">{item.text}</p>
-                                    {item.failed ? (
-                                        <span className="chat-bubble__error" role="alert">
-                                            {t('chat.failed')}: {t(errorKey(item.failed))}
-                                            <span className="chat-bubble__actions">
-                                                {!closed &&
-                                                    !['chat_closed', 'chat_not_available'].includes(
-                                                        item.failed,
-                                                    ) && (
-                                                        <button
-                                                            className="sg-link-btn"
-                                                            onClick={() =>
-                                                                void send(item.text, item.clientMessageId)
-                                                            }
-                                                        >
-                                                            {t('chat.retry')}
-                                                        </button>
-                                                    )}
-                                                <button
-                                                    className="sg-link-btn"
-                                                    onClick={() =>
-                                                        setPending((current) =>
-                                                            current.filter(
-                                                                (value) =>
-                                                                    value.clientMessageId !==
-                                                                    item.clientMessageId,
-                                                            ),
-                                                        )
-                                                    }
-                                                >
-                                                    {t('chat.remove')}
-                                                </button>
+                        {pending.map((item, index) => (
+                            <Fragment key={item.clientMessageId}>
+                                {!(index
+                                    ? sameDay(pending[index - 1].createdAt, item.createdAt)
+                                    : messages.length &&
+                                      sameDay(messages[messages.length - 1].createdAt, item.createdAt)) && (
+                                    <p className="chat-day">
+                                        {sameDay(item.createdAt, new Date().toISOString()) ? (
+                                            t('chat.today')
+                                        ) : (
+                                            <DateTime value={item.createdAt} dateOnly />
+                                        )}
+                                    </p>
+                                )}
+                                <div
+                                    className={`chat-message chat-message--mine chat-message--pending${item.failed ? ' is-failed' : ''}`}
+                                    aria-busy={!item.failed}
+                                >
+                                    <div className="chat-bubble">
+                                        <p className="chat-bubble__text">{item.text}</p>
+                                        {item.failed ? (
+                                            <span className="chat-bubble__error" role="alert">
+                                                {t('chat.failed')}: {t(errorKey(item.failed))}
+                                                <span className="chat-bubble__actions">
+                                                    {!closed &&
+                                                        !['chat_closed', 'chat_not_available'].includes(
+                                                            item.failed,
+                                                        ) && (
+                                                            <button
+                                                                className="sg-link-btn"
+                                                                onClick={() =>
+                                                                    void send(item.text, item.clientMessageId)
+                                                                }
+                                                            >
+                                                                {t('chat.retry')}
+                                                            </button>
+                                                        )}
+                                                    <button
+                                                        className="sg-link-btn"
+                                                        onClick={() =>
+                                                            setPending((current) =>
+                                                                current.filter(
+                                                                    (value) =>
+                                                                        value.clientMessageId !==
+                                                                        item.clientMessageId,
+                                                                ),
+                                                            )
+                                                        }
+                                                    >
+                                                        {t('chat.remove')}
+                                                    </button>
+                                                </span>
                                             </span>
-                                        </span>
-                                    ) : (
-                                        <span className="chat-bubble__meta">{t('chat.sending')}</span>
-                                    )}
+                                        ) : (
+                                            <span className="chat-bubble__meta" title={t('chat.sending')}>
+                                                <time dateTime={item.createdAt}>
+                                                    {clock(item.createdAt, language)}
+                                                </time>
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
+                            </Fragment>
                         ))}
                         {closed && (
                             <>

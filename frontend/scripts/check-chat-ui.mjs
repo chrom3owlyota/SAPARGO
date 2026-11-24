@@ -10,10 +10,12 @@ for (const key of [
     'document',
     'localStorage',
     'HTMLElement',
+    'Node',
     'HTMLTextAreaElement',
     'HTMLInputElement',
     'Event',
     'MouseEvent',
+    'KeyboardEvent',
 ])
     globalThis[key] = dom.window[key];
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });

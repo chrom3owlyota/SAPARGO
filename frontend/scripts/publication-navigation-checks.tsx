@@ -89,6 +89,28 @@ export async function run() {
         '/favorites.html',
     );
     assert.equal(publicationBackPath(new URLSearchParams('returnTo=%2Fdetails.html'), null), '/?view=search');
+    const chat =
+        '/messages.html?' +
+        new URLSearchParams({
+            type: 'PASSENGER',
+            id: '9a53207c-100e-5684-9643-d84ca34114fb',
+            q: 'Эрлан',
+            filter: 'trips',
+            returnTo: '/profile.html',
+        });
+    assert.equal(listPath(chat), null, 'A chat origin must not become a general list origin');
+    const orderFromChat = publicationLink('/details.html?type=trip&id=trip-1', chat);
+    assert.equal(new URL(orderFromChat, 'http://localhost').searchParams.get('returnTo'), chat);
+    assert.equal(publicationBackPath(new URLSearchParams({ returnTo: chat }), null), chat);
+    assert.equal(publicationBackPath(new URLSearchParams(), { returnTo: chat }), chat);
+    for (const invalid of [
+        '/messages.html',
+        '/messages.html?type=BAD&id=9a53207c-100e-5684-9643-d84ca34114fb',
+        '/messages.html?type=PASSENGER&id=bad',
+        '//evil.example/messages.html?type=PASSENGER&id=9a53207c-100e-5684-9643-d84ca34114fb',
+    ]) {
+        assert.equal(publicationBackPath(new URLSearchParams({ returnTo: invalid }), null), '/?view=search');
+    }
 
     const calls: URL[] = [];
     let detailStatus = 403;
@@ -323,8 +345,18 @@ export async function run() {
         assert.equal(document.querySelector(back)!.getAttribute('href'), '/favorites.html');
         assert.deepEqual(unexpected, []);
         detailStatus = 404;
+        await mount(orderFromChat);
+        await settle(() => !!document.querySelector('.sg-state--error'));
+        assert.equal(document.querySelector(back)!.getAttribute('href'), chat);
         await checkBack('/favorites.html', '.integration-card a.sg-btn');
         detailStatus = 200;
+        await mount(orderFromChat);
+        await settle(() => !!document.querySelector('.details-layout'));
+        assert.equal(
+            document.querySelector(back)!.getAttribute('href'),
+            chat,
+            'A refreshed successful order must also return to its chat',
+        );
         await mount(publicationLink('/details.html?type=trip&id=trip-1', '/favorites.html'));
         await settle(() => !!document.querySelector('.details-layout'));
         assert.equal(document.querySelector(back)!.getAttribute('href'), '/favorites.html');

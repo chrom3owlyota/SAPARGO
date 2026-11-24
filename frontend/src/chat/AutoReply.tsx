@@ -99,12 +99,39 @@ export function AutoReply() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<unknown>();
     const details = useRef<HTMLDetailsElement>(null);
+    const card = useRef<HTMLDivElement>(null);
     const client = useQueryClient();
     const settings = useQuery({
         queryKey: ['chat-auto-reply', account?.id],
         enabled: !!account,
         queryFn: ({ signal }) => request<AutoReplySettings>('/api/chats/auto-reply', { signal }),
     });
+    useEffect(() => {
+        if (!open) return;
+        const close = () => {
+            if (details.current) details.current.open = false;
+        };
+        const outside = (event: PointerEvent) => {
+            if (
+                document.documentElement.dataset.layout !== 'mobile' &&
+                event.target instanceof Node &&
+                !card.current?.contains(event.target)
+            )
+                close();
+        };
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                close();
+                details.current?.querySelector('summary')?.focus();
+            }
+        };
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('keydown', escape);
+        return () => {
+            document.removeEventListener('pointerdown', outside);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [open]);
     async function toggle() {
         if (!settings.data || busy) return;
         if (!settings.data.enabled && !settings.data.text.trim()) {
@@ -126,7 +153,7 @@ export function AutoReply() {
         }
     }
     return (
-        <div className="chat-auto-reply">
+        <div className="chat-auto-reply" ref={card}>
             <div className="chat-auto-reply__summary">
                 <button
                     type="button"
@@ -160,14 +187,17 @@ export function AutoReply() {
                 onToggle={(event) => setOpen(event.currentTarget.open)}
             >
                 <summary className="chat-outline-button">{t('chat.autoReply.configure')}</summary>
-                {open &&
-                    (settings.isPending ? (
-                        <State />
-                    ) : settings.isError ? (
-                        <State state="error" retry={() => void settings.refetch()} />
-                    ) : (
-                        <AutoReplyForm key={account?.id} value={settings.data} />
-                    ))}
+                {open && (
+                    <div className="chat-auto-reply__panel">
+                        {settings.isPending ? (
+                            <State />
+                        ) : settings.isError ? (
+                            <State state="error" retry={() => void settings.refetch()} />
+                        ) : (
+                            <AutoReplyForm key={account?.id} value={settings.data} />
+                        )}
+                    </div>
+                )}
             </details>
             {!!error && (
                 <div className="chat-auto-reply__error">

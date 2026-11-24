@@ -7,6 +7,7 @@ import { LanguageProvider } from '../src/i18n';
 import { LayoutProvider } from '../src/layout';
 import { SessionProvider } from '../src/session';
 import MessagesPage from '../src/pages/MessagesPage';
+import DetailsPage from '../src/pages/DetailsPage';
 import { chatListUrl, chatReturnPath, chatUrl, messagesUrl } from '../src/chat/chat';
 
 const orderId = '9a53207c-100e-5684-9643-d84ca34114fb';
@@ -75,6 +76,8 @@ export async function run() {
                 ],
             };
         } else if (url.pathname === '/api/photos') data = [];
+        else if (url.pathname.startsWith('/api/trips/'))
+            return Response.json({ code: 'not_found' }, { status: 404 });
         else if (url.pathname === '/api/chats/auto-reply') data = { enabled: false, text: '' };
         else if (/\/review$/.test(url.pathname)) data = { canReview: false, myReview: { rating: 4 } };
         else if (/\/messages$/.test(url.pathname)) {
@@ -110,6 +113,7 @@ export async function run() {
                                     <Location />
                                     <Routes>
                                         <Route path="/messages.html" element={<MessagesPage />} />
+                                        <Route path="/details.html" element={<DetailsPage />} />
                                         <Route path="*" element={<p>Origin</p>} />
                                     </Routes>
                                 </LayoutProvider>
@@ -149,7 +153,36 @@ export async function run() {
         assert.equal(backParams.get('filter'), 'parcels');
         assert.equal(backParams.get('q'), 'НАРЫН');
         assert.equal(backParams.get('returnTo'), origin);
-        await act(async () => back.click());
+        const selectedPath = document.querySelector('#test-location')!.textContent;
+        for (const link of document.querySelectorAll<HTMLAnchorElement>(
+            'a.chat-head__order-link, .chat-order > a, .chat-menu__items a:last-child',
+        )) {
+            assert.equal(
+                new URL(link.href).searchParams.get('returnTo'),
+                selectedPath,
+                'Every order link must remember the selected chat',
+            );
+        }
+        await act(async () => document.querySelector<HTMLAnchorElement>('.chat-order > a')!.click());
+        await settle(() => !!document.querySelector('.details > a.sg-inline-action'));
+        assert.equal(
+            document.documentElement.dataset.chat,
+            undefined,
+            'Opening an order restores the site navigation',
+        );
+        assert.equal(
+            document.querySelector('.details > a.sg-inline-action')!.getAttribute('href'),
+            selectedPath,
+        );
+        await act(async () =>
+            document.querySelector<HTMLAnchorElement>('.details > a.sg-inline-action')!.click(),
+        );
+        await settle(
+            () =>
+                document.querySelector('#test-location')!.textContent === selectedPath &&
+                !!document.querySelector('.chat-head .chat-back'),
+        );
+        await act(async () => document.querySelector<HTMLAnchorElement>('.chat-head .chat-back')!.click());
         await settle(() => !document.documentElement.dataset.chat);
         assert.equal(document.querySelector<HTMLInputElement>('#chat-search')!.value, 'НАРЫН');
         await act(async () => document.querySelector<HTMLAnchorElement>('.chat-page__back')!.click());

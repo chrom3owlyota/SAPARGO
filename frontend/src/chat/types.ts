@@ -53,5 +53,6 @@ export interface ChatMessagePage {
 export interface PendingMessage {
     clientMessageId: string;
     text: string;
+    createdAt: string;
     failed: string;
 }
