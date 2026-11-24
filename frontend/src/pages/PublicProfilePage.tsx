@@ -5,7 +5,7 @@ import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { FreeTransport, Page, PublicProfile } from '../types';
-import { Avatar, DateTime, Icon, State } from '../components/ui';
+import { Avatar, DateTime, Icon, isNotFound, NotFound, State } from '../components/ui';
 import { ReviewList } from '../components/Reviews';
 import { FreeTransportCard } from '../free-transport/components';
 
@@ -22,7 +22,8 @@ export default function PublicProfilePage() {
     useEffect(() => {
         if (profile.data) document.title = `${profile.data.name} · SaparGo`;
     }, [profile.data]);
-    if (!id) return <State state="error" title="errors.not_found" />;
+    if (!id || isNotFound(profile.error))
+        return <NotFound title="publicProfile.notFoundTitle" text="publicProfile.notFoundText" />;
     if (profile.isPending) return <State />;
     if (profile.isError) return <State state="error" retry={() => void profile.refetch()} />;
     const user = profile.data;

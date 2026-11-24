@@ -10,7 +10,7 @@ import {
 } from 'react-router';
 import { useSession } from './session';
 import { Shell } from './components/Shell';
-import { State } from './components/ui';
+import { NotFound, State } from './components/ui';
 import { useLanguage } from './i18n';
 import Home from './pages/HomePage';
 import Search from './pages/SearchPage';
@@ -238,7 +238,7 @@ export default function App() {
                         />
                         <Route path="/forgot-password.html" element={<Password key="forgot" />} />
                         <Route path="/reset-password.html" element={<Password key="reset" reset />} />
-                        <Route path="*" element={<State state="error" title="errors.not_found" />} />
+                        <Route path="*" element={<NotFound />} />
                     </Routes>
                 </Suspense>
             </PageError>

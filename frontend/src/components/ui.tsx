@@ -89,6 +89,25 @@ export function State({
         </div>
     );
 }
+export function NotFound({
+    title = 'states.notFoundTitle',
+    text = 'states.notFoundText',
+}: {
+    title?: string;
+    text?: string;
+}) {
+    const { t } = useLanguage();
+    return (
+        <State state="empty" title={title} text={text}>
+            <Link className="sg-btn sg-btn--primary" to="/?view=search">
+                {t('states.toSearch')}
+            </Link>
+        </State>
+    );
+}
+export function isNotFound(error: unknown) {
+    return error instanceof ApiError && error.status === 404;
+}
 export function FormError({ error, fieldErrors }: { error: unknown; fieldErrors?: Record<string, string> }) {
     const { t } = useLanguage();
     if (!error) return null;

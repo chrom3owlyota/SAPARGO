@@ -11,6 +11,7 @@ import SearchPage from '../src/pages/SearchPage';
 import FavoritesPage from '../src/pages/FavoritesPage';
 import NotificationsPage from '../src/pages/NotificationsPage';
 import DetailsPage from '../src/pages/DetailsPage';
+import { NotFound } from '../src/components/ui';
 import {
     listPath,
     listPage,
@@ -19,10 +20,12 @@ import {
 } from '../src/navigation/publicationReturn';
 
 let path = '';
+let navigateTo: ((to: string) => void) | undefined;
 function Location() {
     const location = useLocation();
     const navigate = useNavigate();
     path = location.pathname + location.search + location.hash;
+    navigateTo = (to) => void navigate(to);
     return (
         <button id="browser-back" onClick={() => navigate(-1)}>
             Browser back
@@ -211,6 +214,7 @@ export async function run() {
                                         <Route path="/details.html" element={<DetailsPage />} />
                                         <Route path="/favorites.html" element={<FavoritesPage />} />
                                         <Route path="/notifications.html" element={<NotificationsPage />} />
+                                        <Route path="*" element={<NotFound />} />
                                     </Routes>
                                 </MemoryRouter>
                             </LayoutProvider>
@@ -319,12 +323,31 @@ export async function run() {
         assert.deepEqual(unexpected, []);
         detailStatus = 404;
         await checkBack('/favorites.html', '.integration-card a.sg-btn');
+        await mount('/details.html?type=trip&id=trip-1');
+        await settle(() => !!document.querySelector('.sg-state--empty'));
+        assert.equal(document.querySelector('.sg-state__title')!.textContent, 'Публикация не найдена');
+        assert.equal(document.querySelector('.sg-state a.sg-btn')!.getAttribute('href'), '/?view=search');
+        assert.equal(document.querySelector('.sg-state button'), null, 'Not found must not offer a retry');
+        await click('.sg-state a.sg-btn');
+        assert.equal(path, '/?view=search');
+        detailStatus = 503;
+        await mount('/details.html?type=trip&id=trip-1');
+        await settle(() => !!document.querySelector('.sg-state--error button'));
         detailStatus = 200;
+        await click('.sg-state--error button');
+        await settle(() => !!document.querySelector('.details-layout'));
+        await mount('/missing-page.html');
+        assert.equal(document.querySelector('.sg-state__title')!.textContent, 'Страница не найдена');
+        assert.equal(document.querySelector('.sg-state button'), null);
+        await mount('/');
+        await act(async () => navigateTo!('/missing-page.html'));
+        assert.equal(document.querySelector('.sg-state__title')!.textContent, 'Страница не найдена');
+        assert.equal(document.querySelector('.sg-state a.sg-btn')!.getAttribute('href'), '/?view=search');
         await mount(publicationLink('/details.html?type=trip&id=trip-1', '/favorites.html'));
         await settle(() => !!document.querySelector('.details-layout'));
         assert.equal(document.querySelector(back)!.getAttribute('href'), '/favorites.html');
         console.log(
-            'Verified list origin, all My tabs/scopes/page, fresh reloads, favorites parcel resolution, notifications/read/depth, search filters/depth, direct/unsafe links, 403/404 and successful cards.',
+            'Verified list origin, all My tabs/scopes/page, fresh reloads, favorites parcel resolution, notifications/read/depth, search filters/depth, direct/unsafe links, 403/404 and successful cards, not found and retry states.',
         );
     } finally {
         if (root) await act(async () => root!.unmount());
