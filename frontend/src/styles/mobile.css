@@ -50,19 +50,25 @@
     font-size: 1.2rem;
 }
 
-[data-layout='mobile'] body {
-    width: 100%;
-    max-width: 560px;
-    margin: 0 auto;
-    min-height: 100dvh;
-    padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
-    font-size: 15px;
-    background: radial-gradient(ellipse at 90% 0%, #fff2e8 0, transparent 34%), #f9f8fa;
-}
-[data-layout='mobile'] {
+html[data-layout='mobile'] {
     background: #f0eef1;
     --sg-gutter: 16px;
     --sg-header-height: 68px;
+    --sg-mobile-width: min(100%, 560px);
+}
+[data-layout='mobile'] body {
+    width: var(--sg-mobile-width);
+    margin: 0 auto;
+    min-height: 100dvh;
+    font-size: 15px;
+    background: radial-gradient(ellipse at 90% 0%, #fff2e8 0, transparent 34%), #f9f8fa;
+}
+[data-layout='mobile'] #root {
+    min-height: 100dvh;
+}
+[data-layout='mobile'] #sg-main {
+    /* The bottom navigation is fixed, so reserve its measured height within the page. */
+    padding-bottom: var(--sg-scroll-bottom, 0px);
 }
 [data-layout='mobile'] .sg-container {
     padding-left: 16px;
@@ -171,7 +177,7 @@
     display: block;
 }
 [data-layout='mobile'] .sg-sheet {
-    width: min(100%, 560px);
+    width: var(--sg-mobile-width);
     margin: auto auto 0;
     border-radius: 28px 28px 0 0;
 }
@@ -186,7 +192,7 @@
     left: 50%;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    width: min(100%, 560px);
+    width: var(--sg-mobile-width);
     padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
     border-radius: 28px 28px 0 0;
     border: 1px solid #ffffffdb;
