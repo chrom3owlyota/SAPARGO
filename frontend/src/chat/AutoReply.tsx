@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -21,6 +21,7 @@ function AutoReplyForm({ value }: { value: AutoReplySettings }) {
     const [error, setError] = useState<unknown>();
     const [fieldError, setFieldError] = useState('');
     const [saved, setSaved] = useState(false);
+    useEffect(() => setEnabled(value.enabled), [value.enabled]);
     async function save(event: FormEvent) {
         event.preventDefault();
         if (busy) return;
@@ -95,29 +96,84 @@ export function AutoReply() {
     const { t } = useLanguage();
     const { account } = useSession();
     const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<unknown>();
+    const details = useRef<HTMLDetailsElement>(null);
+    const client = useQueryClient();
     const settings = useQuery({
         queryKey: ['chat-auto-reply', account?.id],
         enabled: !!account,
         queryFn: ({ signal }) => request<AutoReplySettings>('/api/chats/auto-reply', { signal }),
     });
+    async function toggle() {
+        if (!settings.data || busy) return;
+        if (!settings.data.enabled && !settings.data.text.trim()) {
+            if (details.current) details.current.open = true;
+            return;
+        }
+        setBusy(true);
+        setError(undefined);
+        try {
+            const result = await request<AutoReplySettings>('/api/chats/auto-reply', {
+                method: 'PUT',
+                body: { ...settings.data, enabled: !settings.data.enabled },
+            });
+            client.setQueryData(['chat-auto-reply', account?.id], result);
+        } catch (caught) {
+            setError(caught);
+        } finally {
+            setBusy(false);
+        }
+    }
     return (
-        <details className="chat-auto-reply sg-card" onToggle={(event) => setOpen(event.currentTarget.open)}>
-            <summary>
-                <span>{t('chat.autoReply.title')}</span>
-                {settings.data && (
-                    <span className={`chat-auto-reply__state${settings.data.enabled ? ' is-on' : ''}`}>
-                        {t(settings.data.enabled ? 'chat.autoReply.on' : 'chat.autoReply.off')}
+        <div className="chat-auto-reply">
+            <div className="chat-auto-reply__summary">
+                <button
+                    type="button"
+                    className="chat-auto-reply__switch"
+                    role="switch"
+                    aria-checked={settings.data?.enabled || false}
+                    aria-label={t('chat.autoReply.enabled')}
+                    disabled={busy || !settings.data}
+                    onClick={() => void toggle()}
+                >
+                    <span />
+                </button>
+                <div className="chat-auto-reply__labels">
+                    <strong>{t('chat.autoReply.title')}</strong>
+                    <span className={`chat-auto-reply__state${settings.data?.enabled ? ' is-on' : ''}`}>
+                        {t(
+                            settings.isPending
+                                ? 'states.loading'
+                                : settings.isError
+                                  ? 'states.errorTitle'
+                                  : settings.data?.enabled
+                                    ? 'chat.autoReply.on'
+                                    : 'chat.autoReply.off',
+                        )}
                     </span>
-                )}
-            </summary>
-            {open &&
-                (settings.isPending ? (
-                    <State />
-                ) : settings.isError ? (
-                    <State state="error" retry={() => void settings.refetch()} />
-                ) : (
-                    <AutoReplyForm key={account?.id} value={settings.data} />
-                ))}
-        </details>
+                </div>
+            </div>
+            <details
+                ref={details}
+                className="chat-auto-reply__settings"
+                onToggle={(event) => setOpen(event.currentTarget.open)}
+            >
+                <summary className="chat-outline-button">{t('chat.autoReply.configure')}</summary>
+                {open &&
+                    (settings.isPending ? (
+                        <State />
+                    ) : settings.isError ? (
+                        <State state="error" retry={() => void settings.refetch()} />
+                    ) : (
+                        <AutoReplyForm key={account?.id} value={settings.data} />
+                    ))}
+            </details>
+            {!!error && (
+                <div className="chat-auto-reply__error">
+                    <FormError error={error} />
+                </div>
+            )}
+        </div>
     );
 }

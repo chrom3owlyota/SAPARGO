@@ -30,11 +30,11 @@ function message(
     };
 }
 async function settle(condition: () => boolean) {
-    for (let n = 0; n < 50 && !condition(); n++)
+    for (let n = 0; n < 100 && !condition(); n++)
         await act(async () => {
             await new Promise((resolve) => setTimeout(resolve, 10));
         });
-    assert.ok(condition(), 'The expected UI state did not appear');
+    assert.ok(condition(), `The expected UI state did not appear: ${document.body.textContent}`);
 }
 async function type(selector: string, value: string) {
     const input = document.querySelector<HTMLTextAreaElement>(selector)!;
@@ -122,6 +122,11 @@ export async function run() {
         await settle(() => readAttempts === 1);
         await act(async () => window.dispatchEvent(new Event('online')));
         await settle(() => readAttempts === 2);
+        await act(async () =>
+            document.querySelector<HTMLButtonElement>('.chat-quick-replies button')!.click(),
+        );
+        assert.equal(document.querySelector<HTMLTextAreaElement>('#chat-input')!.value, 'Здравствуйте!');
+        assert.equal(sentIds.length, 0, 'Quick replies prepare a draft without sending it');
         after.length = 0;
         await type('#chat-input', 'Мой ответ');
         await act(async () =>
@@ -168,6 +173,17 @@ export async function run() {
         await act(async () => {
             await client.invalidateQueries({ queryKey: ['chat-auto-reply'] });
         });
+        assert.equal(
+            document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
+            'Незаконченный текст',
+        );
+        await act(async () => document.querySelector<HTMLButtonElement>('.chat-auto-reply__switch')!.click());
+        await settle(
+            () =>
+                settings.enabled &&
+                document.querySelector<HTMLInputElement>('.chat-auto-reply__toggle input')!.checked,
+        );
+        assert.equal(settings.text, 'Скоро отвечу', 'The switch must save the configured reply');
         assert.equal(
             document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
             'Незаконченный текст',

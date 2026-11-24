@@ -7,6 +7,7 @@ import { useSession } from '../session';
 import { Action, Avatar, DateTime, Icon, Modal } from './ui';
 import { NotificationCount } from './NotificationCount';
 import { ChatCount } from '../chat/ChatCount';
+import { messagesUrl } from '../chat/chat';
 import { PageScrolling } from './PageScrolling';
 import logo from '../assets/SaparGo-logo-v5.png';
 import icon from '../assets/SaparGo-icon-v5.png';
@@ -82,6 +83,7 @@ export function Shell({ children }: { children: ReactNode }) {
     const { t } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
+    const messagesLink = messagesUrl(location.pathname + location.search + location.hash);
     const [menu, setMenu] = useState(false);
     const params = new URLSearchParams(location.search);
     const active =
@@ -131,7 +133,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         </Link>
                     </li>
                     <li>
-                        <Link to="/messages.html">
+                        <Link to={messagesLink}>
                             <Icon name="message" />
                             {t('chat.title')}
                         </Link>
@@ -197,7 +199,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         {account && (
                             <Link
                                 className="sg-icon-btn sg-header__bell sg-header__chat"
-                                to="/messages.html"
+                                to={messagesLink}
                                 aria-label={t('chat.title')}
                             >
                                 <Icon name="message" />

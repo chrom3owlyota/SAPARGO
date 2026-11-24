@@ -1,12 +1,13 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ApiError, query, request } from '../api';
 import { hasTranslation, useLanguage } from '../i18n';
 import { useLayout } from '../layout';
 import { useSession } from '../session';
 import { Avatar, DateTime, Icon, State } from '../components/ui';
-import { chatPath, clock, MAX_LENGTH, merge, newId, sameDay } from './chat';
+import { chatListUrl, chatPath, clock, MAX_LENGTH, merge, newId, sameDay } from './chat';
+import { Completion } from './Completion';
 import type { ChatHeader, ChatMessage, ChatMessagePage, PendingMessage } from './types';
 
 const POLL_MS = 4000;
@@ -19,6 +20,8 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     const { t, language } = useLanguage();
     const { account } = useSession();
     const { choice } = useLayout();
+    const [params] = useSearchParams();
+    const listUrl = chatListUrl(params);
     const client = useQueryClient();
     const path = chatPath(type, id);
     const header = useQuery({
@@ -243,7 +246,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
         if (list.scrollTop < 60 && hasMore && older === 'idle') void loadOlder();
     }
     async function send(value: string, clientMessageId: string) {
-        if (!value.trim() || value.length > MAX_LENGTH) return;
+        if (closed || !value.trim() || value.length > MAX_LENGTH) return;
         stick.current = true;
         setPending((current) => [
             ...current.filter((item) => item.clientMessageId !== clientMessageId),
@@ -270,7 +273,8 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     function submit(event?: FormEvent) {
         event?.preventDefault();
         const value = text;
-        if (!value.trim() || value.length > MAX_LENGTH) return;
+        if (closed || !header.data || status !== 'ready' || !value.trim() || value.length > MAX_LENGTH)
+            return;
         setText('');
         if (inputRef.current) inputRef.current.style.height = '';
         void send(value, newId());
@@ -292,9 +296,8 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                   : 'network_error';
         return (
             <div className="chat-conversation chat-conversation--state">
-                <Link className="chat-back sg-inline-action" to="/messages.html">
-                    <Icon name="chevron-left" size={20} />
-                    {t('chat.back')}
+                <Link className="chat-back chat-round-button" to={listUrl} aria-label={t('chat.back')}>
+                    <Icon name="arrow-left" size={20} />
                 </Link>
                 <State
                     state="error"
@@ -316,6 +319,18 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     const from = conditions?.area?.label || conditions?.from?.localityName || conditions?.from?.label;
     const to = conditions?.area ? null : conditions?.to?.localityName || conditions?.to?.label;
     const length = text.length;
+    const completed = info?.orderStatus === 'COMPLETED';
+    const trip = ['PASSENGER', 'RIDE'].includes(type);
+    const stateLabel = closed
+        ? t(completed ? (trip ? 'chat.tripCompleted' : 'chat.orderCompleted') : 'chat.closedShort')
+        : t('chat.active');
+    const quickReplies = [
+        t(info?.myRole === 'DRIVER' ? 'chat.quick.available' : 'chat.quick.hello'),
+        conditions?.departureAt
+            ? t('chat.quick.departure', { time: clock(conditions.departureAt, language) })
+            : t('chat.quick.thanks'),
+        t('chat.quick.call'),
+    ];
     const closedKey =
         info && hasTranslation(`chat.closed.${info.orderStatus}`)
             ? `chat.closed.${info.orderStatus}`
@@ -323,8 +338,8 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     return (
         <div className="chat-conversation">
             <header className="chat-head">
-                <Link className="chat-back sg-icon-btn" to="/messages.html" aria-label={t('chat.back')}>
-                    <Icon name="chevron-left" />
+                <Link className="chat-back chat-round-button" to={listUrl} aria-label={t('chat.back')}>
+                    <Icon name="arrow-left" size={20} />
                 </Link>
                 {info ? (
                     <>
@@ -333,7 +348,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                             <Link className="chat-head__name" to={`/user.html?id=${info.interlocutor.id}`}>
                                 {info.interlocutor.name}
                             </Link>
-                            <span className="chat-head__order sg-muted">
+                            <span className="chat-head__order">
                                 {t(`chat.types.${info.orderType}`)}
                                 {from && ` · ${from}${to ? ` → ${to}` : ''}`}
                                 {(conditions?.departureAt || conditions?.date) && (
@@ -346,20 +361,68 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                     </>
                                 )}
                             </span>
+                            <span className={`chat-head__mobile-status${closed ? '' : ' is-open'}`}>
+                                {stateLabel}
+                            </span>
                         </div>
+                        <span className={`chat-status chat-head__status${closed ? '' : ' is-open'}`}>
+                            {t(closed ? 'chat.closedShort' : 'chat.active')}
+                        </span>
                         {info.link && (
-                            <Link
-                                className="sg-btn sg-btn--ghost sg-btn--sm chat-head__order-link"
-                                to={info.link}
-                            >
+                            <Link className="chat-outline-button chat-head__order-link" to={info.link}>
                                 {t('chat.openOrder')}
                             </Link>
                         )}
+                        <details className="chat-menu">
+                            <summary className="chat-round-button" aria-label={t('chat.actions')}>
+                                <svg
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="currentColor"
+                                    aria-hidden="true"
+                                >
+                                    <circle cx="5" cy="12" r="1.5" />
+                                    <circle cx="12" cy="12" r="1.5" />
+                                    <circle cx="19" cy="12" r="1.5" />
+                                </svg>
+                            </summary>
+                            <div className="chat-menu__items">
+                                <Link to={`/user.html?id=${info.interlocutor.id}`}>{t('chat.profile')}</Link>
+                                {info.link && <Link to={info.link}>{t('chat.openOrder')}</Link>}
+                            </div>
+                        </details>
                     </>
                 ) : (
                     <span className="sg-spinner" aria-hidden="true" />
                 )}
             </header>
+            {info && (
+                <div className="chat-order">
+                    <div className="chat-order__text">
+                        <strong>
+                            {from ? `${from}${to ? ` → ${to}` : ''}` : t(`chat.types.${info.orderType}`)}
+                        </strong>
+                        <span>
+                            {(conditions?.departureAt || conditions?.date) && (
+                                <>
+                                    <DateTime
+                                        value={(conditions.departureAt || conditions.date)!}
+                                        dateOnly={!conditions.departureAt}
+                                    />
+                                    {' · '}
+                                </>
+                            )}
+                            {t(`chat.types.${info.orderType}`)}
+                        </span>
+                    </div>
+                    {info.link && (
+                        <Link className="chat-outline-button" to={info.link}>
+                            {t('chat.openShort')}
+                        </Link>
+                    )}
+                </div>
+            )}
             {offline && (
                 <p className="chat-offline" role="status">
                     {t('chat.offline')}
@@ -398,7 +461,11 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                 {(index === 0 ||
                                     !sameDay(messages[index - 1].createdAt, message.createdAt)) && (
                                     <p className="chat-day">
-                                        <DateTime value={message.createdAt} dateOnly />
+                                        {sameDay(message.createdAt, new Date().toISOString()) ? (
+                                            t('chat.today')
+                                        ) : (
+                                            <DateTime value={message.createdAt} dateOnly />
+                                        )}
                                     </p>
                                 )}
                                 <div
@@ -413,11 +480,12 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                         )}
                                         <p className="chat-bubble__text">{message.text}</p>
                                         <span className="chat-bubble__meta">
-                                            {message.mine
-                                                ? t('chat.you')
-                                                : info?.interlocutor.name ||
-                                                  t(`chat.roles.${message.senderRole}`)}
-                                            {' · '}
+                                            <span className="sg-visually-hidden">
+                                                {message.mine
+                                                    ? t('chat.you')
+                                                    : info?.interlocutor.name ||
+                                                      t(`chat.roles.${message.senderRole}`)}
+                                            </span>
                                             <time dateTime={message.createdAt}>
                                                 {clock(message.createdAt, language)}
                                             </time>
@@ -472,6 +540,14 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                 </div>
                             </div>
                         ))}
+                        {closed && (
+                            <>
+                                <p className="chat-closed" role="status" title={t(closedKey)}>
+                                    <span>{stateLabel}</span>
+                                </p>
+                                {completed && info && <Completion info={info} id={id} />}
+                            </>
+                        )}
                     </>
                 )}
             </div>
@@ -489,58 +565,70 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                     <Icon name="chevron-down" size={18} />
                 </button>
             )}
-            {closed ? (
-                <p className="chat-closed" role="status">
-                    <Icon name="lock" size={18} />
-                    {t(closedKey)}
-                </p>
-            ) : (
-                <form className="chat-composer" onSubmit={submit}>
-                    <label className="sg-visually-hidden" htmlFor="chat-input">
-                        {t('chat.placeholder')}
-                    </label>
-                    <textarea
-                        id="chat-input"
-                        ref={inputRef}
-                        className="sg-input chat-composer__input"
-                        rows={1}
-                        maxLength={MAX_LENGTH}
-                        value={text}
-                        placeholder={t('chat.placeholder')}
-                        disabled={!info || status !== 'ready'}
-                        onChange={(event) => {
-                            setText(event.target.value);
-                            resizeInput();
-                        }}
-                        onKeyDown={(event) => {
-                            const mobile =
-                                document.documentElement.dataset.layout === 'mobile' || choice === 'mobile';
-                            if (
-                                event.key === 'Enter' &&
-                                !event.shiftKey &&
-                                !mobile &&
-                                !event.nativeEvent.isComposing
-                            ) {
-                                event.preventDefault();
-                                submit();
-                            }
-                        }}
-                    />
-                    <button
-                        className="sg-btn sg-btn--primary chat-composer__send"
-                        type="submit"
-                        aria-label={t('chat.send')}
-                        disabled={!text.trim() || length > MAX_LENGTH || !info || status !== 'ready'}
-                    >
-                        <Icon name="send" size={20} />
-                    </button>
-                    {length > MAX_LENGTH - 200 && (
-                        <span className="chat-composer__counter sg-muted">
-                            {t('chat.counter', { count: length, max: MAX_LENGTH })}
-                        </span>
-                    )}
-                </form>
+            {!closed && info && status === 'ready' && (
+                <div className="chat-quick-replies" role="group" aria-label={t('chat.quickLabel')}>
+                    {quickReplies.map((reply) => (
+                        <button
+                            key={reply}
+                            type="button"
+                            className="chat-outline-button"
+                            onClick={() => {
+                                setText(reply);
+                                inputRef.current?.focus();
+                                requestAnimationFrame(resizeInput);
+                            }}
+                        >
+                            {reply}
+                        </button>
+                    ))}
+                </div>
             )}
+            <form className="chat-composer" onSubmit={submit}>
+                <label className="sg-visually-hidden" htmlFor="chat-input">
+                    {t('chat.placeholder')}
+                </label>
+                <textarea
+                    id="chat-input"
+                    ref={inputRef}
+                    className="sg-input chat-composer__input"
+                    rows={1}
+                    maxLength={MAX_LENGTH}
+                    value={text}
+                    placeholder={t('chat.placeholder')}
+                    disabled={closed || !info || status !== 'ready'}
+                    aria-description={closed ? t(closedKey) : undefined}
+                    onChange={(event) => {
+                        setText(event.target.value);
+                        resizeInput();
+                    }}
+                    onKeyDown={(event) => {
+                        const mobile =
+                            document.documentElement.dataset.layout === 'mobile' || choice === 'mobile';
+                        if (
+                            event.key === 'Enter' &&
+                            !event.shiftKey &&
+                            !mobile &&
+                            !event.nativeEvent.isComposing
+                        ) {
+                            event.preventDefault();
+                            submit();
+                        }
+                    }}
+                />
+                <button
+                    className="chat-composer__send"
+                    type="submit"
+                    aria-label={t('chat.send')}
+                    disabled={closed || !text.trim() || length > MAX_LENGTH || !info || status !== 'ready'}
+                >
+                    <Icon name="arrow-right" size={22} />
+                </button>
+                {length > MAX_LENGTH - 200 && (
+                    <span className="chat-composer__counter sg-muted">
+                        {t('chat.counter', { count: length, max: MAX_LENGTH })}
+                    </span>
+                )}
+            </form>
         </div>
     );
 }

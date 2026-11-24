@@ -11,6 +11,7 @@ for (const key of [
     'localStorage',
     'HTMLElement',
     'HTMLTextAreaElement',
+    'HTMLInputElement',
     'Event',
     'MouseEvent',
 ])
@@ -18,10 +19,16 @@ for (const key of [
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
+const server = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false },
+    appType: 'custom',
+});
 try {
     const checks = await server.ssrLoadModule('/scripts/chat-ui-checks.tsx');
     await checks.run();
+    const design = await server.ssrLoadModule('/scripts/chat-design-checks.tsx');
+    await design.run();
     console.log('Chat UI checks passed.');
 } finally {
     await server.close();
