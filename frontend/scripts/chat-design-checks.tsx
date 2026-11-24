@@ -8,7 +8,9 @@ import { LayoutProvider } from '../src/layout';
 import { SessionProvider } from '../src/session';
 import MessagesPage from '../src/pages/MessagesPage';
 import DetailsPage from '../src/pages/DetailsPage';
+import PublicProfilePage from '../src/pages/PublicProfilePage';
 import { chatListUrl, chatReturnPath, chatUrl, messagesUrl } from '../src/chat/chat';
+import { publicProfileBackPath, publicProfileLink } from '../src/navigation/profileReturn';
 
 const orderId = '9a53207c-100e-5684-9643-d84ca34114fb';
 const parcelId = '9a53207c-100e-5684-9643-d84ca34114fc';
@@ -38,6 +40,45 @@ export async function run() {
             chatListUrl(new URLSearchParams(conversation.split('?')[1])),
             'https://sapargo.invalid',
         ).searchParams.has('type'),
+    );
+    for (const source of [
+        conversation,
+        '/messages.html?q=Эрлан',
+        '/details.html?type=trip&id=' + orderId,
+        '/?view=my&page=3#orders',
+        '/profile.html#vehicle',
+    ]) {
+        const link = new URL(publicProfileLink('driver', source), 'http://localhost');
+        const sourceUrl = new URL(source, 'http://localhost');
+        assert.equal(
+            publicProfileBackPath(link.searchParams, null, false),
+            sourceUrl.pathname + sourceUrl.search + sourceUrl.hash,
+        );
+    }
+    assert.equal(
+        publicProfileBackPath(new URLSearchParams(), { returnTo: conversation }, false),
+        conversation,
+    );
+    for (const invalid of [
+        'https://example.com',
+        '//example.com',
+        '/login.html',
+        '/messages.html?type=BAD&id=' + orderId,
+        '/messages.html?type=PASSENGER&id=wrong',
+    ]) {
+        assert.equal(
+            publicProfileBackPath(new URLSearchParams({ returnTo: invalid }), null, false),
+            '/?view=search',
+        );
+    }
+    assert.equal(publicProfileBackPath(new URLSearchParams(), null, true), '/profile.html');
+    assert.equal(
+        publicProfileBackPath(
+            new URLSearchParams({ id: 'driver', returnTo: '/user.html?id=driver' }),
+            null,
+            false,
+        ),
+        '/?view=search',
     );
 
     let completed = false;
@@ -76,6 +117,20 @@ export async function run() {
                 ],
             };
         } else if (url.pathname === '/api/photos') data = [];
+        else if (url.pathname === '/api/users/driver')
+            data = {
+                id: 'driver',
+                name: 'Эрлан',
+                registeredAt: '2026-01-01T00:00:00Z',
+                vehicle: null,
+                completedTransports: 3,
+                rating: 4.5,
+                reviewsCount: 1,
+            };
+        else if (url.pathname === '/api/users/driver/reviews')
+            data = { page: 0, size: 10, totalElements: 0, items: [], rating: { average: 4.5, count: 1 } };
+        else if (url.pathname === '/api/users/missing')
+            return Response.json({ code: 'not_found' }, { status: 404 });
         else if (url.pathname.startsWith('/api/trips/'))
             return Response.json({ code: 'not_found' }, { status: 404 });
         else if (url.pathname === '/api/chats/auto-reply') data = { enabled: false, text: '' };
@@ -114,6 +169,7 @@ export async function run() {
                                     <Routes>
                                         <Route path="/messages.html" element={<MessagesPage />} />
                                         <Route path="/details.html" element={<DetailsPage />} />
+                                        <Route path="/user.html" element={<PublicProfilePage />} />
                                         <Route path="*" element={<p>Origin</p>} />
                                     </Routes>
                                 </LayoutProvider>
@@ -154,16 +210,53 @@ export async function run() {
         assert.equal(backParams.get('q'), 'НАРЫН');
         assert.equal(backParams.get('returnTo'), origin);
         const selectedPath = document.querySelector('#test-location')!.textContent;
-        for (const link of document.querySelectorAll<HTMLAnchorElement>(
-            'a.chat-head__order-link, .chat-order > a, .chat-menu__items a:last-child',
-        )) {
+        assert.equal(document.querySelector('.chat-head__order-link'), null);
+        assert.equal(document.querySelector('.chat-order > a'), null);
+        const orderLinks = document.querySelectorAll<HTMLAnchorElement>(
+            '.chat-conversation a[href^="/details.html"]',
+        );
+        assert.equal(orderLinks.length, 1, 'There must be exactly one order action, inside the menu');
+        assert.ok(orderLinks[0].closest('.chat-menu__items'));
+        for (const link of document.querySelectorAll<HTMLAnchorElement>('.chat-menu__items a:last-child')) {
             assert.equal(
                 new URL(link.href).searchParams.get('returnTo'),
                 selectedPath,
                 'Every order link must remember the selected chat',
             );
         }
-        await act(async () => document.querySelector<HTMLAnchorElement>('.chat-order > a')!.click());
+        for (const selector of ['.chat-head__name', '.chat-menu__items a:first-child']) {
+            const profileLink = document.querySelector<HTMLAnchorElement>(selector)!;
+            const profilePath = profileLink.getAttribute('href')!;
+            assert.equal(new URL(profileLink.href).searchParams.get('returnTo'), selectedPath);
+            await act(async () => profileLink.click());
+            await settle(() => !!document.querySelector('.public-profile__card'));
+            assert.equal(document.documentElement.dataset.chat, undefined);
+            assert.equal(document.querySelector('.public-profile__back')!.getAttribute('href'), selectedPath);
+            await render(profilePath);
+            await settle(() => !!document.querySelector('.public-profile__card'));
+            assert.equal(
+                document.querySelector('.public-profile__back')!.getAttribute('href'),
+                selectedPath,
+                'Refreshing a profile must retain the chat origin',
+            );
+            await act(async () =>
+                document.querySelector<HTMLAnchorElement>('.public-profile__back')!.click(),
+            );
+            await settle(
+                () =>
+                    document.querySelector('#test-location')!.textContent === selectedPath &&
+                    !!document.querySelector('.chat-head__name'),
+            );
+        }
+        await render('/user.html?' + new URLSearchParams({ id: 'missing', returnTo: selectedPath! }));
+        await settle(() => !!document.querySelector('.public-profile .sg-state--error'));
+        assert.equal(document.querySelector('.public-profile__back')!.getAttribute('href'), selectedPath);
+        await act(async () => document.querySelector<HTMLAnchorElement>('.public-profile__back')!.click());
+        await settle(() => !!document.querySelector('.chat-menu'));
+        await act(async () => {
+            document.querySelector<HTMLDetailsElement>('.chat-menu')!.open = true;
+            document.querySelector<HTMLAnchorElement>('.chat-menu__items a[href^="/details.html"]')!.click();
+        });
         await settle(() => !!document.querySelector('.details > a.sg-inline-action'));
         assert.equal(
             document.documentElement.dataset.chat,

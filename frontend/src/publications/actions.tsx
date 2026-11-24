@@ -8,6 +8,7 @@ import { useLanguage } from '../i18n';
 import { Avatar, DateTime, Field, FormError, Icon } from '../components/ui';
 import { PhoneField, usePhone } from '../components/PhoneField';
 import type { Person } from '../types';
+import { usePublicProfileLink } from '../navigation/profileReturn';
 
 export function useOrderAction() {
     const client = useQueryClient();
@@ -64,8 +65,9 @@ export function Panel({
 }
 
 export function PersonLink({ person }: { person: Person }) {
+    const profileLink = usePublicProfileLink();
     return (
-        <Link className="details-person sg-inline-action" to={`/user.html?id=${person.id}`}>
+        <Link className="details-person sg-inline-action" to={profileLink(person.id)}>
             <Avatar name={person.name} userId={person.id} />
             <strong>{person.name}</strong>
             <Icon name="chevron-right" size={18} />

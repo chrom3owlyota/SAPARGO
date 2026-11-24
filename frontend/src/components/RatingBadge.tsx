@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { query, request } from '../api';
 import { locales, useLanguage } from '../i18n';
 import { Icon } from './ui';
+import { usePublicProfileLink } from '../navigation/profileReturn';
 
 interface Rating {
     userId: string;
@@ -48,6 +49,7 @@ async function flushRatings() {
 }
 export function RatingBadge({ userId }: { userId: string }) {
     const { language, t } = useLanguage();
+    const profileLink = usePublicProfileLink();
     const result = useQuery({
         queryKey: ['rating', userId],
         queryFn: () => loadRating(userId),
@@ -55,10 +57,7 @@ export function RatingBadge({ userId }: { userId: string }) {
     });
     const rating = result.data;
     return (
-        <Link
-            className="sg-inline-action review-rating"
-            to={`/user.html?id=${encodeURIComponent(userId)}#reviews`}
-        >
+        <Link className="sg-inline-action review-rating" to={`${profileLink(userId)}#reviews`}>
             <Icon name="star" size={16} />
             {rating
                 ? rating.average === null

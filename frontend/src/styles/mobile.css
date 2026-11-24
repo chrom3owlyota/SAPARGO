@@ -165,11 +165,7 @@
     letter-spacing: -0.025em;
 }
 [data-layout='mobile'] .sg-footer {
-    padding: 12px 0 20px;
-}
-[data-layout='mobile'] .sg-footer__copy,
-[data-layout='mobile'] .sg-footer__settings {
-    font-size: 0.75rem;
+    display: none;
 }
 [data-layout='mobile'] .sg-bottom {
     display: block;

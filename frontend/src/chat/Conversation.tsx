@@ -7,6 +7,7 @@ import { useLayout } from '../layout';
 import { useSession } from '../session';
 import { Avatar, DateTime, Icon, State } from '../components/ui';
 import { usePublicationLink } from '../navigation/publicationReturn';
+import { usePublicProfileLink } from '../navigation/profileReturn';
 import { chatListUrl, chatPath, clock, MAX_LENGTH, merge, newId, sameDay } from './chat';
 import { Completion } from './Completion';
 import type { ChatHeader, ChatMessage, ChatMessagePage, PendingMessage } from './types';
@@ -24,6 +25,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     const [params] = useSearchParams();
     const listUrl = chatListUrl(params);
     const publicationLink = usePublicationLink();
+    const profileLink = usePublicProfileLink();
     const client = useQueryClient();
     const path = chatPath(type, id);
     const header = useQuery({
@@ -355,7 +357,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                     <>
                         <Avatar name={info.interlocutor.name} userId={info.interlocutor.id} />
                         <div className="chat-head__text">
-                            <Link className="chat-head__name" to={`/user.html?id=${info.interlocutor.id}`}>
+                            <Link className="chat-head__name" to={profileLink(info.interlocutor.id)}>
                                 {info.interlocutor.name}
                             </Link>
                             <span className="chat-head__order">
@@ -378,14 +380,6 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                         <span className={`chat-status chat-head__status${closed ? '' : ' is-open'}`}>
                             {t(closed ? 'chat.closedShort' : 'chat.active')}
                         </span>
-                        {info.link && (
-                            <Link
-                                className="chat-outline-button chat-head__order-link"
-                                to={publicationLink(info.link)}
-                            >
-                                {t('chat.openOrder')}
-                            </Link>
-                        )}
                         <details className="chat-menu">
                             <summary className="chat-round-button" aria-label={t('chat.actions')}>
                                 <svg
@@ -401,7 +395,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                 </svg>
                             </summary>
                             <div className="chat-menu__items">
-                                <Link to={`/user.html?id=${info.interlocutor.id}`}>{t('chat.profile')}</Link>
+                                <Link to={profileLink(info.interlocutor.id)}>{t('chat.profile')}</Link>
                                 {info.link && (
                                     <Link to={publicationLink(info.link)}>{t('chat.openOrder')}</Link>
                                 )}
@@ -431,11 +425,6 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                             {t(`chat.types.${info.orderType}`)}
                         </span>
                     </div>
-                    {info.link && (
-                        <Link className="chat-outline-button" to={publicationLink(info.link)}>
-                            {t('chat.openShort')}
-                        </Link>
-                    )}
                 </div>
             )}
             {offline && (

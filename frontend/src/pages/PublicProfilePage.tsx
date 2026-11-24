@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useSession } from '../session';
@@ -8,12 +8,24 @@ import type { FreeTransport, Page, PublicProfile } from '../types';
 import { Avatar, DateTime, Icon, State } from '../components/ui';
 import { ReviewList } from '../components/Reviews';
 import { FreeTransportCard } from '../free-transport/components';
+import { publicProfileBackPath } from '../navigation/profileReturn';
 
 export default function PublicProfilePage() {
     const [params] = useSearchParams();
+    const location = useLocation();
     const id = params.get('id') || '';
     const { account } = useSession();
     const { t } = useLanguage();
+    const backLink = (
+        <Link
+            className="sg-inline-action public-profile__back"
+            to={publicProfileBackPath(params, location.state, account?.id === id)}
+            replace
+        >
+            <Icon name="arrow-left" />
+            {t('common.back')}
+        </Link>
+    );
     const profile = useQuery({
         queryKey: ['public-profile', id],
         enabled: !!id,
@@ -22,20 +34,26 @@ export default function PublicProfilePage() {
     useEffect(() => {
         if (profile.data) document.title = `${profile.data.name} · SaparGo`;
     }, [profile.data]);
-    if (!id) return <State state="error" title="errors.not_found" />;
-    if (profile.isPending) return <State />;
-    if (profile.isError) return <State state="error" retry={() => void profile.refetch()} />;
+    if (!id || profile.isPending || profile.isError)
+        return (
+            <div className="sg-page">
+                <div className="sg-container public-profile">
+                    {backLink}
+                    {!id ? (
+                        <State state="error" title="errors.not_found" />
+                    ) : profile.isPending ? (
+                        <State />
+                    ) : (
+                        <State state="error" retry={() => void profile.refetch()} />
+                    )}
+                </div>
+            </div>
+        );
     const user = profile.data;
     return (
         <div className="sg-page">
             <div className="sg-container public-profile">
-                <Link
-                    className="sg-inline-action"
-                    to={account?.id === id ? '/profile.html' : '/?view=search'}
-                >
-                    <Icon name="arrow-left" />
-                    {t(account?.id === id ? 'nav.profile' : 'nav.search')}
-                </Link>
+                {backLink}
                 <article className="sg-card sg-card--pad public-profile__card">
                     <div className="profile__head">
                         <Avatar name={user.name} userId={user.id} />
