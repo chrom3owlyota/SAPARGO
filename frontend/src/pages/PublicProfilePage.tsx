@@ -8,6 +8,7 @@ import type { FreeTransport, Page, PublicProfile } from '../types';
 import { Avatar, DateTime, Icon, State } from '../components/ui';
 import { ReviewList } from '../components/Reviews';
 import { FreeTransportCard } from '../free-transport/components';
+import { profileReturnPath } from '../navigation/profileReturn';
 
 export default function PublicProfilePage() {
     const [params] = useSearchParams();
@@ -26,15 +27,16 @@ export default function PublicProfilePage() {
     if (profile.isPending) return <State />;
     if (profile.isError) return <State state="error" retry={() => void profile.refetch()} />;
     const user = profile.data;
+    const own = account?.id === id;
+    const returnTo = profileReturnPath(params.get('returnTo'));
+    const back = returnTo || (own ? '/profile.html' : '/?view=search');
+    const backLabel = returnTo ? 'common.back' : own ? 'nav.profile' : 'nav.search';
     return (
         <div className="sg-page">
             <div className="sg-container public-profile">
-                <Link
-                    className="sg-inline-action"
-                    to={account?.id === id ? '/profile.html' : '/?view=search'}
-                >
+                <Link className="sg-inline-action public-profile__back" to={back}>
                     <Icon name="arrow-left" />
-                    {t(account?.id === id ? 'nav.profile' : 'nav.search')}
+                    {t(backLabel)}
                 </Link>
                 <article className="sg-card sg-card--pad public-profile__card">
                     <div className="profile__head">
