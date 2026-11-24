@@ -19,9 +19,10 @@ export default function PublicProfilePage() {
         enabled: !!id,
         queryFn: ({ signal }) => request<PublicProfile>(`/api/users/${encodeURIComponent(id)}`, { signal }),
     });
+    const title = `${profile.data?.name ?? t('pageTitles.publicProfile')} · SaparGo`;
     useEffect(() => {
-        if (profile.data) document.title = `${profile.data.name} · SaparGo`;
-    }, [profile.data]);
+        document.title = title;
+    }, [title]);
     if (!id) return <State state="error" title="errors.not_found" />;
     if (profile.isPending) return <State />;
     if (profile.isError) return <State state="error" retry={() => void profile.refetch()} />;

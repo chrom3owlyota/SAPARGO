@@ -2522,5 +2522,25 @@
         "retry": "Эрежелерди кайра жүктөө",
         "nameHint": "{nameMinLength}–{nameMaxLength} белги. Башындагы жана аягындагы боштуктар эсептелбейт.",
         "passwordHint": "{passwordMinLength}–{passwordMaxLength} белги."
+    },
+    "pageTitles": {
+        "home": "Башкы бет",
+        "search": "Издөө",
+        "my": "Менин",
+        "create": "Жарыя жайгаштыруу",
+        "details": "Жарыя",
+        "login": "Кирүү",
+        "register": "Катталуу",
+        "forgotPassword": "Сырсөздү калыбына келтирүү",
+        "resetPassword": "Жаңы сырсөз",
+        "favorites": "Тандалгандар",
+        "notifications": "Билдирүүлөр",
+        "complaints": "Даттануулар",
+        "balance": "Баланс",
+        "messages": "Кабарлар",
+        "profile": "Профиль",
+        "animals": "Жаныбарларды ташуу",
+        "publicProfile": "Колдонуучунун профили",
+        "notFound": "Барак табылган жок"
     }
 }

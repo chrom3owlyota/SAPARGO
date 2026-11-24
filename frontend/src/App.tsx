@@ -1,17 +1,9 @@
 import { Component, Suspense, lazy, useEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
-import {
-    Navigate,
-    Route,
-    Routes,
-    useLocation,
-    useMatch,
-    useNavigationType,
-    useSearchParams,
-} from 'react-router';
+import { Navigate, Route, Routes, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { useSession } from './session';
 import { Shell } from './components/Shell';
 import { State } from './components/ui';
-import { useLanguage } from './i18n';
+import { usePageTitle } from './navigation/pageTitle';
 import Home from './pages/HomePage';
 import Search from './pages/SearchPage';
 import My from './pages/MyPage';
@@ -74,10 +66,8 @@ function Feed() {
 }
 function NavigationEffects() {
     const location = useLocation();
-    const adminPage = useMatch('/admin.html');
     const type = useNavigationType();
     const positions = useRef(new Map<string, number>());
-    const { t } = useLanguage();
     useEffect(() => {
         const key = location.key;
         let observer: MutationObserver | undefined;
@@ -113,10 +103,7 @@ function NavigationEffects() {
             observer?.disconnect();
         };
     }, [location.key]);
-    useEffect(() => {
-        if (adminPage) return;
-        document.title = `${t(location.pathname.includes('messages') ? 'chat.title' : location.pathname.includes('profile') ? 'nav.profile' : new URLSearchParams(location.search).get('view') === 'search' ? 'nav.search' : 'nav.home')} · SaparGo`;
-    });
+    usePageTitle();
     return null;
 }
 class PageError extends Component<{ children: ReactNode }, { failed: boolean }> {

@@ -2527,5 +2527,25 @@
         "retry": "Загрузить правила снова",
         "nameHint": "От {nameMinLength} до {nameMaxLength} символов. Пробелы по краям не учитываются.",
         "passwordHint": "От {passwordMinLength} до {passwordMaxLength} символов."
+    },
+    "pageTitles": {
+        "home": "Главная",
+        "search": "Поиск",
+        "my": "Мои",
+        "create": "Разместить объявление",
+        "details": "Объявление",
+        "login": "Вход",
+        "register": "Регистрация",
+        "forgotPassword": "Восстановление пароля",
+        "resetPassword": "Новый пароль",
+        "favorites": "Избранное",
+        "notifications": "Уведомления",
+        "complaints": "Жалобы",
+        "balance": "Баланс",
+        "messages": "Сообщения",
+        "profile": "Профиль",
+        "animals": "Перевозка животных",
+        "publicProfile": "Профиль пользователя",
+        "notFound": "Страница не найдена"
     }
 }
