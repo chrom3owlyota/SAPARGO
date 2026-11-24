@@ -60,8 +60,8 @@ function TestApp() {
     );
 }
 
-async function settle(condition: () => boolean) {
-    for (let n = 0; n < 100 && !condition(); n++)
+async function settle(condition: () => boolean, timeout = 1000) {
+    for (let n = 0; n < timeout / 10 && !condition(); n++)
         await act(async () => {
             await new Promise((resolve) => setTimeout(resolve, 10));
         });
@@ -136,7 +136,7 @@ async function touchSwipe(
     await settleMapMotion();
     return prevented;
 }
-async function touchStep(type: string, dy: number) {
+async function touchStep(type: string, dy: number, selector = '#search-menu') {
     await act(async () => {
         const touch = { identifier: 7, clientX: 100, clientY: 100 + dy };
         const event = new Event(type, { bubbles: true, cancelable: true });
@@ -144,8 +144,33 @@ async function touchStep(type: string, dy: number) {
             touches: { value: type === 'touchend' || type === 'touchcancel' ? [] : [touch] },
             changedTouches: { value: [touch] },
         });
-        document.querySelector('#search-menu')!.dispatchEvent(event);
+        document.querySelector(selector)!.dispatchEvent(event);
     });
+}
+function pointerEvent(type: string, dy: number) {
+    const event = new MouseEvent(type, {
+        bubbles: true,
+        clientX: 100,
+        clientY: 100 + dy,
+        buttons: type === 'pointerup' ? 0 : 1,
+    });
+    Object.defineProperty(event, 'pointerId', { value: 8 });
+    return event;
+}
+async function pointerStep(type: string, dy: number) {
+    await act(async () => {
+        document.querySelector('#search-menu')!.dispatchEvent(pointerEvent(type, dy));
+    });
+}
+function assertMenuRecovered() {
+    assert.equal(
+        document.querySelector('.search-page--map-active'),
+        null,
+        'The overlay no longer blocks the page',
+    );
+    assert.equal(document.querySelector('#search-page')?.hasAttribute('data-map-dragging'), false);
+    for (const selector of ['#search-menu', '#search-results', '.search-submit-bar'])
+        assert.equal(document.querySelector(selector)?.hasAttribute('inert'), false, selector);
 }
 function backHref() {
     return document.querySelector<HTMLAnchorElement>('.search-back')?.getAttribute('href');
@@ -358,6 +383,117 @@ export async function run() {
         assert.equal(movingPage.classList.contains('search-page--map-active'), false);
         await settle(() => !!document.querySelector('.search-cover .leaflet-container'));
         const cachedMap = document.querySelector('.search-cover .leaflet-container');
+        await touchStep('touchstart', 0);
+        await touchStep('touchmove', 24);
+        await act(async () => {
+            const event = new Event('touchend', { bubbles: true });
+            Object.defineProperties(event, {
+                touches: { value: [] },
+                changedTouches: { value: [{ identifier: 7, clientX: 100, clientY: 124 }] },
+            });
+            window.dispatchEvent(event);
+        });
+        await settle(() => !document.querySelector('.search-page--map-active'));
+        assert.equal(
+            document.querySelector('#search-submit')?.parentElement?.hasAttribute('inert'),
+            false,
+            'An outside release restores the find button without a synthetic transitionend',
+        );
+        assertMenuRecovered();
+        await pointerStep('pointerdown', 0);
+        await pointerStep('pointermove', 24);
+        await pointerStep('lostpointercapture', 24);
+        await settle(() => !document.querySelector('.search-page--map-active'));
+        assertMenuRecovered();
+        await touchStep('touchstart', 0);
+        await touchStep('touchmove', 24);
+        await act(async () => {
+            const event = new Event('touchend', { bubbles: true });
+            Object.defineProperties(event, { touches: { value: [] }, changedTouches: { value: [] } });
+            document.querySelector('#search-menu')!.dispatchEvent(event);
+        });
+        await settle(() => !document.querySelector('.search-page--map-active'));
+        assertMenuRecovered();
+        for (const type of ['blur', 'resize', 'pagehide']) {
+            await touchStep('touchstart', 0);
+            await touchStep('touchmove', 24);
+            await act(async () => {
+                window.dispatchEvent(new Event(type));
+            });
+            assertMenuRecovered();
+        }
+        await touchStep('touchstart', 0);
+        await touchStep('touchmove', 24);
+        await act(async () => {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        assertMenuRecovered();
+        await act(async () => {
+            Reflect.deleteProperty(document, 'visibilityState');
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        // An old transitionend must not cancel the next frame of a new opening.
+        await pointerStep('pointerdown', 0);
+        await pointerStep('pointermove', 64);
+        await act(async () => {
+            window.dispatchEvent(pointerEvent('pointerup', 64));
+            const stale = new Event('transitionend', { bubbles: true });
+            Object.defineProperty(stale, 'propertyName', { value: 'transform' });
+            document.querySelector('#search-menu')!.dispatchEvent(stale);
+        });
+        await settle(() => movingPage.style.getPropertyValue('--search-map-progress') === '1');
+        assert.ok(document.querySelector('.search-page--map'));
+        await touchStep('touchstart', 0, '#search-map-restore');
+        await touchStep('touchmove', -24, '#search-map-restore');
+        await act(async () => {
+            window.dispatchEvent(new Event('blur'));
+        });
+        assert.equal(
+            movingPage.style.getPropertyValue('--search-map-progress'),
+            '1',
+            'A cancelled close returns to an accessible full map',
+        );
+        assert.equal(movingPage.hasAttribute('data-map-dragging'), false);
+        await click('#search-map-restore');
+        assertMenuRecovered();
+        // Recover even if the browser omits every release/cancellation event.
+        await touchStep('touchstart', 0);
+        await touchStep('touchmove', 24);
+        await settle(() => !document.querySelector('.search-page--map-active'), 4000);
+        assertMenuRecovered();
+        await touchStep('touchend', 64);
+        assertMenuRecovered();
+        const menu = document.querySelector<HTMLElement>('#search-menu')!;
+        Object.defineProperty(menu, 'setPointerCapture', {
+            configurable: true,
+            value: () => {
+                throw new Error('Pointer capture unavailable');
+            },
+        });
+        await pointerStep('pointerdown', 0);
+        await pointerStep('pointermove', 24);
+        await act(async () => {
+            window.dispatchEvent(pointerEvent('pointerup', 24));
+        });
+        await settle(() => !document.querySelector('.search-page--map-active'));
+        assertMenuRecovered();
+        Reflect.deleteProperty(menu, 'setPointerCapture');
+        // The animation fallback is armed even when rAF never invokes its callback.
+        const normalFrame = globalThis.requestAnimationFrame;
+        try {
+            globalThis.requestAnimationFrame = () => 0;
+            await act(async () => {
+                document.querySelector<HTMLButtonElement>('#search-map-toggle')!.click();
+            });
+            await settle(() => movingPage.style.getPropertyValue('--search-map-progress') === '1');
+            assert.ok(document.querySelector('.search-page--map'));
+            assert.equal(document.querySelector<HTMLButtonElement>('#search-map-restore')!.hidden, false);
+        } finally {
+            globalThis.requestAnimationFrame = normalFrame;
+        }
+        await click('#search-map-restore');
+        assertMenuRecovered();
         const readsBeforeMap = requests.length;
         await swipe('#search-menu', 100, 164);
         assert.ok(document.querySelector('.search-page--map'));
@@ -800,7 +936,7 @@ export async function run() {
 
         await settle(() => requests.some((url) => url.pathname === '/api/trips'));
         console.log(
-            'Verified continuous drag progress, animated cancellation/restore, fixed footer separation, cargo/animal sorting, search origins, RU/KY, filters and route persistence.',
+            'Verified recovery after outside/missing releases, capture loss/failure, stale transitions, paused frames, lifecycle changes and lost-event timeout; normal map, filters, routes and navigation still pass.',
         );
     } finally {
         await unmount();
