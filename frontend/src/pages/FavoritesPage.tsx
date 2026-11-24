@@ -21,6 +21,14 @@ const stateTones: Record<FavoriteState, string> = {
     EXPIRED: 'waiting',
     DELETED: 'danger',
 };
+function favoriteLabel(item: Favorite) {
+    return item.listingType === 'CARGO_REQUEST' && item.requestType
+        ? `favorites.kinds.${item.requestType}`
+        : `favorites.types.${item.listingType}`;
+}
+function favoriteType(item: Favorite) {
+    return item.requestType === 'ANIMALS' ? 'animals' : types[item.listingType];
+}
 export default function FavoritesPage() {
     const { account } = useSession();
     const { t } = useLanguage();
@@ -53,7 +61,7 @@ export default function FavoritesPage() {
                         {favorites.data.map((item) => (
                             <article className="sg-card integration-card" key={item.id}>
                                 <div className="integration-row">
-                                    <strong>{t(`favorites.types.${item.listingType}`)}</strong>
+                                    <strong>{t(favoriteLabel(item))}</strong>
                                     <FavoriteButton id={item.listingId} entry={item} />
                                 </div>
                                 {item.state && (
@@ -89,7 +97,7 @@ export default function FavoritesPage() {
                                             <Link
                                                 className="sg-btn sg-btn--outline"
                                                 to={publicationLink(
-                                                    `/details.html?type=${types[item.listingType]}&id=${item.listingId}`,
+                                                    `/details.html?type=${favoriteType(item)}&id=${item.listingId}`,
                                                 )}
                                             >
                                                 {t('my.open')}

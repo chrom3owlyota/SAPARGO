@@ -1843,6 +1843,10 @@
             "PARCEL_REQUEST": "Сапардагы жөнөтмө",
             "RIDE_REQUEST": "Жүргүнчүнүн өтүнмөсү",
             "FREE_TRANSPORT": "Бош унаа"
+        },
+        "kinds": {
+            "CARGO": "Жүк ташуу",
+            "ANIMALS": "Жаныбарларды ташуу"
         }
     },
     "notifications": {

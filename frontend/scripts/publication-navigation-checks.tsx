@@ -130,17 +130,29 @@ export async function run() {
                 ],
             };
         else if (url.pathname === '/api/favorites')
-            data = [
-                {
-                    id: 'fav-1',
-                    listingType: favoriteType,
-                    listingId: 'trip-1',
-                    available: true,
-                    from: 'Бишкек',
-                    to: 'Каракол',
-                    price: '500',
-                },
-            ];
+            data =
+                favoriteType === 'CARGO_REQUEST'
+                    ? ['CARGO', 'ANIMALS', null].map((requestType, index) => ({
+                          id: `fav-${index}`,
+                          listingType: favoriteType,
+                          listingId: `cargo-${index}`,
+                          requestType,
+                          available: requestType !== null,
+                          from: 'Бишкек',
+                          to: 'Каракол',
+                          price: '500',
+                      }))
+                    : [
+                          {
+                              id: 'fav-1',
+                              listingType: favoriteType,
+                              listingId: 'trip-1',
+                              available: true,
+                              from: 'Бишкек',
+                              to: 'Каракол',
+                              price: '500',
+                          },
+                      ];
         else if (url.pathname === '/api/parcel-requests/trip-1') data = { tripId: 'trip-1' };
         else if (url.pathname.endsWith('/read') && options?.method === 'POST') {
             markedRead = true;
@@ -260,6 +272,24 @@ export async function run() {
         await checkBack('/favorites.html?sort=recent#saved', '.integration-card a.sg-btn');
         favoriteType = 'PARCEL_REQUEST';
         await checkBack('/favorites.html', '.integration-card button.sg-btn');
+        favoriteType = 'CARGO_REQUEST';
+        await mount('/favorites.html');
+        await settle(() => document.querySelectorAll('.integration-card').length === 3);
+        const cards = [...document.querySelectorAll('.integration-card')];
+        assert.deepEqual(
+            cards.map((card) => card.querySelector('strong')!.textContent),
+            ['Перевозка груза', 'Перевозка животных', 'Груз или животные'],
+        );
+        assert.deepEqual(
+            cards.slice(0, 2).map((card) => {
+                const href = new URL(
+                    card.querySelector('a.sg-btn')!.getAttribute('href')!,
+                    'http://localhost',
+                );
+                return `${href.searchParams.get('type')}:${href.searchParams.get('id')}`;
+            }),
+            ['cargo:cargo-0', 'animals:cargo-1'],
+        );
         favoriteType = 'TRIP';
         await checkBack('/notifications.html?pages=3', '.integration-card button.sg-btn');
         assert.ok(markedRead, 'Opening a notification must still mark it as read');

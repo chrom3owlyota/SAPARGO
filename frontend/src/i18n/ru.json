@@ -1848,6 +1848,10 @@
             "PARCEL_REQUEST": "Посылка в поездке",
             "RIDE_REQUEST": "Заявка пассажира",
             "FREE_TRANSPORT": "Свободный транспорт"
+        },
+        "kinds": {
+            "CARGO": "Перевозка груза",
+            "ANIMALS": "Перевозка животных"
         }
     },
     "notifications": {
