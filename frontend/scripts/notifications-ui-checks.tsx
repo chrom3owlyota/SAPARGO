@@ -196,20 +196,22 @@ export async function run() {
         ] as const) {
             await mount(source, mobile);
             await click(bell);
-            await settle(() => document.querySelector(back)?.getAttribute('href') === source);
             await settle(() => document.querySelectorAll('.notification-row').length === 20);
+            assert.equal(document.querySelector(back)?.getAttribute('href'), mobile ? source : undefined);
             await click('.notifications__filter:nth-child(2)');
             const filtered = path;
             assert.ok(filtered.includes('category=REQUESTS'));
             await click(bell);
             assert.equal(path, filtered);
-            await mount(filtered, mobile);
+            await mount(filtered, true);
             assert.equal(document.querySelector(back)?.getAttribute('href'), source);
             await click(back);
             assert.equal(path, source);
         }
-        await mount();
+        await mount('/notifications.html', true);
         assert.equal(document.querySelector(back)?.getAttribute('href'), '/');
+        await mount();
+        assert.equal(document.querySelector(back), null);
         await settle(() => document.querySelectorAll('.notification-row').length === 20);
         await settle(() => document.querySelector('.notifications__filter')?.textContent === 'Все · 26');
         assert.equal(document.querySelectorAll('.notification-group--actions .notification-row').length, 2);

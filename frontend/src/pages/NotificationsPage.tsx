@@ -337,11 +337,13 @@ export default function NotificationsPage() {
             <div className="sg-container notifications">
                 <div className="notifications__head">
                     <div className="notifications__title">
-                        <BackLink
-                            className="sg-inline-action"
-                            to={notificationsBackPath(params, location.state)}
-                            replace
-                        />
+                        {mobile && (
+                            <BackLink
+                                className="sg-inline-action"
+                                to={notificationsBackPath(params, location.state)}
+                                replace
+                            />
+                        )}
                         <h1>{t('future.notifications.title')}</h1>
                     </div>
                     {account && (
