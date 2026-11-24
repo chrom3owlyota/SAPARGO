@@ -413,7 +413,9 @@ Email, телефон, госномер, язык и роли в публичн�
 | GET `/api/favorites` | Без параметров | 200 массив своих FavoriteResponse, новые первыми | 401 `authentication_required` |
 | DELETE `/api/favorites/{id}` | UUID записи избранного | 204 без тела | 404 `favorite_not_found` для чужой или уже удалённой записи |
 
-Типы — `TRIP`, `CARGO_REQUEST`, `PARCEL_ORDER`, `PARCEL_REQUEST`, `RIDE_REQUEST`, `FREE_TRANSPORT`. Ответ содержит `id`, `listingType`, `listingId`, `addedAt`, `available`, `title`, `status`, `from`, `to`, `price`, `priceUnit`, `state`.
+Типы — `TRIP`, `CARGO_REQUEST`, `PARCEL_ORDER`, `PARCEL_REQUEST`, `RIDE_REQUEST`, `FREE_TRANSPORT`. Ответ содержит `id`, `listingType`, `listingId`, `requestType`, `addedAt`, `available`, `title`, `status`, `from`, `to`, `price`, `priceUnit`, `state`.
+
+`requestType` заполняется только для `CARGO_REQUEST`: `CARGO` для перевозки груза, `ANIMALS` для перевозки животных. Значение берётся из текущей заявки, поэтому ранее сохранённые записи получают его без повторного добавления. У остальных типов и у недоступных записей `requestType` равен `null`.
 
 `priceUnit` заполняется только для `FREE_TRANSPORT`: `PER_HOUR`, `PER_TRIP` или `NEGOTIABLE`, берётся из текущего объявления. Для договорной стоимости `price` равен `null`, нулевая цена не подставляется. У остальных типов `priceUnit` равен `null`, формат их цены не меняется.
 
