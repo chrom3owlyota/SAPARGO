@@ -50,6 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class FreeTransportIntegrationTest {
     private static final ZoneId BISHKEK = ZoneId.of("Asia/Bishkek");
+    private static final BigDecimal AGREED = new BigDecimal("1500");
     @Autowired kg.attractor.sapargo.service.TransportStatisticsService statistics;
     @Autowired kg.attractor.sapargo.service.impl.MyActivityService activity;
     @Autowired FreeTransportService transports;
@@ -293,8 +294,8 @@ class FreeTransportIntegrationTest {
         var chosen = send(first, transport.id());
         var other = send(second, transport.id());
         assertEquals(1, transports.findByDriver(driver.getId(), 0, 20).totalElements());
-        assertEquals(FreeTransportRequestStatus.ACCEPTED, as(driver, () -> requests.accept(chosen.id())).status());
-        assertEquals(FreeTransportRequestStatus.ACCEPTED, as(driver, () -> requests.accept(chosen.id())).status());
+        assertEquals(FreeTransportRequestStatus.ACCEPTED, as(driver, () -> requests.accept(chosen.id(), AGREED)).status());
+        assertEquals(FreeTransportRequestStatus.ACCEPTED, as(driver, () -> requests.accept(chosen.id(), AGREED)).status());
         assertFalse(transports.findById(transport.id()).active());
         assertEquals(0, transports.findByDriver(driver.getId(), 0, 20).totalElements());
         assertEquals(FreeTransportRequestStatus.CLOSED,
@@ -305,6 +306,7 @@ class FreeTransportIntegrationTest {
         assertEquals(1, as(first, () -> requests.findMine(MyScope.ACTIVE, transport.id(), 0, 20)).totalElements());
         assertEquals(driver.getPhone(), as(first, () -> requests.getContacts(chosen.id())).driver().phone());
         assertEquals("@test_carrier", as(first, () -> requests.getContacts(chosen.id())).driver().telegramContact());
+        Departures.freeTransportRequest(jdbc, chosen.id());
         assertEquals(FreeTransportRequestStatus.COMPLETED, as(driver, () -> requests.complete(chosen.id())).status());
         assertEquals(1, statistics.completedBy(driver.getId()));
         assertEquals(1, statistics.completedBy(first.getId()));
@@ -329,7 +331,7 @@ class FreeTransportIntegrationTest {
         assertEquals(FreeTransportRequestStatus.REJECTED, as(driver, () -> requests.reject(request.id())).status());
         assertTrue(transports.findById(transport.id()).active());
         var next = send(client, transport.id());
-        as(driver, () -> requests.accept(next.id()));
+        as(driver, () -> requests.accept(next.id(), AGREED));
         assertEquals(FreeTransportRequestStatus.CANCELLED, as(driver, () -> requests.cancel(next.id())).status());
         assertEquals(FreeTransportStatus.WITHDRAWN, transports.findById(transport.id()).status());
     }
@@ -343,7 +345,7 @@ class FreeTransportIntegrationTest {
         assertEquals(FreeTransportRequestStatus.CANCELLED, as(client, () -> requests.cancel(request.id())).status());
         assertTrue(transports.findById(transport.id()).active());
         var next = send(client, transport.id());
-        as(driver, () -> requests.accept(next.id()));
+        as(driver, () -> requests.accept(next.id(), AGREED));
         assertEquals(FreeTransportRequestStatus.CANCELLED, as(client, () -> requests.cancel(next.id())).status());
         assertEquals(FreeTransportRequestStatus.CANCELLED, as(driver, () -> requests.cancel(next.id())).status());
         assertEquals(FreeTransportStatus.WITHDRAWN, transports.findById(transport.id()).status());
@@ -367,7 +369,7 @@ class FreeTransportIntegrationTest {
             assertEquals(0, as(client, () -> requests.findMine(MyScope.ACTIVE, transport.id(), 0, 20)).totalElements());
             assertEquals(FreeTransportRequestStatus.CLOSED,
                     as(client, () -> requests.findMine(MyScope.HISTORY, transport.id(), 0, 20)).items().get(0).status());
-            assertThrows(ApiException.class, () -> as(driver, () -> requests.accept(request.id())));
+            assertThrows(ApiException.class, () -> as(driver, () -> requests.accept(request.id(), AGREED)));
             if (reason.equals("past-date")) assertNotEquals(request.id(), send(client, transport.id()).id());
         }
     }
@@ -409,7 +411,7 @@ class FreeTransportIntegrationTest {
         }
         mvc.perform(post(actions + "/cancel").with(user(outsider.getEmail())).with(csrf())).andExpect(status().isNotFound());
         mvc.perform(get(actions + "/contacts").with(user(client.getEmail()))).andExpect(status().isConflict());
-        as(driver, () -> requests.accept(request.id()));
+        as(driver, () -> requests.accept(request.id(), AGREED));
         mvc.perform(get(actions + "/contacts").with(user(outsider.getEmail()))).andExpect(status().isNotFound());
         mvc.perform(get(actions + "/contacts").with(user(client.getEmail()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.driver.phone").value(driver.getPhone()));
@@ -432,7 +434,7 @@ class FreeTransportIntegrationTest {
                 ready.countDown();
                 assertTrue(start.await(5, TimeUnit.SECONDS));
                 try {
-                    as(driver, () -> requests.accept(id));
+                    as(driver, () -> requests.accept(id, AGREED));
                     return true;
                 } catch (ApiException exception) {
                     assertEquals(409, exception.getStatus().value());
@@ -476,12 +478,13 @@ class FreeTransportIntegrationTest {
             User client = createUser(false, "+996700123457");
             var transport = create(driver, FreeTransportMode.AREA, day(1), day(3));
             var request = send(client, transport.id());
-            as(driver, () -> requests.accept(request.id()));
+            as(driver, () -> requests.accept(request.id(), AGREED));
             assertVehicleInUse(driver);
 
             as(driver, () -> transports.withdraw(transport.id()));
             expire(transport.id());
             assertVehicleInUse(driver);
+            Departures.freeTransportRequest(jdbc, request.id());
             if (complete) as(driver, () -> requests.complete(request.id()));
             else as(client, () -> requests.cancel(request.id()));
 

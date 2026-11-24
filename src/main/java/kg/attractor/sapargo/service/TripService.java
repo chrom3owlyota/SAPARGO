@@ -8,4 +8,5 @@ public interface TripService {
     Trip lockEntity(java.util.UUID id);
 
     Trip create(TripCreateRequest request);
+    Trip update(Trip trip, TripCreateRequest request);
 }

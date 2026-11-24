@@ -213,6 +213,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         if (!isOfferDriver(selected, driver)) throw forbidden();
         if (order.getStatus() == ParcelOrderStatus.COMPLETED) return response(selected);
         if (order.getStatus() != ParcelOrderStatus.DRIVER_SELECTED) throw conflict("invalid_state");
+        OfferMapper.requireDeparted(selected.getPickupAt(), OffsetDateTime.now(clock));
         balances.charge(driver, OrderType.PARCEL_ORDER, order.getId(),
                 balances.vehicleType(selected.getVehicleSnapshot(), selected.getVehicle()), selected.getPrice(),
                 "/details.html?type=parcel&id=" + order.getId());

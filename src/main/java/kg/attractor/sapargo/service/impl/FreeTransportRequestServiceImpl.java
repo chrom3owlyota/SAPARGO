@@ -144,6 +144,12 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
     @Override
     @Transactional
     public FreeTransportRequestResponse accept(UUID id) {
+        return accept(id, null);
+    }
+
+    @Override
+    @Transactional
+    public FreeTransportRequestResponse accept(UUID id, BigDecimal agreedPrice) {
         User driver = users.getCurrentUser();
         FreeTransportRequest request = loadForChange(id, driver);
         FreeTransport transport = request.getFreeTransport();
@@ -157,6 +163,7 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         if (!hasPhone(driver) || !hasPhone(request.getClient())) throw conflict("phone_required");
         restrictions.requireAvailable(request.getClient());
         restrictions.requireDriverAvailable(driver);
+        request.setAgreedPrice(agreedPrice(transport, agreedPrice));
         request.setStatus(ACCEPTED);
         transport.setStatus(FreeTransportStatus.BOOKED);
         requests.saveAndFlush(request);
@@ -232,8 +239,10 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         if (request.getStatus() == COMPLETED) return response(request, now);
         if (request.getStatus() != ACCEPTED) throw conflict("invalid_state");
         FreeTransport transport = request.getFreeTransport();
-        BigDecimal amount = transport.getPriceUnit() == FreeTransportPriceUnit.PER_TRIP
-                ? transport.getPrice() : totalPrice;
+        requireDeparted(startOf(request, transport), now);
+        BigDecimal amount = request.getAgreedPrice() != null ? request.getAgreedPrice()
+                : transport.getPriceUnit() == FreeTransportPriceUnit.PER_TRIP ? transport.getPrice() : totalPrice;
+        if (amount == null) throw conflict("order_total_required");
         balances.charge(driver, OrderType.FREE_TRANSPORT, request.getId(),
                 balances.vehicleType(transport.getVehicleSnapshot(), transport.getVehicle()), amount,
                 "/details.html?type=free-transport&id=" + transport.getId() + "#request-" + request.getId());
@@ -281,6 +290,21 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
                 || transport.getRemovedAt() != null) {
             throw conflict("publication_closed");
         }
+    }
+
+    private static BigDecimal agreedPrice(FreeTransport transport, BigDecimal agreedPrice) {
+        if (transport.getPriceUnit() == FreeTransportPriceUnit.PER_TRIP && transport.getPrice() != null) {
+            return transport.getPrice();
+        }
+        if (agreedPrice == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("agreedPrice", "required"));
+        }
+        return agreedPrice.setScale(2);
+    }
+
+    private static OffsetDateTime startOf(FreeTransportRequest request, FreeTransport transport) {
+        OffsetDateTime day = startOfDay(request.getDate());
+        return transport.getAvailableFrom().isAfter(day) ? transport.getAvailableFrom() : day;
     }
 
     private static void ensurePending(FreeTransportRequest request, OffsetDateTime now) {
@@ -334,6 +358,8 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
     private static FreeTransportRequestResponse response(FreeTransportRequest request, OffsetDateTime now) {
         return new FreeTransportRequestResponse(request.getId(), request.getPublicId(), request.getFreeTransport().getId(),
                 toSummary(request.getClient()), request.getDate(), request.getDescription(), request.getComment(),
-                effectiveStatus(request, now), toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()));
+                effectiveStatus(request, now), toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()),
+                request.getAgreedPrice() == null ? null : money(request.getAgreedPrice()),
+                !startOf(request, request.getFreeTransport()).isAfter(now));
     }
 }

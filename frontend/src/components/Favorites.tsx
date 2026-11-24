@@ -16,7 +16,10 @@ export interface Favorite {
     from: string | null;
     to: string | null;
     price: string | null;
+    priceUnit: 'PER_TRIP' | 'PER_HOUR' | 'NEGOTIABLE' | null;
+    state: FavoriteState;
 }
+export type FavoriteState = 'ACTIVE' | 'WITHDRAWN' | 'COMPLETED' | 'EXPIRED' | 'DELETED';
 export const favoriteTypes: Record<PublicationType, string> = {
     trip: 'TRIP',
     cargo: 'CARGO_REQUEST',

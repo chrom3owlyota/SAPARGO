@@ -10,6 +10,7 @@ import java.util.UUID;
 
 public interface RideRequestService {
     RideRequestResponse create(RideRequestCreateRequest request);
+    RideRequestResponse update(UUID id, RideRequestCreateRequest request);
     PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
                                              int page, int size);
     RideRequestResponse findById(UUID id);

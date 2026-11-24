@@ -12,7 +12,17 @@ import { OrderHistory } from '../components/OrderHistory';
 import { ReviewEditor } from '../components/Reviews';
 import { RouteMatches, ReturnOrders } from './RelatedOrders';
 import { cargoVehicle } from './draft';
-import { ActionForm, Panel, PersonLink, RolePrompt, useOrderAction, validPrice } from './actions';
+import {
+    ActionForm,
+    CompletionWait,
+    departed,
+    Panel,
+    PersonLink,
+    RolePrompt,
+    useOrderAction,
+    validPrice,
+} from './actions';
+import { PublicationEditing } from './PublicationEditing';
 
 export function TripActions({ trip }: { trip: Trip }) {
     const { account, role } = useSession();
@@ -58,6 +68,9 @@ export function TripActions({ trip }: { trip: Trip }) {
     if (requests.isError) return <State state="error" retry={() => void requests.refetch()} />;
     const passengerActive = requests.data.passengers.some((entry) =>
         ['PENDING', 'CONFIRMED'].includes(entry.status),
+    );
+    const confirmed = [...requests.data.passengers, ...requests.data.parcels].some(
+        (entry) => entry.status === 'CONFIRMED',
     );
     const parcelActive = requests.data.parcels.some((entry) =>
         ['WAITING_PRICE', 'PRICE_OFFERED', 'CONFIRMED'].includes(entry.status),
@@ -123,11 +136,15 @@ export function TripActions({ trip }: { trip: Trip }) {
                                           )}
                                 </>
                             )}
-                            <Action
-                                label="details.manage.complete"
-                                confirm="details.manage.completeConfirm"
-                                action={() => act(`/api/trips/${trip.id}/complete`)}
-                            />
+                            {departed(trip.departureAt) ? (
+                                <Action
+                                    label="details.manage.complete"
+                                    confirm="details.manage.completeConfirm"
+                                    action={() => act(`/api/trips/${trip.id}/complete`)}
+                                />
+                            ) : (
+                                <CompletionWait at={trip.departureAt} />
+                            )}
                             <Action
                                 label="details.manage.cancelTrip"
                                 confirm="details.manage.cancelTripConfirm"
@@ -135,6 +152,12 @@ export function TripActions({ trip }: { trip: Trip }) {
                             />
                         </>
                     )}
+                    <PublicationEditing
+                        type="trip"
+                        id={trip.id}
+                        state={!trip.acceptingRequests ? 'closed' : confirmed ? 'locked' : 'editable'}
+                        lockedText="details.edit.lockedTrip"
+                    />
                 </Panel>
             )}
             <Panel

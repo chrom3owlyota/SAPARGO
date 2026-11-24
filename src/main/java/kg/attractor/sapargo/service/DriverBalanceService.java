@@ -107,11 +107,8 @@ public class DriverBalanceService {
         requireDriver(driver);
         BigDecimal before = lock(driver.getId());
         if (operations.existsByTypeAndOrderTypeAndOrderId(BalanceOperationType.COMMISSION, type, orderId)) return;
-        CommissionCalculationResponse calculation = commissions.calculate(type, vehicleType,
-                orderAmount == null ? BigDecimal.ZERO : orderAmount);
-        if (orderAmount == null && calculation.percent().signum() > 0) {
-            throw new ApiException(HttpStatus.CONFLICT, "order_total_required");
-        }
+        if (orderAmount == null) throw new ApiException(HttpStatus.CONFLICT, "order_total_required");
+        CommissionCalculationResponse calculation = commissions.calculate(type, vehicleType, orderAmount);
         BigDecimal debit = calculation.commission().negate();
         BigDecimal after = before.add(debit);
         jdbc.update("update driver_balances set amount = ? where driver_id = ?", after, driver.getId());
