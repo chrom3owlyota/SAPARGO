@@ -3,7 +3,10 @@ package kg.attractor.sapargo.exception;
 import kg.attractor.sapargo.dto.ApiErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -14,9 +17,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -50,6 +57,25 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 status,
                 request
         );
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleNoResourceFoundException(
+            NoResourceFoundException exception, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        ClassPathResource page = new ClassPathResource("static/index.html");
+        if (request instanceof ServletWebRequest servlet
+                && servlet.getRequest().getRequestURI().matches("/[^/]+\\.html") && page.exists()) {
+            try {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .contentType(MediaType.TEXT_HTML)
+                        .cacheControl(CacheControl.noStore())
+                        .body(page.getContentAsString(StandardCharsets.UTF_8));
+            } catch (IOException pageError) {
+                log.warn("Not found page is unavailable", pageError);
+            }
+        }
+        return super.handleNoResourceFoundException(exception, headers, status, request);
     }
 
     @ExceptionHandler(MultipartException.class)
