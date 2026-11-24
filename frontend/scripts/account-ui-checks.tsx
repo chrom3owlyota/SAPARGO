@@ -792,11 +792,11 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             await mount(`/?view=search&mode=${mode}`, true, 'ru', driver);
             const toggle = document.querySelector<HTMLButtonElement>('.search-filters-toggle')!;
             assert.ok(toggle.classList.contains('sg-btn--outline'), mode);
-            assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-            await act(async () => toggle.click());
-            assert.equal(document.querySelector<HTMLDivElement>('#extra-filters')!.hidden, false);
+            assert.equal(toggle.getAttribute('aria-expanded'), 'true');
             await act(async () => toggle.click());
             assert.equal(document.querySelector<HTMLDivElement>('#extra-filters')!.hidden, true);
+            await act(async () => toggle.click());
+            assert.equal(document.querySelector<HTMLDivElement>('#extra-filters')!.hidden, false);
         }
         await mount('/?view=my', true, 'ru', true);
         assert.equal(

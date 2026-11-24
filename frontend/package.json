@@ -21,6 +21,7 @@
         "test:animal-recipient-ui": "node scripts/check-animal-recipient-ui.mjs",
         "test:account-ui": "node scripts/check-account-ui.mjs",
         "test:publication-navigation": "node scripts/check-publication-navigation.mjs",
+        "test:search-ui": "node scripts/check-search-ui.mjs",
         "test:promotion-ui": "node scripts/check-promotion-ui.mjs"
     },
     "dependencies": {

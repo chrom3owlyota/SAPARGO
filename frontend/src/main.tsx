@@ -25,6 +25,7 @@ import './styles/admin-settings.css';
 import './styles/chat.css';
 import './styles/ui-fixes.css';
 import './styles/notifications.css';
+import './styles/search.css';
 
 const client = new QueryClient({
     defaultOptions: { queries: { staleTime: 15_000, retry: false, refetchOnWindowFocus: true } },
