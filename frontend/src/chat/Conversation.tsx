@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { ApiError, query, request } from '../api';
 import { hasTranslation, useLanguage } from '../i18n';
 import { useLayout } from '../layout';
@@ -24,6 +24,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     const { choice } = useLayout();
     const [params] = useSearchParams();
     const listUrl = chatListUrl(params);
+    const { state } = useLocation();
     const publicationLink = usePublicationLink();
     const profileLink = usePublicProfileLink();
     const client = useQueryClient();
@@ -308,7 +309,12 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                   : 'network_error';
         return (
             <div className="chat-conversation chat-conversation--state">
-                <Link className="chat-back sg-round-button" to={listUrl} aria-label={t('chat.back')}>
+                <Link
+                    className="chat-back sg-round-button"
+                    to={listUrl}
+                    state={{ chatListPosition: state?.chatListPosition }}
+                    aria-label={t('chat.back')}
+                >
                     <Icon name="arrow-left" size={20} />
                 </Link>
                 <State
@@ -350,7 +356,12 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     return (
         <div className="chat-conversation">
             <header className="chat-head">
-                <Link className="chat-back sg-round-button" to={listUrl} aria-label={t('chat.back')}>
+                <Link
+                    className="chat-back sg-round-button"
+                    to={listUrl}
+                    state={{ chatListPosition: state?.chatListPosition }}
+                    aria-label={t('chat.back')}
+                >
                     <Icon name="arrow-left" size={20} />
                 </Link>
                 {info ? (

@@ -1,9 +1,9 @@
-import { Component, Suspense, lazy, useEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { Component, Suspense, lazy, type ErrorInfo, type ReactNode } from 'react';
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { useSession } from './session';
 import { Shell } from './components/Shell';
 import { NotFound, State } from './components/ui';
-import { usePageTitle } from './navigation/pageTitle';
+import { NavigationEffects } from './navigation/NavigationEffects';
 import Home from './pages/HomePage';
 import Search from './pages/SearchPage';
 import My from './pages/MyPage';
@@ -64,58 +64,6 @@ function SessionGate({ children, required = false }: { children: ReactNode; requ
 function Feed() {
     const [params] = useSearchParams();
     return params.get('view') === 'search' ? <Search /> : params.get('view') === 'my' ? <My /> : <Home />;
-}
-function NavigationEffects() {
-    const location = useLocation();
-    const type = useNavigationType();
-    const positions = useRef(new Map<string, number>());
-    useEffect(() => {
-        const key = location.key;
-        let observer: MutationObserver | undefined;
-        let frame = 0;
-        const restore = () => {
-            if (location.hash) {
-                let id: string;
-                try {
-                    id = decodeURIComponent(location.hash.slice(1));
-                } catch {
-                    return true;
-                }
-                const target = document.getElementById(id);
-                if (!target) return false;
-                if (target instanceof HTMLDetailsElement) target.open = true;
-                for (let ancestor = target.parentElement; ancestor; ancestor = ancestor.parentElement) {
-                    if (ancestor instanceof HTMLDetailsElement) ancestor.open = true;
-                }
-                target.scrollIntoView({ block: 'start' });
-            } else {
-                const returned = location.state?.searchReturnScroll;
-                window.scrollTo(
-                    0,
-                    typeof returned === 'number' && Number.isFinite(returned)
-                        ? Math.max(0, returned)
-                        : type === 'POP'
-                          ? positions.current.get(key) || 0
-                          : 0,
-                );
-            }
-            return true;
-        };
-        frame = requestAnimationFrame(() => {
-            if (restore()) return;
-            observer = new MutationObserver(() => {
-                if (restore()) observer?.disconnect();
-            });
-            observer.observe(document.getElementById('sg-main')!, { childList: true, subtree: true });
-        });
-        return () => {
-            positions.current.set(key, window.scrollY);
-            cancelAnimationFrame(frame);
-            observer?.disconnect();
-        };
-    }, [location.key]);
-    usePageTitle();
-    return null;
 }
 class PageError extends Component<{ children: ReactNode }, { failed: boolean }> {
     state = { failed: false };

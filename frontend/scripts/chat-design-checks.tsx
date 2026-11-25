@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, parsePath, Route, Routes, useLocation } from 'react-router';
 import { LanguageProvider } from '../src/i18n';
 import { LayoutProvider } from '../src/layout';
 import { SessionProvider } from '../src/session';
+import { NavigationEffects } from '../src/navigation/NavigationEffects';
 import MessagesPage from '../src/pages/MessagesPage';
 import DetailsPage from '../src/pages/DetailsPage';
 import PublicProfilePage from '../src/pages/PublicProfilePage';
@@ -24,7 +25,11 @@ async function settle(condition: () => boolean) {
 }
 function Location() {
     const location = useLocation();
-    return <output id="test-location">{location.pathname + location.search + location.hash}</output>;
+    return (
+        <output id="test-location" data-state={JSON.stringify(location.state)}>
+            {location.pathname + location.search + location.hash}
+        </output>
+    );
 }
 export async function run() {
     const entry = messagesUrl(origin);
@@ -160,14 +165,15 @@ export async function run() {
         } else throw new Error(`Unexpected request: ${url}`);
         return Response.json(data);
     };
-    async function render(url: string) {
+    async function render(url: string, state: unknown = null) {
         await act(async () =>
             root.render(
                 <QueryClientProvider client={client}>
-                    <MemoryRouter key={url} initialEntries={[url]}>
+                    <MemoryRouter key={url} initialEntries={[{ ...parsePath(url), state }]}>
                         <LanguageProvider>
                             <SessionProvider>
                                 <LayoutProvider>
+                                    <NavigationEffects />
                                     <Location />
                                     <Routes>
                                         <Route path="/messages.html" element={<MessagesPage />} />
@@ -214,17 +220,31 @@ export async function run() {
         window.scrollTo = (options) => {
             if (typeof options === 'object' && typeof options.top === 'number') currentScroll = options.top;
         };
-        const dialog = document.querySelector<HTMLAnchorElement>('.chat-dialog')!;
-        dialog.getBoundingClientRect = () => ({ top: 1390 - currentScroll }) as DOMRect;
+        let rowTop = 1390;
+        const bounds = HTMLElement.prototype.getBoundingClientRect;
+        HTMLElement.prototype.getBoundingClientRect = function () {
+            return this.classList.contains('chat-dialog')
+                ? ({ top: rowTop - currentScroll } as DOMRect)
+                : bounds.call(this);
+        };
         try {
-            await act(async () => dialog.click());
-            await settle(() => !!document.querySelector('.chat-head .chat-back'));
-            currentScroll = 0;
-            await act(async () =>
-                document.querySelector<HTMLAnchorElement>('.chat-head .chat-back')!.click(),
-            );
-            await settle(() => currentScroll === 1280);
+            for (const reload of [false, true]) {
+                await act(async () => document.querySelector<HTMLAnchorElement>('.chat-dialog')!.click());
+                await settle(() => !!document.querySelector('.chat-head .chat-back'));
+                if (reload) {
+                    const entry = document.querySelector<HTMLElement>('#test-location')!;
+                    await render(entry.textContent!, JSON.parse(entry.dataset.state!));
+                    await settle(() => !!document.querySelector('.chat-head .chat-back'));
+                    rowTop += 100; // A new conversation moved this row down the list.
+                }
+                currentScroll = 0;
+                await act(async () =>
+                    document.querySelector<HTMLAnchorElement>('.chat-head .chat-back')!.click(),
+                );
+                await settle(() => rowTop - currentScroll === 110);
+            }
         } finally {
+            HTMLElement.prototype.getBoundingClientRect = bounds;
             Object.defineProperty(window, 'scrollY', scrollY);
             window.scrollTo = scrollTo;
         }

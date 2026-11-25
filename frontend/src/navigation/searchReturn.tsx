@@ -103,6 +103,7 @@ function historyIndex(): number | null {
 
 const SearchReturnContext = createContext<{
     href: string;
+    restoredScroll?: number;
     onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }>({ href: '/' });
 
@@ -124,6 +125,14 @@ export function SearchReturnProvider({ children }: { children: ReactNode }) {
         const source = searchBackPath(last.path);
         return source ? { path: source, key: last.key, index: last.index, scroll: window.scrollY } : null;
     }, [location.key, navigation, path, searching, origins]);
+
+    // A history POP cannot carry new state. Match the saved origin to the entry we reached.
+    const restoredScroll = useMemo(() => {
+        const last = previous.current;
+        if (navigation === 'POP' && last?.search && last.origin?.key === location.key)
+            return last.origin.scroll;
+        return undefined;
+    }, [location.key, navigation]);
 
     useLayoutEffect(() => {
         const last = previous.current;
@@ -151,6 +160,7 @@ export function SearchReturnProvider({ children }: { children: ReactNode }) {
         <SearchReturnContext
             value={{
                 href: origin?.path || '/',
+                restoredScroll,
                 onClick(event) {
                     if (
                         event.button !== 0 ||
