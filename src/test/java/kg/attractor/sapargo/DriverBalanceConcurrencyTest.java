@@ -1,5 +1,6 @@
 package kg.attractor.sapargo;
 
+import kg.attractor.sapargo.dto.DriverBalanceTopUpRequest;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.service.DriverBalanceService;
@@ -85,6 +86,50 @@ class DriverBalanceConcurrencyTest {
             start.countDown();
             assertTrue(one.get(30, TimeUnit.SECONDS));
             assertTrue(two.get(30, TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void concurrentTopUpRetriesCreditOnce() throws Exception {
+        UUID request = UUID.randomUUID();
+        parallelTopUps(request, request);
+        assertEquals(new BigDecimal("500.00"), balances.current(driver).amount());
+        assertEquals(1, balances.history(driver, 0, 10).totalElements());
+    }
+
+    @Test
+    void concurrentDifferentTopUpsDoNotLoseCredits() throws Exception {
+        parallelTopUps(UUID.randomUUID(), UUID.randomUUID());
+        assertEquals(new BigDecimal("1000.00"), balances.current(driver).amount());
+        assertEquals(2, balances.history(driver, 0, 10).totalElements());
+    }
+
+    @Test
+    void failureRollsBackTopUpAndOperationTogether() {
+        var request = new DriverBalanceTopUpRequest(new BigDecimal("500"), UUID.randomUUID());
+        assertThrows(IllegalStateException.class, () -> transactions.executeWithoutResult(status -> {
+            balances.topUp(driver, request);
+            throw new IllegalStateException("Failure after credit");
+        }));
+        assertEquals(new BigDecimal("0.00"), balances.current(driver).amount());
+        assertEquals(0, balances.history(driver, 0, 10).totalElements());
+        balances.topUp(driver, request);
+        assertEquals(new BigDecimal("500.00"), balances.current(driver).amount());
+    }
+
+    private void parallelTopUps(UUID first, UUID second) throws Exception {
+        var executor = Executors.newFixedThreadPool(2);
+        var start = new CountDownLatch(1);
+        try {
+            var one = executor.submit(() -> { start.await(); return balances.topUp(driver,
+                    new DriverBalanceTopUpRequest(new BigDecimal("500"), first)); });
+            var two = executor.submit(() -> { start.await(); return balances.topUp(driver,
+                    new DriverBalanceTopUpRequest(new BigDecimal("500"), second)); });
+            start.countDown();
+            assertNotNull(one.get(30, TimeUnit.SECONDS));
+            assertNotNull(two.get(30, TimeUnit.SECONDS));
         } finally {
             executor.shutdownNow();
         }

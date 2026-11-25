@@ -49,7 +49,7 @@ public class FreeTransportController {
     }
 
     @Operation(summary = "Найти свободный транспорт",
-            description = "Все. mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, page, size. 200 страница FreeTransportResponse.")
+            description = "Все. mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, minSeats, maxPrice, page, size. 200 страница FreeTransportResponse.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @GetMapping("/api/free-transports")
@@ -60,10 +60,13 @@ public class FreeTransportController {
             @RequestParam(required = false) String areaLocalityKey,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) VehicleType vehicleType,
+            @RequestParam(required = false) String minSeats,
+            @RequestParam(required = false) String maxPrice,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return transports.search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey,
+        if (minSeats == null && maxPrice == null) return transports.search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey,
                 date, vehicleType, page, size);
+        return transports.search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, SearchFilterValues.minSeats(minSeats), SearchFilterValues.maxPrice(maxPrice), page, size);
     }
 
     @Operation(summary = "Посмотреть объявление о транспорте",

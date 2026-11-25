@@ -116,10 +116,10 @@ class ParcelOrderServiceImplTest {
 
     @Test
     void searchUsesBishkekTodayAndStableDateSorting() {
-        when(orders.search(eq(ParcelOrderStatus.OPEN), eq(today()), eq("kg:bishkek"), isNull(), isNull(), any()))
+        when(orders.search(eq(ParcelOrderStatus.OPEN), eq(today()), eq("kg:bishkek"), isNull(), isNull(), isNull(), isNull(), any()))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
         service.search(" kg:bishkek ", " ", null, 0, 20);
-        verify(orders).search(eq(ParcelOrderStatus.OPEN), eq(today()), eq("kg:bishkek"), isNull(), isNull(),
+        verify(orders).search(eq(ParcelOrderStatus.OPEN), eq(today()), eq("kg:bishkek"), isNull(), isNull(), isNull(), isNull(),
                 argThat(page -> page.getSort().getOrderFor("deliveryDate").isAscending()
                         && page.getSort().getOrderFor("id").isAscending()));
     }

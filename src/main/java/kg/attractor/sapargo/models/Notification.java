@@ -25,6 +25,11 @@ public class Notification {
     @JoinColumn(name = "recipient_id", nullable = false)
     private User recipient;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
+    private NotificationContext context;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
     private NotificationType type;

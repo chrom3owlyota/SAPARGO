@@ -97,6 +97,28 @@ export async function run() {
         '/favorites.html',
     );
     assert.equal(publicationBackPath(new URLSearchParams('returnTo=%2Fdetails.html'), null), '/?view=search');
+    const chat =
+        '/messages.html?' +
+        new URLSearchParams({
+            type: 'PASSENGER',
+            id: '9a53207c-100e-5684-9643-d84ca34114fb',
+            q: 'Эрлан',
+            filter: 'trips',
+            returnTo: '/profile.html',
+        });
+    assert.equal(listPath(chat), null, 'A chat origin must not become a general list origin');
+    const orderFromChat = publicationLink('/details.html?type=trip&id=trip-1', chat);
+    assert.equal(new URL(orderFromChat, 'http://localhost').searchParams.get('returnTo'), chat);
+    assert.equal(publicationBackPath(new URLSearchParams({ returnTo: chat }), null), chat);
+    assert.equal(publicationBackPath(new URLSearchParams(), { returnTo: chat }), chat);
+    for (const invalid of [
+        '/messages.html',
+        '/messages.html?type=BAD&id=9a53207c-100e-5684-9643-d84ca34114fb',
+        '/messages.html?type=PASSENGER&id=bad',
+        '//evil.example/messages.html?type=PASSENGER&id=9a53207c-100e-5684-9643-d84ca34114fb',
+    ]) {
+        assert.equal(publicationBackPath(new URLSearchParams({ returnTo: invalid }), null), '/?view=search');
+    }
 
     const calls: URL[] = [];
     let detailStatus = 403;
@@ -165,7 +187,13 @@ export async function run() {
         else if (url.pathname.endsWith('/read') && options?.method === 'POST') {
             markedRead = true;
             data = {};
-        } else if (url.pathname === '/api/notifications')
+        } else if (url.pathname === '/api/notifications/summary')
+            data = {
+                counts: { ALL: 3, REQUESTS: 0, OFFERS: 0, TRANSPORT: 3 },
+                unreadCount: markedRead ? 0 : 3,
+            };
+        else if (url.pathname === '/api/notifications/actions') data = [];
+        else if (url.pathname === '/api/notifications')
             data = {
                 page,
                 size: 1,
@@ -300,9 +328,9 @@ export async function run() {
             ['cargo:cargo-0', 'animals:cargo-1'],
         );
         favoriteType = 'TRIP';
-        await checkBack('/notifications.html?pages=3', '.integration-card button.sg-btn');
+        await checkBack('/notifications.html?pages=3', '.notification-row');
         assert.ok(markedRead, 'Opening a notification must still mark it as read');
-        await settle(() => document.querySelectorAll('.integration-card').length === 3);
+        await settle(() => document.querySelectorAll('.notification-row').length === 3);
 
         const source =
             '/?view=search&mode=passenger&vehicleType=CAR&minSeats=2&maxPrice=700&sort=price&pages=3';
@@ -357,6 +385,9 @@ export async function run() {
         assert.equal(document.querySelector(back)!.getAttribute('href'), '/favorites.html');
         assert.deepEqual(unexpected, []);
         detailStatus = 404;
+        await mount(orderFromChat);
+        await settle(() => !!document.querySelector('.sg-state--empty'));
+        assert.equal(document.querySelector(back)!.getAttribute('href'), chat);
         await checkBack('/favorites.html', '.integration-card a.sg-btn');
         await mount('/details.html?type=trip&id=trip-1');
         await settle(() => !!document.querySelector('.sg-state--empty'));
@@ -371,6 +402,13 @@ export async function run() {
         detailStatus = 200;
         await click('.sg-state--error button');
         await settle(() => !!document.querySelector('.details-layout'));
+        await mount(orderFromChat);
+        await settle(() => !!document.querySelector('.details-layout'));
+        assert.equal(
+            document.querySelector(back)!.getAttribute('href'),
+            chat,
+            'A refreshed successful order must also return to its chat',
+        );
         await mount('/missing-page.html');
         assert.equal(document.querySelector('.sg-state__title')!.textContent, 'Страница не найдена');
         assert.equal(document.querySelector('.sg-state button'), null);

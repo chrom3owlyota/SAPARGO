@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.models.enums.VehicleType;
+import java.math.BigDecimal;
 import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.OrderType;
@@ -108,6 +110,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         order.setDimensions(OfferMapper.trimToNull(request.dimensions()));
         order.setDeliveryDate(request.date());
         order.setBudget(OfferMapper.money(request.budget()));
+        order.setVehicleType(request.vehicleType());
     }
 
     @Override
@@ -118,11 +121,17 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
 
     @Override
     public PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date, int page, int size) {
+        return search(fromKey, toKey, date, null, null, page, size);
+    }
+
+    @Override
+    public PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date,
+            VehicleType vehicleType, BigDecimal maxPrice, int page, int size) {
         OfferMapper.pageRequest(page, size);
         LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("deliveryDate"), Sort.Order.asc("id")));
         return OfferMapper.toPage(orders.search(ParcelOrderStatus.OPEN, today,
-                searchKey(fromKey), searchKey(toKey), date, pageable), order -> toResponse(order, today));
+                searchKey(fromKey), searchKey(toKey), date, vehicleType, maxPrice, pageable), order -> toResponse(order, today));
     }
 
     @Override
@@ -192,7 +201,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
                 order.getDeliveryDate(), OfferMapper.money(order.getBudget()), order.getStatus(),
                 isActive(order, today) && order.getRemovedAt() == null, OfferMapper.toBishkek(order.getCreatedAt()),
-                OfferMapper.toBishkek(order.getUpdatedAt()), order.getContactMethod());
+                OfferMapper.toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType());
     }
 
     private static Location toLocation(LocationRequest request) {

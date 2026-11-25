@@ -7,7 +7,7 @@ import { LanguageProvider } from '../src/i18n';
 import { SessionProvider } from '../src/session';
 import PublicProfilePage from '../src/pages/PublicProfilePage';
 import { PersonLink } from '../src/publications/actions';
-import { profileLink, profileReturnPath } from '../src/navigation/profileReturn';
+import { publicProfileLink, profileReturnPath } from '../src/navigation/profileReturn';
 
 async function settle(condition: () => boolean) {
     for (let n = 0; n < 100 && !condition(); n++)
@@ -18,6 +18,7 @@ async function settle(condition: () => boolean) {
 }
 
 export async function run() {
+    const chat = '/messages.html?type=PASSENGER&id=9a53207c-100e-5684-9643-d84ca34114fb';
     for (const value of [
         null,
         {},
@@ -26,20 +27,21 @@ export async function run() {
         '/\\example.com',
         '/login.html?next=/details.html',
         '/user.html?id=1',
-        '/admin.html',
+        '/messages.html?type=trip&id=1',
         '/favorites.html\n',
     ])
         assert.equal(profileReturnPath(value), null, String(value));
-    assert.equal(profileReturnPath('/messages.html?type=trip&id=1'), '/messages.html?type=trip&id=1');
+    assert.equal(profileReturnPath(chat), chat);
+    assert.equal(profileReturnPath('/admin.html?tab=promotions'), '/admin.html?tab=promotions');
     assert.equal(
         profileReturnPath('/details.html?type=trip&id=1&returnTo=%2F%3Fview%3Dsearch'),
         '/details.html?type=trip&id=1&returnTo=%2F%3Fview%3Dsearch',
     );
     assert.equal(profileReturnPath('/index.html?view=search'), '/?view=search');
-    assert.equal(profileLink('u1', 'https://example.com'), '/user.html?id=u1');
+    assert.equal(publicProfileLink('u1', 'https://example.com'), '/user.html?id=u1');
     assert.equal(
-        profileLink('u1', '/messages.html?type=trip&id=1', '#reviews'),
-        '/user.html?id=u1&returnTo=%2Fmessages.html%3Ftype%3Dtrip%26id%3D1#reviews',
+        publicProfileLink('u1', chat, '#reviews'),
+        `/user.html?id=u1&returnTo=${encodeURIComponent(chat)}#reviews`,
     );
 
     globalThis.fetch = async (input) => {
@@ -98,9 +100,10 @@ export async function run() {
             '/user.html?id=u1&returnTo=%2Fdetails.html%3Ftype%3Dtrip%26id%3D1',
         );
 
-        await mount('/user.html?id=u1&returnTo=%2Fmessages.html%3Ftype%3Dtrip%26id%3D1');
+        await mount(publicProfileLink('u1', chat));
         await settle(() => !!document.querySelector(back));
-        assert.equal(document.querySelector(back)!.getAttribute('href'), '/messages.html?type=trip&id=1');
+        assert.equal(document.querySelector(back)!.getAttribute('href'), chat);
+        assert.equal(document.querySelector(back)!.textContent, 'Назад');
 
         await mount('/user.html?id=u1&returnTo=%2Fdetails.html%3Ftype%3Dtrip%26id%3D1');
         await settle(() => !!document.querySelector(back));
@@ -109,6 +112,7 @@ export async function run() {
         await mount('/user.html?id=u1');
         await settle(() => !!document.querySelector(back));
         assert.equal(document.querySelector(back)!.getAttribute('href'), '/?view=search');
+        assert.equal(document.querySelector(back)!.textContent, 'Поиск');
 
         await mount('/user.html?id=u1&returnTo=https%3A%2F%2Fexample.com');
         await settle(() => !!document.querySelector(back));

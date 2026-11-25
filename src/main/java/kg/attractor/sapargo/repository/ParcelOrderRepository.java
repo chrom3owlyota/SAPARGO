@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
+import kg.attractor.sapargo.models.enums.VehicleType;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,12 +26,20 @@ public interface ParcelOrderRepository extends JpaRepository<ParcelOrder, UUID> 
               and p.from.localityKey = coalesce(:fromKey, p.from.localityKey)
               and p.to.localityKey = coalesce(:toKey, p.to.localityKey)
               and p.deliveryDate = coalesce(:date, p.deliveryDate)
+              and (:maxPrice is null or p.budget <= :maxPrice)
+              and (:vehicleType is null or p.vehicleType is null or p.vehicleType = :vehicleType)
               and p.removedAt is null and not exists (select r.id from UserRestriction r where r.user = p.sender
                 and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))
             """)
     Page<ParcelOrder> search(@Param("status") ParcelOrderStatus status,
             @Param("today") LocalDate today, @Param("fromKey") String fromKey,
-            @Param("toKey") String toKey, @Param("date") LocalDate date, Pageable pageable);
+            @Param("toKey") String toKey, @Param("date") LocalDate date,
+            @Param("vehicleType") VehicleType vehicleType, @Param("maxPrice") BigDecimal maxPrice, Pageable pageable);
+
+    default Page<ParcelOrder> search(ParcelOrderStatus status, LocalDate today, String fromKey,
+            String toKey, LocalDate date, Pageable pageable) {
+        return search(status, today, fromKey, toKey, date, null, null, pageable);
+    }
 
     @EntityGraph(attributePaths = "sender")
     @Query("""

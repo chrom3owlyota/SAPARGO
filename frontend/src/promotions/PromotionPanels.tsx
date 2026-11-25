@@ -12,6 +12,7 @@ import { PromotionPayment } from './PromotionPayment';
 import { PromotionPlans } from './PromotionPlans';
 import { PaymentHistory } from './PaymentHistory';
 import type { Page } from '../types';
+import { usePublicProfileLink } from '../navigation/profileReturn';
 import {
     listingTypes,
     nextExpiry,
@@ -32,6 +33,7 @@ export function PromotionRow({
     available?: boolean;
 }) {
     const { t } = useLanguage();
+    const profileLink = usePublicProfileLink();
     const [checkout, setCheckout] = useState(false);
     const [disabling, setDisabling] = useState(false);
     const [history, setHistory] = useState(false);
@@ -47,7 +49,7 @@ export function PromotionRow({
             </div>
             {admin && (
                 <p>
-                    <Link to={`/user.html?id=${item.ownerId}`}>{item.ownerName}</Link> ·{' '}
+                    <Link to={profileLink(item.ownerId)}>{item.ownerName}</Link> ·{' '}
                     <Link to={'/details.html?type=' + type + '&id=' + item.listingId}>
                         {t('promotion.openListing')}
                     </Link>

@@ -13,10 +13,12 @@ export function RouteMap({
     from,
     to,
     area,
+    variant = 'default',
 }: {
     from?: Place | null;
     to?: Place | null;
     area?: Place | null;
+    variant?: 'default' | 'search';
 }) {
     const ref = useRef<HTMLDivElement>(null);
     const { language, t } = useLanguage();
@@ -31,10 +33,15 @@ export function RouteMap({
         setInfo(null);
         setMessage('');
         setRouting(false);
-        if (!ref.current || !points.length) return;
+        if (!ref.current || (!points.length && variant !== 'search')) return;
         let map: L.Map;
         try {
-            map = L.map(ref.current, { zoomAnimation: false }).setView([41.6, 74.7], 6);
+            map = L.map(ref.current, {
+                zoomAnimation: false,
+                zoomControl: variant !== 'search',
+                scrollWheelZoom: variant !== 'search',
+            }).setView([41.6, 74.7], 6);
+            if (variant === 'search') L.control.zoom({ position: 'topright' }).addTo(map);
         } catch {
             setMessage('mapWidget.map_load_failed');
             return;
@@ -52,18 +59,32 @@ export function RouteMap({
             label.textContent = point.label;
             return L.circleMarker([point.latitude!, point.longitude!], {
                 radius: 9,
-                color: '#fff',
-                weight: 2,
-                fillColor: index ? '#c62828' : '#2e7d32',
+                color: variant === 'search' ? (index ? '#201d19' : '#bc4616') : '#fff',
+                weight: variant === 'search' ? 4 : 2,
+                fillColor:
+                    variant === 'search' ? (index ? '#201d19' : '#fff') : index ? '#c62828' : '#2e7d32',
                 fillOpacity: 1,
             })
                 .bindTooltip(label)
                 .addTo(map);
         });
-        map.fitBounds(L.latLngBounds(markers.map((marker) => marker.getLatLng())), {
-            padding: [30, 30],
-            maxZoom: area ? 12 : points.length === 1 ? 11 : 15,
-        });
+        const fit = (bounds: L.LatLngBounds, maxZoom?: number) => {
+            if (!bounds.isValid()) return;
+            const expanded = !!ref.current?.closest('.search-page--map');
+            map.fitBounds(bounds, {
+                paddingTopLeft:
+                    variant === 'search'
+                        ? document.documentElement.dataset.layout === 'desktop'
+                            ? [440, 40]
+                            : [30, 65]
+                        : [30, 30],
+                paddingBottomRight: [30, variant === 'search' ? (expanded ? 120 : 35) : 30],
+                maxZoom,
+            });
+        };
+        let visibleBounds = L.latLngBounds(markers.map((marker) => marker.getLatLng()));
+        let visibleZoom: number | undefined = area ? 12 : points.length === 1 ? 11 : 15;
+        fit(visibleBounds, visibleZoom);
         if (routable) {
             setRouting(true);
             void request<{ geometry: GeoJSON.Geometry; distanceMeters: number; durationSeconds: number }>(
@@ -78,9 +99,15 @@ export function RouteMap({
                 .then((route) => {
                     if (controller.signal.aborted) return;
                     const line = L.geoJSON(route.geometry, {
-                        style: { color: '#197b69', weight: 5, opacity: 0.85 },
+                        style: {
+                            color: variant === 'search' ? '#bc4616' : '#197b69',
+                            weight: 5,
+                            opacity: variant === 'search' ? 0.95 : 0.85,
+                        },
                     }).addTo(map);
-                    map.fitBounds(line.getBounds(), { padding: [30, 30] });
+                    visibleBounds = line.getBounds();
+                    visibleZoom = undefined;
+                    fit(visibleBounds, visibleZoom);
                     setInfo({
                         distance: Math.round(route.distanceMeters / 1000),
                         duration: Math.max(1, Math.round(route.durationSeconds / 60)),
@@ -95,22 +122,31 @@ export function RouteMap({
                     if (!controller.signal.aborted) setRouting(false);
                 });
         }
-        const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+        let fitTimer: ReturnType<typeof setTimeout> | undefined;
+        const observer = new ResizeObserver(() => {
+            map.invalidateSize({ animate: false });
+            if (variant === 'search') {
+                clearTimeout(fitTimer);
+                // Keep tile sizing responsive, then refit once the sheet stops moving.
+                fitTimer = setTimeout(() => fit(visibleBounds, visibleZoom), 90);
+            }
+        });
         observer.observe(ref.current);
         const frame = requestAnimationFrame(() => map.invalidateSize({ animate: false }));
         return () => {
             controller.abort();
             cancelAnimationFrame(frame);
+            clearTimeout(fitTimer);
             observer.disconnect();
             map.remove();
         };
-    }, [signature, language, attempt, points.length]);
+    }, [signature, language, attempt, points.length, variant]);
     const title = area?.label || [from?.label, to?.label].filter(Boolean).join(' → ');
     return (
         <div className="map-details">
             <h3 className="map-details__title">{t(area ? 'freeTransport.area' : 'mapWidget.routeTitle')}</h3>
             {title && <p className="map-points">{title}</p>}
-            {points.length ? (
+            {points.length || variant === 'search' ? (
                 <div className="map-canvas" ref={ref} />
             ) : (
                 <div className="map-empty" role="status">

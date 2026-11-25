@@ -20,6 +20,7 @@ export interface PublicationDraft {
     offeredSeats: string;
     onePassenger: boolean;
     pricePerPassenger: string;
+    parcelPrice: string;
     allowsParcels: boolean;
     allowsBaggage: boolean;
     allowsSmallCargo: boolean;
@@ -61,6 +62,7 @@ export const newDraft = (): PublicationDraft => ({
     offeredSeats: '1',
     onePassenger: false,
     pricePerPassenger: '',
+    parcelPrice: '',
     allowsParcels: false,
     allowsBaggage: true,
     allowsSmallCargo: false,
@@ -118,6 +120,12 @@ export function prefillDraft(
     const vehicle = params.get('vehicleType');
     if ((type === 'cargo' || type === 'animals') && vehicle && cargoVehicle(vehicle))
         result.vehicleType = vehicle;
+    if (
+        (type === 'ride' || type === 'parcel') &&
+        vehicle &&
+        ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].includes(vehicle)
+    )
+        result.vehicleType = vehicle;
     if (type === 'trip' && params.get('mode') === 'parcelOrders') result.allowsParcels = true;
     const date = params.get('date');
     if (date && validDate(date) && date >= today()) {
@@ -161,6 +169,7 @@ export function draftFromPublication(
         return {
             ...result,
             date: keepDates ? item.date : '',
+            vehicleType: item.vehicleType ?? '',
             category: item.category,
             description: item.description,
             weightKg: item.weightKg,
@@ -174,6 +183,7 @@ export function draftFromPublication(
             offeredSeats: String(item.offeredSeats),
             onePassenger: item.offeredSeats > 0,
             pricePerPassenger: item.pricePerPassenger ?? '',
+            parcelPrice: item.parcelPrice ?? '',
             allowsParcels: item.allowsParcels,
             allowsBaggage: item.allowsBaggage,
             allowsSmallCargo: item.allowsSmallCargo,
@@ -184,6 +194,7 @@ export function draftFromPublication(
     if ('passenger' in item)
         return {
             ...result,
+            vehicleType: item.vehicleType ?? '',
             passengers: String(item.passengers),
             baggage: item.baggage,
             desiredPrice: item.desiredPrice ?? '',
@@ -240,8 +251,11 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
         else if (!value.place) errors[name] = 'choose_place';
         return value.place;
     };
-    const amount = (name: 'price' | 'pricePerPassenger' | 'budget' | 'desiredPrice', optional = false) => {
-        const value = draft[name].trim();
+    const amount = (
+        name: 'price' | 'pricePerPassenger' | 'parcelPrice' | 'budget' | 'desiredPrice',
+        optional = false,
+    ) => {
+        const value = (draft[name] ?? '').trim();
         if (!value && !optional) errors[name] = 'required';
         else if (value && !money(value)) errors[name] = 'invalid_money';
         return value || null;
@@ -300,6 +314,7 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
                 offeredSeats: seats,
                 pricePerPassenger: seats ? amount('pricePerPassenger') : null,
                 allowsParcels: draft.allowsParcels,
+                parcelPrice: draft.allowsParcels ? amount('parcelPrice', true) : null,
                 allowsBaggage: draft.allowsBaggage,
                 allowsSmallCargo: draft.allowsParcels && draft.allowsSmallCargo,
                 allowsPickupAtAddress: draft.allowsPickupAtAddress,
@@ -353,6 +368,14 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
                 desiredPrice: amount('desiredPrice', true),
             });
         }
+    }
+    if (type === 'ride' || type === 'parcel') {
+        if (
+            draft.vehicleType &&
+            !['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType)
+        )
+            errors.vehicleType = 'invalid';
+        body.vehicleType = draft.vehicleType || null;
     }
     if (!['CALL', 'WHATSAPP', 'TELEGRAM'].includes(draft.contactMethod)) errors.contactMethod = 'required';
     if (draft.contactMethod === 'TELEGRAM') {

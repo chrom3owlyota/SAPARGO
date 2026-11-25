@@ -140,6 +140,9 @@ public class Trip {
     @Column(length = 1000)
     private String comment;
 
+    @Column(name = "parcel_price", precision = 12, scale = 2)
+    private BigDecimal parcelPrice;
+
     @Column(name = "price_per_passenger", precision = 12, scale = 2)
     private BigDecimal pricePerPassenger;
 

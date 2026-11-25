@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.models.enums.RoleName;
 import java.math.BigDecimal;
 
@@ -122,6 +123,7 @@ public class RideRequestServiceImpl implements RideRequestService {
         ride.setDepartureAt(departureAt);
         ride.setPassengers(request.passengers());
         ride.setBaggage(request.baggage());
+        ride.setVehicleType(request.vehicleType());
         ride.setDesiredPrice(request.desiredPrice());
         ride.setComment(trimToNull(request.comment()));
         ride.setContactMethod(request.contactMethod());
@@ -135,6 +137,12 @@ public class RideRequestServiceImpl implements RideRequestService {
     @Override
     public PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
                                                     int page, int size) {
+        return search(fromLocalityKey, toLocalityKey, date, null, null, null, page, size);
+    }
+
+    @Override
+    public PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
+            Integer minSeats, BigDecimal maxPrice, VehicleType vehicleType, int page, int size) {
         pageRequest(page, size);
         String fromKey = key(fromLocalityKey);
         String toKey = key(toLocalityKey);
@@ -142,7 +150,7 @@ public class RideRequestServiceImpl implements RideRequestService {
         OffsetDateTime dateFrom = date == null ? now : date.atStartOfDay(BISHKEK).toOffsetDateTime();
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
         return toPage(rideRequests.search(RideRequestStatus.OPEN, now, fromKey, toKey, date != null,
-                dateFrom, dateFrom.plusDays(1), pageable), this::response);
+                dateFrom, dateFrom.plusDays(1), minSeats, maxPrice, vehicleType, pageable), this::response);
     }
 
     @Override
@@ -292,7 +300,7 @@ public class RideRequestServiceImpl implements RideRequestService {
                 location(ride.getTo()), toBishkek(ride.getDepartureAt()), ride.getPassengers(), ride.isBaggage(),
                 ride.getDesiredPrice() == null ? null : money(ride.getDesiredPrice()), ride.getComment(),
                 ride.getContactMethod(), ride.getStatus(), isActive(ride),
-                toBishkek(ride.getCreatedAt()), toBishkek(ride.getUpdatedAt()));
+                toBishkek(ride.getCreatedAt()), toBishkek(ride.getUpdatedAt()), ride.getVehicleType());
     }
 
     @Override

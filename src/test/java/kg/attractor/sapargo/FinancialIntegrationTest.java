@@ -17,6 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,7 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@Sql({"/db/reusable-demo-data.sql", "/db/mentor/free-transport-demo.sql", "/db/complaints-accepted-orders.sql"})
+@Sql({"/db/reusable-demo-data.sql", "/db/mentor/free-transport-demo.sql", "/db/complaints-accepted-orders.sql",
+        "/db/unrelated-balance-operations.sql"})
 class FinancialIntegrationTest {
     private static final String DRIVER = "driver2@demo.test";
     private static final String CLIENT = "client1@demo.test";
@@ -57,7 +59,7 @@ class FinancialIntegrationTest {
         // The accepted offer is 2800; the customer's original budget is 3000.
         postAs(DRIVER, "/api/cargo-requests/" + CARGO + "/complete", null).andExpect(status().isOk());
         postAs(DRIVER, "/api/cargo-requests/" + CARGO + "/complete", null).andExpect(status().isOk());
-        var operation = jdbc.queryForMap("select * from balance_operations where order_id=?::uuid", CARGO);
+        var operation = commission("CARGO", CARGO);
         assertEquals(new BigDecimal("2800.00"), operation.get("order_amount"));
         assertEquals(new BigDecimal("-280.00"), operation.get("amount"));
         assertEquals("ORDER_COMPLETED", operation.get("reason"));
@@ -70,6 +72,9 @@ class FinancialIntegrationTest {
         assertDelta(before, charged, "commissions", "280");
 
         String quote = "/api/parcel-requests/b3893085-6573-51d3-a45c-3098a7fa77fa/quote";
+        // Quote a future, published trip so publication expiry cannot mask the debt check.
+        jdbc.update("update trips set status='PUBLISHED',removed_at=null,departure_at=? where id=(select trip_id from parcel_requests where id=?::uuid)",
+                OffsetDateTime.now().plusDays(7), "b3893085-6573-51d3-a45c-3098a7fa77fa");
         jdbc.update("update parcel_requests set status='WAITING_PRICE',price=null where id='b3893085-6573-51d3-a45c-3098a7fa77fa'");
         postAs(DRIVER, quote, "{\"price\":100}").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("driver_balance_negative"));
@@ -115,7 +120,7 @@ class FinancialIntegrationTest {
         Departures.reach(jdbc);
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":2400}")
                 .andExpect(status().isOk());
-        var operation = jdbc.queryForMap("select * from balance_operations where order_id=?::uuid", FREE);
+        var operation = commission("FREE_TRANSPORT", FREE);
         assertEquals(new BigDecimal("2400.00"), operation.get("order_amount"));
         assertEquals(BigDecimal.valueOf(appliedRate).setScale(2), operation.get("commission_percent"));
         assertEquals(appliedEnabled, operation.get("commission_enabled"));
@@ -134,13 +139,13 @@ class FinancialIntegrationTest {
         Departures.reach(jdbc);
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":10.50}")
                 .andExpect(status().isOk());
-        var operation = jdbc.queryForMap("select * from balance_operations where order_id=?::uuid", FREE);
+        var operation = commission("FREE_TRANSPORT", FREE);
         assertEquals("SERVICE", operation.get("commission_scope"));
         assertEquals(new BigDecimal("-0.32"), operation.get("amount"));
         setting("\"scope\":\"SERVICE\",\"serviceType\":\"FREE_TRANSPORT\",\"enabled\":true,\"percent\":90");
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":999}")
                 .andExpect(status().isOk());
-        assertEquals(operation, jdbc.queryForMap("select * from balance_operations where order_id=?::uuid", FREE));
+        assertEquals(operation, commission("FREE_TRANSPORT", FREE));
         balance("-0.32", true);
         assertDelta(before, statistics(), "turnover", "10.50");
         assertDelta(before, statistics(), "commissions", "0.32");
@@ -149,12 +154,13 @@ class FinancialIntegrationTest {
     @Test
     void pendingAndUnauthorizedCompletionCannotChangeMoneyOrStatistics() throws Exception {
         var before = statistics();
+        var operationsBefore = jdbc.queryForList("select * from balance_operations order by id");
         String pending = "/api/free-transport-requests/d90b0520-1389-5bb6-8976-b9e165064c9c/complete";
         postAs("driver1@demo.test", pending, null).andExpect(status().isConflict());
         postAs(CLIENT, "/api/free-transport-requests/" + FREE + "/complete", null).andExpect(status().isForbidden());
         postAs("driver1@demo.test", "/api/free-transport-requests/" + FREE + "/complete", null).andExpect(status().isNotFound());
         mvc.perform(get("/api/admin/statistics").with(user(DRIVER))).andExpect(status().isForbidden());
-        assertEquals(0, jdbc.queryForObject("select count(*) from balance_operations", Integer.class));
+        assertEquals(operationsBefore, jdbc.queryForList("select * from balance_operations order by id"));
         balance("0.00", false);
         assertEquals(before, statistics());
     }
@@ -162,6 +168,12 @@ class FinancialIntegrationTest {
     private void setting(String fields) throws Exception {
         mvc.perform(put("/api/admin/commissions").with(user(ADMIN).roles("ADMIN")).with(csrf())
                 .contentType("application/json").content("{" + fields + "}")).andExpect(status().isOk());
+    }
+
+    private Map<String, Object> commission(String type, String orderId) {
+        return jdbc.queryForMap(
+                "select * from balance_operations where driver_id = ? and type = 'COMMISSION' and order_type = ? and order_id = ?",
+                DRIVER_ID, type, UUID.fromString(orderId));
     }
 
     private ResultActions postAs(String email, String path, String body) throws Exception {

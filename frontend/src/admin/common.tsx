@@ -15,6 +15,7 @@ import { useSession } from '../session';
 import { useLanguage, hasTranslation } from '../i18n';
 import type { Page } from '../types';
 import { Field, FormError, Modal, State } from '../components/ui';
+import { BackButton } from '../components/Back';
 
 export const PAGE_SIZES = [10, 20, 50];
 export const DEFAULT_PAGE_SIZE = 20;
@@ -217,14 +218,11 @@ export function Pager({
             <span className="sg-muted">{t('admin.total', { count: data.totalElements })}</span>
             {data.totalElements > data.size && (
                 <div className="admin-pager__pages">
-                    <button
-                        type="button"
+                    <BackButton
                         className="sg-btn sg-btn--outline"
                         disabled={!page}
                         onClick={() => setPage(page - 1)}
-                    >
-                        {t('common.back')}
-                    </button>
+                    />
                     <span>
                         {Math.min(page + 1, pages)} / {pages}
                     </span>

@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.controller;
 
+import kg.attractor.sapargo.models.enums.VehicleType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -46,7 +47,7 @@ public class ParcelOrderController {
     }
 
     @Operation(summary = "Найти объявления о посылках",
-            description = "Все. fromLocalityKey, toLocalityKey, date, page, size. 200 страница ParcelOrderResponse.")
+            description = "Все. fromLocalityKey, toLocalityKey, date, vehicleType, maxPrice, page, size. 200 страница ParcelOrderResponse.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @GetMapping("/api/parcel-orders")
@@ -54,9 +55,12 @@ public class ParcelOrderController {
             @RequestParam(required = false) String fromLocalityKey,
             @RequestParam(required = false) String toLocalityKey,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String maxPrice,
+            @RequestParam(required = false) VehicleType vehicleType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return orders.search(fromLocalityKey, toLocalityKey, date, page, size);
+        if (maxPrice == null && vehicleType == null) return orders.search(fromLocalityKey, toLocalityKey, date, page, size);
+        return orders.search(fromLocalityKey, toLocalityKey, date, vehicleType, SearchFilterValues.maxPrice(maxPrice), page, size);
     }
 
     @Operation(summary = "Открыть объявление о посылке",

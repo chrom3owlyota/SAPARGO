@@ -2,10 +2,12 @@ package kg.attractor.sapargo;
 
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Location;
+import kg.attractor.sapargo.models.Notification;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.VehicleType;
+import kg.attractor.sapargo.models.enums.NotificationType;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.NotificationRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
@@ -67,6 +69,113 @@ class NotificationIntegrationTest {
             jdbc.update("delete from driver_balances where driver_id = ?", id);
             jdbc.update("delete from users where id = ?", id);
         }
+    }
+
+    @Test
+    void filtersAndReadAllCoverEveryPageAndOnlyTheCurrentRecipient() throws Exception {
+        User recipient = account("Получатель", false);
+        User other = account("Другой получатель", false);
+        for (int i = 0; i < 45; i++) {
+            var type = switch (i % 3) {
+                case 0 -> NotificationType.REQUEST_RECEIVED;
+                case 1 -> NotificationType.OFFER_RECEIVED;
+                default -> NotificationType.ORDER_COMPLETED;
+            };
+            notice(recipient, type, null);
+        }
+        OffsetDateTime alreadyRead = OffsetDateTime.now().minusDays(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Notification read = notice(recipient, NotificationType.REQUEST_ACCEPTED, alreadyRead);
+        Notification foreign = notice(other, NotificationType.REQUEST_RECEIVED, null);
+
+        mvc.perform(get("/api/notifications").with(user(recipient.getEmail()))
+                        .param("category", "REQUESTS").param("size", "5").param("page", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(16))
+                .andExpect(jsonPath("$.items.length()").value(5));
+        mvc.perform(get("/api/notifications/summary").with(user(recipient.getEmail())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.counts.ALL").value(46))
+                .andExpect(jsonPath("$.counts.REQUESTS").value(16))
+                .andExpect(jsonPath("$.counts.OFFERS").value(15))
+                .andExpect(jsonPath("$.counts.TRANSPORT").value(15))
+                .andExpect(jsonPath("$.unreadCount").value(45));
+        mvc.perform(post("/api/notifications/read-all").with(user(recipient.getEmail())).with(csrf()))
+                .andExpect(status().isNoContent());
+        count(recipient, 0);
+        count(other, 1);
+        assertEquals(alreadyRead.toInstant(),
+                notifications.findById(read.getId()).orElseThrow().getReadAt().toInstant());
+        assertEquals(null, notifications.findById(foreign.getId()).orElseThrow().getReadAt());
+        OffsetDateTime firstReadAt = notifications.findAll().stream()
+                .filter(n -> n.getRecipient().getId().equals(recipient.getId()) && !n.getId().equals(read.getId()))
+                .findFirst().orElseThrow().getReadAt();
+        mvc.perform(post("/api/notifications/read-all").with(user(recipient.getEmail())).with(csrf()))
+                .andExpect(status().isNoContent());
+        assertEquals(45L, notifications.findAll().stream()
+                .filter(n -> n.getRecipient().getId().equals(recipient.getId()) && firstReadAt.equals(n.getReadAt())).count());
+        notice(recipient, NotificationType.REQUEST_RECEIVED, null);
+        count(recipient, 1);
+    }
+
+    private Notification notice(User recipient, NotificationType type, OffsetDateTime readAt) {
+        Notification notification = new Notification();
+        notification.setRecipient(recipient);
+        notification.setType(type);
+        notification.setTargetType("TRIP");
+        notification.setTargetId(UUID.randomUUID());
+        notification.setEventKey(UUID.randomUUID().toString());
+        notification.setLink("/details.html?type=trip&id=" + notification.getTargetId());
+        notification.setReadAt(readAt);
+        return notifications.saveAndFlush(notification);
+    }
+
+    @Test
+    void scopedInboxKeepsOlderPendingActionsUntilTheOfferIsDecided() throws Exception {
+        User recipient = driver("Клиент и водитель", VehicleType.PORTER);
+        User carrier = driver("Перевозчик", VehicleType.PORTER);
+        CargoRequest cargo = cargo(recipient);
+        String offerId = id(offer(carrier, cargo, "2800").andExpect(status().isCreated()));
+        for (int i = 0; i < 21; i++) notice(recipient, NotificationType.ORDER_COMPLETED, null);
+        Notification driverNotice = notice(recipient, NotificationType.OFFER_ACCEPTED, null);
+        var recipientAuth = user(recipient.getEmail());
+
+        mvc.perform(get("/api/notifications").with(recipientAuth).param("role", "CLIENT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(22))
+                .andExpect(jsonPath("$.items[?(@.type == 'CARGO_OFFER_RECEIVED')]").isEmpty());
+        mvc.perform(get("/api/notifications").with(recipientAuth).param("role", "DRIVER"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(driverNotice.getId().toString()));
+        mvc.perform(get("/api/notifications/summary").with(recipientAuth).param("role", "CLIENT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.counts.ALL").value(22))
+                .andExpect(jsonPath("$.counts.OFFERS").value(1))
+                .andExpect(jsonPath("$.unreadCount").value(22));
+
+        var actions = get("/api/notifications/actions").with(recipientAuth)
+                .param("role", "CLIENT").param("category", "OFFERS");
+        mvc.perform(actions)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].read").value(false))
+                .andExpect(jsonPath("$[0].requestKind").value("CARGO"))
+                .andExpect(jsonPath("$[0].publicId").isNotEmpty())
+                .andExpect(jsonPath("$[0].cargoOfferId").value(offerId));
+        mvc.perform(post("/api/notifications/{id}/read", driverNotice.getId()).with(csrf())
+                        .with(recipientAuth).param("role", "CLIENT"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/notifications/read-all").with(csrf()).with(recipientAuth).param("role", "CLIENT"))
+                .andExpect(status().isNoContent());
+        mvc.perform(actions).andExpect(jsonPath("$[0].read").value(true));
+        mvc.perform(get("/api/notifications/unread-count").with(recipientAuth).param("role", "DRIVER"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
+
+        accept(recipient, offerId).andExpect(status().isOk());
+        mvc.perform(actions).andExpect(jsonPath("$.length()").value(0));
+
+        String anotherOffer = id(offer(carrier, cargo(recipient), "2800").andExpect(status().isCreated()));
+        mvc.perform(actions).andExpect(jsonPath("$[0].read").value(false));
+        mvc.perform(post("/api/cargo-offers/{id}/withdraw", anotherOffer).with(csrf()).with(user(carrier.getEmail())))
+                .andExpect(status().isOk());
+        mvc.perform(actions).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/notifications").with(recipientAuth).param("role", "CLIENT").param("category", "OFFERS"))
+                .andExpect(jsonPath("$.items[0].cargoOfferId").value(anotherOffer))
+                .andExpect(jsonPath("$.items[0].read").value(false));
     }
 
     @Test

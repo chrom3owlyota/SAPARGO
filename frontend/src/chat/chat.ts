@@ -1,5 +1,6 @@
 import type { Language } from '../types';
 import { locales } from '../i18n';
+import { localReturnUrl, navigationBase } from '../navigation/returnUrl';
 import type { ChatMessage, ChatOrderType } from './types';
 
 export const chatTypes: ChatOrderType[] = [
@@ -13,7 +14,47 @@ export const chatTypes: ChatOrderType[] = [
 ];
 export const MAX_LENGTH = 2000;
 export const chatPath = (type: string, id: string) => `/api/chats/${type}/${id}`;
-export const chatUrl = (type: string, id: string) => `/messages.html?${new URLSearchParams({ type, id })}`;
+export function chatReturnPath(value: unknown): string | null {
+    const url = localReturnUrl(value);
+    if (
+        !url ||
+        ![
+            '/',
+            '/index.html',
+            '/profile.html',
+            '/user.html',
+            '/details.html',
+            '/notifications.html',
+            '/favorites.html',
+            '/complaints.html',
+            '/balance.html',
+            '/create.html',
+            '/admin.html',
+            '/map-demo.html',
+        ].includes(url.pathname)
+    )
+        return null;
+    return url.pathname + url.search + url.hash;
+}
+export function chatListUrl(params: URLSearchParams): string {
+    const next = new URLSearchParams(params);
+    next.delete('type');
+    next.delete('id');
+    return `/messages.html${next.size ? `?${next}` : ''}`;
+}
+export function messagesUrl(source: string): string {
+    const url = new URL(source, navigationBase);
+    if (url.origin === navigationBase && url.pathname === '/messages.html')
+        return chatListUrl(url.searchParams);
+    const returnTo = chatReturnPath(source);
+    return `/messages.html${returnTo ? `?${new URLSearchParams({ returnTo })}` : ''}`;
+}
+export function chatUrl(type: string, id: string, source = ''): string {
+    const url = new URL(messagesUrl(source), navigationBase);
+    url.searchParams.set('type', type);
+    url.searchParams.set('id', id);
+    return url.pathname + url.search;
+}
 export function newId() {
     if (typeof crypto.randomUUID === 'function' && window.isSecureContext) return crypto.randomUUID();
     const bytes = crypto.getRandomValues(new Uint8Array(16));

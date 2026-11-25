@@ -353,7 +353,9 @@ function OperationCard({
                     ? t('balance.completed')
                     : operation.reason === 'PROMOTION_PAYMENT'
                       ? t('balance.promotionPayment')
-                      : operation.reason}
+                      : operation.reason === 'DEMO_CARD_TOP_UP'
+                        ? t('balance.cardTopUp')
+                        : operation.reason}
             </p>
             <p className="sg-hint">
                 {t('balance.after')}: <Money value={operation.balanceAfter} />

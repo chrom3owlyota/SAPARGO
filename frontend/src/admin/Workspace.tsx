@@ -1,6 +1,7 @@
 import { createContext, useContext, useId, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams, type LinkProps } from 'react-router';
 import { Icon } from '../components/ui';
+import { BackLink } from '../components/Back';
 import { save, saved, useLanguage } from '../i18n';
 import { bindFilterStrip } from './filterStrip';
 import { withoutKeys } from './common';
@@ -369,9 +370,11 @@ export function RecordWorkspace<T>({
           }
         : undefined;
     const back = origin && (
-        <Link
+        <BackLink
             className="aw-back"
             to={origin.href}
+            label={origin.label}
+            desktopArrowSize={15}
             state={origin.previous ? { adminOrigin: origin.previous } : null}
             onClick={(event) => {
                 if (
@@ -385,10 +388,7 @@ export function RecordWorkspace<T>({
                     navigate(-1);
                 }
             }}
-        >
-            <Icon name="arrow-left" size={15} />
-            {origin.label}
-        </Link>
+        />
     );
     return (
         <div ref={split} className={'aw-split' + (requested ? ' has-selection' : '')}>

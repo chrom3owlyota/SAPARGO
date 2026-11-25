@@ -11,7 +11,7 @@ import { AutoReply } from '../src/chat/AutoReply';
 import type { ChatMessage } from '../src/chat/types';
 
 const path = '/api/chats/PASSENGER/9a53207c-100e-5684-9643-d84ca34114fb';
-const date = '2026-11-09T10:00:00Z';
+const date = new Date().toISOString();
 function message(
     id: number,
     text: string,
@@ -30,11 +30,11 @@ function message(
     };
 }
 async function settle(condition: () => boolean) {
-    for (let n = 0; n < 50 && !condition(); n++)
+    for (let n = 0; n < 100 && !condition(); n++)
         await act(async () => {
             await new Promise((resolve) => setTimeout(resolve, 10));
         });
-    assert.ok(condition(), 'The expected UI state did not appear');
+    assert.ok(condition(), `The expected UI state did not appear: ${document.body.textContent}`);
 }
 async function type(selector: string, value: string) {
     const input = document.querySelector<HTMLTextAreaElement>(selector)!;
@@ -48,6 +48,7 @@ export async function run() {
     const after: number[] = [];
     let settings = { enabled: false, text: '' };
     let failSend = false;
+    let responseGate: Promise<void> | undefined;
     let readAttempts = 0;
     const sentIds: string[] = [];
     globalThis.fetch = async (input, options) => {
@@ -78,7 +79,7 @@ export async function run() {
             sentIds.push(body.clientMessageId);
             data = messages.find((item) => item.clientMessageId === body.clientMessageId);
             if (!data) {
-                const last = messages.at(-1)!.id;
+                const last = messages.at(-1)?.id || 0;
                 const own = message(last + 2, body.text, true, body.clientMessageId);
                 messages.push(message(last + 1, 'Ответ перед отправкой', false), own);
                 data = own;
@@ -87,6 +88,7 @@ export async function run() {
                 failSend = false;
                 throw new TypeError('Connection lost');
             }
+            if (responseGate) await responseGate;
         } else if (url.pathname === `${path}/messages`) {
             const cursor = Number(url.searchParams.get('after') || 0);
             if (url.searchParams.has('after')) after.push(cursor);
@@ -122,6 +124,15 @@ export async function run() {
         await settle(() => readAttempts === 1);
         await act(async () => window.dispatchEvent(new Event('online')));
         await settle(() => readAttempts === 2);
+        await act(async () =>
+            document.querySelector<HTMLButtonElement>('.chat-quick-replies button')!.click(),
+        );
+        assert.equal(document.querySelector<HTMLTextAreaElement>('#chat-input')!.value, 'Здравствуйте!');
+        assert.equal(sentIds.length, 0, 'Quick replies prepare a draft without sending it');
+        let releaseSend!: () => void;
+        responseGate = new Promise<void>((resolve) => {
+            releaseSend = resolve;
+        });
         after.length = 0;
         await type('#chat-input', 'Мой ответ');
         await act(async () =>
@@ -129,10 +140,32 @@ export async function run() {
                 .querySelector('.chat-composer')!
                 .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
         );
+        await settle(() => !!document.querySelector('.chat-message--pending time'));
+        const pendingTime = document.querySelector('.chat-message--pending time')!.textContent;
+        assert.match(
+            pendingTime || '',
+            /^\d{2}:\d{2}$/,
+            'A pending bubble must reserve the same short time label as a sent bubble',
+        );
+        assert.ok(
+            !document
+                .querySelector('.chat-message--pending .chat-bubble')!
+                .textContent!.includes('Отправляется'),
+            'The status must not widen the bubble',
+        );
+        const daysBeforeAck = document.querySelectorAll('.chat-day').length;
+        await act(async () => releaseSend());
+        responseGate = undefined;
         await settle(() => after.length > 0);
         assert.equal(after[0], 9, 'Sending must not skip incoming messages before its acknowledgement');
         await settle(() => document.body.textContent!.includes('Ответ перед отправкой'));
         assert.equal(document.querySelectorAll('.chat-message').length, 3);
+        assert.equal(document.querySelector('.chat-message--mine time')!.textContent, pendingTime);
+        assert.equal(
+            document.querySelectorAll('.chat-day').length,
+            daysBeforeAck,
+            'Acknowledging a message must not insert a date row',
+        );
 
         failSend = true;
         await type('#chat-input', 'Повтор после сбоя');
@@ -148,6 +181,37 @@ export async function run() {
         await settle(() => !document.querySelector('.chat-message.is-failed'));
         assert.equal(sentIds[1], sentIds[2], 'Retry must reuse the message identifier');
         assert.equal(messages.filter((item) => item.text === 'Повтор после сбоя').length, 1);
+
+        messages = [];
+        await render(<Conversation key="empty" type="PASSENGER" id="9a53207c-100e-5684-9643-d84ca34114fb" />);
+        await settle(
+            () =>
+                !!document.querySelector<HTMLTextAreaElement>('#chat-input') &&
+                !document.querySelector<HTMLTextAreaElement>('#chat-input')!.disabled,
+        );
+        responseGate = new Promise<void>((resolve) => {
+            releaseSend = resolve;
+        });
+        await type('#chat-input', 'Первое сообщение');
+        await act(async () =>
+            document
+                .querySelector('.chat-composer')!
+                .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+        );
+        await settle(() => !!document.querySelector('.chat-message--pending'));
+        assert.equal(
+            document.querySelectorAll('.chat-day').length,
+            1,
+            'The first pending message must already have its date separator',
+        );
+        await act(async () => releaseSend());
+        responseGate = undefined;
+        await settle(() => !document.querySelector('.chat-message--pending'));
+        assert.equal(
+            document.querySelectorAll('.chat-day').length,
+            1,
+            'The first acknowledgement must not insert another date separator',
+        );
 
         await render(<AutoReply />);
         await settle(() => !!document.querySelector('.chat-auto-reply__state'));
@@ -172,6 +236,25 @@ export async function run() {
             document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
             'Незаконченный текст',
         );
+        await act(async () => document.querySelector<HTMLButtonElement>('.chat-auto-reply__switch')!.click());
+        await settle(
+            () =>
+                settings.enabled &&
+                document.querySelector<HTMLInputElement>('.chat-auto-reply__toggle input')!.checked,
+        );
+        assert.equal(settings.text, 'Скоро отвечу', 'The switch must save the configured reply');
+        assert.equal(
+            document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
+            'Незаконченный текст',
+        );
+        await act(async () =>
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+        );
+        await settle(() => !document.querySelector('details')!.open);
+        await act(async () => document.querySelector('summary')!.click());
+        await settle(() => !!document.querySelector('.chat-auto-reply__panel'));
+        await act(async () => document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
+        await settle(() => !document.querySelector('details')!.open);
     } finally {
         await act(async () => root.unmount());
         client.clear();

@@ -15,6 +15,8 @@ import { PhoneInput, usePhoneNumber } from '../components/PhoneField';
 import { nameError, normalizeName } from '../accountRules';
 import { AccountRulesNotice, useAccountRules } from '../components/AccountRulesFields';
 import { PasswordSettings } from '../components/PasswordSettings';
+import { usePublicProfileLink } from '../navigation/profileReturn';
+import { notificationsLink } from '../navigation/notificationsReturn';
 
 function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Account }) {
     const { t } = useLanguage();
@@ -109,6 +111,7 @@ export default function ProfilePage() {
     const { account, isAdmin, setRole, logout } = useSession();
     const { t } = useLanguage();
     const location = useLocation();
+    const profileLink = usePublicProfileLink();
     const navigate = useNavigate();
     const [editing, setEditing] = useState(location.hash === '#vehicle' && !account?.vehicle);
     const [added, setAdded] = useState(false);
@@ -119,14 +122,14 @@ export default function ProfilePage() {
     });
     if (!account) return null;
     const vehicle = account.vehicle;
-    const publicUrl = `/user.html?id=${account.id}`;
+    const publicUrl = profileLink(account.id);
     const menu = [
         ['/?view=my', 'inbox', 'profileUi.myOrders'],
         ['/complaints.html', 'inbox', 'complaints.mine'],
         ...(account.roles.includes('DRIVER') ? [['/balance.html', 'wallet', 'balance.title']] : []),
         ['/favorites.html', 'heart', 'profileUi.favorites'],
         [`${publicUrl}#reviews`, 'star', 'publicProfile.reviewsTitle'],
-        ['/notifications.html', 'bell', 'profileUi.notifications'],
+        [notificationsLink(location).to, 'bell', 'profileUi.notifications'],
         ...(account.roles.includes('ADMIN') ? [['/admin.html', 'settings', 'profileUi.admin']] : []),
     ];
     return (

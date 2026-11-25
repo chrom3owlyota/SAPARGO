@@ -122,7 +122,7 @@ public class TripMatchServiceImpl implements TripMatchService {
                 location(ride.getTo()), toBishkek(ride.getDepartureAt()), ride.getPassengers(), ride.isBaggage(),
                 ride.getDesiredPrice() == null ? null : money(ride.getDesiredPrice()), ride.getComment(),
                 ride.getContactMethod(), ride.getStatus(), true,
-                toBishkek(ride.getCreatedAt()), toBishkek(ride.getUpdatedAt()));
+                toBishkek(ride.getCreatedAt()), toBishkek(ride.getUpdatedAt()), ride.getVehicleType());
     }
 
     private static ParcelOrderResponse parcelResponse(ParcelOrder order) {
@@ -130,7 +130,7 @@ public class TripMatchServiceImpl implements TripMatchService {
                 location(order.getFrom()), location(order.getTo()), order.getCategory(),
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
                 order.getDeliveryDate(), money(order.getBudget()), order.getStatus(), true,
-                toBishkek(order.getCreatedAt()), toBishkek(order.getUpdatedAt()), order.getContactMethod());
+                toBishkek(order.getCreatedAt()), toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType());
     }
 
     private static CargoRequestResponse cargoResponse(CargoRequest request) {

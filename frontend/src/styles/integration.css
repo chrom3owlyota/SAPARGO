@@ -108,13 +108,20 @@
     position: absolute;
     top: -3px;
     right: -4px;
-    padding: 1px 5px;
-    min-width: 18px;
+    display: inline-grid;
+    place-items: center;
+    height: 20px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    text-align: center;
+    font-family: var(--sg-font);
+    font-variant-numeric: tabular-nums;
+    min-width: 20px;
     border-radius: 20px;
     color: #fff;
     background: #b64616;
     font-size: 11px;
-    line-height: 17px;
+    line-height: 1;
 }
 .restriction-banner {
     padding: 16px;

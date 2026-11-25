@@ -121,6 +121,7 @@ public class TripServiceImpl implements TripService {
         trip.setDepartureAt(request.departureAt());
         trip.setOfferedSeats(seats);
         trip.setAllowsParcels(request.allowsParcels());
+        trip.setParcelPrice(request.allowsParcels() && request.parcelPrice() != null ? OfferMapper.money(request.parcelPrice()) : null);
         trip.setAllowsBaggage(request.allowsBaggage());
         trip.setAllowsPickupAtAddress(pickupAtAddress);
         trip.setPickupArea(pickupAtAddress ? OfferMapper.trimToNull(request.pickupArea()) : null);

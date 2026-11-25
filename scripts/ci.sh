@@ -8,11 +8,13 @@ cd "$(dirname "$0")/.."
 
 npm ci --prefix frontend --no-audit --no-fund
 npm run test:admin-ui --prefix frontend
+npm run test:notifications-ui --prefix frontend
 npm run test:chat-ui --prefix frontend
 npm run test:phone-ui --prefix frontend
 npm run test:animal-recipient-ui --prefix frontend
 npm run test:account-ui --prefix frontend
 npm run test:promotion-ui --prefix frontend
+npm run test:balance-ui --prefix frontend
 npm run test:publication-navigation --prefix frontend
 npm run build --prefix frontend
 bash mvnw -B -ntp clean verify "$@"

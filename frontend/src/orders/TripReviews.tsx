@@ -5,6 +5,7 @@ import { useLanguage } from '../i18n';
 import type { Page, TripRequest } from '../types';
 import { ReviewEditor } from '../components/Reviews';
 import { State } from '../components/ui';
+import { BackButton } from '../components/Back';
 
 export function TripReviews({ tripId }: { tripId: string }) {
     const { t } = useLanguage();
@@ -58,13 +59,12 @@ function Participants({ tripId, type }: { tripId: string; type: 'passenger' | 'p
             })}
             {result.data.totalElements > result.data.size && (
                 <nav className="review-pages" aria-label={t('future.pagination')}>
-                    <button
+                    <BackButton
                         className="sg-btn sg-btn--outline"
+                        label={t('reviews.previous')}
                         disabled={!page}
                         onClick={() => setPage(page - 1)}
-                    >
-                        {t('reviews.previous')}
-                    </button>
+                    />
                     <span>{t('reviews.page', { page: page + 1 })}</span>
                     <button
                         className="sg-btn sg-btn--outline"

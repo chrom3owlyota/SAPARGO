@@ -1,14 +1,16 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { ApiError, query, request } from '../api';
 import { hasTranslation, useLanguage } from '../i18n';
 import { useLayout } from '../layout';
 import { useSession } from '../session';
 import { Avatar, DateTime, Icon, State } from '../components/ui';
-import { chatPath, clock, MAX_LENGTH, merge, newId, sameDay } from './chat';
+import { usePublicationLink } from '../navigation/publicationReturn';
+import { usePublicProfileLink } from '../navigation/profileReturn';
+import { chatListUrl, chatPath, clock, MAX_LENGTH, merge, newId, sameDay } from './chat';
+import { Completion } from './Completion';
 import type { ChatHeader, ChatMessage, ChatMessagePage, PendingMessage } from './types';
-import { useProfileLink } from '../navigation/profileReturn';
 
 const POLL_MS = 4000;
 const PAGE = 30;
@@ -20,8 +22,12 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     const { t, language } = useLanguage();
     const { account } = useSession();
     const { choice } = useLayout();
+    const [params] = useSearchParams();
+    const listUrl = chatListUrl(params);
+    const { state } = useLocation();
+    const publicationLink = usePublicationLink();
+    const profileLink = usePublicProfileLink();
     const client = useQueryClient();
-    const profileLink = useProfileLink();
     const path = chatPath(type, id);
     const header = useQuery({
         queryKey: ['chat', account?.id, type, id],
@@ -245,12 +251,20 @@ export function Conversation({ type, id }: { type: string; id: string }) {
         if (list.scrollTop < 60 && hasMore && older === 'idle') void loadOlder();
     }
     async function send(value: string, clientMessageId: string) {
-        if (!value.trim() || value.length > MAX_LENGTH) return;
+        if (closed || !value.trim() || value.length > MAX_LENGTH) return;
         stick.current = true;
-        setPending((current) => [
-            ...current.filter((item) => item.clientMessageId !== clientMessageId),
-            { clientMessageId, text: value, failed: '' },
-        ]);
+        setPending((current) => {
+            const previous = current.find((item) => item.clientMessageId === clientMessageId);
+            return [
+                ...current.filter((item) => item.clientMessageId !== clientMessageId),
+                {
+                    clientMessageId,
+                    text: value,
+                    createdAt: previous?.createdAt || new Date().toISOString(),
+                    failed: '',
+                },
+            ];
+        });
         try {
             const message = await request<ChatMessage>(`${path}/messages`, {
                 method: 'POST',
@@ -272,7 +286,8 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     function submit(event?: FormEvent) {
         event?.preventDefault();
         const value = text;
-        if (!value.trim() || value.length > MAX_LENGTH) return;
+        if (closed || !header.data || status !== 'ready' || !value.trim() || value.length > MAX_LENGTH)
+            return;
         setText('');
         if (inputRef.current) inputRef.current.style.height = '';
         void send(value, newId());
@@ -294,9 +309,13 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                   : 'network_error';
         return (
             <div className="chat-conversation chat-conversation--state">
-                <Link className="chat-back sg-inline-action" to="/messages.html">
-                    <Icon name="chevron-left" size={20} />
-                    {t('chat.back')}
+                <Link
+                    className="chat-back sg-round-button"
+                    to={listUrl}
+                    state={{ chatListPosition: state?.chatListPosition }}
+                    aria-label={t('chat.back')}
+                >
+                    <Icon name="arrow-left" size={20} />
                 </Link>
                 <State
                     state="error"
@@ -318,6 +337,18 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     const from = conditions?.area?.label || conditions?.from?.localityName || conditions?.from?.label;
     const to = conditions?.area ? null : conditions?.to?.localityName || conditions?.to?.label;
     const length = text.length;
+    const completed = info?.orderStatus === 'COMPLETED';
+    const trip = ['PASSENGER', 'RIDE'].includes(type);
+    const stateLabel = closed
+        ? t(completed ? (trip ? 'chat.tripCompleted' : 'chat.orderCompleted') : 'chat.closedShort')
+        : t('chat.active');
+    const quickReplies = [
+        t(info?.myRole === 'DRIVER' ? 'chat.quick.available' : 'chat.quick.hello'),
+        conditions?.departureAt
+            ? t('chat.quick.departure', { time: clock(conditions.departureAt, language) })
+            : t('chat.quick.thanks'),
+        t('chat.quick.call'),
+    ];
     const closedKey =
         info && hasTranslation(`chat.closed.${info.orderStatus}`)
             ? `chat.closed.${info.orderStatus}`
@@ -325,8 +356,13 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     return (
         <div className="chat-conversation">
             <header className="chat-head">
-                <Link className="chat-back sg-icon-btn" to="/messages.html" aria-label={t('chat.back')}>
-                    <Icon name="chevron-left" />
+                <Link
+                    className="chat-back sg-round-button"
+                    to={listUrl}
+                    state={{ chatListPosition: state?.chatListPosition }}
+                    aria-label={t('chat.back')}
+                >
+                    <Icon name="arrow-left" size={20} />
                 </Link>
                 {info ? (
                     <>
@@ -335,7 +371,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                             <Link className="chat-head__name" to={profileLink(info.interlocutor.id)}>
                                 {info.interlocutor.name}
                             </Link>
-                            <span className="chat-head__order sg-muted">
+                            <span className="chat-head__order">
                                 {t(`chat.types.${info.orderType}`)}
                                 {from && ` · ${from}${to ? ` → ${to}` : ''}`}
                                 {(conditions?.departureAt || conditions?.date) && (
@@ -348,20 +384,60 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                     </>
                                 )}
                             </span>
+                            <span className={`chat-head__mobile-status${closed ? '' : ' is-open'}`}>
+                                {stateLabel}
+                            </span>
                         </div>
-                        {info.link && (
-                            <Link
-                                className="sg-btn sg-btn--ghost sg-btn--sm chat-head__order-link"
-                                to={info.link}
-                            >
-                                {t('chat.openOrder')}
-                            </Link>
-                        )}
+                        <span className={`chat-status chat-head__status${closed ? '' : ' is-open'}`}>
+                            {t(closed ? 'chat.closedShort' : 'chat.active')}
+                        </span>
+                        <details className="chat-menu">
+                            <summary className="sg-round-button" aria-label={t('chat.actions')}>
+                                <svg
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="currentColor"
+                                    aria-hidden="true"
+                                >
+                                    <circle cx="5" cy="12" r="1.5" />
+                                    <circle cx="12" cy="12" r="1.5" />
+                                    <circle cx="19" cy="12" r="1.5" />
+                                </svg>
+                            </summary>
+                            <div className="chat-menu__items">
+                                <Link to={profileLink(info.interlocutor.id)}>{t('chat.profile')}</Link>
+                                {info.link && (
+                                    <Link to={publicationLink(info.link)}>{t('chat.openOrder')}</Link>
+                                )}
+                            </div>
+                        </details>
                     </>
                 ) : (
                     <span className="sg-spinner" aria-hidden="true" />
                 )}
             </header>
+            {info && (
+                <div className="chat-order">
+                    <div className="chat-order__text">
+                        <strong>
+                            {from ? `${from}${to ? ` → ${to}` : ''}` : t(`chat.types.${info.orderType}`)}
+                        </strong>
+                        <span>
+                            {(conditions?.departureAt || conditions?.date) && (
+                                <>
+                                    <DateTime
+                                        value={(conditions.departureAt || conditions.date)!}
+                                        dateOnly={!conditions.departureAt}
+                                    />
+                                    {' · '}
+                                </>
+                            )}
+                            {t(`chat.types.${info.orderType}`)}
+                        </span>
+                    </div>
+                </div>
+            )}
             {offline && (
                 <p className="chat-offline" role="status">
                     {t('chat.offline')}
@@ -400,7 +476,11 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                 {(index === 0 ||
                                     !sameDay(messages[index - 1].createdAt, message.createdAt)) && (
                                     <p className="chat-day">
-                                        <DateTime value={message.createdAt} dateOnly />
+                                        {sameDay(message.createdAt, new Date().toISOString()) ? (
+                                            t('chat.today')
+                                        ) : (
+                                            <DateTime value={message.createdAt} dateOnly />
+                                        )}
                                     </p>
                                 )}
                                 <div
@@ -415,11 +495,12 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                         )}
                                         <p className="chat-bubble__text">{message.text}</p>
                                         <span className="chat-bubble__meta">
-                                            {message.mine
-                                                ? t('chat.you')
-                                                : info?.interlocutor.name ||
-                                                  t(`chat.roles.${message.senderRole}`)}
-                                            {' · '}
+                                            <span className="sg-visually-hidden">
+                                                {message.mine
+                                                    ? t('chat.you')
+                                                    : info?.interlocutor.name ||
+                                                      t(`chat.roles.${message.senderRole}`)}
+                                            </span>
                                             <time dateTime={message.createdAt}>
                                                 {clock(message.createdAt, language)}
                                             </time>
@@ -428,52 +509,78 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                 </div>
                             </Fragment>
                         ))}
-                        {pending.map((item) => (
-                            <div
-                                key={item.clientMessageId}
-                                className={`chat-message chat-message--mine chat-message--pending${item.failed ? ' is-failed' : ''}`}
-                            >
-                                <div className="chat-bubble">
-                                    <p className="chat-bubble__text">{item.text}</p>
-                                    {item.failed ? (
-                                        <span className="chat-bubble__error" role="alert">
-                                            {t('chat.failed')}: {t(errorKey(item.failed))}
-                                            <span className="chat-bubble__actions">
-                                                {!closed &&
-                                                    !['chat_closed', 'chat_not_available'].includes(
-                                                        item.failed,
-                                                    ) && (
-                                                        <button
-                                                            className="sg-link-btn"
-                                                            onClick={() =>
-                                                                void send(item.text, item.clientMessageId)
-                                                            }
-                                                        >
-                                                            {t('chat.retry')}
-                                                        </button>
-                                                    )}
-                                                <button
-                                                    className="sg-link-btn"
-                                                    onClick={() =>
-                                                        setPending((current) =>
-                                                            current.filter(
-                                                                (value) =>
-                                                                    value.clientMessageId !==
-                                                                    item.clientMessageId,
-                                                            ),
-                                                        )
-                                                    }
-                                                >
-                                                    {t('chat.remove')}
-                                                </button>
+                        {pending.map((item, index) => (
+                            <Fragment key={item.clientMessageId}>
+                                {!(index
+                                    ? sameDay(pending[index - 1].createdAt, item.createdAt)
+                                    : messages.length &&
+                                      sameDay(messages[messages.length - 1].createdAt, item.createdAt)) && (
+                                    <p className="chat-day">
+                                        {sameDay(item.createdAt, new Date().toISOString()) ? (
+                                            t('chat.today')
+                                        ) : (
+                                            <DateTime value={item.createdAt} dateOnly />
+                                        )}
+                                    </p>
+                                )}
+                                <div
+                                    className={`chat-message chat-message--mine chat-message--pending${item.failed ? ' is-failed' : ''}`}
+                                    aria-busy={!item.failed}
+                                >
+                                    <div className="chat-bubble">
+                                        <p className="chat-bubble__text">{item.text}</p>
+                                        {item.failed ? (
+                                            <span className="chat-bubble__error" role="alert">
+                                                {t('chat.failed')}: {t(errorKey(item.failed))}
+                                                <span className="chat-bubble__actions">
+                                                    {!closed &&
+                                                        !['chat_closed', 'chat_not_available'].includes(
+                                                            item.failed,
+                                                        ) && (
+                                                            <button
+                                                                className="sg-link-btn"
+                                                                onClick={() =>
+                                                                    void send(item.text, item.clientMessageId)
+                                                                }
+                                                            >
+                                                                {t('chat.retry')}
+                                                            </button>
+                                                        )}
+                                                    <button
+                                                        className="sg-link-btn"
+                                                        onClick={() =>
+                                                            setPending((current) =>
+                                                                current.filter(
+                                                                    (value) =>
+                                                                        value.clientMessageId !==
+                                                                        item.clientMessageId,
+                                                                ),
+                                                            )
+                                                        }
+                                                    >
+                                                        {t('chat.remove')}
+                                                    </button>
+                                                </span>
                                             </span>
-                                        </span>
-                                    ) : (
-                                        <span className="chat-bubble__meta">{t('chat.sending')}</span>
-                                    )}
+                                        ) : (
+                                            <span className="chat-bubble__meta" title={t('chat.sending')}>
+                                                <time dateTime={item.createdAt}>
+                                                    {clock(item.createdAt, language)}
+                                                </time>
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
+                            </Fragment>
                         ))}
+                        {closed && (
+                            <>
+                                <p className="chat-closed" role="status" title={t(closedKey)}>
+                                    <span>{stateLabel}</span>
+                                </p>
+                                {completed && info && <Completion info={info} id={id} />}
+                            </>
+                        )}
                     </>
                 )}
             </div>
@@ -491,58 +598,70 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                     <Icon name="chevron-down" size={18} />
                 </button>
             )}
-            {closed ? (
-                <p className="chat-closed" role="status">
-                    <Icon name="lock" size={18} />
-                    {t(closedKey)}
-                </p>
-            ) : (
-                <form className="chat-composer" onSubmit={submit}>
-                    <label className="sg-visually-hidden" htmlFor="chat-input">
-                        {t('chat.placeholder')}
-                    </label>
-                    <textarea
-                        id="chat-input"
-                        ref={inputRef}
-                        className="sg-input chat-composer__input"
-                        rows={1}
-                        maxLength={MAX_LENGTH}
-                        value={text}
-                        placeholder={t('chat.placeholder')}
-                        disabled={!info || status !== 'ready'}
-                        onChange={(event) => {
-                            setText(event.target.value);
-                            resizeInput();
-                        }}
-                        onKeyDown={(event) => {
-                            const mobile =
-                                document.documentElement.dataset.layout === 'mobile' || choice === 'mobile';
-                            if (
-                                event.key === 'Enter' &&
-                                !event.shiftKey &&
-                                !mobile &&
-                                !event.nativeEvent.isComposing
-                            ) {
-                                event.preventDefault();
-                                submit();
-                            }
-                        }}
-                    />
-                    <button
-                        className="sg-btn sg-btn--primary chat-composer__send"
-                        type="submit"
-                        aria-label={t('chat.send')}
-                        disabled={!text.trim() || length > MAX_LENGTH || !info || status !== 'ready'}
-                    >
-                        <Icon name="send" size={20} />
-                    </button>
-                    {length > MAX_LENGTH - 200 && (
-                        <span className="chat-composer__counter sg-muted">
-                            {t('chat.counter', { count: length, max: MAX_LENGTH })}
-                        </span>
-                    )}
-                </form>
+            {!closed && info && status === 'ready' && (
+                <div className="chat-quick-replies" role="group" aria-label={t('chat.quickLabel')}>
+                    {quickReplies.map((reply) => (
+                        <button
+                            key={reply}
+                            type="button"
+                            className="chat-outline-button"
+                            onClick={() => {
+                                setText(reply);
+                                inputRef.current?.focus();
+                                requestAnimationFrame(resizeInput);
+                            }}
+                        >
+                            {reply}
+                        </button>
+                    ))}
+                </div>
             )}
+            <form className="chat-composer" onSubmit={submit}>
+                <label className="sg-visually-hidden" htmlFor="chat-input">
+                    {t('chat.placeholder')}
+                </label>
+                <textarea
+                    id="chat-input"
+                    ref={inputRef}
+                    className="sg-input chat-composer__input"
+                    rows={1}
+                    maxLength={MAX_LENGTH}
+                    value={text}
+                    placeholder={t('chat.placeholder')}
+                    disabled={closed || !info || status !== 'ready'}
+                    aria-description={closed ? t(closedKey) : undefined}
+                    onChange={(event) => {
+                        setText(event.target.value);
+                        resizeInput();
+                    }}
+                    onKeyDown={(event) => {
+                        const mobile =
+                            document.documentElement.dataset.layout === 'mobile' || choice === 'mobile';
+                        if (
+                            event.key === 'Enter' &&
+                            !event.shiftKey &&
+                            !mobile &&
+                            !event.nativeEvent.isComposing
+                        ) {
+                            event.preventDefault();
+                            submit();
+                        }
+                    }}
+                />
+                <button
+                    className="chat-composer__send"
+                    type="submit"
+                    aria-label={t('chat.send')}
+                    disabled={closed || !text.trim() || length > MAX_LENGTH || !info || status !== 'ready'}
+                >
+                    <Icon name="arrow-right" size={22} />
+                </button>
+                {length > MAX_LENGTH - 200 && (
+                    <span className="chat-composer__counter sg-muted">
+                        {t('chat.counter', { count: length, max: MAX_LENGTH })}
+                    </span>
+                )}
+            </form>
         </div>
     );
 }

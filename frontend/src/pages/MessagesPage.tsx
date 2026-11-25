@@ -1,10 +1,10 @@
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useLanguage } from '../i18n';
-import { State } from '../components/ui';
+import { Icon, State } from '../components/ui';
 import { AutoReply } from '../chat/AutoReply';
 import { Conversation } from '../chat/Conversation';
 import { DialogList } from '../chat/DialogList';
-import { chatTypes } from '../chat/chat';
+import { chatReturnPath, chatTypes } from '../chat/chat';
 import type { ChatOrderType } from '../chat/types';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,10 +16,19 @@ export default function MessagesPage() {
     const id = params.get('id') || '';
     const selected = chatTypes.includes(type as ChatOrderType) && uuid.test(id);
     return (
-        <div className="sg-page">
+        <div className="sg-page chat-screen">
             <div className={`sg-container chat-page${selected ? ' has-selection' : ''}`}>
                 <div className="chat-page__head">
-                    <h1>{t('chat.title')}</h1>
+                    <div className="chat-page__title">
+                        <Link
+                            className="chat-page__back sg-round-button"
+                            to={chatReturnPath(params.get('returnTo')) || '/'}
+                            aria-label={t('common.back')}
+                        >
+                            <Icon name="arrow-left" size={20} />
+                        </Link>
+                        <h1>{t('chat.title')}</h1>
+                    </div>
                     <AutoReply />
                 </div>
                 <div className="chat-layout">

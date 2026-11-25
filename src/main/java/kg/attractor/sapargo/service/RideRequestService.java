@@ -1,5 +1,7 @@
 package kg.attractor.sapargo.service;
 
+import kg.attractor.sapargo.models.enums.VehicleType;
+import java.math.BigDecimal;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.RideRequestCreateRequest;
 import kg.attractor.sapargo.dto.RideRequestResponse;
@@ -21,4 +23,6 @@ public interface RideRequestService {
 
     @Transactional
     RideRequestResponse complete(UUID id);
+    PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
+            Integer minSeats, BigDecimal maxPrice, VehicleType vehicleType, int page, int size);
 }

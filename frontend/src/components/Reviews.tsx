@@ -4,6 +4,7 @@ import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import type { Page, Person, Review } from '../types';
 import { DateTime, Field, FormError, State } from './ui';
+import { BackButton } from './Back';
 
 const paths: Record<string, string> = {
     passenger: 'passenger-requests',
@@ -173,13 +174,12 @@ export function ReviewList({ userId }: { userId: string }) {
             </ul>
             {reviews.data.totalElements > reviews.data.size && (
                 <div className="review-pages">
-                    <button
+                    <BackButton
                         className="sg-btn sg-btn--outline"
+                        label={t('reviews.previous')}
                         disabled={!page}
                         onClick={() => setPage(page - 1)}
-                    >
-                        {t('reviews.previous')}
-                    </button>
+                    />
                     <span>{t('reviews.page', { page: page + 1 })}</span>
                     <button
                         className="sg-btn sg-btn--outline"

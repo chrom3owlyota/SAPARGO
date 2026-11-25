@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { Guest, State } from '../components/ui';
+import { BackButton } from '../components/Back';
 import { query, request } from '../api';
 import type { Page } from '../types';
 import { mapActivity, type MyActivity } from './activity';
@@ -90,13 +91,12 @@ export function Orders({
             ))}
             {!limit && orders.data.totalElements > orders.data.size && (
                 <nav className="review-pages" aria-label={t('future.pagination')}>
-                    <button
+                    <BackButton
                         className="sg-btn sg-btn--outline"
+                        label={t('future.previous')}
                         disabled={!page}
                         onClick={() => setPage(page - 1)}
-                    >
-                        {t('future.previous')}
-                    </button>
+                    />
                     <span>{t('future.pageNumber', { page: page + 1 })}</span>
                     <button
                         className="sg-btn sg-btn--outline"

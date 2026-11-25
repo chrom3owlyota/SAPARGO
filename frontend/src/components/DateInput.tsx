@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import { calendarMonth, calendarWeekday, useLanguage } from '../i18n';
 import { Icon, Modal, today } from './ui';
 
@@ -36,7 +36,7 @@ export function readDate(value: string) {
 }
 
 // Keep incomplete text intact so editing a separator or a digit does not move the caret.
-function manualDate(text: string) {
+export function manualDate(text: string) {
     const value = text.trim();
     return /^(?:\d{8}|\d{2}\.\d{2}\.\d{4})$/.test(value) ? readDate(value) : value;
 }
@@ -125,6 +125,7 @@ export function DateInput({
     min,
     max,
     error,
+    compactOnMobile = false,
 }: {
     id: string;
     value: string;
@@ -137,11 +138,13 @@ export function DateInput({
     min?: string;
     max?: string;
     error?: string;
+    compactOnMobile?: boolean;
 }) {
     const { t, language } = useLanguage();
     const [open, setOpen] = useState(false);
     const [month, setMonth] = useState(() => `${today().slice(0, 7)}-01`);
     const button = useRef<HTMLButtonElement>(null);
+    const returnFocus = useRef<HTMLButtonElement | null>(null);
     const separator = withTime ? value.lastIndexOf('T') : -1;
     const date = separator < 0 ? value : value.slice(0, separator);
     const time = separator < 0 ? '' : value.slice(separator + 1);
@@ -155,7 +158,12 @@ export function DateInput({
     const selectTime = (next: string) => changeValue(date, next);
     function close() {
         setOpen(false);
-        button.current?.focus();
+        (returnFocus.current || button.current)?.focus();
+    }
+    function openCalendar(event: MouseEvent<HTMLButtonElement>) {
+        returnFocus.current = event.currentTarget;
+        setMonth(`${(validDate(date) ? date : lowest || today()).slice(0, 7)}-01`);
+        setOpen(true);
     }
     function dayLabel(day: string, offset: number) {
         if (offset === 0) return t('date.today');
@@ -184,6 +192,11 @@ export function DateInput({
                             if (problem) onError(problem);
                         }}
                     />
+                    {!date && (
+                        <span className="sg-date__placeholder" aria-hidden="true">
+                            {t('calendar.format')}
+                        </span>
+                    )}
                     <button
                         ref={button}
                         type="button"
@@ -191,10 +204,7 @@ export function DateInput({
                         aria-label={t('calendar.choose')}
                         aria-haspopup="dialog"
                         aria-expanded={open}
-                        onClick={() => {
-                            setMonth(`${(validDate(date) ? date : lowest || today()).slice(0, 7)}-01`);
-                            setOpen(true);
-                        }}
+                        onClick={openCalendar}
                     >
                         <Icon name="calendar" size={20} />
                     </button>
@@ -216,6 +226,21 @@ export function DateInput({
                             </button>
                         );
                     })}
+                    {compactOnMobile && (
+                        <button
+                            type="button"
+                            className="search-date-more"
+                            aria-label={t('calendar.choose')}
+                            aria-haspopup="dialog"
+                            aria-expanded={open}
+                            onClick={openCalendar}
+                        >
+                            <Icon name="calendar" size={18} />
+                            {validDate(date) && (date < today() || date > addDays(today(), QUICK_DAYS - 1))
+                                ? displayDate(date)
+                                : t('search.design.anotherDate')}
+                        </button>
+                    )}
                 </div>
             )}
             {withTime && (

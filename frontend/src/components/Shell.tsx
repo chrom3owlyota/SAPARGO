@@ -7,6 +7,8 @@ import { useSession } from '../session';
 import { Action, Avatar, DateTime, Icon, Modal } from './ui';
 import { NotificationCount } from './NotificationCount';
 import { ChatCount } from '../chat/ChatCount';
+import { messagesUrl } from '../chat/chat';
+import { notificationsLink } from '../navigation/notificationsReturn';
 import { PageScrolling } from './PageScrolling';
 import logo from '../assets/SaparGo-logo-v5.png';
 import icon from '../assets/SaparGo-icon-v5.png';
@@ -82,6 +84,7 @@ export function Shell({ children }: { children: ReactNode }) {
     const { t } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
+    const messagesLink = messagesUrl(location.pathname + location.search + location.hash);
     const [menu, setMenu] = useState(false);
     const params = new URLSearchParams(location.search);
     const active =
@@ -131,7 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         </Link>
                     </li>
                     <li>
-                        <Link to="/messages.html">
+                        <Link to={messagesLink}>
                             <Icon name="message" />
                             {t('chat.title')}
                         </Link>
@@ -197,7 +200,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         {account && (
                             <Link
                                 className="sg-icon-btn sg-header__bell sg-header__chat"
-                                to="/messages.html"
+                                to={messagesLink}
                                 aria-label={t('chat.title')}
                             >
                                 <Icon name="message" />
@@ -206,7 +209,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         )}
                         <Link
                             className="sg-icon-btn sg-header__bell"
-                            to="/notifications.html"
+                            {...notificationsLink(location)}
                             aria-label={t('shell.notifications')}
                         >
                             <Icon name="bell" />
@@ -299,11 +302,13 @@ export function Shell({ children }: { children: ReactNode }) {
                 <BalanceNotice />
                 {children}
             </main>
-            <footer className="sg-footer">
-                <div className="sg-container sg-footer__inner">
-                    <p className="sg-footer__copy">© 2026 SaparGo</p>
-                </div>
-            </footer>
+            {active === 'home' && (
+                <footer className="sg-footer">
+                    <div className="sg-container sg-footer__inner">
+                        <p className="sg-footer__copy">© 2026 SaparGo</p>
+                    </div>
+                </footer>
+            )}
             <div className="sg-bottom">
                 <nav className="sg-bottom-nav" aria-label={t('nav.main')}>
                     {navigation('sg-bottom-nav__link')}

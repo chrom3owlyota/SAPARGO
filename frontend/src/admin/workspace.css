@@ -1029,8 +1029,15 @@ html[data-view='admin'] .sg-bottom {
     width: 34px;
     height: calc(100% - 4px);
 }
+.aw-date-control .sg-date__input {
+    --sg-date-icon-space: 36px;
+}
 .aw-date-control .sg-date__input input {
-    padding-right: 36px;
+    min-height: 44px;
+}
+.aw-date-control .sg-date__placeholder {
+    margin-left: 12px;
+    font-size: 14px;
 }
 .aw-dates:has(.aw-date-control) {
     align-items: start;

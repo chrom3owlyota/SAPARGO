@@ -14,6 +14,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.OffsetDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,6 +33,7 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
           and (:filterDate = false or (c.departureAt >= :dateFrom and c.departureAt < :dateTo))
           and c.vehicleType = coalesce(:vehicleType, c.vehicleType)
           and c.requestType = :requestType
+          and (:maxPrice is null or c.budget <= :maxPrice)
           and c.removedAt is null and not exists (select r.id from UserRestriction r where r.user = c.client
             and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))
         """)
@@ -39,7 +41,13 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
                               @Param("fromKey") String fromKey, @Param("toKey") String toKey,
                               @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
                               @Param("dateTo") OffsetDateTime dateTo, @Param("vehicleType") VehicleType vehicleType,
-                              @Param("requestType") CargoRequestKind requestType, Pageable pageable);
+                              @Param("requestType") CargoRequestKind requestType, @Param("maxPrice") BigDecimal maxPrice, Pageable pageable);
+
+    default Page<CargoRequest> search(CargoRequestStatus status, OffsetDateTime now, String fromKey, String toKey,
+            boolean filterDate, OffsetDateTime dateFrom, OffsetDateTime dateTo, VehicleType vehicleType,
+            CargoRequestKind requestType, Pageable pageable) {
+        return search(status, now, fromKey, toKey, filterDate, dateFrom, dateTo, vehicleType, requestType, null, pageable);
+    }
 
     @EntityGraph(attributePaths = "client")
     @Query("""

@@ -1,12 +1,15 @@
 import { ServicePaymentLink, type ServicePayment } from '../promotions/ServicePaymentLink';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { DateTime, Money, State } from '../components/ui';
+import { BackLink } from '../components/Back';
 import { Pager } from '../admin/common';
 import { useBalance } from '../balance/BalanceNotice';
+import { BalanceTopUp } from '../balance/BalanceTopUp';
 import type { Page } from '../types';
 
 interface Operation extends ServicePayment {
@@ -28,6 +31,7 @@ export default function BalancePage() {
     const { account } = useSession();
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
+    const [topUpOpen, setTopUpOpen] = useState(false);
     const requestedPage = Number(params.get('page'));
     const page =
         Number.isSafeInteger(requestedPage) && requestedPage >= 0 && requestedPage <= 2147483647
@@ -68,6 +72,13 @@ export default function BalancePage() {
                         >
                             <Money value={balance.data.amount} />
                         </p>
+                        <button
+                            type="button"
+                            className="sg-btn sg-btn--primary"
+                            onClick={() => setTopUpOpen(true)}
+                        >
+                            {t('balance.topUp')}
+                        </button>
                         <p className="sg-hint">{t('balance.help')}</p>
                         {balance.data.restricted && <p role="status">{t('balance.debtText')}</p>}
                     </section>
@@ -75,9 +86,7 @@ export default function BalancePage() {
                 <h2>{t(id ? 'balance.operation' : 'balance.history')}</h2>
                 {id ? (
                     <>
-                        <Link className="sg-inline-action" to={`/balance.html?page=${page}`}>
-                            {t('common.back')}
-                        </Link>
+                        <BackLink className="sg-inline-action" to={`/balance.html?page=${page}`} />
                         {detail.isPending ? (
                             <State />
                         ) : detail.isError ? (
@@ -108,6 +117,13 @@ export default function BalancePage() {
                     </>
                 )}
             </section>
+            {topUpOpen && (
+                <BalanceTopUp
+                    key={account?.id}
+                    onClose={() => setTopUpOpen(false)}
+                    onCompleted={() => setParams({})}
+                />
+            )}
         </div>
     );
 }
@@ -138,7 +154,9 @@ function OperationCard({
                     ? t('balance.completed')
                     : operation.reason === 'PROMOTION_PAYMENT'
                       ? t('balance.promotionPayment')
-                      : operation.reason}
+                      : operation.reason === 'DEMO_CARD_TOP_UP'
+                        ? t('balance.cardTopUp')
+                        : operation.reason}
             </p>
             {operation.type === 'COMMISSION' && (
                 <p className="sg-hint">

@@ -89,21 +89,53 @@ class PromotionIntegrationTest {
 
     @Test
     void queueFiltersComputedStatusAndCountsMatchesBeforePagination() throws Exception {
+        // The admin queue includes existing history, not only this test's requests.
+        long existingBoosts = jdbc.queryForObject(
+                "select count(*) from promotion_history where kind = 'BOOST'", Long.class);
+        long existingExpired = jdbc.queryForObject(
+                "select count(*) from promotion_history where kind = 'BOOST' and status = 'EXPIRED'", Long.class);
+        long existingActive = jdbc.queryForObject(
+                "select count(*) from promotion_history where kind = 'BOOST' and status = 'ACTIVE'", Long.class);
+
         String first = field(submit(OWNER, "BOOST", 50).andExpect(status().isCreated()), "id");
         pay(first, OWNER).andExpect(status().isOk());
         jdbc.update("update listing_promotions set starts_at = now() - interval '25 hours', ends_at = now() - interval '1 hour' where id = ?", UUID.fromString(first));
-        submit(OWNER, "BOOST", 50).andExpect(status().isCreated());
-        submit(OWNER, "URGENT", 50).andExpect(status().isCreated());
+        String second = field(submit(OWNER, "BOOST", 50).andExpect(status().isCreated()), "id");
+        String urgent = field(submit(OWNER, "URGENT", 50).andExpect(status().isCreated()), "id");
+
+        // PostgreSQL now() is constant within this transaction. Give our rows distinct
+        // timestamps after the existing history instead of ordering by random UUIDs.
+        OffsetDateTime createdAt = jdbc.queryForObject(
+                "select greatest(coalesce(max(created_at), now()), now()) + interval '1 second' from listing_promotions",
+                OffsetDateTime.class);
+        jdbc.update("update listing_promotions set created_at = ? where id = ?", createdAt, UUID.fromString(first));
+        jdbc.update("update listing_promotions set created_at = ? where id = ?", createdAt.plusSeconds(1), UUID.fromString(second));
+        jdbc.update("update listing_promotions set created_at = ? where id = ?", createdAt.plusSeconds(2), UUID.fromString(urgent));
+
         String queue = "/api/admin/promotions?kind=BOOST&size=1";
+        mvc.perform(get(queue).with(user(ADMIN).roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(existingBoosts + 2))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(second))
+                .andExpect(jsonPath("$.items[0].status").value("AWAITING_PAYMENT"));
         mvc.perform(get(queue + "&page=1").with(user(ADMIN).roles("ADMIN")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
-                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].kind").value("BOOST"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(existingBoosts + 2))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(first))
+                .andExpect(jsonPath("$.items[0].kind").value("BOOST"))
+                .andExpect(jsonPath("$.items[0].status").value("EXPIRED"));
         mvc.perform(get(queue + "&status=EXPIRED").with(user(ADMIN).roles("ADMIN")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(existingExpired + 1))
                 .andExpect(jsonPath("$.items[0].id").value(first));
-        mvc.perform(get(queue + "&status=ACTIVE").with(user(ADMIN).roles("ADMIN")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0))
-                .andExpect(jsonPath("$.items").isEmpty());
+        ResultActions active = mvc.perform(get(queue + "&status=ACTIVE").with(user(ADMIN).roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(existingActive));
+        if (existingActive == 0) {
+            active.andExpect(jsonPath("$.items").isEmpty());
+        } else {
+            active.andExpect(jsonPath("$.items.length()").value(1))
+                    .andExpect(jsonPath("$.items[0].kind").value("BOOST"))
+                    .andExpect(jsonPath("$.items[0].status").value("ACTIVE"));
+        }
         mvc.perform(get(queue + "&status=AWAITING_ACTIVATION").with(user(ADMIN).roles("ADMIN")))
                 .andExpect(status().isBadRequest());
     }
@@ -182,7 +214,7 @@ class PromotionIntegrationTest {
         jdbc.update("update trips set status = 'CANCELLED' where id = ?", UUID.fromString(TRIP));
         jdbc.update("update trips set status = 'PUBLISHED' where id = ?", UUID.fromString(TRIP));
         promotion(id).andExpect(jsonPath("$.requests[0].status").value("DISABLED"))
-            .andExpect(jsonPath("$.requests[0].terminationReason").value("LISTING_CLOSED"));
+                .andExpect(jsonPath("$.requests[0].terminationReason").value("LISTING_CLOSED"));
         mvc.perform(get(EFFECTS)).andExpect(jsonPath("$").isEmpty());
     }
     @Test void expirationIsPermanentEvenWhenListingIsExtendedBeforeTheScheduler() throws Exception {
@@ -214,8 +246,8 @@ class PromotionIntegrationTest {
         mvc.perform(get("/api/promotions/"+id+"/payments").with(user(OWNER))).andExpect(jsonPath("$.totalElements").value(1));
         mvc.perform(get(MANAGE+id).with(user(OWNER))).andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/promotions?kind=BOOST&status=ACTIVE&size=1").with(user(ADMIN).roles("ADMIN")))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].activationSource").value("SYSTEM"))
-            .andExpect(jsonPath("$.items[0].activatedBy").doesNotExist());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].activationSource").value("SYSTEM"))
+                .andExpect(jsonPath("$.items[0].activatedBy").doesNotExist());
     }
 
     @Test void insufficientBalanceRetryKeepsItsOriginalFailureEvenAfterTopUp() throws Exception {
@@ -226,7 +258,7 @@ class PromotionIntegrationTest {
         payment(id,OWNER,key,"BALANCE","SUCCESS").andExpect(status().isConflict());
         assertEquals(new BigDecimal("1000.00"),balance());assertEquals(0,count("balance_operations",id));
         mvc.perform(get("/api/promotions/"+id+"/payments").with(user(OWNER)))
-            .andExpect(jsonPath("$.items[0].outcome").value("FAILED"));
+                .andExpect(jsonPath("$.items[0].outcome").value("FAILED"));
         payment(id,OWNER,UUID.randomUUID(),"BALANCE","SUCCESS").andExpect(status().isOk());
     }
 

@@ -5,13 +5,14 @@ import { listingTypes } from '../promotions/api';
 import { ListingBadges } from '../promotions/PromotionCard';
 import { OwnerPromotions } from '../promotions/PromotionPanels';
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { Cargo, FreeTransport, Parcel, Publication, PublicationType, Ride, Trip } from '../types';
 import { DateTime, Icon, isNotFound, Money, NotFound, RouteTitle, State, Status } from '../components/ui';
+import { BackLink } from '../components/Back';
 import { MapBoundary } from '../components/MapBoundary';
 import { Panel, PersonLink } from '../publications/actions';
 import { TripActions } from '../publications/TripActions';
@@ -41,11 +42,7 @@ export default function DetailsPage() {
     const id = params.get('id') || '';
     const { t } = useLanguage();
     const backPath = publicationBackPath(params, location.state);
-    const backLink = (
-        <Link className="sg-inline-action" to={backPath} replace>
-            {t('common.back')}
-        </Link>
-    );
+    const backLink = <BackLink className="sg-inline-action" to={backPath} replace />;
     const { account } = useSession();
     const result = useQuery({
         queryKey: ['publication', requestedType, id],
@@ -189,6 +186,9 @@ export default function DetailsPage() {
                                             item.offeredSeats <= 1 &&
                                             row('fields.onePassenger', yesNo(item.offeredSeats > 0))}
                                         {row('fields.availableSeats', item.availableSeats)}
+                                        {item.allowsParcels &&
+                                            item.parcelPrice != null &&
+                                            row('fields.parcelPrice', <Money value={item.parcelPrice} />)}
                                         {item.allowsPickupAtAddress &&
                                             item.pickupArea &&
                                             row('fields.pickupArea', item.pickupArea)}
@@ -202,8 +202,14 @@ export default function DetailsPage() {
                                 )}
                                 {'vehicleType' in item && (
                                     <>
-                                        {row('vehicle.fields.type', t(`vehicleType.${item.vehicleType}`))}
-                                        {type !== 'animals' &&
+                                        {row(
+                                            'vehicle.fields.type',
+                                            item.vehicleType
+                                                ? t(`vehicleType.${item.vehicleType}`)
+                                                : t('search.anyTripVehicle'),
+                                        )}
+                                        {'loaders' in item &&
+                                            type !== 'animals' &&
                                             row('fields.needsLoaders', yesNo(item.loaders > 0))}
                                     </>
                                 )}

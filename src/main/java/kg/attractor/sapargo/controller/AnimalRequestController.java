@@ -62,7 +62,7 @@ public class AnimalRequestController {
     }
 
     @Operation(summary = "Найти заявки на перевозку животных",
-            description = "Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `sort` (DEPARTURE, PUBLISHED, PRICE_ASC, PRICE_DESC), `page`, `size`. фильтры действуют совместно.")
+            description = "Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `maxPrice`, `sort` (DEPARTURE, PUBLISHED, PRICE_ASC, PRICE_DESC), `page`, `size`. фильтры действуют совместно.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/api/animal-requests")
     public PageResponse<CargoRequestResponse> search(
@@ -71,9 +71,11 @@ public class AnimalRequestController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) VehicleType vehicleType,
             @RequestParam(required = false) CargoSort sort,
+            @RequestParam(required = false) String maxPrice,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
+        if (maxPrice == null) return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
+        return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType, sort, SearchFilterValues.maxPrice(maxPrice), page, size);
     }
 
     @Operation(summary = "Получить карточку перевозки животных",

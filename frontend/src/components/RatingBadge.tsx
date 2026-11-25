@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { query, request } from '../api';
 import { locales, useLanguage } from '../i18n';
 import { Icon } from './ui';
-import { useProfileLink } from '../navigation/profileReturn';
+import { usePublicProfileLink } from '../navigation/profileReturn';
 
 interface Rating {
     userId: string;
@@ -49,7 +49,7 @@ async function flushRatings() {
 }
 export function RatingBadge({ userId }: { userId: string }) {
     const { language, t } = useLanguage();
-    const profileLink = useProfileLink();
+    const profileLink = usePublicProfileLink();
     const result = useQuery({
         queryKey: ['rating', userId],
         queryFn: () => loadRating(userId),

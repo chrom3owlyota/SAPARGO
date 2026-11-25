@@ -1,20 +1,33 @@
 import { useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { FreeTransport, Page, PublicProfile } from '../types';
-import { Avatar, DateTime, Icon, isNotFound, NotFound, State } from '../components/ui';
+import { Avatar, DateTime, isNotFound, NotFound, State } from '../components/ui';
+import { BackLink } from '../components/Back';
 import { ReviewList } from '../components/Reviews';
 import { FreeTransportCard } from '../free-transport/components';
-import { profileReturnPath } from '../navigation/profileReturn';
+import { publicProfileBackLink } from '../navigation/profileReturn';
 
 export default function PublicProfilePage() {
     const [params] = useSearchParams();
+    const location = useLocation();
     const id = params.get('id') || '';
     const { account } = useSession();
     const { t } = useLanguage();
+    const own = account?.id === id;
+    const back = publicProfileBackLink(params, location.state, own);
+    const backLink = (
+        <BackLink
+            className="sg-inline-action public-profile__back"
+            to={back.to}
+            label={t(back.label)}
+            desktopArrowSize={24}
+            replace
+        />
+    );
     const profile = useQuery({
         queryKey: ['public-profile', id],
         enabled: !!id,
@@ -24,22 +37,26 @@ export default function PublicProfilePage() {
     useEffect(() => {
         document.title = title;
     }, [title]);
-    if (!id || isNotFound(profile.error))
-        return <NotFound title="publicProfile.notFoundTitle" text="publicProfile.notFoundText" />;
-    if (profile.isPending) return <State />;
-    if (profile.isError) return <State state="error" retry={() => void profile.refetch()} />;
+    if (!id || profile.isPending || profile.isError)
+        return (
+            <div className="sg-page">
+                <div className="sg-container public-profile">
+                    {backLink}
+                    {!id || isNotFound(profile.error) ? (
+                        <NotFound title="publicProfile.notFoundTitle" text="publicProfile.notFoundText" />
+                    ) : profile.isPending ? (
+                        <State />
+                    ) : (
+                        <State state="error" retry={() => void profile.refetch()} />
+                    )}
+                </div>
+            </div>
+        );
     const user = profile.data;
-    const own = account?.id === id;
-    const returnTo = profileReturnPath(params.get('returnTo'));
-    const back = returnTo || (own ? '/profile.html' : '/?view=search');
-    const backLabel = returnTo ? 'common.back' : own ? 'nav.profile' : 'nav.search';
     return (
         <div className="sg-page">
             <div className="sg-container public-profile">
-                <Link className="sg-inline-action public-profile__back" to={back}>
-                    <Icon name="arrow-left" />
-                    {t(backLabel)}
-                </Link>
+                {backLink}
                 <article className="sg-card sg-card--pad public-profile__card">
                     <div className="profile__head">
                         <Avatar name={user.name} userId={user.id} />
@@ -49,7 +66,7 @@ export default function PublicProfilePage() {
                                 {t('publicProfile.since')} <DateTime value={user.registeredAt} numeric />
                             </p>
                         </div>
-                        {account?.id === id && (
+                        {own && (
                             <Link className="sg-btn sg-btn--outline" to="/profile.html">
                                 {t('publicProfile.edit')}
                             </Link>

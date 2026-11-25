@@ -16,4 +16,15 @@ public record TripResponse(UUID id, String publicId, UserSummaryResponse driver,
                            boolean allowsPickupAtAddress, String pickupArea, boolean allowsSmallCargo,
                            boolean allowsAnimals, String comment, TripStatus status,
                            boolean acceptingRequests, OffsetDateTime createdAt, OffsetDateTime updatedAt,
-                           ContactMethod contactMethod) {}
+                           ContactMethod contactMethod,
+                           @Schema(type = "string") @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal parcelPrice) {
+    public TripResponse(UUID id, String publicId, UserSummaryResponse driver, PublicVehicleResponse vehicle,
+            LocationResponse from, LocationResponse to, OffsetDateTime departureAt, int offeredSeats, int availableSeats,
+            BigDecimal pricePerPassenger, boolean allowsParcels, boolean allowsBaggage, boolean allowsPickupAtAddress,
+            String pickupArea, boolean allowsSmallCargo, boolean allowsAnimals, String comment, TripStatus status,
+            boolean acceptingRequests, OffsetDateTime createdAt, OffsetDateTime updatedAt, ContactMethod contactMethod) {
+        this(id, publicId, driver, vehicle, from, to, departureAt, offeredSeats, availableSeats, pricePerPassenger,
+                allowsParcels, allowsBaggage, allowsPickupAtAddress, pickupArea, allowsSmallCargo, allowsAnimals,
+                comment, status, acceptingRequests, createdAt, updatedAt, contactMethod, null);
+    }
+}

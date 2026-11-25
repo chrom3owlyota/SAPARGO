@@ -62,6 +62,39 @@ public class DriverBalanceService {
                 kg.attractor.sapargo.service.impl.OfferMapper::notFound));
     }
 
+    // The existing checkout simulates card payments; no bank card data reaches this service.
+    @Transactional
+    public BalanceOperationResponse topUp(User driver, DriverBalanceTopUpRequest request) {
+        requireDriver(driver);
+        BigDecimal before = lock(driver.getId());
+        Optional<BalanceOperation> existing = operations.findByRequestId(request.requestId());
+        if (existing.isPresent()) {
+            BalanceOperation found = existing.get();
+            if (!found.getDriverId().equals(driver.getId()) || found.getType() != BalanceOperationType.TOP_UP
+                    || !"DEMO_CARD_TOP_UP".equals(found.getReason())
+                    || found.getCreatedBy() == null || !found.getCreatedBy().getId().equals(driver.getId())
+                    || found.getAmount().compareTo(request.amount()) != 0) {
+                throw new ApiException(HttpStatus.CONFLICT, "request_id_reused");
+            }
+            return response(found);
+        }
+        BigDecimal after = before.add(request.amount());
+        jdbc.update("update driver_balances set amount = ? where driver_id = ?", after, driver.getId());
+        BalanceOperation operation = new BalanceOperation();
+        operation.setDriverId(driver.getId());
+        operation.setType(BalanceOperationType.TOP_UP);
+        operation.setAmount(request.amount());
+        operation.setBalanceAfter(after);
+        operation.setReason("DEMO_CARD_TOP_UP");
+        operation.setCreatedBy(driver);
+        operation.setRequestId(request.requestId());
+        try {
+            return response(operations.saveAndFlush(operation));
+        } catch (DataIntegrityViolationException exception) {
+            throw new ApiException(HttpStatus.CONFLICT, "request_id_reused");
+        }
+    }
+
     @Transactional(noRollbackFor = ApiException.class)
     public void requireAvailable(User driver) {
         requireDriver(driver);

@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.NotificationResponse;
+import kg.attractor.sapargo.dto.NotificationSummaryResponse;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.UnreadCountResponse;
 import kg.attractor.sapargo.models.AdminAction;
@@ -11,6 +12,8 @@ import kg.attractor.sapargo.models.Notification;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.UserRestriction;
 import kg.attractor.sapargo.models.enums.NotificationType;
+import kg.attractor.sapargo.models.enums.NotificationCategory;
+import kg.attractor.sapargo.models.enums.NotificationRole;
 import kg.attractor.sapargo.repository.NotificationRepository;
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.service.UserService;
@@ -22,6 +25,9 @@ import org.springframework.transaction.annotation.Propagation;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.UUID;
 
 import static kg.attractor.sapargo.service.impl.OfferMapper.money;
@@ -128,8 +134,71 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public PageResponse<NotificationResponse> findMine(int page, int size) {
+        return findMine(page, size, NotificationCategory.ALL);
+    }
+
+    @Override
+    public PageResponse<NotificationResponse> findMine(int page, int size, NotificationCategory category) {
         UUID userId = users.getCurrentUser().getId();
-        return toPage(notifications.findByRecipient_Id(userId, pageRequest(page, size)), NotificationServiceImpl::response);
+        var pageable = pageRequest(page, size);
+        return toPage(category == NotificationCategory.ALL
+                ? notifications.findByRecipient_Id(userId, pageable)
+                : notifications.findByRecipient_IdAndTypeIn(userId, category.getTypes(), pageable),
+                NotificationServiceImpl::response);
+    }
+
+    @Override
+    public PageResponse<NotificationResponse> findMine(int page, int size, NotificationCategory category, NotificationRole role) {
+        var pageable = pageRequest(page, size);
+        return toPage(notifications.findForRole(users.getCurrentUser().getId(), role, types(category), pageable),
+                NotificationServiceImpl::response);
+    }
+
+    @Override
+    public List<NotificationResponse> actionable(NotificationCategory category, NotificationRole role) {
+        return notifications.findActionable(users.getCurrentUser().getId(), role, types(category), OffsetDateTime.now(clock))
+                .stream().map(NotificationServiceImpl::response).toList();
+    }
+
+    private static Collection<NotificationType> types(NotificationCategory category) {
+        return category == NotificationCategory.ALL ? EnumSet.allOf(NotificationType.class) : category.getTypes();
+    }
+
+    @Override
+    public NotificationSummaryResponse summary() {
+        UUID userId = users.getCurrentUser().getId();
+        return summary(notifications.countTypes(userId), notifications.countByRecipient_IdAndReadAtIsNull(userId));
+    }
+
+    @Override
+    public NotificationSummaryResponse summary(NotificationRole role) {
+        UUID userId = users.getCurrentUser().getId();
+        return summary(notifications.countTypesForRole(userId, role),
+                notifications.countByRecipient_IdAndContext_InboxRoleAndReadAtIsNull(userId, role));
+    }
+
+    private static NotificationSummaryResponse summary(List<NotificationRepository.TypeCount> rows, long unreadCount) {
+        var counts = new EnumMap<NotificationCategory, Long>(NotificationCategory.class);
+        for (var category : NotificationCategory.values()) counts.put(category, 0L);
+        for (var row : rows) {
+            counts.merge(NotificationCategory.ALL, row.getTotal(), Long::sum);
+            for (var category : NotificationCategory.values()) {
+                if (category.getTypes().contains(row.getType())) counts.merge(category, row.getTotal(), Long::sum);
+            }
+        }
+        return new NotificationSummaryResponse(counts, unreadCount);
+    }
+
+    @Override
+    @Transactional
+    public void markAllRead(NotificationRole role) {
+        notifications.markAllReadForRole(users.getCurrentUser().getId(), role, OffsetDateTime.now(clock));
+    }
+
+    @Override
+    public UnreadCountResponse unreadCount(NotificationRole role) {
+        return new UnreadCountResponse(notifications.countByRecipient_IdAndContext_InboxRoleAndReadAtIsNull(
+                users.getCurrentUser().getId(), role));
     }
 
     @Override
@@ -140,8 +209,16 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public NotificationResponse markRead(UUID id) {
+        return markRead(id, null);
+    }
+
+    @Override
+    @Transactional
+    public NotificationResponse markRead(UUID id, NotificationRole role) {
         UUID userId = users.getCurrentUser().getId();
-        Notification notification = notifications.findByIdAndRecipient_Id(id, userId).orElseThrow(OfferMapper::notFound);
+        Notification notification = notifications.findByIdAndRecipient_Id(id, userId)
+                .filter(item -> role == null || item.getContext().getInboxRole() == role)
+                .orElseThrow(OfferMapper::notFound);
         if (notification.getReadAt() == null) {
             notification.setReadAt(OffsetDateTime.now(clock).truncatedTo(java.time.temporal.ChronoUnit.MICROS));
             notifications.flush();
@@ -172,6 +249,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     private static NotificationResponse response(Notification notification) {
+        var context = notification.getContext();
         AdminAction action = notification.getAdminAction();
         if (action != null) {
             UserRestriction restriction = notification.getRestriction();
@@ -181,14 +259,14 @@ public class NotificationServiceImpl implements NotificationService {
                     restriction == null ? null : restriction.getType(),
                     restriction == null ? null : toBishkek(restriction.getEndsAt()),
                     restriction == null ? targetType(action) : null,
-                    restriction == null ? action.getTargetId() : null, notification.getLink());
+                    restriction == null ? action.getTargetId() : null, notification.getLink(), null, null);
         }
         if (notification.getTargetId() != null) {
             return new NotificationResponse(notification.getId(), notification.getType(),
                     notification.getReadAt() != null, toBishkek(notification.getReadAt()),
-                    toBishkek(notification.getCreatedAt()), null, null, null, null, null,
+                    toBishkek(notification.getCreatedAt()), null, null, null, context.getRouteFrom(), context.getRouteTo(),
                     null, null, notification.getReasonCode(), null, null,
-                    notification.getTargetType(), notification.getTargetId(), notification.getLink());
+                    notification.getTargetType(), notification.getTargetId(), notification.getLink(), context.getRequestKind(), context.getPublicId());
         }
         CargoRequest cargo = notification.getCargoRequest();
         CargoOffer offer = notification.getCargoOffer();
@@ -196,7 +274,7 @@ public class NotificationServiceImpl implements NotificationService {
                 toBishkek(notification.getReadAt()), toBishkek(notification.getCreatedAt()),
                 cargo.getId(), offer.getId(), cargo.getRequestType() == kg.attractor.sapargo.models.enums.CargoRequestKind.ANIMALS ? "ANIMALS" : cargo.getCargoType(), place(cargo.getFrom()), place(cargo.getTo()),
                 money(offer.getPrice()), offer.getVehicle().getOwner().getName(), null, null, null, null, null,
-                "/details.html?type=cargo&id=" + cargo.getId());
+                "/details.html?type=cargo&id=" + cargo.getId(), context.getRequestKind(), context.getPublicId());
     }
 
     private static String targetType(AdminAction action) {
