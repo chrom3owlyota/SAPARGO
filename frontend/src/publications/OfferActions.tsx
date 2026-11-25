@@ -85,6 +85,21 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
     fields.push({ name: 'comment', label: 'fields.comment', type: 'textarea', optional: true });
     const mismatch = type === 'cargo' && account.vehicle?.type !== (item as Cargo).vehicleType;
     const animals = type === 'cargo' && (item as Cargo).requestType === 'ANIMALS';
+    const suitable =
+        role === 'driver' &&
+        !!account.vehicle &&
+        !(animals && !account.vehicle.supportsAnimalTransport) &&
+        !mismatch;
+    const canOffer = !owner && !active && open && suitable;
+    const emptyHint = offers.data.length
+        ? null
+        : owner
+          ? open
+              ? 'details.offers.empty'
+              : 'details.offers.emptyClosed'
+          : canOffer
+            ? 'details.offers.emptyDriver'
+            : null;
     const cancelLabel =
         type === 'cargo'
             ? 'details.cargo.cancelTransport'
@@ -281,7 +296,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                             )}
                         </article>
                     ))}
-                {!offers.data.length && <p className="details-hint">{t('details.offers.empty')}</p>}
+                {emptyHint && <p className="details-hint details-offers__empty">{t(emptyHint)}</p>}
                 {!owner &&
                     !active &&
                     open &&

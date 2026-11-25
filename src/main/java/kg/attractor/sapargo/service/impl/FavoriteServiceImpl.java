@@ -5,6 +5,7 @@ import kg.attractor.sapargo.dto.FavoriteCreateRequest;
 import kg.attractor.sapargo.dto.FavoriteResponse;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.*;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.FavoriteListingType;
 import kg.attractor.sapargo.repository.*;
 import kg.attractor.sapargo.service.FavoriteService;
@@ -168,7 +169,8 @@ public class FavoriteServiceImpl implements FavoriteService {
             case CARGO_REQUEST -> cargoRequestRepository.findById(listingId)
                     .filter(item -> item.getRemovedAt() == null)
                     .map(item -> response(
-                            favorite, "Грузовая заявка", item.getStatus().name(),
+                            favorite, item.getRequestType(), cargoTitle(item.getRequestType()),
+                            item.getStatus().name(),
                             item.getFrom(), item.getTo(), item.getBudget(), null,
                             state(item.getStatus().name(),
                                     passed(item.getDepartureAt(), now))))
@@ -241,8 +243,26 @@ public class FavoriteServiceImpl implements FavoriteService {
         return date != null && !date.isAfter(now);
     }
 
+    static String cargoTitle(CargoRequestKind kind) {
+        return kind == CargoRequestKind.ANIMALS ? "Перевозка животных" : "Перевозка груза";
+    }
+
     private FavoriteResponse response(
             Favorite favorite,
+            String title,
+            String status,
+            Location from,
+            Location to,
+            BigDecimal price,
+            String priceUnit,
+            String state
+    ) {
+        return response(favorite, null, title, status, from, to, price, priceUnit, state);
+    }
+
+    private FavoriteResponse response(
+            Favorite favorite,
+            CargoRequestKind requestType,
             String title,
             String status,
             Location from,
@@ -255,6 +275,7 @@ public class FavoriteServiceImpl implements FavoriteService {
                 favorite.getId(),
                 favorite.getListingType(),
                 favorite.getListingId(),
+                requestType,
                 favorite.getCreatedAt(),
                 true,
                 title,

@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -76,5 +77,24 @@ class StaticAssetsIntegrationTest {
                 .andExpect(redirectedUrl("/auth.html?mode=login&next=%2Fadmin.html"));
         mvc.perform(get("/assets/anything/admin.html")).andExpect(status().isUnauthorized());
         mvc.perform(get("/js/feed.js")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unknownPublicPageServesSiteWithNotFoundStatus() throws Exception {
+        String html = mvc.perform(get("/index.html")).andReturn().getResponse().getContentAsString();
+        mvc.perform(get("/missing-page.html")).andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith("text/html"))
+                .andExpect(content().string(html))
+                .andExpect(header().string("Cache-Control", containsString("no-store")));
+        mvc.perform(get("/missing-page.html").with(user("client@example.com"))).andExpect(status().isNotFound())
+                .andExpect(content().string(html));
+        mvc.perform(get("/api/missing-endpoint")).andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.code").value("authentication_required"));
+        mvc.perform(get("/api/trips/00000000-0000-4000-8000-000000000000")).andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.code").value("not_found"));
+        mvc.perform(get("/assets/react/js/missing-page.html")).andExpect(status().isNotFound())
+                .andExpect(content().string(not(html)));
     }
 }

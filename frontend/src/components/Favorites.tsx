@@ -10,6 +10,7 @@ export interface Favorite {
     id: string;
     listingType: string;
     listingId: string;
+    requestType?: 'CARGO' | 'ANIMALS' | null;
     available: boolean;
     title: string;
     status: string;

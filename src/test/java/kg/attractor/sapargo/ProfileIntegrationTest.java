@@ -281,6 +281,50 @@ class ProfileIntegrationTest {
     }
 
     @Test
+    void pastTripMovesToArchiveUnlessConfirmedTransportIsUnfinished() {
+        User driver = account(VehicleType.CAR);
+        User passenger = account(null);
+        TripResponse empty = trip(driver, future());
+        TripResponse future = trip(driver, future());
+        TripResponse withPassenger = trip(driver, future());
+        TripResponse withParcel = trip(driver, future());
+        TripResponse withPending = trip(driver, future());
+        UUID confirmed = as(passenger, () -> passengers.create(withPassenger.id())).id();
+        as(driver, () -> passengers.confirm(confirmed));
+        UUID parcel = as(passenger, () -> parcels.create(withParcel.id(), new ParcelCreateRequest("Документы"))).id();
+        jdbc.update("update parcel_requests set status = 'CONFIRMED', price = 300 where id = ?", parcel);
+        UUID pending = as(passenger, () -> passengers.create(withPending.id())).id();
+        jdbc.update("update trips set departure_at = ? where id in (?, ?, ?, ?)", OffsetDateTime.now().minusHours(2),
+                empty.id(), withPassenger.id(), withParcel.id(), withPending.id());
+
+        List<UUID> active = List.of(withParcel.id(), withPassenger.id(), future.id());
+        List<UUID> archived = List.of(withPending.id(), empty.id());
+        assertIds(active, as(driver, () -> publications.myTrips(MyScope.ACTIVE, 0, 20)).items(), TripResponse::id);
+        assertIds(archived, as(driver, () -> publications.myTrips(MyScope.HISTORY, 0, 20)).items(), TripResponse::id);
+        var activeCards = as(driver, () -> activity.find("driver", "active", "publications", 0, 20));
+        var archivedCards = as(driver, () -> activity.find("driver", "history", "publications", 0, 20));
+        assertEquals(Set.copyOf(active), activeCards.items().stream().map(MyActivityResponse::targetId)
+                .collect(java.util.stream.Collectors.toSet()));
+        assertEquals(Set.copyOf(archived), archivedCards.items().stream().map(MyActivityResponse::targetId)
+                .collect(java.util.stream.Collectors.toSet()));
+        assertEquals(3, activeCards.totalElements());
+        assertEquals(2, archivedCards.totalElements());
+        assertTrue(archivedCards.items().stream().allMatch(card -> card.status().equals("EXPIRED")));
+
+        assertEquals("PUBLISHED", jdbc.queryForObject("select status from trips where id = ?", String.class, empty.id()));
+        assertEquals("CONFIRMED", jdbc.queryForObject("select status from passenger_requests where id = ?", String.class, confirmed));
+        assertEquals("CONFIRMED", jdbc.queryForObject("select status from parcel_requests where id = ?", String.class, parcel));
+        assertEquals("PENDING", jdbc.queryForObject("select status from passenger_requests where id = ?", String.class, pending));
+        assertEquals(0, jdbc.queryForObject("select count(*) from balance_operations where driver_id = ?", Integer.class, driver.getId()));
+
+        as(driver, () -> publications.finishTrip(withPassenger.id(), true));
+        assertEquals("COMPLETED", jdbc.queryForObject("select status from passenger_requests where id = ?", String.class, confirmed));
+        assertIds(List.of(withParcel.id(), future.id()), as(driver, () -> publications.myTrips(MyScope.ACTIVE, 0, 20)).items(), TripResponse::id);
+        assertIds(List.of(withPending.id(), withPassenger.id(), empty.id()),
+                as(driver, () -> publications.myTrips(MyScope.HISTORY, 0, 20)).items(), TripResponse::id);
+    }
+
+    @Test
     void scopeSplitsCargoRequestsAndOffersOnServer() throws Exception {
         User client = account(null);
         User driver = account(VehicleType.PORTER);
