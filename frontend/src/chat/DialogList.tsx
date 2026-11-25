@@ -1,12 +1,12 @@
-import { useEffect, useRef, type MouseEvent } from 'react';
+import { useEffect, type MouseEvent } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { query, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import type { Page } from '../types';
 import { Avatar, State } from '../components/ui';
-import { activity, chatUrl, sameDay } from './chat';
+import { activity, chatListUrl, chatUrl, sameDay } from './chat';
 import { useListDepth } from '../navigation/useListDepth';
 import type { ChatSummary } from './types';
 
@@ -15,10 +15,11 @@ export function DialogList({ selected }: { selected: string }) {
     const { t, language } = useLanguage();
     const [params, setParams] = useSearchParams();
     const location = useLocation();
-    const listPosition = useRef<{ key: string; scroll: number; offset: number }>(null);
+    const navigate = useNavigate();
 
-    function rememberPosition(event: MouseEvent<HTMLAnchorElement>, key: string) {
+    function openDialog(event: MouseEvent<HTMLAnchorElement>, to: string) {
         if (
+            !account ||
             document.documentElement.dataset.layout !== 'mobile' ||
             event.defaultPrevented ||
             event.button !== 0 ||
@@ -28,34 +29,19 @@ export function DialogList({ selected }: { selected: string }) {
             event.altKey
         )
             return;
-        listPosition.current = {
-            key,
-            scroll: window.scrollY,
+        event.preventDefault();
+        const chatListPosition = {
+            accountId: account.id,
+            list: chatListUrl(params),
+            anchor: event.currentTarget.id,
             offset: event.currentTarget.getBoundingClientRect().top,
+            top: window.scrollY,
         };
+        // Browser Back reads the list entry; the in-chat arrow reads the conversation entry.
+        const history = window.history;
+        history.replaceState({ ...history.state, usr: { ...location.state, chatListPosition } }, '');
+        navigate(to, { state: { chatListPosition } });
     }
-
-    useEffect(() => {
-        if (selected || !listPosition.current) return;
-        const position = listPosition.current;
-        let restoreFrame = 0;
-        // Wait for the router's scroll reset and for the list to be visible again.
-        const frame = window.requestAnimationFrame(() => {
-            restoreFrame = window.requestAnimationFrame(() => {
-                listPosition.current = null;
-                if (document.documentElement.dataset.layout !== 'mobile') return;
-                const card = document.getElementById(`chat-dialog-${position.key}`);
-                const top = card
-                    ? window.scrollY + card.getBoundingClientRect().top - position.offset
-                    : position.scroll;
-                window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
-            });
-        });
-        return () => {
-            window.cancelAnimationFrame(frame);
-            window.cancelAnimationFrame(restoreFrame);
-        };
-    }, [selected]);
 
     const search = params.get('q') || '';
     const filter = ['trips', 'parcels'].includes(params.get('filter') || '') ? params.get('filter')! : 'all';
@@ -153,17 +139,14 @@ export function DialogList({ selected }: { selected: string }) {
                     const key = `${item.orderType}:${item.orderId}`;
                     const last = item.lastMessage;
                     const active = key === selected;
+                    const to = chatUrl(item.orderType, item.orderId, location.pathname + location.search);
                     return (
                         <li key={key}>
                             <Link
                                 className={`chat-dialog${active ? ' is-active' : ''}${item.unreadCount ? ' is-unread' : ''}`}
-                                to={chatUrl(
-                                    item.orderType,
-                                    item.orderId,
-                                    location.pathname + location.search,
-                                )}
+                                to={to}
                                 id={`chat-dialog-${key}`}
-                                onClick={(event) => rememberPosition(event, key)}
+                                onClick={(event) => openDialog(event, to)}
                                 aria-current={active ? 'page' : undefined}
                             >
                                 <Avatar name={item.interlocutor.name} userId={item.interlocutor.id} />

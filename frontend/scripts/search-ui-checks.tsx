@@ -12,6 +12,7 @@ import { LayoutProvider } from '../src/layout';
 import { SessionProvider } from '../src/session';
 import { Shell } from '../src/components/Shell';
 import SearchPage from '../src/pages/SearchPage';
+import { NavigationEffects } from '../src/navigation/NavigationEffects';
 import { SearchReturnProvider, searchBackPath } from '../src/navigation/searchReturn';
 
 let currentPath = '';
@@ -26,6 +27,7 @@ function TestApp() {
     return (
         <SearchReturnProvider>
             <Shell>
+                <NavigationEffects key={location.pathname} />
                 <button id="browser-back" onClick={() => navigate(-1)}>
                     Back
                 </button>
@@ -296,12 +298,29 @@ export async function run() {
         }
 
         await mount('/favorites.html?sort=price');
-        await click('#open-search');
-        await click('[data-mode="parcel"]');
-        await mount();
-        assert.equal(backHref(), '/favorites.html?sort=price', 'Reload retains the search origin');
-        await click('.search-back--mobile');
-        await settle(() => currentPath === '/favorites.html?sort=price');
+        const originalScroll = window.scrollTo;
+        const originalY = window.scrollY;
+        try {
+            let available = 0;
+            window.scrollTo = (options) => {
+                if (typeof options === 'object') window.scrollY = Math.min(available, options.top || 0);
+            };
+            window.scrollY = 1200;
+            await click('#open-search');
+            await click('[data-mode="parcel"]');
+            await mount();
+            assert.equal(backHref(), '/favorites.html?sort=price', 'Reload retains the search origin');
+            await click('.search-back--mobile');
+            await settle(() => currentPath === '/favorites.html?sort=price');
+            await new Promise((resolve) => setTimeout(resolve, 40));
+            assert.equal(window.scrollY, 0, 'The list is still loading');
+            available = 2000;
+            document.querySelector('#source')!.append(document.createElement('article'));
+            await settle(() => window.scrollY === 1200);
+        } finally {
+            window.scrollTo = originalScroll;
+            window.scrollY = originalY;
+        }
 
         await mount('/profile.html#vehicle');
         await click('#open-search');
