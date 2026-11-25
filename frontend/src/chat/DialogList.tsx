@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { query, request } from '../api';
@@ -15,6 +15,48 @@ export function DialogList({ selected }: { selected: string }) {
     const { t, language } = useLanguage();
     const [params, setParams] = useSearchParams();
     const location = useLocation();
+    const listPosition = useRef<{ key: string; scroll: number; offset: number }>(null);
+
+    function rememberPosition(event: MouseEvent<HTMLAnchorElement>, key: string) {
+        if (
+            document.documentElement.dataset.layout !== 'mobile' ||
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+        )
+            return;
+        listPosition.current = {
+            key,
+            scroll: window.scrollY,
+            offset: event.currentTarget.getBoundingClientRect().top,
+        };
+    }
+
+    useEffect(() => {
+        if (selected || !listPosition.current) return;
+        const position = listPosition.current;
+        let restoreFrame = 0;
+        // Wait for the router's scroll reset and for the list to be visible again.
+        const frame = window.requestAnimationFrame(() => {
+            restoreFrame = window.requestAnimationFrame(() => {
+                listPosition.current = null;
+                if (document.documentElement.dataset.layout !== 'mobile') return;
+                const card = document.getElementById(`chat-dialog-${position.key}`);
+                const top = card
+                    ? window.scrollY + card.getBoundingClientRect().top - position.offset
+                    : position.scroll;
+                window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+            });
+        });
+        return () => {
+            window.cancelAnimationFrame(frame);
+            window.cancelAnimationFrame(restoreFrame);
+        };
+    }, [selected]);
+
     const search = params.get('q') || '';
     const filter = ['trips', 'parcels'].includes(params.get('filter') || '') ? params.get('filter')! : 'all';
     const dialogs = useInfiniteQuery({
@@ -120,6 +162,8 @@ export function DialogList({ selected }: { selected: string }) {
                                     item.orderId,
                                     location.pathname + location.search,
                                 )}
+                                id={`chat-dialog-${key}`}
+                                onClick={(event) => rememberPosition(event, key)}
                                 aria-current={active ? 'page' : undefined}
                             >
                                 <Avatar name={item.interlocutor.name} userId={item.interlocutor.id} />

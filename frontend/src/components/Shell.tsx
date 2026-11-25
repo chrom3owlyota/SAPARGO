@@ -302,11 +302,13 @@ export function Shell({ children }: { children: ReactNode }) {
                 <BalanceNotice />
                 {children}
             </main>
-            <footer className="sg-footer">
-                <div className="sg-container sg-footer__inner">
-                    <p className="sg-footer__copy">© 2026 SaparGo</p>
-                </div>
-            </footer>
+            {active === 'home' && (
+                <footer className="sg-footer">
+                    <div className="sg-container sg-footer__inner">
+                        <p className="sg-footer__copy">© 2026 SaparGo</p>
+                    </div>
+                </footer>
+            )}
             <div className="sg-bottom">
                 <nav className="sg-bottom-nav" aria-label={t('nav.main')}>
                     {navigation('sg-bottom-nav__link')}

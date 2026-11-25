@@ -180,6 +180,8 @@ export async function run() {
             ),
         );
     }
+    const priorLayout = localStorage.getItem('sapargo.layout');
+    localStorage.setItem('sapargo.layout', 'mobile');
     try {
         await render(entry);
         await settle(() => document.querySelectorAll('.chat-dialog').length === 1);
@@ -202,6 +204,27 @@ export async function run() {
             input.dispatchEvent(new Event('input', { bubbles: true }));
         });
         assert.equal(document.querySelectorAll('.chat-dialog').length, 1, 'Route search must ignore case');
+        const scrollY = Object.getOwnPropertyDescriptor(window, 'scrollY')!;
+        const scrollTo = window.scrollTo;
+        let currentScroll = 1280;
+        Object.defineProperty(window, 'scrollY', { configurable: true, get: () => currentScroll });
+        window.scrollTo = (options) => {
+            if (typeof options === 'object' && typeof options.top === 'number') currentScroll = options.top;
+        };
+        const dialog = document.querySelector<HTMLAnchorElement>('.chat-dialog')!;
+        dialog.getBoundingClientRect = () => ({ top: 1390 - currentScroll }) as DOMRect;
+        try {
+            await act(async () => dialog.click());
+            await settle(() => !!document.querySelector('.chat-head .chat-back'));
+            currentScroll = 0;
+            await act(async () =>
+                document.querySelector<HTMLAnchorElement>('.chat-head .chat-back')!.click(),
+            );
+            await settle(() => currentScroll === 1280);
+        } finally {
+            Object.defineProperty(window, 'scrollY', scrollY);
+            window.scrollTo = scrollTo;
+        }
         await act(async () => document.querySelector<HTMLAnchorElement>('.chat-dialog')!.click());
         await settle(() => document.documentElement.dataset.chat === 'open');
         const back = document.querySelector<HTMLAnchorElement>('.chat-head .chat-back')!;
@@ -314,5 +337,7 @@ export async function run() {
     } finally {
         await act(async () => root.unmount());
         client.clear();
+        if (priorLayout === null) localStorage.removeItem('sapargo.layout');
+        else localStorage.setItem('sapargo.layout', priorLayout);
     }
 }

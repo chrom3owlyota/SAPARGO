@@ -172,6 +172,7 @@ export async function run() {
                 counts: { ALL: 3, REQUESTS: 0, OFFERS: 0, TRANSPORT: 3 },
                 unreadCount: markedRead ? 0 : 3,
             };
+        else if (url.pathname === '/api/notifications/actions') data = [];
         else if (url.pathname === '/api/notifications')
             data = {
                 page,

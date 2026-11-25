@@ -10,8 +10,10 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.UserRestriction;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import kg.attractor.sapargo.models.enums.NotificationCategory;
+import kg.attractor.sapargo.models.enums.NotificationRole;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 public interface NotificationService {
@@ -35,8 +37,13 @@ public interface NotificationService {
     void reviewHidden(User author, AdminAction action, String link);
     PageResponse<NotificationResponse> findMine(int page, int size);
     PageResponse<NotificationResponse> findMine(int page, int size, NotificationCategory category);
+    PageResponse<NotificationResponse> findMine(int page, int size, NotificationCategory category, NotificationRole role);
+    List<NotificationResponse> actionable(NotificationCategory category, NotificationRole role);
     NotificationSummaryResponse summary();
-    void markAllRead();
+    NotificationSummaryResponse summary(NotificationRole role);
+    void markAllRead(NotificationRole role);
     UnreadCountResponse unreadCount();
+    UnreadCountResponse unreadCount(NotificationRole role);
     NotificationResponse markRead(UUID id);
+    NotificationResponse markRead(UUID id, NotificationRole role);
 }

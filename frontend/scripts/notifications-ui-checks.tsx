@@ -58,7 +58,14 @@ export async function run() {
         '/reset-password.html#token=example',
     );
     for (const language of ['ru', 'ky'] as const)
-        for (const key of ['readAll', 'unread', 'requiresAction', 'categories.REQUESTS', 'emptyCategory'])
+        for (const key of [
+            'readAll',
+            'unread',
+            'requiresAction',
+            'categories.REQUESTS',
+            'emptyCategory',
+            'requestKinds.PARCEL',
+        ])
             assert.notEqual(translate(language, `notifications.${key}`), `notifications.${key}`);
 
     const types: Record<string, string[]> = {
@@ -75,17 +82,32 @@ export async function run() {
             reason: 'expired',
         },
         { id: 'accepted', type: 'OFFER_ACCEPTED', read: false, createdAt: '2026-11-14T06:42:00+06:00' },
-        { id: 'request-1', type: 'REQUEST_RECEIVED', read: false, createdAt: '2026-11-14T06:22:00+06:00' },
-        { id: 'request-2', type: 'REQUEST_RECEIVED', read: false, createdAt: '2026-11-14T06:21:00+06:00' },
+        {
+            id: 'request-1',
+            type: 'REQUEST_RECEIVED',
+            read: false,
+            createdAt: '2026-11-14T06:22:00+06:00',
+            requestKind: 'PASSENGER',
+            publicId: 'SGO00000001',
+        },
         { id: 'cancelled', type: 'ORDER_CANCELLED', read: true, createdAt: '2026-11-14T06:20:00+06:00' },
-        ...Array.from({ length: 21 }, (_, n) => ({
+        ...Array.from({ length: 22 }, (_, n) => ({
             id: `older-${n}`,
             type: 'ORDER_COMPLETED',
             read: false,
             createdAt: '2026-11-13T12:00:00+06:00',
         })),
+        {
+            id: 'request-2',
+            type: 'REQUEST_RECEIVED',
+            read: true,
+            createdAt: '2026-11-12T08:00:00+06:00',
+            requestKind: 'PARCEL',
+        },
     ].map((item) => ({ ...item, from: 'Ош', to: 'Бишкек', link: '/details.html?type=trip&id=trip-1' }));
     let items = initial.map((item) => ({ ...item }));
+    const driverItems = [{ ...initial[0], id: 'driver-only', read: false }];
+    const actionable = new Set(['request-1', 'request-2']);
     let failAll = false;
     let failPage = false;
     let guest = false;
@@ -94,40 +116,55 @@ export async function run() {
     const calls: string[] = [];
     globalThis.fetch = async (input, options) => {
         const url = new URL(String(input), 'http://localhost');
+        const current = url.searchParams.get('role') === 'DRIVER' ? driverItems : items;
+        if (url.pathname.startsWith('/api/notifications'))
+            assert.ok(['CLIENT', 'DRIVER'].includes(url.searchParams.get('role') || ''));
+        const category = url.searchParams.get('category') || 'ALL';
+        const filtered =
+            category === 'ALL' ? current : current.filter((item) => types[category]?.includes(item.type));
         calls.push(url.pathname + url.search);
         if (url.pathname === '/api/account')
             return guest
                 ? Response.json({ code: 'authentication_required' }, { status: 401 })
-                : Response.json({ id: 'me', name: 'Тест', roles: ['CLIENT'], language, vehicle: null });
+                : Response.json({
+                      id: 'me',
+                      name: 'Тест',
+                      roles: ['CLIENT', 'DRIVER'],
+                      language,
+                      vehicle: { id: 'vehicle' },
+                  });
         if (url.pathname === '/api/csrf') return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'test' });
         if (url.pathname === '/api/photos') return Response.json([]);
-        if (url.pathname === '/api/notifications/unread-count') return Response.json({ count: 0 });
+        if (url.pathname === '/api/notifications/unread-count')
+            return Response.json({ count: current.filter((item) => !item.read).length });
+        if (url.pathname === '/api/notifications/actions')
+            return Response.json(filtered.filter((item) => actionable.has(item.id)));
         if (url.pathname === '/api/chats/unread-count') return Response.json({ count: 0, dialogs: 0 });
         if (url.pathname === '/api/notifications/summary')
             return Response.json({
                 counts: {
-                    ALL: items.length,
+                    ALL: current.length,
                     ...Object.fromEntries(
                         Object.entries(types).map(([key, values]) => [
                             key,
-                            items.filter((item) => values.includes(item.type)).length,
+                            current.filter((item) => values.includes(item.type)).length,
                         ]),
                     ),
                 },
-                unreadCount: items.filter((item) => !item.read).length,
+                unreadCount: current.filter((item) => !item.read).length,
             });
         if (url.pathname === '/api/notifications/read-all' && options?.method === 'POST') {
             bulkCalls++;
             assert.equal(new Headers(options.headers).get('X-CSRF-TOKEN'), 'test');
             if (failAll) return Response.json({ code: 'request_failed' }, { status: 500 });
-            items.forEach((item) => {
+            current.forEach((item) => {
                 item.read = true;
             });
             return new Response(null, { status: 204 });
         }
         if (url.pathname.endsWith('/read') && options?.method === 'POST') {
             const id = url.pathname.split('/')[3];
-            const item = items.find((item) => item.id === id);
+            const item = current.find((item) => item.id === id);
             assert.ok(item);
             item.read = true;
             return Response.json(item);
@@ -135,9 +172,6 @@ export async function run() {
         if (url.pathname === '/api/notifications') {
             const page = Number(url.searchParams.get('page') || 0);
             if (page > 0 && failPage) return Response.json({ code: 'request_failed' }, { status: 500 });
-            const category = url.searchParams.get('category') || 'ALL';
-            const filtered =
-                category === 'ALL' ? items : items.filter((item) => types[category]?.includes(item.type));
             return Response.json({
                 items: filtered.slice(page * 20, (page + 1) * 20),
                 page,
@@ -153,6 +187,7 @@ export async function run() {
         if (root) await act(async () => root!.unmount());
         client?.clear();
         localStorage.setItem('sapargo.layout', mobile ? 'mobile' : 'desktop');
+        localStorage.removeItem('sapargo.role.me');
         client = new QueryClient({
             defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: Infinity } },
         });
@@ -177,6 +212,7 @@ export async function run() {
                                             />
                                             <Route path="/" element={<p id="results">Результаты поиска</p>} />
                                             <Route path="/messages.html" element={<p>Диалог</p>} />
+                                            <Route path="/login.html" element={<p>Вход</p>} />
                                         </Routes>
                                     </Shell>
                                 </MemoryRouter>
@@ -190,13 +226,19 @@ export async function run() {
     try {
         const bell = '.sg-header__bell:not(.sg-header__chat)';
         const back = '.notifications__head .sg-back';
+        await mount('/');
+        assert.ok(document.querySelector('.sg-footer'));
+        await mount('/login.html');
+        assert.equal(document.querySelector('.sg-footer'), null);
+        await mount('/?view=search');
+        assert.equal(document.querySelector('.sg-footer'), null);
         for (const [source, mobile] of [
             ['/?view=search&from=Bishkek&page=2#results', true],
             ['/messages.html?type=PASSENGER&id=34777e36-c7af-4bbe-ac19-3ac91666c5ab', false],
         ] as const) {
             await mount(source, mobile);
             await click(bell);
-            await settle(() => document.querySelectorAll('.notification-row').length === 20);
+            await settle(() => document.querySelectorAll('.notification-row').length === (mobile ? 20 : 21));
             assert.equal(document.querySelector(back)?.getAttribute('href'), mobile ? source : undefined);
             await click('.notifications__filter:nth-child(2)');
             const filtered = path;
@@ -212,10 +254,20 @@ export async function run() {
         assert.equal(document.querySelector(back)?.getAttribute('href'), '/');
         await mount();
         assert.equal(document.querySelector(back), null);
-        await settle(() => document.querySelectorAll('.notification-row').length === 20);
-        await settle(() => document.querySelector('.notifications__filter')?.textContent === 'Все · 26');
+        await settle(() => document.querySelectorAll('.notification-row').length === 21);
+        await settle(() => document.querySelector('.notifications__filter')?.textContent === 'Все · 27');
         assert.equal(document.querySelectorAll('.notification-group--actions .notification-row').length, 2);
         assert.equal(document.querySelectorAll('[data-notification-id="request-1"]').length, 1);
+        assert.ok(document.querySelector('.notification-group--actions [data-notification-id="request-2"]'));
+        assert.ok(!document.querySelector('[data-notification-id="request-2"].notification-row--unread'));
+        assert.match(
+            document.querySelector('[data-notification-id="request-1"]')!.textContent!,
+            /Заявка пассажира · Ош → Бишкек · SGO00000001/,
+        );
+        assert.match(
+            document.querySelector('[data-notification-id="request-2"]')!.textContent!,
+            /Посылка в поездке/,
+        );
         assert.ok(document.body.textContent?.includes('Срок действия объявления истёк.'));
         assert.equal(
             document.querySelector('[data-notification-id="accepted"] .notification-row__time')?.textContent,
@@ -224,10 +276,10 @@ export async function run() {
         failPage = true;
         await click('.notifications__load-more');
         await settle(() => !!document.querySelector('.sg-state--error'));
-        assert.equal(document.querySelectorAll('.notification-row').length, 20);
+        assert.equal(document.querySelectorAll('.notification-row').length, 21);
         failPage = false;
         await click('.sg-state--error button');
-        await settle(() => document.querySelectorAll('.notification-row').length === 26);
+        await settle(() => document.querySelectorAll('.notification-row').length === 27);
         assert.ok(path.includes('pages=2'));
         await click('.notifications__filter:nth-child(2)');
         await settle(() => document.querySelectorAll('.notification-row').length === 2);
@@ -236,7 +288,7 @@ export async function run() {
         failAll = true;
         await click('.notifications__read-all');
         await settle(() => !!document.querySelector('.sg-form-alert'));
-        assert.equal(document.querySelectorAll('.notification-row--unread').length, 2);
+        assert.equal(document.querySelectorAll('.notification-row--unread').length, 1);
         failAll = false;
         const priorBulkCalls = bulkCalls;
         await act(async () => {
@@ -250,8 +302,19 @@ export async function run() {
             items.every((item) => item.read),
             'Read all must include unloaded pages and other categories',
         );
+        assert.equal(document.querySelectorAll('.notification-group--actions .notification-row').length, 2);
+        assert.ok(driverItems[0].read === false);
         assert.ok(document.querySelector<HTMLButtonElement>('.notifications__read-all')?.disabled);
-        assert.equal(path, '/notifications.html?category=REQUESTS');
+        await click('[data-role-choice="driver"]');
+        await settle(() => document.querySelector('.notifications__filter')?.textContent === 'Все · 1');
+        assert.equal(document.querySelector('.notification-count')?.textContent, '1');
+        assert.equal(document.querySelector('.notification-group--actions'), null);
+        await click('.notifications__filter:nth-child(3)');
+        await settle(() => !!document.querySelector('[data-notification-id="driver-only"]'));
+        assert.equal(document.querySelectorAll('.notification-row').length, 1);
+        await click('[data-role-choice="client"]');
+        await settle(() => document.querySelector('.notifications__filter')?.textContent === 'Все · 27');
+        assert.equal(path, '/notifications.html?category=OFFERS');
 
         items = initial.map((item) => ({ ...item }));
         await mount('/notifications.html', true);
@@ -263,7 +326,7 @@ export async function run() {
         );
         assert.equal(
             document.querySelectorAll('.notification-group:nth-child(2) .notification-row').length,
-            4,
+            3,
         );
         await click('[data-notification-id="request-1"]');
         await settle(() => !!document.querySelector('#detail'));

@@ -78,7 +78,7 @@ class NotificationIntegrationTest {
         for (int i = 0; i < 45; i++) {
             var type = switch (i % 3) {
                 case 0 -> NotificationType.REQUEST_RECEIVED;
-                case 1 -> NotificationType.OFFER_ACCEPTED;
+                case 1 -> NotificationType.OFFER_RECEIVED;
                 default -> NotificationType.ORDER_COMPLETED;
             };
             notice(recipient, type, null);
@@ -125,6 +125,57 @@ class NotificationIntegrationTest {
         notification.setLink("/details.html?type=trip&id=" + notification.getTargetId());
         notification.setReadAt(readAt);
         return notifications.saveAndFlush(notification);
+    }
+
+    @Test
+    void scopedInboxKeepsOlderPendingActionsUntilTheOfferIsDecided() throws Exception {
+        User recipient = driver("Клиент и водитель", VehicleType.PORTER);
+        User carrier = driver("Перевозчик", VehicleType.PORTER);
+        CargoRequest cargo = cargo(recipient);
+        String offerId = id(offer(carrier, cargo, "2800").andExpect(status().isCreated()));
+        for (int i = 0; i < 21; i++) notice(recipient, NotificationType.ORDER_COMPLETED, null);
+        Notification driverNotice = notice(recipient, NotificationType.OFFER_ACCEPTED, null);
+        var recipientAuth = user(recipient.getEmail());
+
+        mvc.perform(get("/api/notifications").with(recipientAuth).param("role", "CLIENT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(22))
+                .andExpect(jsonPath("$.items[?(@.type == 'CARGO_OFFER_RECEIVED')]").isEmpty());
+        mvc.perform(get("/api/notifications").with(recipientAuth).param("role", "DRIVER"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(driverNotice.getId().toString()));
+        mvc.perform(get("/api/notifications/summary").with(recipientAuth).param("role", "CLIENT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.counts.ALL").value(22))
+                .andExpect(jsonPath("$.counts.OFFERS").value(1))
+                .andExpect(jsonPath("$.unreadCount").value(22));
+
+        var actions = get("/api/notifications/actions").with(recipientAuth)
+                .param("role", "CLIENT").param("category", "OFFERS");
+        mvc.perform(actions)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].read").value(false))
+                .andExpect(jsonPath("$[0].requestKind").value("CARGO"))
+                .andExpect(jsonPath("$[0].publicId").isNotEmpty())
+                .andExpect(jsonPath("$[0].cargoOfferId").value(offerId));
+        mvc.perform(post("/api/notifications/{id}/read", driverNotice.getId()).with(csrf())
+                        .with(recipientAuth).param("role", "CLIENT"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/notifications/read-all").with(csrf()).with(recipientAuth).param("role", "CLIENT"))
+                .andExpect(status().isNoContent());
+        mvc.perform(actions).andExpect(jsonPath("$[0].read").value(true));
+        mvc.perform(get("/api/notifications/unread-count").with(recipientAuth).param("role", "DRIVER"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
+
+        accept(recipient, offerId).andExpect(status().isOk());
+        mvc.perform(actions).andExpect(jsonPath("$.length()").value(0));
+
+        String anotherOffer = id(offer(carrier, cargo(recipient), "2800").andExpect(status().isCreated()));
+        mvc.perform(actions).andExpect(jsonPath("$[0].read").value(false));
+        mvc.perform(post("/api/cargo-offers/{id}/withdraw", anotherOffer).with(csrf()).with(user(carrier.getEmail())))
+                .andExpect(status().isOk());
+        mvc.perform(actions).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/notifications").with(recipientAuth).param("role", "CLIENT").param("category", "OFFERS"))
+                .andExpect(jsonPath("$.items[0].cargoOfferId").value(anotherOffer))
+                .andExpect(jsonPath("$.items[0].read").value(false));
     }
 
     @Test

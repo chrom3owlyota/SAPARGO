@@ -28,6 +28,8 @@ public record NotificationResponse(
         OffsetDateTime endsAt,
         String targetType,
         UUID targetId,
-        String link
+        String link,
+        String requestKind,
+        String publicId
 ) {
 }

@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { query, request } from '../api';
@@ -23,6 +23,8 @@ interface Notification {
     from: string | null;
     to: string | null;
     link: string | null;
+    requestKind: string | null;
+    publicId: string | null;
 }
 const categories = ['ALL', 'REQUESTS', 'OFFERS', 'TRANSPORT'] as const;
 type Category = (typeof categories)[number];
@@ -73,11 +75,6 @@ function subscribeMobile(onChange: () => void) {
 }
 const getMobile = () => matchMedia('(max-width: 767px)').matches;
 const getServerMobile = () => false;
-function attention(item: Notification) {
-    return (
-        !item.read && attentionTypes.has(item.type) && !!notificationLink(item.link, window.location.origin)
-    );
-}
 function NotificationDay({ value }: { value: string }) {
     const { language, t } = useLanguage();
     const date = new Date(`${value}T12:00:00+06:00`);
@@ -137,7 +134,14 @@ function NotificationIcon({ type }: { type: string }) {
 }
 
 export default function NotificationsPage() {
-    const { account, pending: sessionPending, error: sessionError, refresh: refreshAccount } = useSession();
+    const session = useSession();
+    return <NotificationInbox key={`${session.account?.id}:${session.role}`} session={session} />;
+}
+
+function NotificationInbox({ session }: { session: ReturnType<typeof useSession> }) {
+    const { account, role, pending: sessionPending, error: sessionError, refresh: refreshAccount } = session;
+    const inboxRole = role.toUpperCase();
+    const scope = [account?.id, role] as const;
     const { t, language } = useLanguage();
     const { choice } = useLayout();
     const narrow = useSyncExternalStore(subscribeMobile, getMobile, getServerMobile);
@@ -155,24 +159,42 @@ export default function NotificationsPage() {
     const [busy, setBusy] = useState('');
     const [readAllDone, setReadAllDone] = useState(false);
     const lock = useRef(false);
+    const mounted = useRef(false);
+    useLayoutEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
     const results = useInfiniteQuery({
-        queryKey: ['notifications', account?.id, category],
+        queryKey: ['notifications', ...scope, category],
         enabled: !!account,
         refetchInterval: account ? 60000 : false,
         initialPageParam: 0,
         queryFn: ({ pageParam, signal }) =>
             request<Page<Notification>>(
-                query('/api/notifications', { page: pageParam, size: 20, category }),
+                query('/api/notifications', { page: pageParam, size: 20, category, role: inboxRole }),
                 { signal },
             ),
         getNextPageParam: (last) =>
             (last.page + 1) * last.size < last.totalElements ? last.page + 1 : undefined,
     });
     const summary = useQuery({
-        queryKey: ['notification-summary', account?.id],
+        queryKey: ['notification-summary', ...scope],
         enabled: !!account,
         refetchInterval: account ? 60000 : false,
-        queryFn: ({ signal }) => request<Summary>('/api/notifications/summary', { signal }),
+        queryFn: ({ signal }) =>
+            request<Summary>(query('/api/notifications/summary', { role: inboxRole }), { signal }),
+    });
+    const actions = useQuery({
+        queryKey: ['notification-actions', ...scope, category],
+        enabled: !!account && !mobile,
+        refetchInterval: 60000,
+        refetchOnMount: 'always',
+        queryFn: ({ signal }) =>
+            request<Notification[]>(query('/api/notifications/actions', { category, role: inboxRole }), {
+                signal,
+            }),
     });
     const loadMore = useListDepth(results);
     const items = [
@@ -180,10 +202,11 @@ export default function NotificationsPage() {
             results.data?.pages.flatMap((page) => page.items).map((item) => [item.id, item]) ?? [],
         ).values(),
     ];
-    const actionItems = mobile ? [] : items.filter(attention);
+    const actionItems = mobile ? [] : (actions.data ?? []);
+    const actionIds = new Set(actionItems.map((item) => item.id));
     const dated = new Map<string, Notification[]>();
     for (const item of items) {
-        if (!mobile && attention(item)) continue;
+        if (actionIds.has(item.id)) continue;
         const date = new Date(item.createdAt);
         const day = Number.isNaN(date.getTime())
             ? 'unknown'
@@ -208,9 +231,10 @@ export default function NotificationsPage() {
     }
     async function refresh() {
         await Promise.all([
-            client.invalidateQueries({ queryKey: ['notifications'] }),
-            client.invalidateQueries({ queryKey: ['notification-count'] }),
-            client.invalidateQueries({ queryKey: ['notification-summary'] }),
+            client.invalidateQueries({ queryKey: ['notifications', ...scope] }),
+            client.invalidateQueries({ queryKey: ['notification-count', ...scope] }),
+            client.invalidateQueries({ queryKey: ['notification-summary', ...scope] }),
+            client.invalidateQueries({ queryKey: ['notification-actions', ...scope] }),
         ]);
     }
     async function open(item: Notification) {
@@ -220,11 +244,13 @@ export default function NotificationsPage() {
         setError(undefined);
         try {
             if (!item.read) {
-                await request(`/api/notifications/${item.id}/read`, { method: 'POST' });
+                await request(query(`/api/notifications/${item.id}/read`, { role: inboxRole }), {
+                    method: 'POST',
+                });
                 await refresh();
             }
             const link = notificationLink(item.link, window.location.origin);
-            if (link) navigate(publicationLink(link));
+            if (link && mounted.current) navigate(publicationLink(link));
         } catch (caught) {
             setError(caught);
         } finally {
@@ -239,7 +265,7 @@ export default function NotificationsPage() {
         setError(undefined);
         setReadAllDone(false);
         try {
-            await request('/api/notifications/read-all', { method: 'POST' });
+            await request(query('/api/notifications/read-all', { role: inboxRole }), { method: 'POST' });
             await refresh();
             setReadAllDone(true);
         } catch (caught) {
@@ -264,6 +290,14 @@ export default function NotificationsPage() {
                         (hasTranslation(`notifications.reasons.${item.reason}`)
                             ? t(`notifications.reasons.${item.reason}`)
                             : item.reason);
+                    const kindKey = `notifications.requestKinds.${item.requestKind}`;
+                    const context = [
+                        item.requestKind && hasTranslation(kindKey) ? t(kindKey) : null,
+                        [item.from, item.to].filter(Boolean).join(' → '),
+                        item.publicId,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ');
                     const date = new Date(item.createdAt);
                     return (
                         <li key={item.id}>
@@ -278,12 +312,8 @@ export default function NotificationsPage() {
                                 <NotificationIcon type={item.type} />
                                 <span className="notification-row__body">
                                     <span className="notification-row__title">{title}</span>
-                                    {(item.from || item.to) && (
-                                        <span className="notification-row__description">
-                                            {item.from}
-                                            {item.from && item.to ? ' → ' : ''}
-                                            {item.to}
-                                        </span>
+                                    {context && (
+                                        <span className="notification-row__description">{context}</span>
                                     )}
                                     {reason && (
                                         <span className="notification-row__description">{reason}</span>
@@ -388,11 +418,7 @@ export default function NotificationsPage() {
                                     onClick={() => choose(value)}
                                 >
                                     {t(`notifications.categories.${value}`)}
-                                    {(value === 'ALL' || value === 'REQUESTS') &&
-                                    count != null &&
-                                    count > 0 ? (
-                                        <span> · {count}</span>
-                                    ) : null}
+                                    {count != null && count > 0 ? <span> · {count}</span> : null}
                                 </button>
                             );
                         })}
@@ -419,11 +445,16 @@ export default function NotificationsPage() {
                     <State state="error" retry={() => void refreshAccount().catch(setError)} />
                 ) : !account ? (
                     <Guest next={location.pathname + location.search + location.hash} />
-                ) : results.isPending ? (
+                ) : results.isPending || (!mobile && actions.isPending) ? (
                     <State />
-                ) : results.isError && !items.length ? (
-                    <State state="error" retry={() => void results.refetch()} />
-                ) : !items.length ? (
+                ) : !items.length &&
+                  !actionItems.length &&
+                  (results.isError || (!mobile && actions.isError)) ? (
+                    <State
+                        state="error"
+                        retry={() => void Promise.all([results.refetch(), !mobile && actions.refetch()])}
+                    />
+                ) : !items.length && !actionItems.length ? (
                     <State
                         state="empty"
                         title={category === 'ALL' ? 'notifications.empty' : 'notifications.emptyCategory'}
@@ -457,6 +488,9 @@ export default function NotificationsPage() {
                                 {rows(group)}
                             </section>
                         ))}
+                        {!mobile && actions.isError && (
+                            <State state="error" retry={() => void actions.refetch()} />
+                        )}
                         {results.isError && (
                             <State
                                 state="error"

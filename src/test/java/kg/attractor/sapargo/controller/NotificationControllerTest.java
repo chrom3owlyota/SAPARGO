@@ -10,6 +10,7 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import kg.attractor.sapargo.models.enums.NotificationCategory;
+import kg.attractor.sapargo.models.enums.NotificationRole;
 import kg.attractor.sapargo.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,7 +80,7 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.counts.REQUESTS").value(2))
                 .andExpect(jsonPath("$.unreadCount").value(8));
         mvc.perform(post("/api/notifications/read-all").with(csrf())).andExpect(status().isNoContent());
-        verify(notifications).markAllRead();
+        verify(notifications).markAllRead(NotificationRole.CLIENT);
     }
 
     @Test
@@ -134,6 +135,6 @@ class NotificationControllerTest {
         OffsetDateTime created = OffsetDateTime.of(2026, 10, 29, 18, 20, 0, 0, ZoneOffset.ofHours(6));
         return new NotificationResponse(id, NotificationType.CARGO_OFFER_RECEIVED, readAt != null, readAt, created,
                 cargoId, UUID.randomUUID(), "Мебель", "Бишкек", "Токмок", new BigDecimal("2800.00"), "Водитель 2",
-                null, null, null, null, null, "/details.html?type=cargo&id=" + cargoId);
+                null, null, null, null, null, "/details.html?type=cargo&id=" + cargoId, "CARGO", null);
     }
 }

@@ -2,6 +2,7 @@ package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.NotificationCategory;
+import kg.attractor.sapargo.models.enums.NotificationRole;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import kg.attractor.sapargo.repository.NotificationRepository;
 import kg.attractor.sapargo.service.UserService;
@@ -87,8 +88,8 @@ class NotificationInboxTest {
 
     @Test
     void bulkReadUsesCurrentRecipientAndOneTimestampWithoutLoadingPages() {
-        service.markAllRead();
-        verify(repository).markAllRead(userId, OffsetDateTime.now(clock));
+        service.markAllRead(NotificationRole.DRIVER);
+        verify(repository).markAllReadForRole(userId, NotificationRole.DRIVER, OffsetDateTime.now(clock));
         verifyNoMoreInteractions(repository);
     }
 
