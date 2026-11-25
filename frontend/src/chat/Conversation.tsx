@@ -8,6 +8,7 @@ import { useSession } from '../session';
 import { Avatar, DateTime, Icon, State } from '../components/ui';
 import { chatPath, clock, MAX_LENGTH, merge, newId, sameDay } from './chat';
 import type { ChatHeader, ChatMessage, ChatMessagePage, PendingMessage } from './types';
+import { useProfileLink } from '../navigation/profileReturn';
 
 const POLL_MS = 4000;
 const PAGE = 30;
@@ -20,6 +21,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     const { account } = useSession();
     const { choice } = useLayout();
     const client = useQueryClient();
+    const profileLink = useProfileLink();
     const path = chatPath(type, id);
     const header = useQuery({
         queryKey: ['chat', account?.id, type, id],
@@ -330,7 +332,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                     <>
                         <Avatar name={info.interlocutor.name} userId={info.interlocutor.id} />
                         <div className="chat-head__text">
-                            <Link className="chat-head__name" to={`/user.html?id=${info.interlocutor.id}`}>
+                            <Link className="chat-head__name" to={profileLink(info.interlocutor.id)}>
                                 {info.interlocutor.name}
                             </Link>
                             <span className="chat-head__order sg-muted">

@@ -86,6 +86,7 @@ public class SecurityConfig {
                         "/notifications.html", "/complaints.html", "/balance.html", "/favorites.html", "/animals.html","/messages.html",
                         "/assets/react/js/**", "/favicon.ico").permitAll()
                 .requestMatchers(HttpMethod.GET, "/admin.html").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/*.html").permitAll()
                 .requestMatchers(HttpMethod.GET, PUBLIC_API_GET_PATHS).permitAll()
                 .requestMatchers(HttpMethod.POST, PUBLIC_API_POST_PATHS).permitAll()
                 .requestMatchers("/api/**").authenticated()

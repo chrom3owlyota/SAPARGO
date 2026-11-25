@@ -3,11 +3,14 @@ package kg.attractor.sapargo.service.impl;
 import kg.attractor.sapargo.dto.FavoriteCreateRequest;
 import kg.attractor.sapargo.dto.FavoriteResponse;
 import kg.attractor.sapargo.exception.ApiException;
+import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Favorite;
 import kg.attractor.sapargo.models.FreeTransport;
 import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
+import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.FavoriteListingType;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
 import kg.attractor.sapargo.models.enums.FreeTransportStatus;
@@ -442,4 +445,90 @@ class FavoriteServiceImplTest {
         assertEquals("COMPLETED", FavoriteServiceImpl.state("COMPLETED", true));
     }
 
+    @Test
+    void cargoFavoriteHasCargoKind() {
+        FavoriteResponse result = cargoFavorite(CargoRequestKind.CARGO);
+
+        assertEquals(CargoRequestKind.CARGO, result.requestType());
+        assertEquals("Перевозка груза", result.title());
+        assertEquals("Бишкек", result.from());
+        assertEquals("Ош", result.to());
+        assertEquals("5000", result.price());
+        assertEquals("ACTIVE", result.state());
+    }
+
+    @Test
+    void animalFavoriteHasAnimalKind() {
+        FavoriteResponse result = cargoFavorite(CargoRequestKind.ANIMALS);
+
+        assertEquals(CargoRequestKind.ANIMALS, result.requestType());
+        assertEquals("Перевозка животных", result.title());
+        assertEquals("Бишкек", result.from());
+        assertEquals("Ош", result.to());
+    }
+
+    @Test
+    void otherListingsHaveNoRequestType() {
+        Favorite existing = favorite(owner, listingId);
+
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner))
+                .thenReturn(List.of(existing));
+
+        assertNull(service.getMine().get(0).requestType());
+    }
+
+    @Test
+    void deletedCargoFavoriteHasNoRequestType() {
+        Favorite existing = cargoFavoriteEntry();
+
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner))
+                .thenReturn(List.of(existing));
+        when(cargoRequests.findById(listingId)).thenReturn(Optional.empty());
+
+        FavoriteResponse result = service.getMine().get(0);
+
+        assertFalse(result.available());
+        assertNull(result.requestType());
+    }
+
+    private Favorite cargoFavoriteEntry() {
+        Favorite existing = mock(Favorite.class);
+        when(existing.getId()).thenReturn(favoriteId);
+        when(existing.getUser()).thenReturn(owner);
+        when(existing.getListingType())
+                .thenReturn(FavoriteListingType.CARGO_REQUEST);
+        when(existing.getListingId()).thenReturn(listingId);
+        return existing;
+    }
+
+    private FavoriteResponse cargoFavorite(CargoRequestKind kind) {
+        Favorite existing = cargoFavoriteEntry();
+
+        CargoRequest request = new CargoRequest();
+        request.setId(listingId);
+        request.setRequestType(kind);
+        request.setStatus(CargoRequestStatus.OPEN);
+        request.setFrom(place("Бишкек"));
+        request.setTo(place("Ош"));
+        request.setBudget(new BigDecimal("5000"));
+        request.setDepartureAt(now.plusDays(1));
+
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner))
+                .thenReturn(List.of(existing));
+        when(cargoRequests.findById(listingId))
+                .thenReturn(Optional.of(request));
+
+        List<FavoriteResponse> result = service.getMine();
+
+        assertEquals(1, result.size());
+        assertTrue(result.get(0).available());
+        return result.get(0);
+    }
+
+    private static Location place(String name) {
+        Location location = new Location();
+        location.setLabel(name);
+        location.setLocalityName(name);
+        return location;
+    }
 }

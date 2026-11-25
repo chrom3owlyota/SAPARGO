@@ -112,7 +112,7 @@ union all
 select 'trip-publication' as kind, t.id as id,
        to_jsonb(t) as parent, null::jsonb as entry,
        to_jsonb(v) as vehicle, null::jsonb as person,
-       t.created_at as created_at, (t.status = 'PUBLISHED') as active,
+       t.created_at as created_at, (t.status = 'PUBLISHED' and (t.departure_at > :now or counts.confirmed > 0)) as active,
        counts.pending as pending_count, counts.confirmed as confirmed_count,
        (counts.total > 0) as has_order, case when counts.pending > 0 then 0 when counts.confirmed > 0 then 1 else 2 end as priority, true as publication
 from trips t

@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.FavoriteListingType;
 
 import java.time.OffsetDateTime;
@@ -9,6 +10,7 @@ public record FavoriteResponse(
         UUID id,
         FavoriteListingType listingType,
         UUID listingId,
+        CargoRequestKind requestType,
         OffsetDateTime addedAt,
         boolean available,
         String title,
@@ -29,6 +31,7 @@ public record FavoriteResponse(
                 id,
                 listingType,
                 listingId,
+                null,
                 addedAt,
                 false,
                 "Объявление недоступно",

@@ -180,10 +180,12 @@ public class PublicationService {
         UUID driverId = users.getCurrentUser().getId();
         Pageable pageable = pageRequest(page, size);
         if (scope == null) return tripPage(trips.findByDriver_Id(driverId, pageable));
-        List<TripStatus> statuses = scope == MyScope.ACTIVE
-                ? List.of(TripStatus.PUBLISHED)
-                : List.of(TripStatus.COMPLETED, TripStatus.CANCELLED);
-        return tripPage(trips.findByDriver_IdAndStatusIn(driverId, statuses, pageable));
+        OffsetDateTime now = OffsetDateTime.now();
+        return tripPage(scope == MyScope.ACTIVE
+                ? trips.findActiveByDriver(driverId, now, TripStatus.PUBLISHED, PassengerRequestStatus.CONFIRMED,
+                        ParcelRequestStatus.CONFIRMED, pageable)
+                : trips.findHistoryByDriver(driverId, now, TripStatus.PUBLISHED, PassengerRequestStatus.CONFIRMED,
+                        ParcelRequestStatus.CONFIRMED, pageable));
     }
     public PageResponse<CargoRequestResponse> myCargo(MyScope scope, int page, int size) {
         UUID clientId = users.getCurrentUser().getId();
