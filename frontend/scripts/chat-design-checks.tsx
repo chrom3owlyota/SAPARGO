@@ -10,7 +10,7 @@ import MessagesPage from '../src/pages/MessagesPage';
 import DetailsPage from '../src/pages/DetailsPage';
 import PublicProfilePage from '../src/pages/PublicProfilePage';
 import { chatListUrl, chatReturnPath, chatUrl, messagesUrl } from '../src/chat/chat';
-import { publicProfileBackPath, publicProfileLink } from '../src/navigation/profileReturn';
+import { publicProfileBackLink, publicProfileLink } from '../src/navigation/profileReturn';
 
 const orderId = '9a53207c-100e-5684-9643-d84ca34114fb';
 const parcelId = '9a53207c-100e-5684-9643-d84ca34114fc';
@@ -51,12 +51,12 @@ export async function run() {
         const link = new URL(publicProfileLink('driver', source), 'http://localhost');
         const sourceUrl = new URL(source, 'http://localhost');
         assert.equal(
-            publicProfileBackPath(link.searchParams, null, false),
+            publicProfileBackLink(link.searchParams, null, false).to,
             sourceUrl.pathname + sourceUrl.search + sourceUrl.hash,
         );
     }
     assert.equal(
-        publicProfileBackPath(new URLSearchParams(), { returnTo: conversation }, false),
+        publicProfileBackLink(new URLSearchParams(), { returnTo: conversation }, false).to,
         conversation,
     );
     for (const invalid of [
@@ -67,17 +67,20 @@ export async function run() {
         '/messages.html?type=PASSENGER&id=wrong',
     ]) {
         assert.equal(
-            publicProfileBackPath(new URLSearchParams({ returnTo: invalid }), null, false),
+            publicProfileBackLink(new URLSearchParams({ returnTo: invalid }), null, false).to,
             '/?view=search',
         );
     }
-    assert.equal(publicProfileBackPath(new URLSearchParams(), null, true), '/profile.html');
+    assert.deepEqual(publicProfileBackLink(new URLSearchParams(), null, true), {
+        to: '/profile.html',
+        label: 'nav.profile',
+    });
     assert.equal(
-        publicProfileBackPath(
+        publicProfileBackLink(
             new URLSearchParams({ id: 'driver', returnTo: '/user.html?id=driver' }),
             null,
             false,
-        ),
+        ).to,
         '/?view=search',
     );
 
@@ -272,7 +275,7 @@ export async function run() {
             );
         }
         await render('/user.html?' + new URLSearchParams({ id: 'missing', returnTo: selectedPath! }));
-        await settle(() => !!document.querySelector('.public-profile .sg-state--error'));
+        await settle(() => !!document.querySelector('.public-profile .sg-state--empty'));
         assert.equal(document.querySelector('.public-profile__back')!.getAttribute('href'), selectedPath);
         await act(async () => document.querySelector<HTMLAnchorElement>('.public-profile__back')!.click());
         await settle(() => !!document.querySelector('.chat-menu'));

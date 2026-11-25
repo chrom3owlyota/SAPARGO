@@ -57,7 +57,7 @@ export function RatingBadge({ userId }: { userId: string }) {
     });
     const rating = result.data;
     return (
-        <Link className="sg-inline-action review-rating" to={`${profileLink(userId)}#reviews`}>
+        <Link className="sg-inline-action review-rating" to={profileLink(userId, '#reviews')}>
             <Icon name="star" size={16} />
             {rating
                 ? rating.average === null

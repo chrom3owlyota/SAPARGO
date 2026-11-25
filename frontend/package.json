@@ -23,7 +23,9 @@
         "test:publication-navigation": "node scripts/check-publication-navigation.mjs",
         "test:search-ui": "node scripts/check-search-ui.mjs",
         "test:date-ui": "node scripts/check-date-input-ui.mjs",
-        "test:promotion-ui": "node scripts/check-promotion-ui.mjs"
+        "test:promotion-ui": "node scripts/check-promotion-ui.mjs",
+        "test:offer-hints": "node scripts/check-offer-hints.mjs",
+        "test:profile-return": "node scripts/check-profile-return.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",

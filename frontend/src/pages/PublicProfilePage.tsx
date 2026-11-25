@@ -5,11 +5,11 @@ import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { FreeTransport, Page, PublicProfile } from '../types';
-import { Avatar, DateTime, State } from '../components/ui';
+import { Avatar, DateTime, isNotFound, NotFound, State } from '../components/ui';
 import { BackLink } from '../components/Back';
 import { ReviewList } from '../components/Reviews';
 import { FreeTransportCard } from '../free-transport/components';
-import { publicProfileBackPath } from '../navigation/profileReturn';
+import { publicProfileBackLink } from '../navigation/profileReturn';
 
 export default function PublicProfilePage() {
     const [params] = useSearchParams();
@@ -17,10 +17,13 @@ export default function PublicProfilePage() {
     const id = params.get('id') || '';
     const { account } = useSession();
     const { t } = useLanguage();
+    const own = account?.id === id;
+    const back = publicProfileBackLink(params, location.state, own);
     const backLink = (
         <BackLink
             className="sg-inline-action public-profile__back"
-            to={publicProfileBackPath(params, location.state, account?.id === id)}
+            to={back.to}
+            label={t(back.label)}
             desktopArrowSize={24}
             replace
         />
@@ -30,16 +33,17 @@ export default function PublicProfilePage() {
         enabled: !!id,
         queryFn: ({ signal }) => request<PublicProfile>(`/api/users/${encodeURIComponent(id)}`, { signal }),
     });
+    const title = `${profile.data?.name ?? t('pageTitles.publicProfile')} · SaparGo`;
     useEffect(() => {
-        if (profile.data) document.title = `${profile.data.name} · SaparGo`;
-    }, [profile.data]);
+        document.title = title;
+    }, [title]);
     if (!id || profile.isPending || profile.isError)
         return (
             <div className="sg-page">
                 <div className="sg-container public-profile">
                     {backLink}
-                    {!id ? (
-                        <State state="error" title="errors.not_found" />
+                    {!id || isNotFound(profile.error) ? (
+                        <NotFound title="publicProfile.notFoundTitle" text="publicProfile.notFoundText" />
                     ) : profile.isPending ? (
                         <State />
                     ) : (
@@ -62,7 +66,7 @@ export default function PublicProfilePage() {
                                 {t('publicProfile.since')} <DateTime value={user.registeredAt} numeric />
                             </p>
                         </div>
-                        {account?.id === id && (
+                        {own && (
                             <Link className="sg-btn sg-btn--outline" to="/profile.html">
                                 {t('publicProfile.edit')}
                             </Link>

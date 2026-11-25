@@ -1,58 +1,48 @@
 import { useLocation } from 'react-router';
-import { chatReturnPath, chatTypes } from '../chat/chat';
+import { chatTypes } from '../chat/chat';
 import type { ChatOrderType } from '../chat/types';
+import { localReturnUrl } from './returnUrl';
 
-const base = 'https://sapargo.invalid';
+const pages = [
+    '/',
+    '/details.html',
+    '/messages.html',
+    '/favorites.html',
+    '/notifications.html',
+    '/profile.html',
+    '/admin.html',
+];
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function profileOrigin(value: unknown): string | null {
-    const page = chatReturnPath(value);
-    if (page) return page;
-    if (
-        typeof value !== 'string' ||
-        !value.startsWith('/') ||
-        value.startsWith('//') ||
-        /[\\\u0000-\u0020]/.test(value)
-    )
-        return null;
-    try {
-        const url = new URL(value, base);
+export function profileReturnPath(value: unknown): string | null {
+    const url = localReturnUrl(value);
+    if (!url) return null;
+    if (url.pathname === '/index.html') url.pathname = '/';
+    if (!pages.includes(url.pathname)) return null;
+    if (url.pathname === '/messages.html') {
         const type = url.searchParams.get('type');
         const id = url.searchParams.get('id');
-        if (url.origin !== base || url.pathname !== '/messages.html') return null;
-        if (
-            (type || id) &&
-            (!chatTypes.includes(type as ChatOrderType) ||
-                !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || ''))
-        )
-            return null;
-        return url.pathname + url.search + url.hash;
-    } catch {
-        return null;
+        if ((type || id) && (!chatTypes.includes(type as ChatOrderType) || !uuid.test(id || ''))) return null;
     }
+    return url.pathname + url.search + url.hash;
 }
 
-export function publicProfileLink(id: string, source: string): string {
+export function publicProfileLink(id: string, source: string, hash = ''): string {
     const params = new URLSearchParams({ id });
-    const returnTo = profileOrigin(source);
+    const returnTo = profileReturnPath(source);
     if (returnTo) params.set('returnTo', returnTo);
-    return `/user.html?${params}`;
+    return `/user.html?${params}${hash}`;
 }
 
 export function usePublicProfileLink() {
     const location = useLocation();
     const source = location.pathname + location.search + location.hash;
-    return (id: string) => publicProfileLink(id, source);
+    return (id: string, hash = '') => publicProfileLink(id, source, hash);
 }
 
-export function publicProfileBackPath(params: URLSearchParams, state: unknown, own: boolean): string {
+export function publicProfileBackLink(params: URLSearchParams, state: unknown, own: boolean) {
     const previous = state && typeof state === 'object' && 'returnTo' in state ? state.returnTo : null;
-    const currentId = params.get('id');
-    for (const value of [params.get('returnTo'), previous]) {
-        const path = profileOrigin(value);
-        if (!path) continue;
-        const url = new URL(path, base);
-        if (url.pathname === '/user.html' && url.searchParams.get('id') === currentId) continue;
-        return path;
-    }
-    return own ? '/profile.html' : '/?view=search';
+    const to = profileReturnPath(params.get('returnTo')) ?? profileReturnPath(previous);
+    if (to) return { to, label: 'common.back' };
+    return own ? { to: '/profile.html', label: 'nav.profile' } : { to: '/?view=search', label: 'nav.search' };
 }

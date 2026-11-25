@@ -395,13 +395,13 @@ Email, телефон, госномер, язык и роли в публичн�
 
 | Запись | active | history |
 | --- | --- | --- |
-| Trip | PUBLISHED | COMPLETED, CANCELLED |
+| Trip | PUBLISHED с departureAt позже текущего времени; PUBLISHED с прошедшим departureAt, если есть подтверждённый пассажир или посылка (CONFIRMED) | COMPLETED, CANCELLED; PUBLISHED с прошедшим departureAt без подтверждённых пассажиров и посылок |
 | CargoRequest | OPEN с departureAt позже текущего времени; DRIVER_SELECTED | COMPLETED, CANCELLED; OPEN с прошедшим departureAt (исполнитель не выбран) |
 | PassengerRequest | PENDING, CONFIRMED | COMPLETED, CANCELLED, REJECTED, CLOSED |
 | ParcelRequest | WAITING_PRICE, PRICE_OFFERED, CONFIRMED | COMPLETED, CANCELLED, REJECTED, CLOSED |
 | CargoOffer | PENDING; ACCEPTED, если родительская заявка DRIVER_SELECTED | NOT_SELECTED, WITHDRAWN; ACCEPTED, если родительская заявка COMPLETED или CANCELLED |
 
-Опубликованная поездка с прошедшим временем отправления остаётся активной, пока водитель не отметит её завершённой или отменённой. Перед фильтрацией выполняется та же проверка времени, что и при чтении: ожидающие заявки прошедших поездок получают CLOSED и попадают в history.
+Прошедшая поездка без подтверждённых пассажиров и посылок переходит в history, в `/api/my/activity` она получает статус `EXPIRED`. Статус поездки и заявок при этом не меняется, заказ не завершается, комиссия не начисляется. Прошедшая поездка с подтверждённым пассажиром или посылкой остаётся в active, пока водитель не завершит или не отменит её по обычным правилам. Одна поездка всегда попадает только в один из двух списков. Перед фильтрацией выполняется та же проверка времени, что и при чтении: ожидающие заявки прошедших поездок получают CLOSED и попадают в history.
 
 ### Избранное
 
@@ -413,7 +413,9 @@ Email, телефон, госномер, язык и роли в публичн�
 | GET `/api/favorites` | Без параметров | 200 массив своих FavoriteResponse, новые первыми | 401 `authentication_required` |
 | DELETE `/api/favorites/{id}` | UUID записи избранного | 204 без тела | 404 `favorite_not_found` для чужой или уже удалённой записи |
 
-Типы — `TRIP`, `CARGO_REQUEST`, `PARCEL_ORDER`, `PARCEL_REQUEST`, `RIDE_REQUEST`, `FREE_TRANSPORT`. Ответ содержит `id`, `listingType`, `listingId`, `addedAt`, `available`, `title`, `status`, `from`, `to`, `price`, `priceUnit`, `state`.
+Типы — `TRIP`, `CARGO_REQUEST`, `PARCEL_ORDER`, `PARCEL_REQUEST`, `RIDE_REQUEST`, `FREE_TRANSPORT`. Ответ содержит `id`, `listingType`, `listingId`, `requestType`, `addedAt`, `available`, `title`, `status`, `from`, `to`, `price`, `priceUnit`, `state`.
+
+`requestType` заполняется только для `CARGO_REQUEST`: `CARGO` для перевозки груза, `ANIMALS` для перевозки животных. Значение берётся из текущей заявки, поэтому ранее сохранённые записи получают его без повторного добавления. У остальных типов и у недоступных записей `requestType` равен `null`.
 
 `priceUnit` заполняется только для `FREE_TRANSPORT`: `PER_HOUR`, `PER_TRIP` или `NEGOTIABLE`, берётся из текущего объявления. Для договорной стоимости `price` равен `null`, нулевая цена не подставляется. У остальных типов `priceUnit` равен `null`, формат их цены не меняется.
 
@@ -1744,19 +1746,12 @@ Push-канала нет, интерфейс опрашивает сервер:
 | Метод и адрес | Результат |
 | --- | --- |
 | `GET /api/balance` | `amount`, `currency`, `restricted` (сумма меньше нуля) |
-| `POST /api/balance/top-ups` | Демонстрационное пополнение своего баланса; `amount`, `requestId`; CSRF обязателен |
 | `GET /api/balance/operations?page=0&size=20` | Страница `items`, `page`, `size`, `totalElements`; размер 1..100 |
 | `GET /api/balance/operations/{id}` | Операция своего аккаунта; для чужой операции 404 |
 
-Операция содержит `id`, `type`, знаковую `amount`, `balanceAfter`, `reason`, `createdAt`, `orderType`, `orderId`, `orderLink`, `orderAmount`, `commissionPercent`, `commissionEnabled`, `commissionScope`. Списание имеет отрицательную сумму. Типы: `TOP_UP`, `COMMISSION`, `ADJUSTMENT`, `REFUND`, `SERVICE_PAYMENT`. Даты возвращаются в часовом поясе Бишкека. История упорядочена по `createdAt DESC, id DESC`.
+Операция содержит `id`, `type`, знаковую `amount`, `balanceAfter`, `reason`, `createdAt`, `orderType`, `orderId`, `orderLink`, `orderAmount`, `commissionPercent`, `commissionEnabled`, `commissionScope`. Списание имеет отрицательную сумму. Типы: `TOP_UP`, `COMMISSION`, `ADJUSTMENT`, `REFUND`. Даты возвращаются в часовом поясе Бишкека. История упорядочена по `createdAt DESC, id DESC`.
 
-Кнопка «Пополнить баланс» открывает то же представление карты и поля, что используются для оплаты продвижения, и поле суммы. Административные пополнения и корректировки по-прежнему описаны в разделе 31.
-
-`POST /api/balance/top-ups` принимает `{"amount":"500.00","requestId":"0b8f8f2e-5d0c-4b8b-9f3a-2a1d6c7e9f10"}` и возвращает `200` с операцией `TOP_UP`. Сумма от `0.01` до `1000000000.00`, максимум два дробных знака; отрицательная, нулевая, отсутствующая и чрезмерно точная сумма дают `400 validation_failed`. `requestId` — обязательный UUID. Владелец определяется из сессии; поля выбора получателя и произвольного основания отсутствуют. Клиенту без роли DRIVER — `403`, гостю — `401`, без CSRF — `403`.
-
-Это демонстрационный сценарий без банковского эквайринга, как существующая прямая оплата продвижения. Реквизиты карты остаются в памяти формы, не передаются и не сохраняются. В операции сохраняются положительная сумма, исходный `balanceAfter`, инициатор-владелец, `requestId` и основание `DEMO_CARD_TOP_UP` (в интерфейсе «Пополнение картой»). Такая операция не создаёт запись административного действия и не входит в доход по комиссиям.
-
-Зачисление и запись операции входят в одну транзакцию с блокировкой строки баланса `FOR UPDATE`. Идентичный повтор возвращает исходную операцию без второго зачисления, даже если позднее баланс уже менялся. Другая сумма, другой владелец или совпадение ключа с иным видом операции — `409 request_id_reused`. После потери ответа повтор сохраняет сумму и ключ при закрытии и повторном открытии окна; реквизиты карты в `sessionStorage` не попадают. После успеха обновляются баланс, ограничения по задолженности и первая страница истории.
+Пользовательского API изменения суммы нет. Административные пополнения и корректировки описаны в разделе 31; экран баланса не предлагает онлайн-оплату.
 
 ### Списание
 

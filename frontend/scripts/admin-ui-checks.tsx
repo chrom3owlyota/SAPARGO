@@ -419,7 +419,7 @@ export function run() {
             '/notifications.html',
             clientAccount,
             (client) => {
-                client.setQueryData(['notifications', clientAccount.id, 'ALL'], {
+                client.setQueryData(['notifications', clientAccount.id, 'client', 'ALL'], {
                     pages: [
                         {
                             items: [
@@ -447,7 +447,8 @@ export function run() {
                     ],
                     pageParams: [0],
                 });
-                client.setQueryData(['notification-summary', clientAccount.id], {
+                client.setQueryData(['notification-actions', clientAccount.id, 'client', 'ALL'], []);
+                client.setQueryData(['notification-summary', clientAccount.id, 'client'], {
                     counts: { ALL: 2, REQUESTS: 1, OFFERS: 0, TRANSPORT: 0 },
                     unreadCount: 2,
                 });
