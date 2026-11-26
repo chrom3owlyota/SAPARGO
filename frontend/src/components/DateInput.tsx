@@ -259,6 +259,8 @@ export function DateInput({
                             aria-label={t(compact ? 'creationUi.otherDate' : 'calendar.choose')}
                             aria-haspopup="dialog"
                             aria-expanded={open}
+                            aria-invalid={compact ? !!error : undefined}
+                            aria-describedby={compact && error ? `${id}-error` : undefined}
                             onClick={openCalendar}
                         >
                             <Icon name="calendar" size={18} />
