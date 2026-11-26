@@ -114,12 +114,13 @@ async function mount(
     start = '/create.html?type=trip',
     user = account,
     language: 'ru' | 'ky' = 'ru',
+    layout: 'mobile' | 'desktop' = 'mobile',
 ) {
     if (root) await act(async () => root!.unmount());
     client?.clear();
     localStorage.clear();
     sessionStorage.clear();
-    localStorage.setItem('sapargo.layout', 'mobile');
+    localStorage.setItem('sapargo.layout', layout);
     const selectedType = new URL(start, 'http://localhost').searchParams.get('type') || 'trip';
     localStorage.setItem(
         `sapargo.role.${account.id}`,
@@ -216,6 +217,8 @@ export async function run() {
                 distanceMeters: 250000,
                 durationSeconds: 12600,
             });
+        if (url.pathname === '/api/maps/places')
+            return Response.json({ items: [{ ...from, label: 'Бишкек, улица Киевская' }] });
         if (
             /^\/api\/(trips|ride-requests|parcel-orders|cargo-requests|animal-requests|free-transports)(\/[^/]+)?$/.test(
                 url.pathname,
@@ -263,6 +266,21 @@ export async function run() {
                 contactMethod: 'CALL',
                 status: 'OPEN',
                 comment: 'Existing trip',
+            });
+        if (url.pathname === '/api/parcel-orders/existing-parcel')
+            return Response.json({
+                id: 'existing-parcel',
+                sender: account,
+                from,
+                to,
+                date: valid().date,
+                time: '12:00',
+                category: 'DOCUMENTS',
+                description: 'Документы',
+                weightKg: '2',
+                budget: '300',
+                contactMethod: 'CALL',
+                active: true,
             });
         if (url.pathname.endsWith('/unread-count')) return Response.json({ count: 0 });
         if (url.pathname.includes('photos'))
@@ -338,6 +356,7 @@ export async function run() {
     assert.equal(step(), '3');
     await change('#trip-pricePerPassenger', '700');
     await click('.publication-creation__contacts button:nth-child(3)');
+    assert.equal(document.querySelector('.publication-creation__phone'), null);
     await next();
     assert.equal(step(), '3');
     await change('input[name="telegramContact"]', '@driver_test');
@@ -506,7 +525,7 @@ export async function run() {
                 translate(language, `creationUi.titles.${type}`),
                 `${type}: contextual title`,
             );
-            if (type === 'parcel') assert.equal(document.querySelector('#parcel-time'), null);
+            if (type === 'parcel') assert.ok(document.querySelector('#parcel-time'));
             if (type === 'free-transport') {
                 assert.ok(document.querySelector('#free-transport-area'));
                 assert.equal(document.querySelector('#free-transport-from'), null);
@@ -532,6 +551,7 @@ export async function run() {
             );
             if (type === 'parcel') {
                 assert.equal(body.date, examples[type].date);
+                assert.equal(body.time, null);
                 assert.equal(body.departureAt, undefined);
             }
             if (type === 'ride') assert.equal(body.desiredPrice, null);
@@ -542,6 +562,134 @@ export async function run() {
                 assert.equal(body.price, null);
             }
         }
+    // Each type has a desktop return button and only the selected contact editor.
+    // Exercise monetary controls with decimal input, zero and the API upper limit.
+    for (const type of Object.keys(routes) as PublicationType[]) {
+        await mount(
+            {
+                ...examples[type],
+                contactMethod: '',
+                priceUnit: 'PER_TRIP',
+                price: '1000',
+                allowsParcels: true,
+                parcelPrice: '',
+            },
+            `/create.html?type=${type}`,
+            account,
+            'ru',
+            'desktop',
+        );
+        assert.equal(
+            document
+                .querySelector('.publication-creation__contacts button:first-child')
+                ?.getAttribute('aria-pressed'),
+            'true',
+        );
+        assert.ok(document.querySelector('.sg-nav [data-nav="home"]'));
+        assert.ok(document.querySelector('.publication-creation__source-back'));
+        const priceNames =
+            type === 'trip'
+                ? ['pricePerPassenger', 'parcelPrice']
+                : type === 'ride'
+                  ? ['desiredPrice']
+                  : type === 'free-transport'
+                    ? ['price']
+                    : ['budget'];
+        for (const name of priceNames) {
+            const input = document.querySelector<HTMLInputElement>(`#${type}-${name}`)!;
+            const control = input.closest('.publication-creation__price-control')!;
+            const decrease = control.querySelector<HTMLButtonElement>('button:first-child')!;
+            const increase = control.querySelector<HTMLButtonElement>('button:last-child')!;
+            const initial = input.value;
+            await change(`#${input.id}`, '20,25');
+            await act(async () => increase.click());
+            assert.equal(input.value, '70.25', `${type}/${name}: add 50`);
+            await act(async () => decrease.click());
+            assert.equal(input.value, '20.25');
+            await act(async () => decrease.click());
+            assert.equal(input.value, '0');
+            assert.ok(decrease.disabled, 'No negative prices');
+            await change(`#${input.id}`, '9999999999.99');
+            assert.ok(increase.disabled, 'Do not exceed API precision');
+            await change(`#${input.id}`, initial);
+        }
+        await click('.publication-creation__contacts button:nth-child(3)');
+        assert.equal(document.querySelector('.publication-creation__phone'), null);
+        assert.equal(document.querySelector('.phone-input'), null);
+        await change('input[name="telegramContact"]', '@sender_test');
+        await click('.publication-creation__contacts button:first-child');
+        assert.ok(document.querySelector('.publication-creation__phone'));
+        assert.equal(document.querySelector('input[name="telegramContact"]'), null);
+        await click('.publication-creation__contacts button:nth-child(3)');
+        assert.equal(
+            document.querySelector<HTMLInputElement>('input[name="telegramContact"]')?.value,
+            '@sender_test',
+        );
+        await click('.publication-creation__source-back');
+        await settle(() => path === '/');
+        await mount(
+            examples[type],
+            '/create.html?' + new URLSearchParams({ type, returnTo: search }),
+            account,
+            'ru',
+            'desktop',
+        );
+        await click('.publication-creation__source-back');
+        await settle(() => path === search);
+    }
+
+    await mount({ ...valid(), allowsPickupAtAddress: true, pickupArea: 'Бишкек' });
+    await next();
+    await settle(() => !!document.activeElement?.classList.contains('publication-creation__step-title'));
+    const pickup = document.querySelector<HTMLInputElement>('#trip-pickupArea')!;
+    assert.equal(pickup.getAttribute('role'), 'combobox');
+    await act(async () => pickup.focus());
+    await change('#trip-pickupArea', 'Киевская');
+    await settle(() => !!document.querySelector('[role="option"]'));
+    await click('[role="option"]');
+    assert.equal(stored().pickupArea, 'Бишкек, улица Киевская');
+    assert.equal(stored().from.text, 'Бишкек');
+    assert.equal(stored().to.text, 'Чолпон-Ата');
+    await next();
+    await next();
+    await next();
+    await settle(() => path.startsWith('/details.html'));
+    assert.equal(posts.at(-1)!.pickupArea, 'Бишкек, улица Киевская');
+
+    await mount({ ...examples.parcel, time: '10:00' }, '/create.html?type=parcel');
+    await next();
+    await next();
+    await next();
+    await next();
+    await settle(() => path.startsWith('/details.html'));
+    assert.equal(posts.at(-1)!.time, '10:00');
+    await mount(null, '/create.html?type=parcel&edit=existing-parcel');
+    await settle(() => !!document.querySelector('#parcel-time'));
+    assert.equal(document.querySelector('.sg-date__times button[aria-pressed="true"]')?.textContent, '12:00');
+    await click('.sg-date__times button:first-child');
+    await next();
+    await next();
+    await next();
+    await next();
+    await settle(() => path.startsWith('/details.html'));
+    assert.equal(posts.at(-1)!.__method, 'PUT');
+    assert.equal(posts.at(-1)!.time, null, 'Optional time can be cleared when editing');
+
+    await mount(
+        { ...valid(), contactMethod: 'TELEGRAM', telegramContact: '@sender_test' },
+        '/create.html?type=trip',
+        { ...account, phone: null },
+    );
+    await next();
+    await next();
+    await next();
+    assert.equal(step(), '3');
+    assert.equal(document.querySelector('.phone-input'), null);
+    assert.ok(
+        document.querySelector('.publication-creation__pricing a[href="/profile.html"]'),
+        'Existing account phone requirement has a visible way to complete it',
+    );
+
     // Editing sends PUT, while repeat uses the same new form and creates a fresh record.
     await mount(valid(), '/create.html?type=trip&edit=existing-trip');
     await next();

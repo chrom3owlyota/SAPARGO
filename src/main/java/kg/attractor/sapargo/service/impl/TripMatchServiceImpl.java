@@ -130,7 +130,8 @@ public class TripMatchServiceImpl implements TripMatchService {
                 location(order.getFrom()), location(order.getTo()), order.getCategory(),
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
                 order.getDeliveryDate(), money(order.getBudget()), order.getStatus(), true,
-                toBishkek(order.getCreatedAt()), toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType());
+                toBishkek(order.getCreatedAt()), toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType(),
+                order.getDeliveryTime());
     }
 
     private static CargoRequestResponse cargoResponse(CargoRequest request) {

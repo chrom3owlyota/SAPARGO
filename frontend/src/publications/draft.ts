@@ -169,6 +169,7 @@ export function draftFromPublication(
         return {
             ...result,
             date: keepDates ? item.date : '',
+            time: keepDates ? item.time || '' : '',
             vehicleType: item.vehicleType ?? '',
             category: item.category,
             description: item.description,
@@ -293,8 +294,15 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
         body.to = point('to');
         const dateProblem = dateError(draft.date, true, today());
         if (dateProblem) errors.date = dateProblem;
-        if (type === 'parcel') body.date = draft.date;
-        else {
+        if (type === 'parcel') {
+            body.date = draft.date;
+            body.time = draft.time || null;
+            if (draft.time) {
+                if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.time)) errors.time = 'invalid';
+                else if (Date.parse(`${draft.date}T${draft.time}:00+06:00`) <= Date.now())
+                    errors.time = 'must_be_future';
+            }
+        } else {
             body.departureAt = draft.date && draft.time ? `${draft.date}T${draft.time}:00+06:00` : '';
             if (!draft.time) errors.time = 'required';
             else if (Date.parse(String(body.departureAt)) <= Date.now()) errors.time = 'must_be_future';

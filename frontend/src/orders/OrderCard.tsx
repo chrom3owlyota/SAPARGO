@@ -80,7 +80,7 @@ export function OrderCard({ record }: { record: OrderRecord }) {
             )}
             {(record.date || record.departureAt) && (
                 <p className="order-card__date sg-muted">
-                    <DateTime value={record.date || record.departureAt!} dateOnly={!!record.date} />
+                    <DateTime value={record.departureAt || record.date!} dateOnly={!record.departureAt} />
                 </p>
             )}
             {record.period && (

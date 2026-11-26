@@ -100,6 +100,10 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         if (request.date() == null || request.date().isBefore(today)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("date", "invalid"));
         }
+        if (request.time() != null && !request.date().atTime(request.time()).atZone(OfferMapper.BISHKEK)
+                .isAfter(java.time.ZonedDateTime.now(OfferMapper.BISHKEK))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("time", "must_be_future"));
+        }
         order.setContactMethod(request.contactMethod());
         order.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         order.setFrom(toLocation(request.from()));
@@ -109,6 +113,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         order.setWeightKg(request.weightKg().setScale(3));
         order.setDimensions(OfferMapper.trimToNull(request.dimensions()));
         order.setDeliveryDate(request.date());
+        order.setDeliveryTime(request.time());
         order.setBudget(OfferMapper.money(request.budget()));
         order.setVehicleType(request.vehicleType());
     }
@@ -201,7 +206,8 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
                 order.getDeliveryDate(), OfferMapper.money(order.getBudget()), order.getStatus(),
                 isActive(order, today) && order.getRemovedAt() == null, OfferMapper.toBishkek(order.getCreatedAt()),
-                OfferMapper.toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType());
+                OfferMapper.toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType(),
+                order.getDeliveryTime());
     }
 
     private static Location toLocation(LocationRequest request) {

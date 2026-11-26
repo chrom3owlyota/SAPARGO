@@ -22,6 +22,8 @@ for (const key of [
     'Event',
     'MouseEvent',
     'FormData',
+    'innerHeight',
+    'innerWidth',
 ])
     globalThis[key] = dom.window[key];
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });

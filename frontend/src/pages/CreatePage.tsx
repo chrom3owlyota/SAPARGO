@@ -10,7 +10,7 @@ import { useSession } from '../session';
 import { bishkekDateTime, DateTime, Field, FormError, Icon, Money, State } from '../components/ui';
 import { useCreationBack } from '../navigation/creationReturn';
 import { CreationFrame, useCreationMobile } from '../publications/CreationFrame';
-import { PlaceInput } from '../components/PlaceInput';
+import { PlaceInput, type PlaceValue } from '../components/PlaceInput';
 import { AnimalRecipientFields, useAnimalRecipient } from '../components/AnimalRecipient';
 import { PhoneField, usePhone } from '../components/PhoneField';
 import { VehicleArt } from '../components/VehicleArt';
@@ -197,7 +197,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
     const draftKey = `sapargo.publicationDraft.${account?.id}.${type}${source ? `.${source.mode}.${source.id}` : ''}`;
     const [draft, setDraft, clearDraft] = useDraft(draftKey, () => ({
         ...newDraft(),
-        contactMethod: type === 'ride' ? '' : 'CALL',
+        contactMethod: 'CALL',
         telegramContact: source ? '' : (account?.phone ?? ''),
         ...source?.initial,
     }));
@@ -216,6 +216,12 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
     const [error, setError] = useState<unknown>();
     const [busy, setBusy] = useState(false);
     const [step, setStep] = useState(0);
+    const [pickup, setPickup] = useState<PlaceValue>({ text: draft.pickupArea, place: null });
+    useEffect(() => {
+        // Older saved passenger drafts did not have a default contact method.
+        if (!draft.contactMethod) setDraft((previous) => ({ ...previous, contactMethod: 'CALL' }));
+    }, [draft.contactMethod, setDraft]);
+    const usesPhone = draft.contactMethod !== 'TELEGRAM';
     const mobile = useCreationMobile();
     const focusFrame = useRef<number | null>(null);
     useEffect(
@@ -239,13 +245,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
     const cargoTrip = type === 'trip' && cargoVehicle(account?.vehicle?.type);
     const seats = draftSeats(draft, account);
     const steps = [
-        free
-            ? area
-                ? 'creationUi.availability'
-                : 'creationUi.routePeriod'
-            : type === 'parcel'
-              ? 'creationUi.routeDate'
-              : 'create.sections.routeTime',
+        free ? (area ? 'creationUi.availability' : 'creationUi.routePeriod') : 'create.sections.routeTime',
         `creationUi.details.${type}`,
         type === 'trip' || free ? 'creationUi.priceContact' : 'creationUi.budgetContact',
         'creationUi.review',
@@ -326,10 +326,11 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         const current = Object.fromEntries(
             Object.entries(result.errors).filter(([name]) => fieldStep(name) === step),
         );
-        const phoneValid = step !== 2 || phone.validate();
+        const phoneValid = step !== 2 || (usesPhone ? phone.validate() : !phone.required);
         setErrors(current);
         setError(undefined);
         if (Object.keys(current).length || !phoneValid) {
+            if (!phoneValid && !usesPhone) setError(new ApiError(409, 'phone_required'));
             showStep(step, true);
             return;
         }
@@ -419,22 +420,23 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
             );
         }
         if (['pricePerPassenger', 'parcelPrice', 'price', 'budget', 'desiredPrice'].includes(name)) {
+            const raw = String(draft[name] ?? '');
+            const valid = /^(?:\d{1,10}(?:\.\d{1,2})?)?$/.test(raw);
+            const cents = Math.round(Number(raw || 0) * 100);
+            const changePrice = (direction: number) =>
+                update(name, String(Math.min(999999999999, Math.max(0, cents + direction * 5000)) / 100));
             return (
                 <Field id={id} name={name} label={label} error={errors[name]}>
-                    <div
-                        className={`publication-creation__price-control${name !== 'pricePerPassenger' ? ' publication-creation__price-control--simple' : ''}`}
-                    >
-                        {name === 'pricePerPassenger' && (
-                            <button
-                                type="button"
-                                className="publication-creation__round"
-                                aria-label={t('creationUi.lowerPrice')}
-                                disabled={!Number(draft[name])}
-                                onClick={() => update(name, String(Math.max(0, Number(draft[name]) - 50)))}
-                            >
-                                −
-                            </button>
-                        )}
+                    <div className="publication-creation__price-control">
+                        <button
+                            type="button"
+                            className="publication-creation__round"
+                            aria-label={`${t('creationUi.lowerPrice')} · ${t(label)}`}
+                            disabled={!valid || cents <= 0}
+                            onClick={() => changePrice(-1)}
+                        >
+                            −
+                        </button>
                         <div className="publication-creation__price-input">
                             <input
                                 id={id}
@@ -449,19 +451,15 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                             />
                             <span>{t('creationUi.currency')}</span>
                         </div>
-                        {name === 'pricePerPassenger' && (
-                            <button
-                                type="button"
-                                className="publication-creation__round"
-                                aria-label={t('creationUi.higherPrice')}
-                                disabled={
-                                    !Number.isFinite(Number(draft[name])) || Number(draft[name]) > 9999999900
-                                }
-                                onClick={() => update(name, String(Number(draft[name] || 0) + 50))}
-                            >
-                                +
-                            </button>
-                        )}
+                        <button
+                            type="button"
+                            className="publication-creation__round"
+                            aria-label={`${t('creationUi.higherPrice')} · ${t(label)}`}
+                            disabled={!valid || cents >= 999999999999}
+                            onClick={() => changePrice(1)}
+                        >
+                            +
+                        </button>
                     </div>
                 </Field>
             );
@@ -489,6 +487,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         label={t(label)}
                         notPast
                         compact
+                        optional={type === 'parcel'}
                         onChange={(value) => update(name, value)}
                     />
                 ) : inputType === 'date' || inputType === 'datetime-local' ? (
@@ -605,7 +604,17 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         >
             <h2 className="publication-creation__section-title" id={`${type}-${variant}-title`}>
                 <span>
-                    {variant === 'route' ? 1 : variant === 'schedule' ? 2 : variant === 'vehicle' ? 3 : 4}
+                    {variant === 'route'
+                        ? 1
+                        : variant === 'schedule'
+                          ? type === 'cargo' || type === 'parcel'
+                              ? 3
+                              : 2
+                          : variant === 'vehicle'
+                            ? type === 'cargo' || type === 'parcel'
+                                ? 2
+                                : 3
+                            : 4}
                 </span>
                 {t(title)}
             </h2>
@@ -635,18 +644,22 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         }
         if (lock.current || !account) return;
         const result = collectForm();
-        const phoneValid = createdId ? true : phone.validate();
+        const phoneValid = !!createdId || (usesPhone ? phone.validate() : !phone.required);
         setErrors(result.errors);
         setError(undefined);
         if (Object.keys(result.errors).length || !phoneValid) {
-            setError(new ApiError(400, 'validation_failed', result.errors));
+            setError(
+                !phoneValid && !usesPhone
+                    ? new ApiError(409, 'phone_required')
+                    : new ApiError(400, 'validation_failed', result.errors),
+            );
             focusInvalid(result.errors);
             return;
         }
         lock.current = true;
         setBusy(true);
         try {
-            if (!createdId) await phone.save();
+            if (!createdId && usesPhone) await phone.save();
             const created = publishedId.current
                 ? { id: publishedId.current }
                 : editing
@@ -721,6 +734,46 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
             <dd>{value || t('create.review.notSet')}</dd>
         </div>
     );
+    const detailsFirst = type === 'cargo' || type === 'parcel';
+    const photoFields =
+        photoOwner && !editing ? (
+            <div className="create-photo-fields">
+                <PhotoPicker onChange={setFiles} disabled={busy} />
+            </div>
+        ) : null;
+    const commentField = field(
+        free ? 'conditions' : 'comment',
+        free ? 'freeTransport.conditions' : 'fields.comment',
+        'textarea',
+        1000,
+    );
+    const scheduleSection = section(
+        free ? 'creationUi.period' : 'creationUi.departure',
+        <>
+            <div
+                className={`publication-creation__dates${free ? ' publication-creation__dates--period' : ''}`}
+            >
+                {free ? (
+                    <>
+                        {field('availableFrom', 'freeTransport.availableFrom', 'datetime-local')}
+                        {field('availableUntil', 'freeTransport.availableUntil', 'datetime-local')}
+                    </>
+                ) : (
+                    <>
+                        {field('date', 'fields.date', 'date')}
+                        {field(
+                            'time',
+                            type === 'parcel' ? 'creationUi.parcelTime' : 'fields.departureTime',
+                            'time',
+                        )}
+                    </>
+                )}
+            </div>
+            {free && <p className="sg-hint">{t('freeTransport.timeHint')}</p>}
+        </>,
+        0,
+        'schedule',
+    );
     return (
         <CreationFrame
             type={type}
@@ -762,33 +815,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                 0,
                 'route',
             )}
-            {section(
-                free
-                    ? 'creationUi.period'
-                    : type === 'parcel'
-                      ? 'create.sections.date'
-                      : 'creationUi.departure',
-                <>
-                    <div
-                        className={`publication-creation__dates${free ? ' publication-creation__dates--period' : ''}`}
-                    >
-                        {free ? (
-                            <>
-                                {field('availableFrom', 'freeTransport.availableFrom', 'datetime-local')}
-                                {field('availableUntil', 'freeTransport.availableUntil', 'datetime-local')}
-                            </>
-                        ) : (
-                            <>
-                                {field('date', 'fields.date', 'date')}
-                                {type !== 'parcel' && field('time', 'fields.departureTime', 'time')}
-                            </>
-                        )}
-                    </div>
-                    {free && <p className="sg-hint">{t('freeTransport.timeHint')}</p>}
-                </>,
-                0,
-                'schedule',
-            )}
+            {!detailsFirst && scheduleSection}
             {section(
                 steps[1],
                 <>
@@ -856,8 +883,24 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                     ] as const
                                 ).map(check)}
                             </div>
-                            {draft.allowsPickupAtAddress &&
-                                field('pickupArea', 'fields.pickupArea', 'text', 200)}
+                            {draft.allowsPickupAtAddress && (
+                                <Field
+                                    id={`${type}-pickupArea`}
+                                    name="pickupArea"
+                                    label="fields.pickupArea"
+                                    error={errors.pickupArea}
+                                >
+                                    <PlaceInput
+                                        id={`${type}-pickupArea`}
+                                        value={pickup}
+                                        error={errors.pickupArea}
+                                        onChange={(value) => {
+                                            setPickup(value);
+                                            update('pickupArea', value.text);
+                                        }}
+                                    />
+                                </Field>
+                            )}
                         </>
                     )}
                     {(type === 'ride' || type === 'parcel') && (
@@ -914,11 +957,11 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                     true,
                                 )}
                                 {field('cargoType', 'fields.cargoType', 'text', 200)}
-                                {field('weightKg', 'fields.weightKg', 'number')}
                             </div>
                             <fieldset className="create-size">
-                                <legend className="sg-label">{t('fields.cargoSize')}</legend>
-                                <div className="sg-form-grid sg-form-grid--3">
+                                <legend className="sg-visually-hidden">{t('fields.cargoSize')}</legend>
+                                <div className="publication-creation__measurements">
+                                    {field('weightKg', 'fields.weightKg', 'number')}
                                     {sizeFields.map((name) => (
                                         <Field
                                             key={name}
@@ -968,6 +1011,10 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                     <small className="sg-hint">{t('fields.needsLoadersHint')}</small>
                                 </span>
                             </label>
+                            <div className="publication-creation__details-extras">
+                                {commentField}
+                                {photoFields}
+                            </div>
                         </>
                     )}
                     {type === 'parcel' && (
@@ -984,32 +1031,29 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                 />
                                 {field('weightKg', 'fields.weightKg', 'number')}
                             </div>
-                            {field('description', 'fields.parcelDescription', 'textarea', 1000)}
                             {field('dimensions', 'fields.parcelDimensions', 'text', 200)}
+                            <div className="publication-creation__details-extras">
+                                {field('description', 'fields.parcelDescription', 'textarea', 1000)}
+                                {photoFields}
+                            </div>
                         </>
                     )}
                     {type === 'ride' && (
                         <>
                             {field('passengers', 'fields.passengers', 'number')}
-                            {check('baggage')}
+                            <div className="publication-creation__baggage-comment">
+                                {check('baggage')}
+                                {commentField}
+                            </div>
                         </>
                     )}
-                    {type !== 'parcel' &&
-                        field(
-                            free ? 'conditions' : 'comment',
-                            free ? 'freeTransport.conditions' : 'fields.comment',
-                            'textarea',
-                            1000,
-                        )}
-                    {photoOwner && !editing && (
-                        <div className="create-photo-fields">
-                            <PhotoPicker onChange={setFiles} disabled={busy} />
-                        </div>
-                    )}
+                    {!['parcel', 'cargo', 'ride'].includes(type) && commentField}
+                    {type === 'animals' && photoFields}
                 </>,
                 1,
                 'vehicle',
             )}
+            {detailsFirst && scheduleSection}
             {section(
                 steps[2],
                 <>
@@ -1061,19 +1105,29 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         true,
                     )}
                     {draft.contactMethod === 'TELEGRAM' && publicationInput('telegramContact')}
-                    {phone.required ? (
-                        <PhoneField phone={phone} />
-                    ) : (
-                        <div className="publication-creation__phone">
-                            <span className="sg-label">{t('fields.phone')}</span>
-                            <p>
-                                <Icon name="phone" size={18} />
-                                <strong>
-                                    {account?.phone?.replace(/^(\+996)(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4')}
-                                </strong>
-                            </p>
-                        </div>
+                    {!usesPhone && phone.required && (
+                        <p className="sg-hint">
+                            {t('creationUi.profilePhoneRequired')}{' '}
+                            <Link to="/profile.html">{t('nav.profile')}</Link>
+                        </p>
                     )}
+                    {usesPhone &&
+                        (phone.required ? (
+                            <PhoneField phone={phone} />
+                        ) : (
+                            <div className="publication-creation__phone">
+                                <span className="sg-label">{t('fields.phone')}</span>
+                                <p>
+                                    <Icon name="phone" size={18} />
+                                    <strong>
+                                        {account?.phone?.replace(
+                                            /^(\+996)(\d{3})(\d{3})(\d{3})$/,
+                                            '$1 $2 $3 $4',
+                                        )}
+                                    </strong>
+                                </p>
+                            </div>
+                        ))}
                     <div className="publication-creation__desktop-review">
                         <h3>
                             {area
@@ -1084,7 +1138,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         <p>
                             {free
                                 ? [draft.availableFrom, draft.availableUntil].filter(Boolean).join(' — ')
-                                : [draft.date, type !== 'parcel' && draft.time].filter(Boolean).join(' · ')}
+                                : [draft.date, draft.time].filter(Boolean).join(' · ')}
                         </p>
                         <button
                             type="submit"
@@ -1133,7 +1187,8 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                     'fields.date',
                                     draft.date && <DateTime value={draft.date} dateOnly />,
                                 )}
-                                {type !== 'parcel' && summary('fields.departureTime', draft.time)}
+                                {(type !== 'parcel' || draft.time) &&
+                                    summary('fields.departureTime', draft.time)}
                             </>
                         )}
                         {type === 'trip' && (
@@ -1230,7 +1285,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                             summary('fields.contactMethod', t(`contactMethod.${draft.contactMethod}`))}
                         {draft.contactMethod === 'TELEGRAM' &&
                             summary('fields.telegramContact', draft.telegramContact)}
-                        {summary('fields.phone', account?.phone || phone.phone)}
+                        {usesPhone && summary('fields.phone', account?.phone || phone.phone)}
                         {type === 'animals' && !editing && (
                             <>
                                 {summary(

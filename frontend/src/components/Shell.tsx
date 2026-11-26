@@ -177,7 +177,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <a className="sg-skip-link" href="#sg-main">
                 {t('shell.skip')}
             </a>
-            <header className={`sg-header${creating ? ' sg-header--creating sg-header--creation' : ''}`}>
+            <header className={`sg-header${creating ? ' sg-header--creating' : ''}`}>
                 <div className="sg-container sg-header__inner">
                     <Link className="sg-logo" to="/">
                         <picture>

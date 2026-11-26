@@ -57,6 +57,7 @@ export function TimeInput({
     label,
     error,
     compact = false,
+    optional = false,
 }: {
     id: string;
     value: string;
@@ -66,6 +67,7 @@ export function TimeInput({
     notPast?: boolean;
     error?: string;
     compact?: boolean;
+    optional?: boolean;
 }) {
     const { t } = useLanguage();
     const [customTime, setCustomTime] = useState(false);
@@ -99,6 +101,11 @@ export function TimeInput({
                 role="group"
                 aria-label={t('calendar.quickTimes')}
             >
+                {optional && (
+                    <button type="button" aria-pressed={!value} onClick={() => onChange('')}>
+                        {t('creationUi.anyTime')}
+                    </button>
+                )}
                 {QUICK_TIMES.map((time) => (
                     <button
                         key={time}

@@ -202,8 +202,14 @@ export function PublicationCard({
             </h3>
             <p className="sg-muted">
                 <DateTime
-                    value={type === 'parcel' ? parcel.date : trip.departureAt}
-                    dateOnly={type === 'parcel'}
+                    value={
+                        type === 'parcel'
+                            ? parcel.time
+                                ? `${parcel.date}T${parcel.time}:00+06:00`
+                                : parcel.date
+                            : trip.departureAt
+                    }
+                    dateOnly={type === 'parcel' && !parcel.time}
                 />
             </p>
             {type === 'cargo' && <h4 className="feed-card__cargo-type">{cargo.cargoType}</h4>}

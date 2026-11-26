@@ -73,6 +73,15 @@ export function CreationFrame({
             data-step={step + 1}
             className={`publication-creation${map.active ? ' publication-creation--map-active' : ''}${map.expanded ? ' publication-creation--map search-page--map' : ''}`}
         >
+            <button
+                type="button"
+                className="sg-btn sg-btn--soft publication-creation__source-back"
+                onClick={back}
+                aria-label={t('creationUi.backToSource')}
+            >
+                <Icon name="arrow-left" />
+                {t('common.back')}
+            </button>
             <h1 className="publication-creation__title">{heading}</h1>
             <form
                 className="publication-creation__form"

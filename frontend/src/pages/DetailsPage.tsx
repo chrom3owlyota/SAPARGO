@@ -153,8 +153,14 @@ export default function DetailsPage() {
                                 </h2>
                                 <p className="details-head__meta sg-muted">
                                     <DateTime
-                                        value={'date' in item ? item.date : item.departureAt}
-                                        dateOnly={'date' in item}
+                                        value={
+                                            'date' in item
+                                                ? item.time
+                                                    ? `${item.date}T${item.time}:00+06:00`
+                                                    : item.date
+                                                : item.departureAt
+                                        }
+                                        dateOnly={'date' in item && !item.time}
                                     />
                                 </p>
                             </div>

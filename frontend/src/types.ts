@@ -168,6 +168,7 @@ export interface Parcel {
     weightKg: string;
     dimensions: string | null;
     date: string;
+    time?: string | null;
     budget: string;
     status: string;
     active: boolean;

@@ -21,6 +21,7 @@ import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -74,6 +75,34 @@ class ParcelOrderServiceImplTest {
         sender.setPhone("+996700123456");
         var error = assertThrows(ApiException.class, () -> service.create(request(today().minusDays(1))));
         assertEquals("invalid", error.getFieldErrors().get("date"));
+        verifyNoInteractions(orders);
+    }
+
+    @Test
+    void optionalTimeIsSavedReturnedAndCanBeClearedOnUpdate() {
+        when(users.getCurrentUser()).thenReturn(sender);
+        when(orders.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        var base = request(today().plusDays(1));
+        var timed = new ParcelOrderCreateRequest(base.from(), base.to(), base.category(), base.description(),
+                base.weightKg(), base.dimensions(), base.date(), base.budget(), null, null, null, LocalTime.of(12, 30));
+        assertEquals(LocalTime.of(12, 30), service.create(timed).time());
+        verify(orders).saveAndFlush(argThat(value -> LocalTime.of(12, 30).equals(value.getDeliveryTime())));
+
+        ParcelOrder saved = order(base.date());
+        saved.setDeliveryTime(timed.time());
+        when(orders.findByIdForUpdate(saved.getId())).thenReturn(Optional.of(saved));
+        assertNull(service.update(saved.getId(), base).time());
+        assertNull(saved.getDeliveryTime());
+    }
+
+    @Test
+    void rejectsElapsedTimeTodayButKeepsDateOnlyCompatibility() {
+        when(users.getCurrentUser()).thenReturn(sender);
+        var base = request(today());
+        var elapsed = new ParcelOrderCreateRequest(base.from(), base.to(), base.category(), base.description(),
+                base.weightKg(), base.dimensions(), base.date(), base.budget(), null, null, null, LocalTime.MIDNIGHT);
+        var error = assertThrows(ApiException.class, () -> service.create(elapsed));
+        assertEquals("must_be_future", error.getFieldErrors().get("time"));
         verifyNoInteractions(orders);
     }
 

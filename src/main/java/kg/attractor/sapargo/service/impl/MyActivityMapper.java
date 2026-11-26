@@ -11,6 +11,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -68,6 +69,11 @@ final class MyActivityMapper {
             default -> text(parent, "description");
         };
         LocalDate date = date(kind.equals("free-request") ? text(entry, "requested_date") : text(parent, "delivery_date"));
+        OffsetDateTime departureAt = time(parent, "departure_at");
+        String deliveryTime = text(parent, "delivery_time");
+        if (departureAt == null && date != null && deliveryTime != null) {
+            departureAt = date.atTime(LocalTime.parse(deliveryTime)).atZone(OfferMapper.BISHKEK).toOffsetDateTime();
+        }
         MyActivityResponse.Period period = kind.equals("free-publication")
                 ? new MyActivityResponse.Period(time(parent, "available_from"), time(parent, "available_until")) : null;
         MyActivityResponse.ReviewTarget review = null;
@@ -84,7 +90,7 @@ final class MyActivityMapper {
                 row.publication(), row.hasOrder(), new MyActivityResponse.Route(text(parent, "mode"),
                 place(parent, "from"), place(parent, "to"), place(parent, "area")),
                 price, priceKind, text(parent, "price_unit"), description, text(parent, "weight_kg"),
-                date, time(parent, "departure_at"), period, person, vehicle(row),
+                date, departureAt, period, person, vehicle(row),
                 row.publication() && !kind.equals("trip-publication") ? row.pending() : 0,
                 kind.equals("trip-publication") || kind.equals("free-pending") ? row.pending() : 0,
                 row.confirmed(), targetType, uuid(parent, "id"), action, review,
