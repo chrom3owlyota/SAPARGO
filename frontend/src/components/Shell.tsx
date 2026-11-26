@@ -10,6 +10,7 @@ import { ChatCount } from '../chat/ChatCount';
 import { messagesUrl } from '../chat/chat';
 import { notificationsLink } from '../navigation/notificationsReturn';
 import { PageScrolling } from './PageScrolling';
+import { useRememberCreationOrigin } from '../navigation/creationReturn';
 import logo from '../assets/SaparGo-logo-v5.png';
 import icon from '../assets/SaparGo-icon-v5.png';
 
@@ -80,6 +81,7 @@ export function LayoutSwitch() {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
+    useRememberCreationOrigin();
     const { account, pending, error, role, isAdmin, setRole, logout } = useSession();
     const { t } = useLanguage();
     const location = useLocation();
@@ -87,6 +89,7 @@ export function Shell({ children }: { children: ReactNode }) {
     const messagesLink = messagesUrl(location.pathname + location.search + location.hash);
     const [menu, setMenu] = useState(false);
     const params = new URLSearchParams(location.search);
+    const creating = location.pathname === '/create.html';
     const active =
         location.pathname === '/admin.html'
             ? 'admin'
@@ -174,7 +177,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <a className="sg-skip-link" href="#sg-main">
                 {t('shell.skip')}
             </a>
-            <header className="sg-header">
+            <header className={`sg-header${creating ? ' sg-header--creating sg-header--creation' : ''}`}>
                 <div className="sg-container sg-header__inner">
                     <Link className="sg-logo" to="/">
                         <picture>
@@ -303,13 +306,13 @@ export function Shell({ children }: { children: ReactNode }) {
                 {children}
             </main>
             {active === 'home' && (
-                <footer className="sg-footer">
+                <footer className={`sg-footer${creating ? ' sg-footer--creating' : ''}`}>
                     <div className="sg-container sg-footer__inner">
                         <p className="sg-footer__copy">© 2026 SaparGo</p>
                     </div>
                 </footer>
             )}
-            <div className="sg-bottom">
+            <div className={`sg-bottom${creating ? ' sg-bottom--creating' : ''}`}>
                 <nav className="sg-bottom-nav" aria-label={t('nav.main')}>
                     {navigation('sg-bottom-nav__link')}
                 </nav>

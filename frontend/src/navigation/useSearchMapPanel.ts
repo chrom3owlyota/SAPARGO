@@ -381,6 +381,7 @@ export function useSearchMapPanel() {
         pointerUp,
         pointerCancel,
         close: () => animate(false),
+        open: () => animate(true),
         activateHandle: (event: MouseEvent<HTMLButtonElement>) => {
             if (event.detail === 0) animate(true);
         },
