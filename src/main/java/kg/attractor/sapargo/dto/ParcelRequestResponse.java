@@ -20,6 +20,11 @@ public record ParcelRequestResponse(
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         boolean canReview,
-        ReviewResponse myReview
+        ReviewResponse myReview,
+        ItemSize size
 ) {
+    public ParcelRequestResponse(UUID id, String publicId, UUID tripId, UserSummaryResponse sender, String description, BigDecimal price, ParcelRequestStatus status, OffsetDateTime createdAt, OffsetDateTime updatedAt, boolean canReview, ReviewResponse myReview) {
+        this(id, publicId, tripId, sender, description, price, status, createdAt, updatedAt, canReview, myReview, null);
+    }
+
 }

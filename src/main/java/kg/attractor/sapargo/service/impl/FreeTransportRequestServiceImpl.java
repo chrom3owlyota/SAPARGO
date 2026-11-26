@@ -107,6 +107,8 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         request.setClient(client);
         request.setDate(body.date());
         request.setDescription(body.description().trim());
+        request.setSize(ItemSizes.read(body.size()));
+        request.setRecipient(DeliveryRecipients.create(client, body.recipient()));
         request.setComment(trimToNull(body.comment()));
         FreeTransportRequestResponse result = response(requests.saveAndFlush(request), now);
         if (eventNotifications != null) eventNotifications.send(transport.getDriver(), client,
@@ -360,6 +362,6 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
                 toSummary(request.getClient()), request.getDate(), request.getDescription(), request.getComment(),
                 effectiveStatus(request, now), toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()),
                 request.getAgreedPrice() == null ? null : money(request.getAgreedPrice()),
-                !startOf(request, request.getFreeTransport()).isAfter(now));
+                !startOf(request, request.getFreeTransport()).isAfter(now), ItemSizes.view(request.getSize()));
     }
 }

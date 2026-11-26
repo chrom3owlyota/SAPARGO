@@ -1,7 +1,9 @@
+import { ItemSizeFields } from '../components/ItemSizeFields';
+import { dimensionsFrom, dimensionFields } from '../publications/itemSize';
 import { DateInput, TimeInput } from '../components/DateInput';
 import { CatalogLabel, CatalogSelect, useCatalog } from '../components/Catalog';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDraft } from '../useDraft';
 import { ApiError, request } from '../api';
@@ -22,12 +24,10 @@ import {
     draftSeats,
     newDraft,
     prefillDraft,
-    sizeError,
-    sizeFields,
     sizeLabel,
     type PublicationDraft,
 } from '../publications/draft';
-import type { Publication, PublicationType } from '../types';
+import type { AnimalRecipient, Publication, PublicationType } from '../types';
 import { TripCapabilities } from '../components/TripCapabilities';
 import { PhotoPicker } from '../components/PhotoPicker';
 import { Photos, uploadPhotos, type PhotoOwner } from '../components/Photos';
@@ -43,6 +43,7 @@ export default function CreatePage() {
     const { account, role, isAdmin, setRole } = useSession();
     const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
+    const location = useLocation();
     const type = params.get('type') as PublicationType | null;
     const goBack = useCreationBack();
     const editId = params.get('edit');
@@ -97,7 +98,12 @@ export default function CreatePage() {
                                     next.set('back', 'create');
                                     next.delete('edit');
                                     next.delete('repeat');
-                                    setParams(next);
+                                    setParams(next, {
+                                        state: {
+                                            creationChooser:
+                                                location.pathname + location.search + location.hash,
+                                        },
+                                    });
                                 }}
                             >
                                 <span className="create-choice__icon">
@@ -155,7 +161,12 @@ export default function CreatePage() {
         </div>
     );
 }
-type FormSource = { mode: 'edit' | 'repeat'; id: string; initial: Partial<PublicationDraft> };
+type FormSource = {
+    mode: 'edit' | 'repeat';
+    id: string;
+    initial: Partial<PublicationDraft>;
+    recipient?: AnimalRecipient;
+};
 function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mode: FormSource['mode'] }) {
     const { account } = useSession();
     const result = useQuery({
@@ -163,6 +174,17 @@ function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mo
         queryFn: ({ signal }) =>
             request<Publication>(`/api/${endpoints[type]}/${encodeURIComponent(id)}`, { signal }),
     });
+    const hasRecipient = ['cargo', 'parcel', 'animals'].includes(type);
+    const recipient = useQuery({
+        queryKey: ['creation-recipient', account?.id, type, id],
+        queryFn: () =>
+            request<AnimalRecipient>(`/api/${endpoints[type]}/${encodeURIComponent(id)}/recipient`),
+        enabled: hasRecipient,
+        gcTime: 0,
+    });
+    if (hasRecipient && recipient.isPending) return <State />;
+    if (hasRecipient && recipient.isError)
+        return <State state="error" retry={() => void recipient.refetch()} />;
     if (result.isPending) return <State />;
     if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
     const item = result.data;
@@ -178,18 +200,24 @@ function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mo
     return (
         <PublicationForm
             type={type}
-            source={{ mode, id, initial: draftFromPublication(type, item, mode === 'edit') }}
+            source={{
+                mode,
+                id,
+                initial: draftFromPublication(type, item, mode === 'edit'),
+                recipient: hasRecipient ? recipient.data : undefined,
+            }}
         />
     );
 }
 function PublicationForm({ type, source }: { type: PublicationType; source?: FormSource }) {
+    const location = useLocation();
     const editing = source?.mode === 'edit';
     const { account } = useSession();
     const { t } = useLanguage();
     const navigate = useNavigate();
     const client = useQueryClient();
     const phone = usePhone();
-    const recipient = useAnimalRecipient();
+    const recipient = useAnimalRecipient(source?.recipient);
     const catalog = useCatalog(
         type === 'animals' ? 'ANIMAL_TYPE' : 'PARCEL_CATEGORY',
         type === 'animals' || type === 'parcel',
@@ -201,6 +229,13 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         telegramContact: source ? '' : (account?.phone ?? ''),
         ...source?.initial,
     }));
+    useEffect(() => {
+        if (!draft.sizeChanged && dimensionFields.every((name) => !draft[name])) {
+            const previous = dimensionsFrom(draft);
+            if (dimensionFields.some((name) => previous[name]))
+                setDraft((value) => ({ ...value, ...previous }));
+        }
+    }, [draft.sizeChanged, draft.lengthCm, draft.widthCm, draft.heightCm]);
     const [params, setParams] = useSearchParams();
     useEffect(() => {
         const source = params.get('fromSearch');
@@ -210,7 +245,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         const next = new URLSearchParams(params);
         next.delete('fromSearch');
         next.set('backSearch', source);
-        setParams(next, { replace: true });
+        setParams(next, { replace: true, state: location.state });
     }, [params, setParams, setDraft, type]);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<unknown>();
@@ -284,7 +319,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                 'phone',
                 'phoneCountry',
             ].includes(name) ||
-            name.startsWith('recipient.')
+            (name.startsWith('recipient.') && type === 'animals')
         )
             return 2;
         return 1;
@@ -472,7 +507,11 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         id={id}
                         name={name}
                         value={String(draft[name] ?? '')}
-                        placeholder={t('creationUi.commentPlaceholder')}
+                        placeholder={t(
+                            name === 'description'
+                                ? 'creationUi.contentsPlaceholder'
+                                : 'creationUi.commentPlaceholder',
+                        )}
                         rows={3}
                         maxLength={maxLength}
                         aria-invalid={!!errors[name]}
@@ -568,7 +607,13 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         );
     }
     const check = (
-        name: 'allowsParcels' | 'allowsBaggage' | 'allowsSmallCargo' | 'allowsPickupAtAddress' | 'baggage',
+        name:
+            | 'allowsParcels'
+            | 'allowsBaggage'
+            | 'allowsSmallCargo'
+            | 'allowsPickupAtAddress'
+            | 'baggage'
+            | 'allowsPets',
     ) => (
         <button
             key={name}
@@ -592,6 +637,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                     });
             }}
         >
+            {name === 'allowsPets' && draft.allowsPets && <Icon name="check" size={18} />}
             {t(`creationUi.${name}`)}
         </button>
     );
@@ -623,13 +669,15 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
     );
     function collectForm(): ReturnType<typeof collectPublication> {
         if (!account) return { body: {}, errors: {} };
-        const result = createdId ? { body: {}, errors: {} } : collectPublication(type, draft, account);
+        const result = createdId
+            ? { body: {}, errors: {} }
+            : collectPublication(type, draft, account, { editing });
         if (!createdId && (type === 'animals' || type === 'parcel')) {
             const name = type === 'animals' ? 'animalType' : 'category';
             if (!catalog.data?.some((item) => item.code === draft[name]))
                 result.errors[name] = 'catalog_inactive';
         }
-        if (!createdId && !editing && type === 'animals') {
+        if (!createdId && ['cargo', 'parcel', 'animals'].includes(type) && (!editing || recipient.dirty)) {
             const collected = recipient.collect();
             Object.assign(result.errors, collected.errors);
             Object.assign(result.body, { recipient: collected.body });
@@ -686,7 +734,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
             }
             await client.invalidateQueries({ predicate: (entry) => entry.queryKey[0] !== 'account' });
             clearDraft();
-            navigate(`/details.html?type=${type}&id=${created.id}`, { replace: true });
+            navigate(`/details.html?type=${type}&id=${created.id}&returnTo=%2F`, { replace: true });
         } catch (caught) {
             if (photoOwner && !editing && publishedId.current)
                 setDraft((previous) => ({ ...previous, createdId: publishedId.current }));
@@ -721,7 +769,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                 )}
                 <Link
                     className="sg-btn sg-btn--primary"
-                    to={`/details.html?type=${type}&id=${createdId}`}
+                    to={`/details.html?type=${type}&id=${createdId}&returnTo=%2F`}
                     onClick={clearDraft}
                 >
                     {t('my.open')}
@@ -735,6 +783,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         </div>
     );
     const detailsFirst = type === 'cargo' || type === 'parcel';
+    const displayedSize = sizeLabel(draft) || (draft.sizeChanged ? '' : draft.dimensions);
     const photoFields =
         photoOwner && !editing ? (
             <div className="create-photo-fields">
@@ -744,11 +793,11 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
     const commentField = field(
         free ? 'conditions' : 'comment',
         free ? 'freeTransport.conditions' : 'fields.comment',
-        'textarea',
+        type === 'animals' ? 'text' : 'textarea',
         1000,
     );
     const scheduleSection = section(
-        free ? 'creationUi.period' : 'creationUi.departure',
+        free ? 'creationUi.period' : type === 'parcel' ? 'creationUi.parcelPickup' : 'creationUi.departure',
         <>
             <div
                 className={`publication-creation__dates${free ? ' publication-creation__dates--period' : ''}`}
@@ -760,16 +809,17 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                     </>
                 ) : (
                     <>
-                        {field('date', 'fields.date', 'date')}
+                        {field('date', 'creationUi.chooseDate', 'date')}
                         {field(
                             'time',
-                            type === 'parcel' ? 'creationUi.parcelTime' : 'fields.departureTime',
+                            type === 'parcel' ? 'creationUi.parcelTime' : 'creationUi.chooseTime',
                             'time',
                         )}
                     </>
                 )}
             </div>
             {free && <p className="sg-hint">{t('freeTransport.timeHint')}</p>}
+            {type === 'parcel' && <p className="sg-hint">{t('creationUi.parcelScheduleHint')}</p>}
         </>,
         0,
         'schedule',
@@ -815,140 +865,129 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                 0,
                 'route',
             )}
-            {!detailsFirst && scheduleSection}
-            {section(
-                steps[1],
-                <>
-                    {(type === 'trip' || free) && account?.vehicle && (
-                        <div className="publication-creation__car">
-                            <VehicleArt type={account.vehicle.type} />
-                            <div>
-                                <span>{t('creationUi.yourVehicle')}</span>
-                                <strong>
-                                    {account.vehicle.brand} {account.vehicle.model}
-                                </strong>
-                            </div>
-                            <Link
-                                className="publication-creation__chip publication-creation__car-edit"
-                                to="/profile.html#vehicle"
-                            >
-                                {t('creationUi.change')}
-                            </Link>
-                        </div>
-                    )}
-                    {type === 'trip' && (
-                        <>
-                            {cargoTrip ? (
-                                <Field
-                                    id={`${type}-onePassenger`}
-                                    name="onePassenger"
-                                    label="fields.passengerSeat"
-                                    error={errors.onePassenger || errors.offeredSeats}
-                                    hint={
-                                        account?.vehicle?.passengerCapacity
-                                            ? 'fields.onePassengerHint'
-                                            : 'fields.onePassengerNoSeats'
-                                    }
+            <div className="publication-creation__main-column" data-stacked={!detailsFirst && !free}>
+                {!detailsFirst && scheduleSection}
+                {section(
+                    steps[1],
+                    <>
+                        {(type === 'trip' || free) && account?.vehicle && (
+                            <div className="publication-creation__car">
+                                <VehicleArt type={account.vehicle.type} />
+                                <div>
+                                    <span>{t('creationUi.yourVehicle')}</span>
+                                    <strong>
+                                        {account.vehicle.brand} {account.vehicle.model}
+                                    </strong>
+                                </div>
+                                <Link
+                                    className="publication-creation__chip publication-creation__car-edit"
+                                    to="/profile.html#vehicle"
                                 >
-                                    <label className="sg-check">
-                                        <input
-                                            id={`${type}-onePassenger`}
-                                            type="checkbox"
-                                            name="onePassenger"
-                                            checked={draft.onePassenger}
-                                            aria-invalid={!!(errors.onePassenger || errors.offeredSeats)}
-                                            onChange={(event) => {
-                                                update('onePassenger', event.target.checked);
-                                                setErrors((previous) => {
-                                                    const next = { ...previous };
-                                                    delete next.onePassenger;
-                                                    delete next.offeredSeats;
-                                                    return next;
-                                                });
+                                    {t('creationUi.change')}
+                                </Link>
+                            </div>
+                        )}
+                        {type === 'trip' && (
+                            <>
+                                {cargoTrip ? (
+                                    <Field
+                                        id={`${type}-onePassenger`}
+                                        name="onePassenger"
+                                        label="fields.passengerSeat"
+                                        error={errors.onePassenger || errors.offeredSeats}
+                                        hint={
+                                            account?.vehicle?.passengerCapacity
+                                                ? 'fields.onePassengerHint'
+                                                : 'fields.onePassengerNoSeats'
+                                        }
+                                    >
+                                        <label className="sg-check">
+                                            <input
+                                                id={`${type}-onePassenger`}
+                                                type="checkbox"
+                                                name="onePassenger"
+                                                checked={draft.onePassenger}
+                                                aria-invalid={!!(errors.onePassenger || errors.offeredSeats)}
+                                                onChange={(event) => {
+                                                    update('onePassenger', event.target.checked);
+                                                    setErrors((previous) => {
+                                                        const next = { ...previous };
+                                                        delete next.onePassenger;
+                                                        delete next.offeredSeats;
+                                                        return next;
+                                                    });
+                                                }}
+                                            />
+                                            <span>{t('fields.onePassenger')}</span>
+                                        </label>
+                                    </Field>
+                                ) : (
+                                    field('offeredSeats', 'creationUi.passengerSeats', 'number')
+                                )}
+                                <div className="publication-creation__capabilities">
+                                    {(
+                                        [
+                                            'allowsParcels',
+                                            'allowsBaggage',
+                                            'allowsSmallCargo',
+                                            'allowsPickupAtAddress',
+                                        ] as const
+                                    ).map(check)}
+                                </div>
+                                {draft.allowsPickupAtAddress && (
+                                    <Field
+                                        id={`${type}-pickupArea`}
+                                        name="pickupArea"
+                                        label="fields.pickupArea"
+                                        error={errors.pickupArea}
+                                    >
+                                        <PlaceInput
+                                            id={`${type}-pickupArea`}
+                                            value={pickup}
+                                            error={errors.pickupArea}
+                                            onChange={(value) => {
+                                                setPickup(value);
+                                                update('pickupArea', value.text);
                                             }}
                                         />
-                                        <span>{t('fields.onePassenger')}</span>
-                                    </label>
-                                </Field>
-                            ) : (
-                                field('offeredSeats', 'creationUi.passengerSeats', 'number')
-                            )}
-                            <div className="publication-creation__capabilities">
-                                {(
-                                    [
-                                        'allowsParcels',
-                                        'allowsBaggage',
-                                        'allowsSmallCargo',
-                                        'allowsPickupAtAddress',
-                                    ] as const
-                                ).map(check)}
-                            </div>
-                            {draft.allowsPickupAtAddress && (
-                                <Field
-                                    id={`${type}-pickupArea`}
-                                    name="pickupArea"
-                                    label="fields.pickupArea"
-                                    error={errors.pickupArea}
-                                >
-                                    <PlaceInput
-                                        id={`${type}-pickupArea`}
-                                        value={pickup}
-                                        error={errors.pickupArea}
-                                        onChange={(value) => {
-                                            setPickup(value);
-                                            update('pickupArea', value.text);
-                                        }}
-                                    />
-                                </Field>
-                            )}
-                        </>
-                    )}
-                    {(type === 'ride' || type === 'parcel') && (
-                        <Field
-                            id={`${type}-vehicleType`}
-                            name="vehicleType"
-                            label="fields.preferredVehicleType"
-                            error={errors.vehicleType}
-                        >
-                            <select
+                                    </Field>
+                                )}
+                            </>
+                        )}
+                        {(type === 'ride' || type === 'parcel') && (
+                            <Field
                                 id={`${type}-vehicleType`}
-                                className="sg-select"
-                                value={draft.vehicleType}
-                                onChange={(event) => update('vehicleType', event.target.value)}
+                                name="vehicleType"
+                                label="fields.preferredVehicleType"
+                                error={errors.vehicleType}
                             >
-                                <option value="">{t('search.anyTripVehicle')}</option>
-                                {['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].map((value) => (
-                                    <option key={value} value={value}>
-                                        {t(`vehicleType.${value}`)}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
-                    )}
-                    {type === 'animals' && (
-                        <div className="sg-form-grid sg-form-grid--2">
-                            <CatalogSelect
-                                kind="ANIMAL_TYPE"
-                                id={`${type}-animalType`}
-                                name="animalType"
-                                label="future.animals.type"
-                                value={draft.animalType}
-                                error={errors.animalType}
-                                onChange={(value) => update('animalType', value)}
-                            />
-                            {publicationInput('animalCount')}
-                            {select(
-                                'vehicleType',
-                                'vehicle.fields.type',
-                                ['PORTER', 'GAZELLE', 'TRUCK'],
-                                'vehicleType',
-                                true,
-                            )}
-                        </div>
-                    )}
-                    {type === 'cargo' && (
-                        <>
-                            <div className="sg-form-grid sg-form-grid--2">
+                                <select
+                                    id={`${type}-vehicleType`}
+                                    className="sg-select"
+                                    value={draft.vehicleType}
+                                    onChange={(event) => update('vehicleType', event.target.value)}
+                                >
+                                    <option value="">{t('search.anyTripVehicle')}</option>
+                                    {['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].map((value) => (
+                                        <option key={value} value={value}>
+                                            {t(`vehicleType.${value}`)}
+                                        </option>
+                                    ))}
+                                </select>
+                            </Field>
+                        )}
+                        {type === 'animals' && (
+                            <div className="sg-form-grid sg-form-grid--2 publication-creation__animal-details">
+                                <CatalogSelect
+                                    kind="ANIMAL_TYPE"
+                                    id={`${type}-animalType`}
+                                    name="animalType"
+                                    label="future.animals.type"
+                                    value={draft.animalType}
+                                    error={errors.animalType}
+                                    onChange={(value) => update('animalType', value)}
+                                />
+                                {publicationInput('animalCount')}
                                 {select(
                                     'vehicleType',
                                     'vehicle.fields.type',
@@ -956,104 +995,130 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                     'vehicleType',
                                     true,
                                 )}
-                                {field('cargoType', 'fields.cargoType', 'text', 200)}
+                                {commentField}
                             </div>
-                            <fieldset className="create-size">
-                                <legend className="sg-visually-hidden">{t('fields.cargoSize')}</legend>
-                                <div className="publication-creation__measurements">
-                                    {field('weightKg', 'fields.weightKg', 'number')}
-                                    {sizeFields.map((name) => (
-                                        <Field
-                                            key={name}
-                                            id={`${type}-${name}`}
-                                            name={name}
-                                            label={`fields.${name}`}
-                                            error={errors[name]}
-                                        >
-                                            <input
-                                                className="sg-input"
-                                                id={`${type}-${name}`}
-                                                name={name}
-                                                inputMode="decimal"
-                                                autoComplete="off"
-                                                maxLength={6}
-                                                placeholder="0,00"
-                                                value={draft[name]}
-                                                aria-invalid={!!errors[name]}
-                                                onChange={(event) => update(name, event.target.value)}
-                                                onBlur={() => {
-                                                    fieldError(
-                                                        name,
-                                                        draft[name] ? sizeError(draft[name]) : '',
-                                                    );
-                                                }}
-                                            />
-                                        </Field>
-                                    ))}
+                        )}
+                        {type === 'cargo' && (
+                            <>
+                                <div className="sg-form-grid sg-form-grid--2">
+                                    {select(
+                                        'vehicleType',
+                                        'vehicle.fields.type',
+                                        ['PORTER', 'GAZELLE', 'TRUCK'],
+                                        'vehicleType',
+                                        true,
+                                    )}
+                                    {field('cargoType', 'fields.cargoType', 'text', 200)}
                                 </div>
-                                <p className="sg-hint">{t('fields.cargoSizeHint')}</p>
-                                {draft.dimensions && (
-                                    <p className="sg-hint">
-                                        {t('fields.previousCargoSize')} {draft.dimensions}
-                                    </p>
-                                )}
-                            </fieldset>
-                            <label className="sg-check create-switch">
-                                <input
-                                    type="checkbox"
-                                    role="switch"
-                                    name="needsLoaders"
-                                    checked={Number(draft.loaders) > 0}
-                                    onChange={(event) => update('loaders', event.target.checked ? '1' : '0')}
+                                <div className="publication-creation__cargo-size">
+                                    {field('weightKg', 'fields.weightKg', 'number')}
+                                    <ItemSizeFields
+                                        id={`${type}-size`}
+                                        value={draft}
+                                        errors={errors}
+                                        legacy={draft.sizeChanged ? undefined : draft.dimensions}
+                                        cargo
+                                        onChange={(name, value) => {
+                                            setDraft((previous) => ({
+                                                ...previous,
+                                                [name]: value,
+                                                sizeChanged: true,
+                                            }));
+                                            setErrors((previous) => {
+                                                const next = { ...previous };
+                                                delete next[`size.${name}`];
+                                                return next;
+                                            });
+                                        }}
+                                    />
+                                </div>
+                                <label className="sg-check create-switch">
+                                    <input
+                                        type="checkbox"
+                                        role="switch"
+                                        name="needsLoaders"
+                                        checked={Number(draft.loaders) > 0}
+                                        onChange={(event) =>
+                                            update('loaders', event.target.checked ? '1' : '0')
+                                        }
+                                    />
+                                    <span>
+                                        <strong>{t('fields.needsLoaders')}</strong>
+                                        <small className="sg-hint">{t('fields.needsLoadersHint')}</small>
+                                    </span>
+                                </label>
+                                <div className="publication-creation__details-extras">
+                                    {commentField}
+                                    {photoFields}
+                                </div>
+                            </>
+                        )}
+                        {type === 'parcel' && (
+                            <>
+                                <div className="sg-form-grid sg-form-grid--2">
+                                    <CatalogSelect
+                                        kind="PARCEL_CATEGORY"
+                                        id={`${type}-category`}
+                                        name="category"
+                                        label="fields.parcelCategory"
+                                        value={draft.category}
+                                        error={errors.category}
+                                        onChange={(value) => update('category', value)}
+                                    />
+                                    {field('weightKg', 'fields.weightKg', 'number')}
+                                </div>
+                                <ItemSizeFields
+                                    id={`${type}-size`}
+                                    value={draft}
+                                    errors={errors}
+                                    legacy={draft.sizeChanged ? undefined : draft.dimensions}
+                                    onChange={(name, value) => {
+                                        setDraft((previous) => ({
+                                            ...previous,
+                                            [name]: value,
+                                            sizeChanged: true,
+                                        }));
+                                        setErrors((previous) => {
+                                            const next = { ...previous };
+                                            delete next[`size.${name}`];
+                                            return next;
+                                        });
+                                    }}
                                 />
-                                <span>
-                                    <strong>{t('fields.needsLoaders')}</strong>
-                                    <small className="sg-hint">{t('fields.needsLoadersHint')}</small>
-                                </span>
-                            </label>
-                            <div className="publication-creation__details-extras">
-                                {commentField}
-                                {photoFields}
-                            </div>
-                        </>
-                    )}
-                    {type === 'parcel' && (
-                        <>
-                            <div className="sg-form-grid sg-form-grid--2">
-                                <CatalogSelect
-                                    kind="PARCEL_CATEGORY"
-                                    id={`${type}-category`}
-                                    name="category"
-                                    label="fields.parcelCategory"
-                                    value={draft.category}
-                                    error={errors.category}
-                                    onChange={(value) => update('category', value)}
-                                />
-                                {field('weightKg', 'fields.weightKg', 'number')}
-                            </div>
-                            {field('dimensions', 'fields.parcelDimensions', 'text', 200)}
-                            <div className="publication-creation__details-extras">
-                                {field('description', 'fields.parcelDescription', 'textarea', 1000)}
-                                {photoFields}
-                            </div>
-                        </>
-                    )}
-                    {type === 'ride' && (
-                        <>
-                            {field('passengers', 'fields.passengers', 'number')}
-                            <div className="publication-creation__baggage-comment">
-                                {check('baggage')}
-                                {commentField}
-                            </div>
-                        </>
-                    )}
-                    {!['parcel', 'cargo', 'ride'].includes(type) && commentField}
-                    {type === 'animals' && photoFields}
-                </>,
-                1,
-                'vehicle',
-            )}
-            {detailsFirst && scheduleSection}
+                                <div className="publication-creation__details-extras">
+                                    {field('description', 'fields.parcelDescription', 'textarea', 1000)}
+                                    {photoFields}
+                                </div>
+                            </>
+                        )}
+                        {type === 'ride' && (
+                            <>
+                                {field('passengers', 'fields.passengers', 'number')}
+                                <div className="publication-creation__baggage-comment">
+                                    {check('baggage')}
+                                    {commentField}
+                                </div>
+                            </>
+                        )}
+                        {!['parcel', 'cargo', 'ride', 'animals'].includes(type) && commentField}
+                        {free && (
+                            <div className="publication-creation__capabilities">{check('allowsPets')}</div>
+                        )}
+                        {(type === 'cargo' || type === 'parcel') && (
+                            <AnimalRecipientFields
+                                recipient={recipient}
+                                errors={errors}
+                                setErrors={setErrors}
+                                prefix="deliveryRecipient"
+                            />
+                        )}
+                        {type === 'animals' && photoFields}
+                    </>,
+                    1,
+                    'vehicle',
+                )}
+                {detailsFirst && scheduleSection}
+            </div>
             {section(
                 steps[2],
                 <>
@@ -1094,7 +1159,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                 field('price', 'freeTransport.price', 'number')}
                         </>
                     )}
-                    {type === 'animals' && !editing && (
+                    {type === 'animals' && (
                         <AnimalRecipientFields recipient={recipient} errors={errors} setErrors={setErrors} />
                     )}
                     {select(
@@ -1104,30 +1169,39 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         'contactMethod',
                         true,
                     )}
-                    {draft.contactMethod === 'TELEGRAM' && publicationInput('telegramContact')}
-                    {!usesPhone && phone.required && (
-                        <p className="sg-hint">
-                            {t('creationUi.profilePhoneRequired')}{' '}
-                            <Link to="/profile.html">{t('nav.profile')}</Link>
-                        </p>
-                    )}
-                    {usesPhone &&
-                        (phone.required ? (
-                            <PhoneField phone={phone} />
-                        ) : (
-                            <div className="publication-creation__phone">
-                                <span className="sg-label">{t('fields.phone')}</span>
-                                <p>
-                                    <Icon name="phone" size={18} />
-                                    <strong>
-                                        {account?.phone?.replace(
-                                            /^(\+996)(\d{3})(\d{3})(\d{3})$/,
-                                            '$1 $2 $3 $4',
-                                        )}
-                                    </strong>
+                    <div className="publication-creation__contact-slot">
+                        <div className="publication-creation__contact-reserve" aria-hidden="true">
+                            <span className="sg-label">{t('fields.telegramContact')}</span>
+                            <div className="publication-creation__contact-placeholder" />
+                            <p className="sg-hint">{t('publicationFields.telegramHint')}</p>
+                        </div>
+                        <div className="publication-creation__contact-content">
+                            {draft.contactMethod === 'TELEGRAM' && publicationInput('telegramContact')}
+                            {!usesPhone && phone.required && (
+                                <p className="sg-hint">
+                                    {t('creationUi.profilePhoneRequired')}{' '}
+                                    <Link to="/profile.html">{t('nav.profile')}</Link>
                                 </p>
-                            </div>
-                        ))}
+                            )}
+                            {usesPhone &&
+                                (phone.required ? (
+                                    <PhoneField phone={phone} />
+                                ) : (
+                                    <div className="publication-creation__phone">
+                                        <span className="sg-label">{t('fields.phone')}</span>
+                                        <p>
+                                            <Icon name="phone" size={18} />
+                                            <strong>
+                                                {account?.phone?.replace(
+                                                    /^(\+996)(\d{3})(\d{3})(\d{3})$/,
+                                                    '$1 $2 $3 $4',
+                                                )}
+                                            </strong>
+                                        </p>
+                                    </div>
+                                ))}
+                        </div>
+                    </div>
                     <div className="publication-creation__desktop-review">
                         <h3>
                             {area
@@ -1228,7 +1302,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         {type === 'cargo' && (
                             <>
                                 {summary('fields.cargoType', draft.cargoType)}
-                                {summary('fields.cargoSize', sizeLabel(draft))}
+                                {summary('fields.cargoSize', displayedSize)}
                                 {summary(
                                     'fields.needsLoaders',
                                     t(Number(draft.loaders) > 0 ? 'common.yes' : 'common.no'),
@@ -1238,8 +1312,8 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         {(type === 'cargo' || type === 'parcel') &&
                             summary('fields.weightKg', draft.weightKg)}
                         {type === 'parcel' &&
-                            draft.dimensions &&
-                            summary('fields.parcelDimensions', draft.dimensions)}
+                            displayedSize &&
+                            summary('fields.parcelDimensions', displayedSize)}
                         {type === 'parcel' && (
                             <>
                                 {summary(
@@ -1286,27 +1360,41 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         {draft.contactMethod === 'TELEGRAM' &&
                             summary('fields.telegramContact', draft.telegramContact)}
                         {usesPhone && summary('fields.phone', account?.phone || phone.phone)}
-                        {type === 'animals' && !editing && (
+                        {['animals', 'cargo', 'parcel'].includes(type) && (
                             <>
                                 {summary(
-                                    'animalRecipient.who',
+                                    type === 'animals' ? 'animalRecipient.who' : 'deliveryRecipient.who',
                                     t(
                                         recipient.type === 'SENDER'
-                                            ? 'animalRecipient.sender'
-                                            : 'animalRecipient.other',
+                                            ? `${type === 'animals' ? 'animalRecipient' : 'deliveryRecipient'}.sender`
+                                            : `${type === 'animals' ? 'animalRecipient' : 'deliveryRecipient'}.other`,
                                     ),
                                 )}
                                 {recipient.type === 'OTHER' && (
                                     <>
-                                        {summary('animalRecipient.name', recipient.name)}
-                                        {summary('animalRecipient.phone', recipient.phone.phone)}
+                                        {summary(
+                                            `${type === 'animals' ? 'animalRecipient' : 'deliveryRecipient'}.name`,
+                                            recipient.name,
+                                        )}
+                                        {summary(
+                                            `${type === 'animals' ? 'animalRecipient' : 'deliveryRecipient'}.phone`,
+                                            recipient.phone.phone,
+                                        )}
                                     </>
                                 )}
                                 {recipient.handoverComment &&
-                                    summary('animalRecipient.comment', recipient.handoverComment)}
+                                    summary(
+                                        `${type === 'animals' ? 'animalRecipient' : 'deliveryRecipient'}.comment`,
+                                        recipient.handoverComment,
+                                    )}
                             </>
                         )}
                         {draft.comment && type !== 'parcel' && summary('fields.comment', draft.comment)}
+                        {free &&
+                            summary(
+                                'creationUi.allowsPets',
+                                t(draft.allowsPets ? 'common.yes' : 'common.no'),
+                            )}
                         {free && draft.conditions && summary('freeTransport.conditions', draft.conditions)}
                         {photoOwner &&
                             !editing &&

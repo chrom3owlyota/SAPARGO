@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.dto.LocationRequest;
+import kg.attractor.sapargo.dto.ItemSize;
 import kg.attractor.sapargo.dto.ParcelOrderCreateRequest;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.Location;
@@ -76,6 +77,27 @@ class ParcelOrderServiceImplTest {
         var error = assertThrows(ApiException.class, () -> service.create(request(today().minusDays(1))));
         assertEquals("invalid", error.getFieldErrors().get("date"));
         verifyNoInteractions(orders);
+    }
+
+    @Test
+    void preservesLegacyDimensionsUnlessExplicitlyChangedAndSupportsClearingOptionalSize() {
+        when(users.getCurrentUser()).thenReturn(sender);
+        when(orders.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        var saved = order(today().plusDays(1));
+        saved.setDimensions("Нестандартная коробка, около полуметра");
+        when(orders.findByIdForUpdate(saved.getId())).thenReturn(Optional.of(saved));
+        var base=request(saved.getDeliveryDate());
+        var unchanged = new ParcelOrderCreateRequest(base.from(),base.to(),base.category(),base.description(),base.weightKg(),"",
+                base.date(),base.budget(),null,null,null,null,new ItemSize(null,null,null),false,null);
+        service.update(saved.getId(),unchanged);
+        assertEquals("Нестандартная коробка, около полуметра",saved.getDimensions());
+        var changed = new ParcelOrderCreateRequest(base.from(),base.to(),base.category(),base.description(),base.weightKg(),null,
+                base.date(),base.budget(),null,null,null,null,new ItemSize(new BigDecimal("40.5"),new BigDecimal("30"),new BigDecimal("20")),true,null);
+        assertEquals(new BigDecimal("40.50"),service.update(saved.getId(),changed).size().lengthCm());
+        assertEquals("40.5 × 30 × 20 см",saved.getDimensions());
+        var clear = new ParcelOrderCreateRequest(base.from(),base.to(),base.category(),base.description(),base.weightKg(),null,
+                base.date(),base.budget(),null,null,null,null,null,true,null);
+        assertNull(service.update(saved.getId(),clear).size());assertNull(saved.getDimensions());
     }
 
     @Test

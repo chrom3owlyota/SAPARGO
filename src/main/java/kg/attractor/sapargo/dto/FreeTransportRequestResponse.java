@@ -18,6 +18,11 @@ public record FreeTransportRequestResponse(
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         BigDecimal agreedPrice,
-        boolean departed
+        boolean departed,
+        ItemSize size
 ) {
+    public FreeTransportRequestResponse(UUID id, String publicId, UUID freeTransportId, UserSummaryResponse client, LocalDate date, String description, String comment, FreeTransportRequestStatus status, OffsetDateTime createdAt, OffsetDateTime updatedAt, BigDecimal agreedPrice, boolean departed) {
+        this(id, publicId, freeTransportId, client, date, description, comment, status, createdAt, updatedAt, agreedPrice, departed, null);
+    }
+
 }

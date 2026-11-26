@@ -49,6 +49,12 @@ public class ParcelRequest {
     @Column(nullable = false, length = 20)
     private ParcelRequestStatus status = ParcelRequestStatus.WAITING_PRICE;
 
+    @Embedded
+    private ItemDimensions size;
+
+    @Embedded
+    private DeliveryRecipient recipient;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

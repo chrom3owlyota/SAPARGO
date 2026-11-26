@@ -121,6 +121,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     }
 
     private void fill(FreeTransport transport, FreeTransportCreateRequest request) {
+        if (request.allowsPets() != null) transport.setAllowsPets(Boolean.TRUE.equals(request.allowsPets()));
         transport.setContactMethod(request.contactMethod());
         transport.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         transport.setMode(request.mode());
@@ -350,6 +351,6 @@ public class FreeTransportServiceImpl implements FreeTransportService {
                 toBishkek(transport.getAvailableUntil()), transport.getConditions(), transport.getPriceUnit(),
                 transport.getPrice() == null ? null : money(transport.getPrice()), transport.getStatus(),
                 isActive(transport, now) && transport.getRemovedAt() == null, toBishkek(transport.getCreatedAt()),
-                toBishkek(transport.getUpdatedAt()), transport.getContactMethod());
+                toBishkek(transport.getUpdatedAt()), transport.getContactMethod(), transport.isAllowsPets());
     }
 }

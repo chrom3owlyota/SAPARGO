@@ -1,3 +1,5 @@
+import { dimensionLabel } from './itemSize';
+import { AnimalRecipientPanel } from '../components/AnimalRecipient';
 import { PublicId } from '../components/PublicId';
 import { useQuery } from '@tanstack/react-query';
 import { allPages } from '../api';
@@ -262,6 +264,16 @@ export function TripActions({ trip }: { trip: Trip }) {
                                 <Status kind="parcel" status={entry.status} />
                             </div>
                             <p className="details-item__text">{entry.description}</p>
+                            {dimensionLabel(entry.size) && (
+                                <p className="details-comment">{dimensionLabel(entry.size)}</p>
+                            )}
+                            {(!owner || ['CONFIRMED', 'COMPLETED'].includes(entry.status)) && (
+                                <AnimalRecipientPanel
+                                    id={entry.id}
+                                    endpoint="parcel-requests"
+                                    prefix="deliveryRecipient"
+                                />
+                            )}
                             <Photos ownerType="PARCEL_REQUEST" ownerId={entry.id} editable={!owner} />
                             <OrderHistory type="PARCEL" id={entry.id} />
                             {entry.price != null && <Money value={entry.price} />}
@@ -342,6 +354,7 @@ export function TripActions({ trip }: { trip: Trip }) {
                                     },
                                 ]}
                                 label="details.parcel.send"
+                                shipment
                                 needsPhone
                                 submit={(values) => act(`/api/trips/${trip.id}/parcel-requests`, values)}
                             />

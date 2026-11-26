@@ -190,6 +190,7 @@ export function CreationFrame({
                     </button>
                     {step === steps.length - 1 ? (
                         <button
+                            key="publish-review"
                             type="submit"
                             className="publication-creation__publish"
                             disabled={busy}
@@ -199,9 +200,13 @@ export function CreationFrame({
                         </button>
                     ) : (
                         <button
+                            key="next-step"
                             type="button"
                             className="publication-creation__publish"
-                            onClick={onNext}
+                            onClick={(event) => {
+                                event.preventDefault();
+                                onNext();
+                            }}
                             disabled={busy}
                         >
                             {t('creationUi.next')}

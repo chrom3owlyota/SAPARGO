@@ -94,7 +94,21 @@ final class MyActivityMapper {
                 row.publication() && !kind.equals("trip-publication") ? row.pending() : 0,
                 kind.equals("trip-publication") || kind.equals("free-pending") ? row.pending() : 0,
                 row.confirmed(), targetType, uuid(parent, "id"), action, review,
-                kind.equals("trip-publication") && "COMPLETED".equals(status) ? row.id() : null);
+                kind.equals("trip-publication") && "COMPLETED".equals(status) ? row.id() : null,
+                dimensions(kind.equals("parcel-request") || kind.equals("free-request") ? entry : parent));
+    }
+
+    private static String dimensions(JsonNode data) {
+        String length = text(data, "length_cm"), width = text(data, "width_cm"), height = text(data, "height_cm");
+        if (length != null && width != null && height != null)
+            return sizePart(length, 0) + " × " + sizePart(width, 0) + " × " + sizePart(height, 0) + " см";
+        length = text(data, "length_m"); width = text(data, "width_m"); height = text(data, "height_m");
+        if (length != null && width != null && height != null)
+            return sizePart(length, 2) + " × " + sizePart(width, 2) + " × " + sizePart(height, 2) + " см";
+        return text(data, "dimensions");
+    }
+    private static String sizePart(String value, int shift) {
+        return new BigDecimal(value).movePointRight(shift).stripTrailingZeros().toPlainString().replace('.', ',');
     }
 
     private static String activityType(String kind, JsonNode parent) {

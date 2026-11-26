@@ -113,6 +113,9 @@ public class FreeTransport {
     @Column(name = "removal_reason", length = 1000)
     private String removalReason;
 
+    @Column(name = "allows_pets", nullable = false)
+    private boolean allowsPets;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

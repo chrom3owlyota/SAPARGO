@@ -147,13 +147,13 @@ public class CargoRequest {
     @Column(length = 1000)
     private String dimensions;
 
-    @Column(name = "length_m", precision = 4, scale = 2)
+    @Column(name = "length_m", precision = 6, scale = 4)
     private BigDecimal lengthM;
 
-    @Column(name = "width_m", precision = 4, scale = 2)
+    @Column(name = "width_m", precision = 6, scale = 4)
     private BigDecimal widthM;
 
-    @Column(name = "height_m", precision = 4, scale = 2)
+    @Column(name = "height_m", precision = 6, scale = 4)
     private BigDecimal heightM;
 
     @Column(nullable = false, precision = 12, scale = 2)

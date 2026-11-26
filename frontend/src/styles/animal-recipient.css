@@ -12,3 +12,50 @@
     min-width: 0;
     max-width: 100%;
 }
+.recipient-choice {
+    position: relative;
+    min-width: 0;
+    width: 100%;
+}
+.recipient-choice__button {
+    display: block;
+    text-align: left;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    cursor: pointer;
+}
+.recipient-choice__options {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 40;
+    display: grid;
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid var(--sg-border-strong);
+    border-radius: 14px;
+    background: white;
+    box-shadow: 0 8px 24px #201c1920;
+    max-height: 180px;
+    overflow-y: auto;
+}
+.recipient-choice__options--above {
+    top: auto;
+    bottom: calc(100% + 6px);
+}
+.recipient-choice__options button {
+    border: 0;
+    padding: 12px;
+    background: transparent;
+    color: var(--sg-ink);
+    text-align: left;
+    border-radius: 9px;
+    font: inherit;
+    cursor: pointer;
+}
+.recipient-choice__options button[aria-selected='true'],
+.recipient-choice__options button:hover {
+    background: var(--sg-sand);
+}

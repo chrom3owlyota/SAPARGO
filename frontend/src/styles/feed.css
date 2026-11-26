@@ -650,3 +650,18 @@
     min-height: 44px;
     white-space: normal;
 }
+
+/* Fit every service action in both automatic and explicitly selected desktop layouts. */
+:root[data-layout] .dashboard-services__grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+:root[data-layout] .dashboard-service {
+    min-width: 0;
+    max-width: 100%;
+}
+:root[data-layout] .dashboard-intro,
+:root[data-layout] .dashboard-services,
+:root[data-layout] .dashboard-hero {
+    min-width: 0;
+    max-width: 100%;
+}

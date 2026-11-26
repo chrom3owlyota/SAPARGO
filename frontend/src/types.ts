@@ -1,3 +1,8 @@
+export interface ItemSize {
+    lengthCm: string;
+    widthCm: string;
+    heightCm: string;
+}
 export type Language = 'ru' | 'ky';
 export type Role = 'client' | 'driver';
 export type Layout = 'auto' | 'mobile' | 'desktop';
@@ -47,6 +52,7 @@ export interface Page<T> {
     totalElements: number;
 }
 export interface FreeTransport {
+    allowsPets?: boolean;
     contactMethod?: ContactMethod | null;
     id: string;
     publicId: string;
@@ -67,6 +73,7 @@ export interface FreeTransport {
     updatedAt: string;
 }
 export interface FreeTransportRequest {
+    size?: ItemSize | null;
     id: string;
     publicId: string;
     freeTransportId: string;
@@ -156,6 +163,7 @@ export interface Cargo extends TimedRoute {
     acceptingOffers: boolean;
 }
 export interface Parcel {
+    size?: ItemSize | null;
     vehicleType?: VehicleType | null;
     contactMethod?: ContactMethod | null;
     id: string;
@@ -204,6 +212,7 @@ export interface Offer {
     myReview?: Review | null;
 }
 export interface TripRequest {
+    size?: ItemSize | null;
     id: string;
     publicId: string;
     tripId: string;

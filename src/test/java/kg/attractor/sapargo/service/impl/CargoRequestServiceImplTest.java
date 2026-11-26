@@ -3,6 +3,7 @@ package kg.attractor.sapargo.service.impl;
 import kg.attractor.sapargo.dto.AnimalRequestCreateRequest;
 import kg.attractor.sapargo.dto.CargoRequestCreateRequest;
 import kg.attractor.sapargo.dto.LocationRequest;
+import kg.attractor.sapargo.dto.ItemSize;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Role;
@@ -113,6 +114,41 @@ class CargoRequestServiceImplTest {
 
         verify(cargoRequestRepository).save(captor.capture());
         assertEquals(client, captor.getValue().getClient());
+    }
+
+    @Test
+    void centimetresStoreExactlyInMetresAndRespectExistingLimits() {
+        when(userService.getCurrentUser()).thenReturn(client);
+        when(cargoRequestRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+        var input = centimetres("250.5", "120", "80");
+        var result = cargoRequestService.create(input);
+        assertEquals(new BigDecimal("2.5050"), result.getLengthM());
+        assertEquals(new BigDecimal("1.2000"), result.getWidthM());
+        assertEquals(new BigDecimal("0.8000"), result.getHeightM());
+        assertEquals("250.5 × 120 × 80 см", result.getDimensions());
+        for (String side : java.util.List.of("0", "0.5", "3000.01"))
+            assertEquals("out_of_range", assertThrows(ApiException.class,
+                    () -> cargoRequestService.create(centimetres(side,"120","80"))).getFieldErrors().get("size.lengthCm"));
+    }
+
+    @Test
+    void unrelatedEditPreservesOldNumericAndTextDimensions() {
+        var previous = new CargoRequest(); previous.setId(UUID.randomUUID()); previous.setClient(client);
+        previous.setLengthM(new BigDecimal("2.50")); previous.setWidthM(new BigDecimal("1.20")); previous.setHeightM(new BigDecimal("0.80"));
+        previous.setDimensions("2,5 × 1,2 × 0,8 м — старое описание");
+        when(cargoRequestRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        var unchanged = new CargoRequestCreateRequest(request.from(),request.to(),request.departureAt(),request.cargoType(),request.vehicleType(),
+                request.weightKg(),"",request.budget(),"New comment",0,null,null,null,null,null,new ItemSize(null,null,null),false,null);
+        cargoRequestService.update(previous,unchanged);
+        assertEquals(new BigDecimal("2.50"),previous.getLengthM());
+        assertEquals("2,5 × 1,2 × 0,8 м — старое описание",previous.getDimensions());
+        assertEquals("New comment",previous.getComment());
+    }
+
+    private CargoRequestCreateRequest centimetres(String length,String width,String height) {
+        return new CargoRequestCreateRequest(request.from(),request.to(),request.departureAt(),request.cargoType(),request.vehicleType(),
+                request.weightKg(),null,request.budget(),request.comment(),0,null,null,null,null,null,
+                new ItemSize(new BigDecimal(length),new BigDecimal(width),new BigDecimal(height)),true,null);
     }
 
     @Test

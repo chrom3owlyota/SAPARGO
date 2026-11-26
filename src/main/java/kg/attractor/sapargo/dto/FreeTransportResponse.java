@@ -29,8 +29,13 @@ public record FreeTransportResponse(
         boolean active,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
-        ContactMethod contactMethod
+        ContactMethod contactMethod,
+        boolean allowsPets
 ) {
+    public FreeTransportResponse(UUID id, String publicId, UserSummaryResponse driver, PublicVehicleResponse vehicle, FreeTransportMode mode, LocationResponse from, LocationResponse to, LocationResponse area, OffsetDateTime availableFrom, OffsetDateTime availableUntil, String conditions, FreeTransportPriceUnit priceUnit, BigDecimal price, FreeTransportStatus status, boolean active, OffsetDateTime createdAt, OffsetDateTime updatedAt, ContactMethod contactMethod) {
+        this(id, publicId, driver, vehicle, mode, from, to, area, availableFrom, availableUntil, conditions, priceUnit, price, status, active, createdAt, updatedAt, contactMethod, false);
+    }
+
     public FreeTransportResponse(UUID id, String publicId, UserSummaryResponse driver,
             PublicVehicleResponse vehicle, FreeTransportMode mode, LocationResponse from, LocationResponse to,
             LocationResponse area, OffsetDateTime availableFrom, OffsetDateTime availableUntil, String conditions,

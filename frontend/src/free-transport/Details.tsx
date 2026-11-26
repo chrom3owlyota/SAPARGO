@@ -1,3 +1,10 @@
+import { ItemSizeFields } from '../components/ItemSizeFields';
+import {
+    AnimalRecipientFields,
+    AnimalRecipientPanel,
+    useAnimalRecipient,
+} from '../components/AnimalRecipient';
+import { blankSize, collectSize, dimensionLabel } from '../publications/itemSize';
 import { PublicId } from '../components/PublicId';
 import { CompleteTransport } from '../balance/CompleteTransport';
 import { ListingBadges } from '../promotions/PromotionCard';
@@ -109,6 +116,10 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                 <Price item={item} />
                             </dd>
                         </div>
+                        <div className="details-info__row">
+                            <dt>{t('creationUi.allowsPets')}</dt>
+                            <dd>{t(item.allowsPets ? 'common.yes' : 'common.no')}</dd>
+                        </div>
                     </dl>
                 </article>
                 {author && <OwnerPromotions type="free-transport" id={item.id} />}
@@ -177,6 +188,16 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                         <DateTime value={entry.date} dateOnly />
                                     </p>
                                     <p className="details-comment">{entry.description}</p>
+                                    {dimensionLabel(entry.size) && (
+                                        <p className="details-comment">{dimensionLabel(entry.size)}</p>
+                                    )}
+                                    {(!author || ['ACCEPTED', 'COMPLETED'].includes(entry.status)) && (
+                                        <AnimalRecipientPanel
+                                            id={entry.id}
+                                            endpoint="free-transport-requests"
+                                            prefix="deliveryRecipient"
+                                        />
+                                    )}
                                     <PublicId value={entry.publicId} />
                                     <OrderHistory type="FREE_TRANSPORT" id={entry.id} />
                                     {entry.comment && (
@@ -209,7 +230,10 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                                     changed(
                                                         `/api/free-transport-requests/${entry.id}/accept`,
                                                         {
-                                                            agreedPrice: values.agreedPrice.replace(',', '.'),
+                                                            agreedPrice: String(values.agreedPrice).replace(
+                                                                ',',
+                                                                '.',
+                                                            ),
                                                         },
                                                     )
                                                 }
@@ -296,6 +320,8 @@ function RequestForm({ item }: { item: FreeTransport }) {
     const client = useQueryClient();
     const phone = usePhone();
     const [values, setValues] = useState({ date: '', description: '', comment: '' });
+    const [size, setSize] = useState(blankSize);
+    const recipient = useAnimalRecipient();
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<unknown>();
     const [busy, setBusy] = useState(false);
@@ -316,6 +342,9 @@ function RequestForm({ item }: { item: FreeTransport }) {
         if (!values.description.trim()) invalid.description = 'required';
         for (const name of ['description', 'comment'] as const)
             if (values[name].trim().length > 1000) invalid[name] = 'too_long';
+        const parcelSize = collectSize(size);
+        const receiver = recipient.collect();
+        Object.assign(invalid, parcelSize.errors, receiver.errors);
         setErrors(invalid);
         setError(undefined);
         if (!phone.validate() || Object.keys(invalid).length) return;
@@ -328,6 +357,8 @@ function RequestForm({ item }: { item: FreeTransport }) {
                 body: {
                     date: values.date,
                     description: values.description.trim(),
+                    size: parcelSize.size,
+                    recipient: receiver.body,
                     comment: values.comment.trim() || null,
                 },
             });
@@ -375,6 +406,26 @@ function RequestForm({ item }: { item: FreeTransport }) {
                 </Field>
             ))}
             <p className="sg-hint">{t('freeTransport.requests.textLimit')}</p>
+            <ItemSizeFields
+                id="free-request-size"
+                value={size}
+                errors={errors}
+                onChange={(name, value) => {
+                    setSize((previous) => ({ ...previous, [name]: value }));
+                    setErrors((previous) => {
+                        const next = { ...previous };
+                        delete next[`size.${name}`];
+                        return next;
+                    });
+                }}
+            />
+            {dimensionLabel(size) && <p className="sg-hint">{dimensionLabel(size)}</p>}
+            <AnimalRecipientFields
+                recipient={recipient}
+                errors={errors}
+                setErrors={setErrors}
+                prefix="deliveryRecipient"
+            />
             <PhoneField phone={phone} />
             <button className="sg-btn sg-btn--primary" type="submit" disabled={busy} aria-busy={busy}>
                 {t('freeTransport.requests.send')}

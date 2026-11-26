@@ -62,6 +62,21 @@ export function useCreationBack() {
     const location = useLocation();
     return () => {
         const params = new URLSearchParams(location.search);
+        if (params.get('type') && params.get('back') === 'create') {
+            const chooser = new URLSearchParams(params);
+            for (const key of ['type', 'back', 'edit', 'repeat']) chooser.delete(key);
+            const destination = '/create.html' + (chooser.size ? '?' + chooser : '');
+            const state = location.state;
+            if (
+                state &&
+                typeof state === 'object' &&
+                state.creationChooser === destination &&
+                window.history.state?.idx > 0
+            )
+                navigate(-1);
+            else navigate(destination, { replace: true });
+            return;
+        }
         const search = params.get('fromSearch') || params.get('backSearch');
         const origin = readOrigin();
         const sourceId = params.get('edit') || params.get('repeat');

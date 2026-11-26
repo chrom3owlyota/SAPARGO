@@ -1,5 +1,15 @@
+import { ActionForm } from '../src/publications/actions';
+import FreeTransportDetails from '../src/free-transport/Details';
+import {
+    blankSize,
+    collectSize,
+    dimensionsFrom,
+    dimensionLabel,
+    shiftDecimal,
+} from '../src/publications/itemSize';
+import { collectPublication, draftFromPublication } from '../src/publications/draft';
 import assert from 'node:assert/strict';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -12,7 +22,7 @@ import { addDays } from '../src/components/DateInput';
 import { today } from '../src/components/ui';
 import { creationPath } from '../src/navigation/creationReturn';
 import { newDraft, type PublicationDraft } from '../src/publications/draft';
-import type { Account, PublicationType } from '../src/types';
+import type { Account, Cargo, FreeTransport, FreeTransportRequest, PublicationType } from '../src/types';
 
 const from = {
     label: 'Бишкек',
@@ -66,6 +76,10 @@ let failure: 'none' | 'network' | 'validation' = 'none';
 let release: (() => void) | undefined;
 let hold = false;
 let failPhotos = false;
+let freeRows: FreeTransportRequest[] = [];
+let freeRecipientReads = 0;
+let freePost: Record<string, unknown> | undefined;
+
 function Location() {
     const location = useLocation();
     path = location.pathname + location.search + location.hash;
@@ -115,6 +129,7 @@ async function mount(
     user = account,
     language: 'ru' | 'ky' = 'ru',
     layout: 'mobile' | 'desktop' = 'mobile',
+    element?: ReactNode,
 ) {
     if (root) await act(async () => root!.unmount());
     client?.clear();
@@ -152,7 +167,7 @@ async function mount(
                                 <Shell>
                                     <Location />
                                     <Routes>
-                                        <Route path="/create.html" element={<CreatePage />} />
+                                        <Route path="/create.html" element={element || <CreatePage />} />
                                         <Route
                                             path="/"
                                             element={
@@ -177,7 +192,11 @@ async function mount(
         );
     });
     await settle(() =>
-        start.startsWith('/create.html?type=') ? !!step() : !!document.querySelector('#open-chooser'),
+        element
+            ? !!document.querySelector('form, .details-layout')
+            : start.startsWith('/create.html?type=')
+              ? !!step()
+              : !!document.querySelector('#open-chooser'),
     );
 }
 const next = () => click('.publication-creation__footer .publication-creation__publish');
@@ -203,6 +222,49 @@ export async function run() {
             phoneUpdates++;
             currentAccount = { ...currentAccount, phone: JSON.parse(String(options?.body)).phone };
             return Response.json(currentAccount);
+        }
+        if (url.pathname.startsWith('/api/promotions/listings/'))
+            return Response.json({ available: false, requests: [] });
+        if (url.pathname.endsWith('/recipient')) {
+            if (url.pathname.includes('free-transport-requests')) freeRecipientReads++;
+            return Response.json({
+                type: 'SENDER',
+                name: 'Sender',
+                phone: '+996777777773',
+                handoverComment: null,
+                editable: true,
+            });
+        }
+        if (url.pathname.endsWith('/contacts'))
+            return Response.json({
+                client: { id: 'sender', name: 'Sender', phone: '+996777777773' },
+                driver: { id: account.id, name: 'Driver', phone: '+996777777773' },
+                licensePlate: '01 KG 001 AAA',
+            });
+        if (
+            url.pathname === '/api/my/free-transport-requests' ||
+            url.pathname === '/api/free-transports/free/requests'
+        ) {
+            if (options?.method === 'POST') {
+                freePost = JSON.parse(String(options.body));
+                freeRows = [
+                    {
+                        id: 'free-request',
+                        publicId: 'SGO12345678',
+                        freeTransportId: 'free',
+                        client: account,
+                        date: String(freePost!.date),
+                        description: String(freePost!.description),
+                        comment: null,
+                        status: 'PENDING',
+                        createdAt: new Date().toISOString(),
+                        updatedAt: new Date().toISOString(),
+                        size: freePost!.size as FreeTransportRequest['size'],
+                    },
+                ];
+                return Response.json(freeRows[0]);
+            }
+            return Response.json({ items: freeRows, page: 0, size: 20, totalElements: freeRows.length });
         }
         if (url.pathname === '/api/maps/route')
             return Response.json({
@@ -406,6 +468,8 @@ export async function run() {
     await click('.create-choice:first-child');
     await settle(() => !!step());
     await click('.publication-creation__toolbar .publication-creation__back');
+    await settle(() => path === '/create.html');
+    await click('.create-back');
     await settle(() => path === search);
     await mount(valid());
     await click('.publication-creation__toolbar .publication-creation__back');
@@ -514,6 +578,7 @@ export async function run() {
             availableUntil: `${valid().date}T20:00`,
             priceUnit: 'NEGOTIABLE',
             price: '',
+            allowsPets: true,
         },
     };
     for (const language of ['ru', 'ky'] as const)
@@ -560,6 +625,7 @@ export async function run() {
                 assert.equal(body.mode, 'AREA');
                 assert.equal(body.from, null);
                 assert.equal(body.price, null);
+                assert.equal(body.allowsPets, true);
             }
         }
     // Each type has a desktop return button and only the selected contact editor.
@@ -814,7 +880,198 @@ export async function run() {
 
     await act(async () => root!.unmount());
     client.clear();
+    // Decimal centimetres, legacy conversion and explicit-change preservation.
+    assert.equal(shiftDecimal('2.5', 2), '250');
+    assert.deepEqual(dimensionsFrom({ lengthM: '2.5', widthM: '1.2', heightM: '0.8' }), {
+        lengthCm: '250',
+        widthCm: '120',
+        heightCm: '80',
+    });
+    assert.equal(dimensionLabel({ lengthCm: '40,5', widthCm: '30', heightCm: '20' }), '40,5 × 30 × 20 см');
+    assert.equal(collectSize(blankSize()).size, null);
+    assert.deepEqual(Object.keys(collectSize({ ...blankSize(), lengthCm: '40' }).errors), [
+        'size.widthCm',
+        'size.heightCm',
+    ]);
+    for (const invalid of ['0', '-1', '1.001'])
+        assert.ok(collectSize({ lengthCm: invalid, widthCm: '30', heightCm: '20' }).errors['size.lengthCm']);
+    const legacySource = {
+        client: account,
+        from,
+        to,
+        departureAt: `${valid().date}T08:00:00+06:00`,
+        vehicleType: 'PORTER',
+        cargoType: 'Мебель',
+        weightKg: '100',
+        budget: '2000',
+        loaders: 0,
+        contactMethod: 'CALL',
+        comment: 'Комментарий',
+        dimensions: 'Старое описание размеров',
+        lengthM: '2.5',
+        widthM: '1.2',
+        heightM: '0.8',
+    } as unknown as Cargo;
+    const legacyDraft = { ...examples.cargo, ...draftFromPublication('cargo', legacySource, true) };
+    assert.equal(legacyDraft.lengthCm, '250');
+    const unchanged = collectPublication('cargo', legacyDraft, account, { editing: true });
+    assert.equal(unchanged.body.size, undefined);
+    assert.equal(unchanged.body.dimensions, undefined);
+    const changedSize = collectPublication(
+        'cargo',
+        { ...legacyDraft, lengthCm: '250,5', sizeChanged: true },
+        account,
+        { editing: true },
+    );
+    assert.deepEqual(changedSize.body.size, { lengthCm: '250.5', widthCm: '120', heightCm: '80' });
+    for (const language of ['ru', 'ky'] as const) {
+        await mount(examples.parcel, '/create.html?type=parcel', account, language);
+        await next();
+        await change('#parcel-size-lengthCm', '40,5');
+        await next();
+        assert.equal(step(), '2', 'Missing sides prevent advancing');
+        assert.ok(document.querySelector('#parcel-size-widthCm-error'));
+        assert.ok(document.querySelector('#parcel-size-heightCm-error'));
+        await change('#parcel-size-widthCm', '30');
+        await change('#parcel-size-heightCm', '20');
+        await next();
+        await next();
+        assert.equal(step(), '4');
+        assert.match(
+            document.querySelector('.publication-creation__summary')!.textContent!,
+            /40,5 × 30 × 20 см/,
+        );
+        const before: number = posts.length;
+        assert.ok(document.querySelector('.publication-creation__footer button[type="submit"]'));
+        assert.equal(posts.length, before, 'Review itself never publishes');
+        await next();
+        await settle(() => path.startsWith('/details.html'));
+        assert.equal(new URL(path, 'http://localhost').searchParams.get('returnTo'), '/');
+        assert.deepEqual(posts.at(-1)!.size, { lengthCm: '40.5', widthCm: '30', heightCm: '20' });
+    }
+
+    await mount(
+        { ...examples.parcel, dimensions: 'Старые размеры', lengthCm: '40', widthCm: '30', heightCm: '20' },
+        '/create.html?type=parcel',
+    );
+    await next();
+    for (const name of ['lengthCm', 'widthCm', 'heightCm']) await change(`#parcel-size-${name}`, '');
+    await next();
+    await next();
+    assert.equal(step(), '4');
+    assert.doesNotMatch(
+        document.querySelector('.publication-creation__summary')!.textContent!,
+        /Старые размеры/,
+    );
+    await next();
+    await settle(() => path.startsWith('/details.html'));
+    assert.equal(posts.at(-1)!.size, null);
+    assert.equal(posts.at(-1)!.sizeChanged, true);
+    assert.equal(posts.at(-1)!.dimensions, undefined);
+
+    // A trip parcel/small-cargo request sends structured size and a private receiver.
+    let shipmentPayload: Record<string, unknown> | undefined;
+    await mount(
+        null,
+        '/create.html?type=parcel',
+        account,
+        'ru',
+        'mobile',
+        <ActionForm
+            shipment
+            needsPhone
+            fields={[{ name: 'description', label: 'details.parcel.descriptionLabel', type: 'textarea' }]}
+            label="details.parcel.send"
+            submit={async (value) => {
+                shipmentPayload = value;
+            }}
+        />,
+    );
+    await change('textarea', 'Документы');
+    await change('[name="size.lengthCm"]', '40,5');
+    await click('form button[type="submit"], form > button:last-child');
+    assert.equal(shipmentPayload, undefined);
+    await change('[name="size.widthCm"]', '30');
+    await change('[name="size.heightCm"]', '20');
+    await click('[role="combobox"]');
+    await click('[role="option"]:last-child');
+    await click('form > button:last-child');
+    assert.equal(shipmentPayload, undefined);
+    await change('[name="recipient.name"]', 'Лейла');
+    await change('[name="recipient.phone"]', '755123456');
+    await click('form > button:last-child');
+    assert.deepEqual(shipmentPayload!.size, { lengthCm: '40.5', widthCm: '30', heightCm: '20' });
+    assert.equal((shipmentPayload!.recipient as { phone: string }).phone, '+996755123456');
+    assert.equal(shipmentPayload!.description, 'Документы');
+
+    const freeItem: FreeTransport = {
+        id: 'free',
+        publicId: 'SGO12345678',
+        driver: { id: 'other-driver', name: 'Driver' },
+        vehicle: account.vehicle!,
+        mode: 'ROUTE',
+        from,
+        to,
+        area: null,
+        availableFrom: `${valid().date}T00:00:00+06:00`,
+        availableUntil: `${addDays(valid().date, 1)}T23:00:00+06:00`,
+        conditions: null,
+        priceUnit: 'NEGOTIABLE',
+        price: null,
+        status: 'OPEN',
+        active: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+    };
+    freeRows = [];
+    freePost = undefined;
+    await mount(
+        null,
+        '/create.html?type=parcel',
+        account,
+        'ru',
+        'mobile',
+        <FreeTransportDetails item={freeItem} />,
+    );
+    await settle(() => !!document.querySelector('#free-request-date'));
+    await change('#free-request-date', valid().date);
+    await change('#free-request-description', 'Коробка книг');
+    await change('#free-request-size-lengthCm', '40');
+    await change('#free-request-size-widthCm', '30');
+    await change('#free-request-size-heightCm', '20');
+    await click('.free-transport-request-form button[type="submit"]');
+    await settle(() => !!freePost);
+    assert.deepEqual(freePost!.size, { lengthCm: '40', widthCm: '30', heightCm: '20' });
+    assert.equal((freePost!.recipient as { type: string }).type, 'SENDER');
+    await settle(() => !!document.querySelector('.free-transport-request'));
+    assert.match(document.querySelector('.free-transport-request')!.textContent!, /40 × 30 × 20 см/);
+    freeRows = [{ ...freeRows[0], client: { id: 'sender', name: 'Sender' }, status: 'PENDING' }];
+    freeRecipientReads = 0;
+    const ownedFree = { ...freeItem, driver: account };
+    await mount(
+        null,
+        '/create.html?type=trip',
+        account,
+        'ru',
+        'desktop',
+        <FreeTransportDetails item={ownedFree} />,
+    );
+    await settle(() => !!document.querySelector('.free-transport-request'));
+    assert.equal(freeRecipientReads, 0, 'Driver cannot request recipient contacts before confirmation');
+    freeRows = [{ ...freeRows[0], status: 'ACCEPTED' }];
+    await mount(
+        null,
+        '/create.html?type=trip',
+        account,
+        'ru',
+        'desktop',
+        <FreeTransportDetails item={ownedFree} />,
+    );
+    await settle(() => freeRecipientReads > 0);
+
     // BrowserRouter exercises a real POP across both chooser and form entries.
+    await act(async () => root!.unmount());
+    client.clear();
     sessionStorage.clear();
     localStorage.setItem('sapargo.language', 'ru');
     currentAccount = account;
@@ -856,6 +1113,9 @@ export async function run() {
     await settle(() => !!step());
     assert.equal(window.history.state.idx, 2);
     await click('.publication-creation__toolbar .publication-creation__back');
+    await settle(() => path === '/create.html');
+    assert.equal(window.history.state.idx, 1);
+    await click('.create-back');
     await settle(() => path === search);
     assert.equal(window.history.state.idx, 0);
     assert.equal(document.querySelector('.sg-header--creating'), null);

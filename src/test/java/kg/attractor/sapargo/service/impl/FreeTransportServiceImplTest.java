@@ -84,6 +84,22 @@ class FreeTransportServiceImplTest {
     }
 
     @Test
+    void petsPolicyIsSavedAndLegacyUpdatesDoNotResetIt() {
+        authenticatedDriver();
+        when(transports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        var base = valid();
+        var pets = new FreeTransportCreateRequest(base.mode(),base.from(),base.to(),base.area(),base.availableFrom(),
+                base.availableUntil(),base.conditions(),base.priceUnit(),base.price(),null,null,true);
+        assertTrue(service.create(pets).allowsPets());
+        var existing=transport(); existing.setAllowsPets(true);
+        when(transports.findByIdForUpdate(existing.getId())).thenReturn(Optional.of(existing));
+        assertTrue(service.update(existing.getId(),base).allowsPets());
+        var noPets = new FreeTransportCreateRequest(base.mode(),base.from(),base.to(),base.area(),base.availableFrom(),
+                base.availableUntil(),base.conditions(),base.priceUnit(),base.price(),null,null,false);
+        assertFalse(service.update(existing.getId(),noPets).allowsPets());
+    }
+
+    @Test
     void negotiableAreaHasNoRouteOrPrice() {
         authenticatedDriver();
         when(transports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));

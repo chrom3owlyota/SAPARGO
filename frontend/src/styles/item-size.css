@@ -1,0 +1,36 @@
+.item-size-fields {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.item-size-fields > legend {
+    margin-bottom: 8px;
+}
+.item-size-fields__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    min-width: 0;
+}
+.item-size-fields__grid .sg-field,
+.item-size-fields__grid input {
+    min-width: 0;
+    max-width: 100%;
+}
+.item-size-fields__legacy {
+    overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+    .item-size-fields__grid {
+        gap: 8px;
+    }
+    .item-size-fields__grid .sg-label {
+        font-size: 12px;
+    }
+    .item-size-fields__grid .sg-input {
+        padding: 12px 8px;
+    }
+}

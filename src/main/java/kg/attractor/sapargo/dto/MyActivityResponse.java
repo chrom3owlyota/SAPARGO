@@ -11,7 +11,7 @@ public record MyActivityResponse(
         LocalDate date, OffsetDateTime departureAt, Period period,
         UserSummaryResponse person, PublicVehicleResponse vehicle,
         int offerCount, int requestCount, int confirmedCount,
-        String targetType, UUID targetId, String action, ReviewTarget review, UUID reviewTripId) {
+        String targetType, UUID targetId, String action, ReviewTarget review, UUID reviewTripId, String dimensions) {
 
     public record Route(String mode, LocationResponse from, LocationResponse to, LocationResponse area) { }
     public record Period(OffsetDateTime availableFrom, OffsetDateTime availableUntil) { }

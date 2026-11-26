@@ -8,6 +8,11 @@ import java.time.LocalDate;
 public record FreeTransportRequestCreateRequest(
         @NotNull LocalDate date,
         @NotBlank String description,
-        String comment
+        String comment,
+        ItemSize size, @jakarta.validation.Valid AnimalRecipientRequest recipient
 ) {
+    public FreeTransportRequestCreateRequest(LocalDate date, String description, String comment) {
+        this(date, description, comment, null, null);
+    }
+
 }

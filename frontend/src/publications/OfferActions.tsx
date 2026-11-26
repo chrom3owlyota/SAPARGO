@@ -1,3 +1,4 @@
+import { AnimalRecipientPanel } from '../components/AnimalRecipient';
 import { dateError } from '../components/DateInput';
 import { useQuery } from '@tanstack/react-query';
 import { allPages } from '../api';
@@ -322,7 +323,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                                     ...values,
                                     comment: values.comment || null,
                                     ...(type === 'parcel'
-                                        ? { pickupAt: bishkekDateTime(values.pickupAt) }
+                                        ? { pickupAt: bishkekDateTime(String(values.pickupAt)) }
                                         : {}),
                                 })
                             }
@@ -336,6 +337,14 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                         <Status kind={type === 'parcel' ? 'parcelOrder' : type} status={item.status} />
                     ))}
             </Panel>
+            {(type === 'parcel' || type === 'cargo') &&
+                (owner || (assigned && ['DRIVER_SELECTED', 'COMPLETED'].includes(item.status))) && (
+                    <AnimalRecipientPanel
+                        id={item.id}
+                        endpoint={animals ? 'animal-requests' : endpoints[type]}
+                        prefix={animals ? 'animalRecipient' : 'deliveryRecipient'}
+                    />
+                )}
             {selected && item.status === 'COMPLETED' && <ReturnOrders from={item.from} to={item.to} />}
         </>
     );

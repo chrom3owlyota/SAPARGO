@@ -102,6 +102,12 @@ public class ParcelOrder {
     @Column(name = "removal_reason", length = 1000)
     private String removalReason;
 
+    @Embedded
+    private ItemDimensions size;
+
+    @Embedded
+    private DeliveryRecipient recipient;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

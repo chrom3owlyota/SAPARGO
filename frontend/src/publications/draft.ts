@@ -1,3 +1,4 @@
+import { collectSize, dimensionsFrom, dimensionLabel } from './itemSize';
 import { normalizeTelegram, validAnimalCount } from './contactFields';
 import { dateError, validDate } from '../components/DateInput';
 import type { Account, Place, Publication, PublicationType, VehicleType } from '../types';
@@ -33,6 +34,11 @@ export interface PublicationDraft {
     animalCount: string;
     weightKg: string;
     dimensions: string;
+    lengthCm: string;
+    widthCm: string;
+    heightCm: string;
+    sizeChanged: boolean;
+    allowsPets: boolean;
     lengthM: string;
     widthM: string;
     heightM: string;
@@ -75,6 +81,11 @@ export const newDraft = (): PublicationDraft => ({
     animalCount: '1',
     weightKg: '',
     dimensions: '',
+    lengthCm: '',
+    widthCm: '',
+    heightCm: '',
+    sizeChanged: false,
+    allowsPets: false,
     lengthM: '',
     widthM: '',
     heightM: '',
@@ -158,6 +169,7 @@ export function draftFromPublication(
             priceUnit: item.priceUnit,
             price: item.price ?? '',
             conditions: item.conditions ?? '',
+            allowsPets: item.allowsPets ?? false,
         };
     }
     Object.assign(result, { from: placeValue(item.from), to: placeValue(item.to) });
@@ -175,6 +187,7 @@ export function draftFromPublication(
             description: item.description,
             weightKg: item.weightKg,
             dimensions: item.dimensions ?? '',
+            ...dimensionsFrom(item),
             budget: item.budget,
         };
     }
@@ -214,6 +227,7 @@ export function draftFromPublication(
         ...result,
         vehicleType: item.vehicleType,
         cargoType: item.cargoType,
+        ...dimensionsFrom(item),
         lengthM: item.lengthM ?? '',
         widthM: item.widthM ?? '',
         heightM: item.heightM ?? '',
@@ -229,21 +243,13 @@ export const cargoVehicle = (type?: VehicleType | string | null) =>
 export const draftSeats = (draft: PublicationDraft, account?: Account | null) =>
     cargoVehicle(account?.vehicle?.type) ? (draft.onePassenger ? 1 : 0) : Number(draft.offeredSeats);
 const money = (value: string) => /^\d{1,10}(\.\d{1,2})?$/.test(value);
-export const sizeFields = ['lengthM', 'widthM', 'heightM'] as const;
-export const sizeValue = (value: string) => value.trim().replace(',', '.');
-export function sizeError(value: string) {
-    const normalized = sizeValue(value);
-    if (!normalized) return 'required';
-    if (!/^\d+(\.\d+)?$/.test(normalized)) return 'invalid';
-    if (Number(normalized) < 0.01 || Number(normalized) > 30) return 'out_of_range';
-    if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return 'invalid_precision';
-    return '';
-}
-export const sizeLabel = (draft: Pick<PublicationDraft, 'lengthM' | 'widthM' | 'heightM'>) =>
-    sizeFields.every((name) => sizeValue(draft[name]))
-        ? `${sizeFields.map((name) => sizeValue(draft[name]).replace('.', ',')).join(' × ')} м`
-        : '';
-export function collectPublication(type: PublicationType, draft: PublicationDraft, account: Account) {
+export const sizeLabel = dimensionLabel;
+export function collectPublication(
+    type: PublicationType,
+    draft: PublicationDraft,
+    account: Account,
+    options: { editing?: boolean } = {},
+) {
     const errors: Record<string, string> = {};
     const body: Record<string, unknown> = {};
     const point = (name: 'from' | 'to' | 'area'): Place | null => {
@@ -289,6 +295,7 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
         body.priceUnit = draft.priceUnit;
         body.price = draft.priceUnit === 'NEGOTIABLE' ? null : amount('price');
         body.conditions = text('conditions');
+        body.allowsPets = draft.allowsPets;
     } else {
         body.from = point('from');
         body.to = point('to');
@@ -346,11 +353,6 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
                 budget: amount('budget'),
             });
             if (type === 'cargo') {
-                for (const name of sizeFields) {
-                    const error = sizeError(draft[name]);
-                    if (error) errors[name] = error;
-                    else body[name] = sizeValue(draft[name]);
-                }
                 if (!['PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType))
                     errors.vehicleType = 'required';
                 Object.assign(body, {
@@ -361,7 +363,6 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
             } else {
                 if (!draft.category) errors.category = 'required';
                 Object.assign(body, {
-                    dimensions: text('dimensions', 200),
                     category: draft.category,
                     description: text('description', 1000, true),
                 });
@@ -375,6 +376,15 @@ export function collectPublication(type: PublicationType, draft: PublicationDraf
                 baggage: draft.baggage,
                 desiredPrice: amount('desiredPrice', true),
             });
+        }
+    }
+    if (type === 'cargo' || type === 'parcel') {
+        const collected = collectSize(draft, type === 'cargo', draft.sizeChanged ? '' : draft.dimensions);
+        Object.assign(errors, collected.errors);
+        if (!options.editing || draft.sizeChanged) {
+            body.size = collected.size;
+            body.sizeChanged = draft.sizeChanged;
+            if (!collected.size && draft.dimensions && !draft.sizeChanged) body.dimensions = draft.dimensions;
         }
     }
     if (type === 'ride' || type === 'parcel') {

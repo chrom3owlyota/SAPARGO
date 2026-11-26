@@ -26,8 +26,13 @@ public record ParcelOrderCreateRequest(
         ContactMethod contactMethod,
         @Size(max = 100) String telegramContact,
         VehicleType vehicleType,
-        @JsonFormat(pattern = "HH:mm") LocalTime time
+        @JsonFormat(pattern = "HH:mm") LocalTime time,
+        ItemSize size, Boolean sizeChanged, @jakarta.validation.Valid AnimalRecipientRequest recipient
 ) {
+    public ParcelOrderCreateRequest(LocationRequest from, LocationRequest to, String category, String description, BigDecimal weightKg, String dimensions, LocalDate date, BigDecimal budget, ContactMethod contactMethod, String telegramContact, VehicleType vehicleType, LocalTime time) {
+        this(from, to, category, description, weightKg, dimensions, date, budget, contactMethod, telegramContact, vehicleType, time, null, null, null);
+    }
+
     public ParcelOrderCreateRequest(LocationRequest from, LocationRequest to, String category, String description,
             BigDecimal weightKg, String dimensions, LocalDate date, BigDecimal budget,
             ContactMethod contactMethod, String telegramContact, VehicleType vehicleType) {

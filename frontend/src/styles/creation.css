@@ -1218,35 +1218,148 @@ html[data-layout='desktop'] .publication-creation__dates--period {
     justify-self: start;
     margin-top: 24px;
 }
-html[data-layout='desktop'] .publication-creation[data-type='cargo'] .publication-creation__hero {
-    height: 220px;
-}
-html[data-layout='desktop'] .publication-creation[data-type='cargo'] .publication-creation__route {
-    width: min(620px, calc(100% - 48px));
-}
-html[data-layout='desktop'] .publication-creation[data-type='cargo'] .publication-creation__places {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding-left: 0;
-}
-html[data-layout='desktop'] .publication-creation[data-type='cargo'] .publication-creation__places::before,
-html[data-layout='desktop']
-    .publication-creation[data-type='cargo']
-    .publication-creation__places
-    .sg-field::before {
-    display: none;
-}
 html[data-layout='mobile'] .publication-creation__measurements {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 html[data-layout='mobile'] .publication-creation__details-extras {
     grid-template-columns: minmax(0, 1fr);
 }
-@media (max-width: 374px) {
+@media (max-width: 319px) {
     html[data-layout='mobile'] .publication-creation__baggage-comment {
         grid-template-columns: minmax(0, 1fr);
         gap: 12px;
     }
     html[data-layout='mobile'] .publication-creation__baggage-comment > .publication-creation__chip {
         margin-top: 0;
+    }
+}
+
+/* The two desktop columns flow independently, even when the recipient editor expands. */
+.publication-creation__main-column {
+    display: contents;
+    min-width: 0;
+}
+html[data-layout='desktop'] .publication-creation__main-column[data-stacked='true'] {
+    display: grid;
+    grid-column: 1;
+    grid-row: 1;
+    gap: 24px;
+    align-content: start;
+}
+html[data-layout='desktop']
+    .publication-creation:is([data-type='trip'], [data-type='ride'], [data-type='animals'])
+    .publication-creation__pricing {
+    grid-row: 1;
+}
+.publication-creation__contact-slot {
+    display: grid;
+    min-width: 0;
+}
+.publication-creation__contact-slot > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+    align-content: start;
+}
+.publication-creation__contact-reserve {
+    display: grid;
+    gap: 6px;
+    visibility: hidden;
+    pointer-events: none;
+}
+.publication-creation__contact-placeholder {
+    min-height: 52px;
+}
+.publication-creation__contact-content {
+    display: grid;
+    gap: 6px;
+}
+.publication-creation__panel:not(.publication-creation__route) .sg-input-icon > .sg-input {
+    padding-inline-start: 46px;
+}
+.publication-creation__cargo-size {
+    display: grid;
+    grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr);
+    gap: 16px;
+    align-items: start;
+    min-width: 0;
+}
+.publication-creation__cargo-size > .sg-field {
+    padding-top: 31px;
+}
+.publication-creation__schedule .publication-creation__dates {
+    gap: 22px;
+}
+.publication-creation[data-type='parcel'] .publication-creation__schedule {
+    gap: 22px;
+}
+.publication-creation .delivery-recipient-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+.publication-creation .delivery-recipient-fields > .sg-hint {
+    grid-column: 1 / -1;
+}
+.publication-creation .recipient-choice__options button {
+    font-size: 15px;
+}
+.publication-creation__animal-details {
+    align-items: end;
+}
+html[data-layout='mobile'] .publication-creation__baggage-comment > .publication-creation__chip {
+    align-self: stretch;
+    justify-self: stretch;
+    min-height: 88px;
+}
+html[data-layout='mobile'] .publication-creation__map-expand {
+    top: 76px;
+    bottom: auto;
+}
+html[data-layout='mobile'] .publication-creation--map-active .search-cover .map-info {
+    bottom: 90px;
+}
+html[data-layout='mobile'] .publication-creation__cargo-size,
+html[data-layout='mobile'] .publication-creation .delivery-recipient-fields {
+    grid-template-columns: minmax(0, 1fr);
+}
+html[data-layout='mobile'] .publication-creation__cargo-size > .sg-field {
+    padding-top: 0;
+}
+@media (max-width: 767px) {
+    html[data-layout='desktop'] .creation-page--form > .create {
+        padding: 0 16px;
+    }
+    html[data-layout='desktop'] .publication-creation__panels {
+        display: flex;
+        flex-direction: column;
+    }
+    html[data-layout='desktop'] .publication-creation__main-column[data-stacked='true'] {
+        display: contents;
+    }
+    html[data-layout='desktop'] .publication-creation__panel {
+        width: 100%;
+        padding: 20px;
+    }
+    html[data-layout='desktop'] .publication-creation__route {
+        width: calc(100% - 32px);
+        left: 16px;
+        top: 16px;
+    }
+    html[data-layout='desktop'] .publication-creation__cargo-size,
+    html[data-layout='desktop'] .publication-creation__details-extras,
+    html[data-layout='desktop'] .publication-creation .delivery-recipient-fields,
+    html[data-layout='desktop'] .publication-creation__dates--period {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    html[data-layout='desktop'] .publication-creation__cargo-size > .sg-field {
+        padding-top: 0;
+    }
+    html[data-layout='desktop'] .publication-creation__car {
+        grid-template-columns: 80px minmax(0, 1fr);
+        padding: 16px;
+    }
+    html[data-layout='desktop'] .publication-creation__car-edit {
+        grid-column: 1 / -1;
     }
 }

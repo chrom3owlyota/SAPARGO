@@ -112,6 +112,8 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         parcel.setTrip(trip);
         parcel.setSender(sender);
         parcel.setDescription(request.description().trim());
+        parcel.setSize(ItemSizes.read(request.size()));
+        parcel.setRecipient(DeliveryRecipients.create(sender, request.recipient()));
         parcel.setStatus(ParcelRequestStatus.WAITING_PRICE);
         ParcelRequestResponse result = response(parcelRequestRepository.saveAndFlush(parcel));
         if (eventNotifications != null) eventNotifications.send(trip.getDriver(), sender,
