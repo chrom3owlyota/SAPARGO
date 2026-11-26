@@ -1127,3 +1127,9 @@ html[data-view='admin'] .sg-bottom {
     outline: 2px solid #924506;
     outline-offset: 2px;
 }
+.aw-role {
+    color: var(--sg-muted);
+}
+.aw-owner strong {
+    overflow-wrap: anywhere;
+}

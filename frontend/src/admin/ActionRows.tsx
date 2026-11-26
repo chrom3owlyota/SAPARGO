@@ -37,6 +37,10 @@ function targetUrl(item: AdminAction) {
             return null;
     }
 }
+export function balanceOwner(item: AdminAction): string | null {
+    if (item.targetType !== 'BALANCE_OPERATION' || !item.userId) return null;
+    return item.user?.name || 'ID ' + item.userId;
+}
 export function ActionRows({ items, record = false }: { items: AdminAction[]; record?: boolean }) {
     const { t, language } = useLanguage();
     const numbers = new Intl.NumberFormat(locales[language], { maximumFractionDigits: 2 });
@@ -44,6 +48,7 @@ export function ActionRows({ items, record = false }: { items: AdminAction[]; re
         <>
             {items.map((item) => {
                 const href = targetUrl(item);
+                const owner = balanceOwner(item);
                 const changes = Object.entries(item.changes ?? {}).filter(
                     ([, value]) => value != null && value !== '',
                 );
@@ -85,9 +90,16 @@ export function ActionRows({ items, record = false }: { items: AdminAction[]; re
                         ) : (
                             <h3>{t('admin.actions.' + item.action)}</h3>
                         )}
-                        <p>
+                        <p className="aw-actor">
+                            {owner && <span className="aw-role">{t('admin.actionAdmin')}:</span>}{' '}
                             {item.admin.name} · <DateTime value={item.createdAt} />
                         </p>
+                        {owner && (
+                            <p className="aw-owner">
+                                <span className="aw-role">{t('admin.balanceOwner')}:</span>{' '}
+                                <strong>{owner}</strong>
+                            </p>
+                        )}
                         <p>
                             {item.action === 'COMPLAINT_REVIEWED'
                                 ? t('complaints.status.IN_REVIEW')
