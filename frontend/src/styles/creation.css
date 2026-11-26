@@ -1305,7 +1305,7 @@ html[data-layout='desktop']
     font-size: 15px;
 }
 .publication-creation__animal-details {
-    align-items: end;
+    align-items: start;
 }
 html[data-layout='mobile'] .publication-creation__baggage-comment > .publication-creation__chip {
     align-self: stretch;
