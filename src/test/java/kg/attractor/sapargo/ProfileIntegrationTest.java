@@ -101,7 +101,7 @@ class ProfileIntegrationTest {
     void publishedFutureTripBlocksVehicleUpdateUntilItIsClosed() throws Exception {
         User driver = account(VehicleType.CAR);
         TripResponse trip = trip(driver, future());
-        Map<String, Object> changed = vehicleBody("CAR", "Синий");
+        Map<String, Object> changed = vehicleBody("CAR", "BLUE");
 
         mvc.perform(json(put("/api/account/vehicle"), changed)).andExpect(status().isUnauthorized());
         mvc.perform(json(put("/api/account/vehicle"), changed).with(user(driver.getEmail())))
@@ -112,13 +112,13 @@ class ProfileIntegrationTest {
         as(driver, () -> publications.finishTrip(trip.id(), false));
         mvc.perform(json(put("/api/account/vehicle"), changed).with(user(driver.getEmail())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.color").value("Синий"))
+                .andExpect(jsonPath("$.color").value("BLUE"))
                 .andExpect(jsonPath("$.licensePlate").value(changed.get("licensePlate")));
         Vehicle saved = vehicles.findByOwner_Id(driver.getId()).orElseThrow();
-        assertEquals("Синий", saved.getColor());
+        assertEquals("BLUE", saved.getColor());
         mvc.perform(get("/api/account").with(user(driver.getEmail())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.vehicle.color").value("Синий"));
+                .andExpect(jsonPath("$.vehicle.color").value("BLUE"));
     }
 
     @Test
@@ -128,7 +128,7 @@ class ProfileIntegrationTest {
         trip(driver, future());
         jdbc.update("update trips set departure_at = ? where driver_id = ?", OffsetDateTime.now().minusDays(1), driver.getId());
 
-        Map<String, Object> porter = vehicleBody("PORTER", "Белый");
+        Map<String, Object> porter = vehicleBody("PORTER", "WHITE");
         mvc.perform(json(put("/api/account/vehicle"), porter).with(user(driver.getEmail())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.loadCapacityKg").value("required"));
@@ -138,10 +138,31 @@ class ProfileIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("PORTER"));
 
-        mvc.perform(json(put("/api/account/vehicle"), vehicleBody("CAR", "Белый")).with(user(client.getEmail())))
+        mvc.perform(json(put("/api/account/vehicle"), vehicleBody("CAR", "WHITE")).with(user(client.getEmail())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("vehicle_required"));
         assertFalse(vehicles.existsByOwner_Id(client.getId()));
+    }
+
+    @Test
+    void vehicleColorMustComeFromTheList() throws Exception {
+        User driver = account(VehicleType.CAR);
+        for (String color : List.of("Синий", "blue", "OTHER", "#0000FF")) {
+            mvc.perform(json(put("/api/account/vehicle"), vehicleBody("CAR", color)).with(user(driver.getEmail())))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("validation_failed"))
+                    .andExpect(jsonPath("$.fieldErrors.color").value("invalid_color"));
+        }
+        mvc.perform(json(put("/api/account/vehicle"), vehicleBody("CAR", "")).with(user(driver.getEmail())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.color").value("required"));
+        assertEquals("White", vehicles.findByOwner_Id(driver.getId()).orElseThrow().getColor());
+
+        mvc.perform(json(put("/api/account/vehicle"), vehicleBody("CAR", "LIGHT_BLUE")).with(user(driver.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.color").value("LIGHT_BLUE"));
+        mvc.perform(get("/api/account").with(user(driver.getEmail())))
+                .andExpect(jsonPath("$.vehicle.color").value("LIGHT_BLUE"));
     }
 
     @Test
@@ -151,7 +172,7 @@ class ProfileIntegrationTest {
         CargoRequestResponse cargo = cargo(client, future());
         UUID offer = as(driver, () -> offers.create(cargo.id(),
                 new CargoOfferCreateRequest(new BigDecimal("2000"), null))).id();
-        Map<String, Object> changed = vehicleBody("PORTER", "Синий");
+        Map<String, Object> changed = vehicleBody("PORTER", "BLUE");
         changed.put("loadCapacityKg", 1000);
         changed.put("bodyType", "CLOSED");
 
@@ -166,7 +187,7 @@ class ProfileIntegrationTest {
         as(driver, () -> publications.finishCargo(cargo.id(), true));
         mvc.perform(json(put("/api/account/vehicle"), changed).with(user(driver.getEmail())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.color").value("Синий"));
+                .andExpect(jsonPath("$.color").value("BLUE"));
     }
 
     @Test

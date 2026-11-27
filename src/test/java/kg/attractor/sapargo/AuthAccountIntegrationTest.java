@@ -129,6 +129,27 @@ class AuthAccountIntegrationTest {
     }
 
     @Test
+    void driverRegistrationRejectsUnknownVehicleColor() throws Exception {
+        String email = email();
+        MockHttpSession session = new MockHttpSession();
+        Map<String, Object> request = registration(email, "ru");
+        Map<String, Object> vehicle = vehicle("CAR");
+        vehicle.put("color", "Белый");
+        request.put("phone", "+996700123454");
+        request.put("vehicle", vehicle);
+
+        json(post("/api/auth/register"), session, request)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['vehicle.color']").value("invalid_color"));
+        assertFalse(users.existsByEmailIgnoreCase(email));
+
+        vehicle.put("color", "SILVER");
+        json(post("/api/auth/register"), session, request)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vehicle.color").value("SILVER"));
+    }
+
+    @Test
     void duplicateEmailReturnsFieldErrorWithoutAuthenticatingSecondSession() throws Exception {
         String email = email();
         register(new MockHttpSession(), registration(email, "ru"));
@@ -229,7 +250,7 @@ class AuthAccountIntegrationTest {
     }
 
     private MockHttpServletRequestBuilder secured(MockHttpServletRequestBuilder request,
-                                                   MockHttpSession session) throws Exception {
+                                                  MockHttpSession session) throws Exception {
         var result = mvc.perform(get("/api/csrf").session(session))
                 .andExpect(status().isOk()).andReturn();
         JsonNode csrf = mapper.readTree(result.getResponse().getContentAsString());
@@ -284,7 +305,7 @@ class AuthAccountIntegrationTest {
         vehicle.put("brand", "Test");
         vehicle.put("model", "Model");
         vehicle.put("licensePlate", "A" + UUID.randomUUID().toString().substring(0, 8));
-        vehicle.put("color", "White");
+        vehicle.put("color", "WHITE");
         vehicle.put("passengerCapacity", 2);
         return vehicle;
     }
