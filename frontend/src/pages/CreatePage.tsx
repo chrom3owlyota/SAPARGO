@@ -341,7 +341,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         (!mobile ||
                             element.closest('[data-active]')?.getAttribute('data-active') !== 'false'),
                 );
-                field?.focus();
+                field?.focus({ preventScroll: true });
                 field?.scrollIntoView({ block: 'nearest' });
             } else if (mobile) {
                 window.scrollTo({ top: 0, behavior: 'instant' });
@@ -515,6 +515,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         rows={3}
                         maxLength={maxLength}
                         aria-invalid={!!errors[name]}
+                        aria-describedby={errors[name] ? `${id}-error` : undefined}
                         onChange={(event) => update(name, event.target.value)}
                     />
                 ) : inputType === 'time' ? (
@@ -552,6 +553,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         min={inputType === 'number' ? '0' : undefined}
                         maxLength={maxLength}
                         aria-invalid={!!errors[name]}
+                        aria-describedby={errors[name] ? `${id}-error` : undefined}
                         onChange={(event) => update(name, event.target.value)}
                     />
                 )}
@@ -589,11 +591,19 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                 </Field>
             );
         return (
-            <Field id={`${type}-${name}`} name={name} label={label} error={errors[name]}>
+            <Field
+                id={`${type}-${name}`}
+                name={name}
+                label={label}
+                error={errors[name]}
+                errorAbove={name === 'mode'}
+            >
                 <select
                     className="sg-select"
                     id={`${type}-${name}`}
                     value={String(draft[name] ?? '')}
+                    aria-invalid={!!errors[name]}
+                    aria-describedby={errors[name] ? `${type}-${name}-error` : undefined}
                     onChange={(event) => update(name, event.target.value)}
                 >
                     {blank && <option value="">{t('common.choose')}</option>}
@@ -618,7 +628,9 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         <button
             key={name}
             type="button"
-            className="publication-creation__chip"
+            className={
+                name === 'allowsPets' ? 'publication-creation__pet-toggle' : 'publication-creation__chip'
+            }
             aria-pressed={draft[name]}
             disabled={name === 'allowsSmallCargo' && !draft.allowsParcels}
             onClick={() => {
@@ -637,7 +649,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                     });
             }}
         >
-            {name === 'allowsPets' && draft.allowsPets && <Icon name="check" size={18} />}
+            {name === 'allowsPets' && <Icon name={draft.allowsPets ? 'check' : 'paw'} size={16} />}
             {t(`creationUi.${name}`)}
         </button>
     );
@@ -696,11 +708,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         setErrors(result.errors);
         setError(undefined);
         if (Object.keys(result.errors).length || !phoneValid) {
-            setError(
-                !phoneValid && !usesPhone
-                    ? new ApiError(409, 'phone_required')
-                    : new ApiError(400, 'validation_failed', result.errors),
-            );
+            if (!phoneValid && !usesPhone) setError(new ApiError(409, 'phone_required'));
             focusInvalid(result.errors);
             return;
         }
@@ -824,6 +832,33 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         0,
         'schedule',
     );
+    const routeSection = section(
+        'create.sections.route',
+        <>
+            {free && select('mode', 'freeTransport.mode', ['ROUTE', 'AREA'], 'freeTransport.modes')}
+            <div className={area ? undefined : 'sg-route-fields'}>
+                {(area ? (['area'] as const) : (['from', 'to'] as const)).map((name) => (
+                    <Field
+                        key={name}
+                        id={`${type}-${name}`}
+                        name={name}
+                        label={name === 'area' ? 'freeTransport.area' : `search.${name}`}
+                        error={errors[name]}
+                        errorAbove
+                    >
+                        <PlaceInput
+                            id={`${type}-${name}`}
+                            value={draft[name]}
+                            onChange={(value) => update(name, value)}
+                            error={errors[name]}
+                        />
+                    </Field>
+                ))}
+            </div>
+        </>,
+        0,
+        'route',
+    );
     return (
         <CreationFrame
             type={type}
@@ -837,34 +872,9 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
             onSubmit={submit}
             onNext={nextStep}
             onStep={showStep}
+            route={routeSection}
             error={<FormError error={error} fieldErrors={errors} />}
         >
-            {section(
-                'create.sections.route',
-                <>
-                    {free && select('mode', 'freeTransport.mode', ['ROUTE', 'AREA'], 'freeTransport.modes')}
-                    <div className="publication-creation__places">
-                        {(area ? (['area'] as const) : (['from', 'to'] as const)).map((name) => (
-                            <Field
-                                key={name}
-                                id={`${type}-${name}`}
-                                name={name}
-                                label={name === 'area' ? 'freeTransport.area' : `search.${name}`}
-                                error={errors[name]}
-                            >
-                                <PlaceInput
-                                    id={`${type}-${name}`}
-                                    value={draft[name]}
-                                    onChange={(value) => update(name, value)}
-                                    error={errors[name]}
-                                />
-                            </Field>
-                        ))}
-                    </div>
-                </>,
-                0,
-                'route',
-            )}
             <div className="publication-creation__main-column" data-stacked={!detailsFirst && !free}>
                 {!detailsFirst && scheduleSection}
                 {section(
@@ -940,6 +950,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                         name="pickupArea"
                                         label="fields.pickupArea"
                                         error={errors.pickupArea}
+                                        errorAbove
                                     >
                                         <PlaceInput
                                             id={`${type}-pickupArea`}

@@ -4,9 +4,68 @@ import { useLayout } from '../layout';
 import { useCreationBack } from '../navigation/creationReturn';
 import { useSearchMapPanel } from '../navigation/useSearchMapPanel';
 import { SearchCover } from '../components/SearchCover';
-import { Icon } from '../components/ui';
+import { FieldErrorReserve, Icon } from '../components/ui';
 import type { PublicationDraft } from './draft';
 import type { PublicationType } from '../types';
+
+const placeErrors = ['required', 'choose_place', 'invalid_length', 'out_of_range'];
+const dateErrors = ['required', 'invalid_date', 'date_not_past', 'date_out_of_range', 'must_be_future'];
+const moneyErrors = ['required', 'invalid_money', 'out_of_range', 'invalid_precision'];
+const sizeErrors = ['required', 'out_of_range', 'invalid_precision'];
+const textErrors = ['required', 'too_long', 'invalid_length'];
+const phoneErrors = [
+    'required',
+    'invalid_phone',
+    'unsupported_phone_country',
+    'phone_country_required',
+    'phone_country_mismatch',
+    'phone_catalog_unavailable',
+];
+const publicationFieldErrors = {
+    from: placeErrors,
+    to: placeErrors,
+    area: placeErrors,
+    mode: ['required'],
+    pickupArea: textErrors,
+    date: dateErrors,
+    time: ['required', 'must_be_future'],
+    availableFrom: dateErrors,
+    availableUntil: [...dateErrors, 'period_order'],
+    offeredSeats: [
+        'required',
+        'out_of_range',
+        'trip_needs_capability',
+        'cargo_one_passenger',
+        'passenger_capacity',
+    ],
+    onePassenger: ['out_of_range', 'trip_needs_capability', 'cargo_one_passenger', 'passenger_capacity'],
+    passengers: ['required', 'out_of_range'],
+    pricePerPassenger: moneyErrors,
+    parcelPrice: [...moneyErrors, 'requires_parcels'],
+    desiredPrice: moneyErrors,
+    price: moneyErrors,
+    priceUnit: ['required'],
+    budget: moneyErrors,
+    weightKg: ['required', 'parcel_weight', 'out_of_range', 'invalid_precision'],
+    'size.lengthCm': sizeErrors,
+    'size.widthCm': sizeErrors,
+    'size.heightCm': sizeErrors,
+    animalCount: ['required', 'out_of_range', 'invalid_precision'],
+    animalType: ['required', 'catalog_inactive'],
+    category: ['required', 'catalog_inactive'],
+    cargoType: textErrors,
+    comment: textErrors,
+    conditions: textErrors,
+    description: textErrors,
+    vehicleType: ['required'],
+    contactMethod: ['required'],
+    telegramContact: ['required', 'invalid_length'],
+    phone: phoneErrors,
+    'recipient.type': ['required'],
+    'recipient.name': textErrors,
+    'recipient.phone': phoneErrors,
+    'recipient.handoverComment': textErrors,
+};
 
 export function useCreationMobile() {
     const { choice } = useLayout();
@@ -32,6 +91,7 @@ export function CreationFrame({
     onSubmit,
     onNext,
     onStep,
+    route,
     children,
     error,
 }: {
@@ -46,6 +106,7 @@ export function CreationFrame({
     onSubmit: FormEventHandler<HTMLFormElement>;
     onNext: () => void;
     onStep: (step: number) => void;
+    route: ReactNode;
     children: ReactNode;
     error: ReactNode;
 }) {
@@ -105,6 +166,7 @@ export function CreationFrame({
                         area={area ? draft.area.place : null}
                         expanded={map.active}
                     />
+                    {!mobile && <FieldErrorReserve value={publicationFieldErrors}>{route}</FieldErrorReserve>}
                     <div className="publication-creation__toolbar">
                         <button
                             type="button"
@@ -171,7 +233,12 @@ export function CreationFrame({
                             </span>
                         </div>
                     </div>
-                    <div className="publication-creation__panels">{children}</div>
+                    <div className="publication-creation__panels">
+                        <FieldErrorReserve value={publicationFieldErrors}>
+                            {mobile && route}
+                            {children}
+                        </FieldErrorReserve>
+                    </div>
                     {error}
                 </div>
                 <div

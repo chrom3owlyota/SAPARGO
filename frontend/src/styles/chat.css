@@ -621,17 +621,6 @@
     overflow-y: auto;
     resize: vertical;
 }
-.chat-auto-reply__toggle {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 44px;
-}
-.chat-auto-reply__toggle input {
-    width: 20px;
-    height: 20px;
-    accent-color: var(--chat-accent);
-}
 .chat-auto-reply__actions {
     display: flex;
     align-items: center;
