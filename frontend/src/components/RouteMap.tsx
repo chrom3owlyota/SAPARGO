@@ -2,9 +2,11 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { ApiError, query, request } from '../api';
-import { hasTranslation, useLanguage } from '../i18n';
+import { useLanguage } from '../i18n';
 import type { Place } from '../types';
 import { Icon } from './ui';
+
+const routeCodes = ['route_not_found', 'map_rate_limited', 'network_error'];
 
 const located = (point?: Place | null): point is Place =>
     !!point && point.latitude != null && point.longitude != null;
@@ -23,6 +25,8 @@ export function RouteMap({
     const ref = useRef<HTMLDivElement>(null);
     const { language, t } = useLanguage();
     const [message, setMessage] = useState('');
+    const [routeMessage, setRouteMessage] = useState('');
+    const retryRoute = useRef<(() => void) | null>(null);
     const [routing, setRouting] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [info, setInfo] = useState<{ distance: number; duration: number } | null>(null);
@@ -32,6 +36,7 @@ export function RouteMap({
     useEffect(() => {
         setInfo(null);
         setMessage('');
+        setRouteMessage('');
         setRouting(false);
         if (!ref.current || (!points.length && variant !== 'search')) return;
         let map: L.Map;
@@ -46,7 +51,6 @@ export function RouteMap({
             setMessage('mapWidget.map_load_failed');
             return;
         }
-        const controller = new AbortController();
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution:
@@ -85,7 +89,13 @@ export function RouteMap({
         let visibleBounds = L.latLngBounds(markers.map((marker) => marker.getLatLng()));
         let visibleZoom: number | undefined = area ? 12 : points.length === 1 ? 11 : 15;
         fit(visibleBounds, visibleZoom);
-        if (routable) {
+        let controller: AbortController | undefined;
+        let line: L.GeoJSON | undefined;
+        const loadRoute = () => {
+            controller?.abort();
+            const current = new AbortController();
+            controller = current;
+            setRouteMessage('');
             setRouting(true);
             void request<{ geometry: GeoJSON.Geometry; distanceMeters: number; durationSeconds: number }>(
                 query('/api/maps/route', {
@@ -94,11 +104,12 @@ export function RouteMap({
                     toLatitude: to!.latitude,
                     toLongitude: to!.longitude,
                 }),
-                { signal: controller.signal },
+                { signal: current.signal },
             )
                 .then((route) => {
-                    if (controller.signal.aborted) return;
-                    const line = L.geoJSON(route.geometry, {
+                    if (current.signal.aborted) return;
+                    line?.remove();
+                    line = L.geoJSON(route.geometry, {
                         style: {
                             color: variant === 'search' ? '#bc4616' : '#197b69',
                             weight: 5,
@@ -114,14 +125,18 @@ export function RouteMap({
                     });
                 })
                 .catch((error) => {
-                    if (controller.signal.aborted) return;
-                    const code = error instanceof ApiError ? `mapWidget.${error.code}` : '';
-                    setMessage(code && hasTranslation(code) ? code : 'mapWidget.routeUnavailable');
+                    if (current.signal.aborted) return;
+                    const code = error instanceof ApiError ? error.code : '';
+                    setRouteMessage(
+                        routeCodes.includes(code) ? `mapWidget.${code}` : 'mapWidget.routeFailed',
+                    );
                 })
                 .finally(() => {
-                    if (!controller.signal.aborted) setRouting(false);
+                    if (!current.signal.aborted) setRouting(false);
                 });
-        }
+        };
+        retryRoute.current = routable ? loadRoute : null;
+        if (routable) loadRoute();
         let fitTimer: ReturnType<typeof setTimeout> | undefined;
         const observer = new ResizeObserver(() => {
             map.invalidateSize({ animate: false });
@@ -134,7 +149,8 @@ export function RouteMap({
         observer.observe(ref.current);
         const frame = requestAnimationFrame(() => map.invalidateSize({ animate: false }));
         return () => {
-            controller.abort();
+            controller?.abort();
+            retryRoute.current = null;
             cancelAnimationFrame(frame);
             clearTimeout(fitTimer);
             observer.disconnect();
@@ -173,6 +189,14 @@ export function RouteMap({
                         ? t('date.durationMinutes', { count: info.duration % 60 })
                         : ''}
                 </p>
+            )}
+            {routeMessage && (
+                <div className="map-message map-message--route" role="status">
+                    <span>{t(routeMessage)}</span>
+                    <button type="button" className="sg-link-btn" onClick={() => retryRoute.current?.()}>
+                        {t('states.retry')}
+                    </button>
+                </div>
             )}
             {message && (
                 <div className="map-message" role="status">

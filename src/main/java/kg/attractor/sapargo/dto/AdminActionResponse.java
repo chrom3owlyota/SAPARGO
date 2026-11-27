@@ -16,6 +16,7 @@ public record AdminActionResponse(
         String targetKind,
         UUID targetId,
         UUID userId,
+        UserSummaryResponse user,
         String reason,
         @Schema(implementation = Object.class, description = "Изменённые поля и значения до и после действия") JsonNode changes,
         OffsetDateTime createdAt

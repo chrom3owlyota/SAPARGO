@@ -1140,7 +1140,7 @@ OrderHistoryResponse для участника: `type`, `id`, `status`, `cancell
 | --- | --- | --- |
 | GET `/api/admin/actions` | ADMIN; adminId, action, targetType, targetKind, targetId, userId, page, size | 200 страница AdminActionResponse, новые сначала |
 
-Каждое изменение администратора записывается в таблицу `admin_actions` в той же транзакции, что и само действие. AdminActionResponse: `id`, `admin` (id/name), `action`, `targetType`, `targetKind`, `targetId`, `userId` (кого касается действие), `reason`, `changes` (JSON с изменёнными полями), `createdAt`.
+Каждое изменение администратора записывается в таблицу `admin_actions` в той же транзакции, что и само действие. AdminActionResponse: `id`, `admin` (id/name), `action`, `targetType`, `targetKind`, `targetId`, `userId` (кого касается действие), `user` (id/name пользователя из `userId`; `null`, если `userId` пуст или пользователь не найден), `reason`, `changes` (JSON с изменёнными полями), `createdAt`.
 
 | action | targetType / targetKind / targetId | userId | changes |
 | --- | --- | --- | --- |
