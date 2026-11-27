@@ -149,9 +149,9 @@ class TripCargoExtrasIntegrationTest {
 
         CargoRequestResponse loaded = publications.getCargo(created.id());
 
-        assertEquals(new BigDecimal("2.50"), loaded.lengthM());
-        assertEquals(new BigDecimal("1.20"), loaded.widthM());
-        assertEquals(new BigDecimal("0.80"), loaded.heightM());
+        assertEquals(0, new BigDecimal("2.50").compareTo(loaded.lengthM()));
+        assertEquals(0, new BigDecimal("1.20").compareTo(loaded.widthM()));
+        assertEquals(0, new BigDecimal("0.80").compareTo(loaded.heightM()));
         assertEquals("2.5 × 1.2 × 0.8 м", loaded.dimensions());
     }
 

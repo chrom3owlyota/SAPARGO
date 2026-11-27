@@ -1,3 +1,4 @@
+import { itemSizeLabel } from '../publications/itemSize';
 import { PublicId } from '../components/PublicId';
 import { PromotionCard } from '../promotions/PromotionCard';
 import { activeEffects, listingTypes, nextExpiry, type Effect } from '../promotions/api';
@@ -202,10 +203,19 @@ export function PublicationCard({
             </h3>
             <p className="sg-muted">
                 <DateTime
-                    value={type === 'parcel' ? parcel.date : trip.departureAt}
-                    dateOnly={type === 'parcel'}
+                    value={
+                        type === 'parcel'
+                            ? parcel.time
+                                ? `${parcel.date}T${parcel.time}:00+06:00`
+                                : parcel.date
+                            : trip.departureAt
+                    }
+                    dateOnly={type === 'parcel' && !parcel.time}
                 />
             </p>
+            {(type === 'cargo' || type === 'parcel') && itemSizeLabel(type === 'parcel' ? parcel : cargo) && (
+                <p className="feed-card__dimensions">{itemSizeLabel(type === 'parcel' ? parcel : cargo)}</p>
+            )}
             {type === 'cargo' && <h4 className="feed-card__cargo-type">{cargo.cargoType}</h4>}
             {type === 'animals' && (
                 <h4 className="feed-card__cargo-type">

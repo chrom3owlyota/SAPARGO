@@ -26,6 +26,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
 globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
 // JSDOM has no layout engine; navigation checks do not simulate element resizing.
+dom.window.HTMLElement.prototype.scrollIntoView = () => {};
 globalThis.ResizeObserver = class {
     observe() {}
     unobserve() {}

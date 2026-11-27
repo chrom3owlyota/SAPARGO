@@ -80,6 +80,7 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         fill(cargoRequest, request);
 
         cargoRequest.setRequestType(CargoRequestKind.CARGO);
+        AnimalRecipientService.initialize(cargoRequest, request.recipient());
         return cargoRequestRepository.save(cargoRequest);
     }
 
@@ -132,6 +133,7 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         restrictionService.requireCanAct(animalRequest.getClient());
         PublicationService.validateDeparture(request.departureAt());
         fill(animalRequest, request);
+        if (request.recipient() != null) AnimalRecipientService.apply(animalRequest, request.recipient());
         return cargoRequestRepository.saveAndFlush(animalRequest);
     }
 
@@ -140,10 +142,23 @@ public class CargoRequestServiceImpl implements CargoRequestService {
                 || request.vehicleType() == kg.attractor.sapargo.models.enums.VehicleType.MINIVAN) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
         }
-        Map<String, String> sizeErrors = CargoSize.errors(request.lengthM(), request.widthM(), request.heightM(),
-                request.dimensions());
-        if (!sizeErrors.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", sizeErrors);
+        boolean changeSize = ItemSizes.hasValues(request.size()) || Boolean.TRUE.equals(request.sizeChanged());
+        var newSize = changeSize ? ItemSizes.read(request.size()) : null;
+        if (changeSize) {
+            Map<String, String> errors = new java.util.LinkedHashMap<>();
+            if (newSize == null) {
+                for (String field : java.util.List.of("lengthCm", "widthCm", "heightCm")) errors.put("size." + field, "required");
+            } else {
+                java.math.BigDecimal[] values = {newSize.getLengthCm(), newSize.getWidthCm(), newSize.getHeightCm()};
+                String[] fields = {"lengthCm", "widthCm", "heightCm"};
+                for (int i=0; i<values.length; i++)
+                    if (values[i].compareTo(java.math.BigDecimal.ONE) < 0 || values[i].compareTo(new java.math.BigDecimal("3000")) > 0)
+                        errors.put("size." + fields[i], "out_of_range");
+            }
+            if (!errors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", errors);
+        } else if (cargoRequest.getId() == null || request.lengthM() != null || request.widthM() != null || request.heightM() != null) {
+            Map<String, String> sizeErrors = CargoSize.errors(request.lengthM(), request.widthM(), request.heightM(), request.dimensions());
+            if (!sizeErrors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", sizeErrors);
         }
         cargoRequest.setContactMethod(request.contactMethod());
         cargoRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
@@ -153,17 +168,21 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         cargoRequest.setCargoType(request.cargoType().trim());
         cargoRequest.setVehicleType(request.vehicleType());
         cargoRequest.setWeightKg(request.weightKg().setScale(3));
-        if (CargoSize.given(request.lengthM(), request.widthM(), request.heightM())) {
+        if (changeSize) {
+            cargoRequest.setLengthM(newSize.getLengthCm().movePointLeft(2).setScale(4));
+            cargoRequest.setWidthM(newSize.getWidthCm().movePointLeft(2).setScale(4));
+            cargoRequest.setHeightM(newSize.getHeightCm().movePointLeft(2).setScale(4));
+            cargoRequest.setDimensions(ItemSizes.label(newSize));
+        } else if (CargoSize.given(request.lengthM(), request.widthM(), request.heightM())) {
             cargoRequest.setLengthM(CargoSize.scale(request.lengthM()));
             cargoRequest.setWidthM(CargoSize.scale(request.widthM()));
             cargoRequest.setHeightM(CargoSize.scale(request.heightM()));
             cargoRequest.setDimensions(CargoSize.label(request.lengthM(), request.widthM(), request.heightM()));
-        } else {
-            cargoRequest.setLengthM(null);
-            cargoRequest.setWidthM(null);
-            cargoRequest.setHeightM(null);
-            cargoRequest.setDimensions(request.dimensions().trim());
+        } else if (cargoRequest.getId() == null || cargoRequest.getLengthM() == null) {
+            String text = OfferMapper.trimToNull(request.dimensions());
+            if (text != null || cargoRequest.getId() == null) cargoRequest.setDimensions(text);
         }
+        if (request.recipient() != null) AnimalRecipientService.apply(cargoRequest, request.recipient());
         cargoRequest.setBudget(OfferMapper.money(request.budget()));
         cargoRequest.setComment(OfferMapper.trimToNull(request.comment()));
         cargoRequest.setLoaders(request.loaders() == null ? 0 : request.loaders());

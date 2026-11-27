@@ -15,6 +15,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -85,6 +86,9 @@ public class ParcelOrder {
     @Column(name = "delivery_date", nullable = false)
     private LocalDate deliveryDate;
 
+    @Column(name = "delivery_time")
+    private LocalTime deliveryTime;
+
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal budget;
 
@@ -97,6 +101,12 @@ public class ParcelOrder {
 
     @Column(name = "removal_reason", length = 1000)
     private String removalReason;
+
+    @Embedded
+    private ItemDimensions size;
+
+    @Embedded
+    private DeliveryRecipient recipient;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

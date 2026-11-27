@@ -60,8 +60,13 @@ public record CargoRequestCreateRequest(
         @Size(max = 100) String telegramContact,
         BigDecimal lengthM,
         BigDecimal widthM,
-        BigDecimal heightM
+        BigDecimal heightM,
+        ItemSize size, Boolean sizeChanged, @jakarta.validation.Valid AnimalRecipientRequest recipient
 ) {
+    public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt, String cargoType, VehicleType vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget, String comment, Integer loaders, ContactMethod contactMethod, String telegramContact, BigDecimal lengthM, BigDecimal widthM, BigDecimal heightM) {
+        this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders, contactMethod, telegramContact, lengthM, widthM, heightM, null, null, null);
+    }
+
         public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
                                          String cargoType, VehicleType vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget,
                                          String comment, Integer loaders, ContactMethod contactMethod, String telegramContact) {

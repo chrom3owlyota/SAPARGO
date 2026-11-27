@@ -11,6 +11,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -68,6 +69,11 @@ final class MyActivityMapper {
             default -> text(parent, "description");
         };
         LocalDate date = date(kind.equals("free-request") ? text(entry, "requested_date") : text(parent, "delivery_date"));
+        OffsetDateTime departureAt = time(parent, "departure_at");
+        String deliveryTime = text(parent, "delivery_time");
+        if (departureAt == null && date != null && deliveryTime != null) {
+            departureAt = date.atTime(LocalTime.parse(deliveryTime)).atZone(OfferMapper.BISHKEK).toOffsetDateTime();
+        }
         MyActivityResponse.Period period = kind.equals("free-publication")
                 ? new MyActivityResponse.Period(time(parent, "available_from"), time(parent, "available_until")) : null;
         MyActivityResponse.ReviewTarget review = null;
@@ -84,11 +90,25 @@ final class MyActivityMapper {
                 row.publication(), row.hasOrder(), new MyActivityResponse.Route(text(parent, "mode"),
                 place(parent, "from"), place(parent, "to"), place(parent, "area")),
                 price, priceKind, text(parent, "price_unit"), description, text(parent, "weight_kg"),
-                date, time(parent, "departure_at"), period, person, vehicle(row),
+                date, departureAt, period, person, vehicle(row),
                 row.publication() && !kind.equals("trip-publication") ? row.pending() : 0,
                 kind.equals("trip-publication") || kind.equals("free-pending") ? row.pending() : 0,
                 row.confirmed(), targetType, uuid(parent, "id"), action, review,
-                kind.equals("trip-publication") && "COMPLETED".equals(status) ? row.id() : null);
+                kind.equals("trip-publication") && "COMPLETED".equals(status) ? row.id() : null,
+                dimensions(kind.equals("parcel-request") || kind.equals("free-request") ? entry : parent));
+    }
+
+    private static String dimensions(JsonNode data) {
+        String length = text(data, "length_cm"), width = text(data, "width_cm"), height = text(data, "height_cm");
+        if (length != null && width != null && height != null)
+            return sizePart(length, 0) + " × " + sizePart(width, 0) + " × " + sizePart(height, 0) + " см";
+        length = text(data, "length_m"); width = text(data, "width_m"); height = text(data, "height_m");
+        if (length != null && width != null && height != null)
+            return sizePart(length, 2) + " × " + sizePart(width, 2) + " × " + sizePart(height, 2) + " см";
+        return text(data, "dimensions");
+    }
+    private static String sizePart(String value, int shift) {
+        return new BigDecimal(value).movePointRight(shift).stripTrailingZeros().toPlainString().replace('.', ',');
     }
 
     private static String activityType(String kind, JsonNode parent) {

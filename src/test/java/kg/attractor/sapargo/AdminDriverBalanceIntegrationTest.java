@@ -203,13 +203,39 @@ class AdminDriverBalanceIntegrationTest {
     }
 
     @Test
+    void actionLogShowsWhoseBalanceChanged() throws Exception {
+        UUID other = id(otherEmail);
+        String first = json.readTree(admin(post("/api/admin/balances/" + driverId + "/top-ups").with(csrf())
+                        .contentType("application/json").content(topUp("100", "Наличные")))
+                        .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .get("operation").get("id").asText();
+        String second = json.readTree(admin(post("/api/admin/balances/" + other + "/top-ups").with(csrf())
+                        .contentType("application/json").content(topUp("100", "Наличные")))
+                        .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .get("operation").get("id").asText();
+        String adminId = id(adminEmail).toString();
+
+        admin(get("/api/admin/actions").param("targetId", first))
+                .andExpect(jsonPath("$.items[0].admin.id").value(adminId))
+                .andExpect(jsonPath("$.items[0].userId").value(driverId.toString()))
+                .andExpect(jsonPath("$.items[0].user.id").value(driverId.toString()))
+                .andExpect(jsonPath("$.items[0].user.name").value("Водитель баланс " + suffix));
+        admin(get("/api/admin/actions").param("targetId", second))
+                .andExpect(jsonPath("$.items[0].admin.id").value(adminId))
+                .andExpect(jsonPath("$.items[0].user.id").value(other.toString()))
+                .andExpect(jsonPath("$.items[0].user.name").value("Другой водитель " + suffix));
+        admin(get("/api/admin/balances/" + other + "/operations/" + second))
+                .andExpect(jsonPath("$.adminActions[0].user.name").value("Другой водитель " + suffix));
+    }
+
+    @Test
     void reusingAPaymentIdForAnotherDriverOrOperationCannotMoveMoney() throws Exception {
         UUID requestId = UUID.randomUUID();
         String body = """
                 {"amount":"100.00","reason":"Пополнение","requestId":"%s"}
                 """.formatted(requestId);
         String operationId = json.readTree(topUp(requestId, "100.00", "Пополнение")
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsByteArray())
+                        .andExpect(status().isCreated()).andReturn().getResponse().getContentAsByteArray())
                 .get("operation").get("id").asText();
         UUID otherDriver = id(otherEmail);
         for (String path : List.of("/api/admin/balances/" + otherDriver + "/top-ups",
@@ -231,14 +257,14 @@ class AdminDriverBalanceIntegrationTest {
     @Test
     void repeatedAdjustmentMustMatchEveryCheckedField() throws Exception {
         String first = json.readTree(topUp(UUID.randomUUID(), "100", "Первое пополнение")
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                        .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
                 .get("operation").get("id").asText();
         String second = json.readTree(topUp(UUID.randomUUID(), "40", "Второе пополнение")
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                        .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
                 .get("operation").get("id").asText();
         UUID request = UUID.randomUUID();
         String adjustment = json.readTree(adjust(adjustment(request, "-100", "Ошибочное пополнение", first))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                        .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
                 .get("operation").get("id").asText();
         adjust(adjustment(request, "-100.00", " Ошибочное пополнение ", first))
                 .andExpect(status().isOk())
@@ -305,7 +331,7 @@ class AdminDriverBalanceIntegrationTest {
     @Test
     void adjustmentsMoveBothWaysAndKeepHistoryImmutable() throws Exception {
         String topUpId = json.readTree(topUp(UUID.randomUUID(), "100", "Ошибочное пополнение")
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                        .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
                 .get("operation").get("id").asText();
         adjust(adjustment("-150", "Компенсация ошибочного пополнения", topUpId))
                 .andExpect(status().isCreated())

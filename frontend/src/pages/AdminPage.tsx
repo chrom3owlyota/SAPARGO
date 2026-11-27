@@ -39,7 +39,7 @@ import {
 import { UserDetails } from '../admin/UserDetails';
 import { OrderDetails } from '../admin/OrderDetails';
 import { AdminComplaints } from '../admin/Complaints';
-import { ActionRows } from '../admin/ActionRows';
+import { ActionRows, balanceOwner } from '../admin/ActionRows';
 
 const listingTypes = ['TRIP', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE_REQUEST', 'FREE_TRANSPORT'];
 const orderTypes = ['PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'];
@@ -275,10 +275,13 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                         value: <AdminStatus value={item.status} />,
                         icon: tab === 'orders' ? 'inbox' : 'megaphone',
                     };
+                const owner = balanceOwner(item);
                 return {
                     id: item.id,
                     title: t('admin.actions.' + item.action),
-                    meta: item.admin.name,
+                    meta: owner
+                        ? item.admin.name + ' → ' + t('admin.balanceOwner') + ': ' + owner
+                        : item.admin.name,
                     value: <DateTime value={item.createdAt} />,
                     icon: 'history',
                 };

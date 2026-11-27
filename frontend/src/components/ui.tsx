@@ -179,19 +179,20 @@ export function Field({
         </div>
     );
 }
-export function Money({ value }: { value: string | number | null | undefined }) {
+export function useMoney() {
     const { t, language } = useLanguage();
-    return (
-        <>
-            {value == null
-                ? ''
-                : t('money.amount', {
-                      amount: new Intl.NumberFormat(locales[language], { maximumFractionDigits: 2 }).format(
-                          Number(value),
-                      ),
-                  })}
-        </>
-    );
+    return (value: string | number | null | undefined) =>
+        value == null
+            ? ''
+            : t('money.amount', {
+                  amount: new Intl.NumberFormat(locales[language], { maximumFractionDigits: 2 }).format(
+                      Number(value),
+                  ),
+              });
+}
+export function Money({ value }: { value: string | number | null | undefined }) {
+    const money = useMoney();
+    return <>{money(value)}</>;
 }
 export const today = () => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
 export const bishkekDateTime = (value: string) =>

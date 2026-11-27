@@ -56,6 +56,8 @@ export function TimeInput({
     notPast = false,
     label,
     error,
+    compact = false,
+    optional = false,
 }: {
     id: string;
     value: string;
@@ -64,17 +66,20 @@ export function TimeInput({
     label?: string;
     notPast?: boolean;
     error?: string;
+    compact?: boolean;
+    optional?: boolean;
 }) {
     const { t } = useLanguage();
+    const [customTime, setCustomTime] = useState(false);
     const ready = validDate(date);
     const allowed = (next: string) =>
         !notPast || (ready && (date > today() || (date === today() && next > bishkekNow())));
     const past = !!value && ready && !allowed(value);
     return (
-        <div className="sg-time">
-            <div className="sg-date__clock">
+        <div className={`sg-time${compact ? ' sg-time--compact' : ''}`}>
+            <div className="sg-date__clock" hidden={compact && !customTime}>
                 <input
-                    id={id}
+                    id={compact ? `${id}-manual` : id}
                     className="sg-input sg-date__time"
                     type="time"
                     step={300}
@@ -96,6 +101,11 @@ export function TimeInput({
                 role="group"
                 aria-label={t('calendar.quickTimes')}
             >
+                {optional && (
+                    <button type="button" aria-pressed={!value} onClick={() => onChange('')}>
+                        {t('creationUi.anyTime')}
+                    </button>
+                )}
                 {QUICK_TIMES.map((time) => (
                     <button
                         key={time}
@@ -107,6 +117,19 @@ export function TimeInput({
                         {time}
                     </button>
                 ))}
+                {compact && (
+                    <button
+                        type="button"
+                        id={id}
+                        aria-label={t('creationUi.otherTime')}
+                        aria-expanded={customTime}
+                        disabled={notPast && !ready}
+                        aria-pressed={!!value && !QUICK_TIMES.includes(value)}
+                        onClick={() => setCustomTime((previous) => !previous)}
+                    >
+                        {value && !QUICK_TIMES.includes(value) ? value : t('creationUi.otherTime')}
+                    </button>
+                )}
             </div>
             {notPast && !ready && <p className="sg-hint">{t('calendar.dateFirst')}</p>}
         </div>
@@ -126,6 +149,7 @@ export function DateInput({
     max,
     error,
     compactOnMobile = false,
+    compact = false,
 }: {
     id: string;
     value: string;
@@ -139,6 +163,7 @@ export function DateInput({
     max?: string;
     error?: string;
     compactOnMobile?: boolean;
+    compact?: boolean;
 }) {
     const { t, language } = useLanguage();
     const [open, setOpen] = useState(false);
@@ -172,11 +197,11 @@ export function DateInput({
         return `${calendarWeekday((parsed.getUTCDay() + 6) % 7, language)}, ${parsed.getUTCDate()}`;
     }
     return (
-        <div className="sg-date">
-            <div className="sg-date__fields">
+        <div className={`sg-date${compact ? ' sg-date--compact' : ''}`}>
+            <div className="sg-date__fields" hidden={compact}>
                 <div className="sg-date__input">
                     <input
-                        id={id}
+                        id={compact ? `${id}-manual` : id}
                         className="sg-input"
                         type="text"
                         inputMode="numeric"
@@ -226,19 +251,22 @@ export function DateInput({
                             </button>
                         );
                     })}
-                    {compactOnMobile && (
+                    {(compactOnMobile || compact) && (
                         <button
                             type="button"
-                            className="search-date-more"
-                            aria-label={t('calendar.choose')}
+                            id={compact ? id : undefined}
+                            className={compact ? 'creation-date-more' : 'search-date-more'}
+                            aria-label={t(compact ? 'creationUi.otherDate' : 'calendar.choose')}
                             aria-haspopup="dialog"
                             aria-expanded={open}
+                            aria-invalid={compact ? !!error : undefined}
+                            aria-describedby={compact && error ? `${id}-error` : undefined}
                             onClick={openCalendar}
                         >
                             <Icon name="calendar" size={18} />
                             {validDate(date) && (date < today() || date > addDays(today(), QUICK_DAYS - 1))
                                 ? displayDate(date)
-                                : t('search.design.anotherDate')}
+                                : t(compact ? 'creationUi.otherDate' : 'search.design.anotherDate')}
                         </button>
                     )}
                 </div>

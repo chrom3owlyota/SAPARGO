@@ -17,12 +17,7 @@ export function LayoutProvider({ children }: { children: ReactNode }) {
                 choice === 'auto' ? (media.matches ? 'mobile' : 'desktop') : choice;
             document
                 .querySelector('meta[name="viewport"]')
-                ?.setAttribute(
-                    'content',
-                    choice === 'desktop' && Math.min(screen.width, screen.height) < 768
-                        ? 'width=1200'
-                        : 'width=device-width, initial-scale=1',
-                );
+                ?.setAttribute('content', 'width=device-width, initial-scale=1');
         };
         apply();
         media.addEventListener('change', apply);

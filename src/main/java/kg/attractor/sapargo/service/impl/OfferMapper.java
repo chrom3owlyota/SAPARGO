@@ -41,7 +41,7 @@ public final class OfferMapper {
                 parcel.getPrice(),
                 parcel.getStatus(),
                 toBishkek(parcel.getCreatedAt()),
-                toBishkek(parcel.getUpdatedAt()), review.canReview(), review.myReview());
+                toBishkek(parcel.getUpdatedAt()), review.canReview(), review.myReview(), ItemSizes.view(parcel.getSize()));
     }
 
     static CargoOfferResponse toResponse(CargoOffer offer, ReviewStateResponse review) {

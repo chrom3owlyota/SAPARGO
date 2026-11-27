@@ -6,7 +6,7 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
-import { DateTime, Field, FormError, Modal, Money } from '../components/ui';
+import { DateTime, Field, FormError, Modal, Money, useMoney } from '../components/ui';
 import type { Page } from '../types';
 import type { AdminAction, RestrictionRow } from './types';
 import { ActionRows } from './ActionRows';
@@ -150,6 +150,7 @@ export function AdminBalances() {
 }
 function BalanceDetails({ id }: { id: string }) {
     const { t } = useLanguage();
+    const money = useMoney();
     const result = useAdmin<DriverBalance>(`balances/${id}`);
     const [corrects, setCorrects] = useState<Operation>();
     const [revision, setRevision] = useState(0);
@@ -212,7 +213,10 @@ function BalanceDetails({ id }: { id: string }) {
                         />
                         {notice && (
                             <p className="sg-alert sg-alert--success" role="status">
-                                {t('adminBalances.done', notice)}
+                                {t('adminBalances.done', {
+                                    amount: money(notice.amount),
+                                    balance: money(notice.balance),
+                                })}
                             </p>
                         )}
                     </article>

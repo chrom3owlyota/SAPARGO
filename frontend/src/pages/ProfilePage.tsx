@@ -4,10 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
-import type { Account, PublicProfile } from '../types';
+import type { Account, PublicProfile, VehicleType } from '../types';
 import { Action, DateTime, Field, FormError, Icon } from '../components/ui';
 import { LanguageSwitch, LayoutSwitch } from '../components/Shell';
-import { Photos } from '../components/Photos';
+import { Photos, usePhotos } from '../components/Photos';
 import { Avatar } from '../components/ui';
 import { VehicleArt } from '../components/VehicleArt';
 import { VehicleForm } from '../components/VehicleForm';
@@ -17,6 +17,21 @@ import { AccountRulesNotice, useAccountRules } from '../components/AccountRulesF
 import { PasswordSettings } from '../components/PasswordSettings';
 import { usePublicProfileLink } from '../navigation/profileReturn';
 import { notificationsLink } from '../navigation/notificationsReturn';
+
+function VehiclePicture({ id, type }: { id: string; type: VehicleType }) {
+    const { t } = useLanguage();
+    const photos = usePhotos('VEHICLE', id);
+    const photo = photos.data?.[0];
+    return photo ? (
+        <img
+            className="profile-vehicle__photo"
+            src={`${photo.url}?v=${photos.dataUpdatedAt}`}
+            alt={t('photos.image')}
+        />
+    ) : (
+        <VehicleArt type={type} className="profile-vehicle__art" />
+    );
+}
 
 function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Account }) {
     const { t } = useLanguage();
@@ -215,7 +230,7 @@ export default function ProfilePage() {
                                 />
                             ) : vehicle ? (
                                 <div id="vehicle-view">
-                                    <VehicleArt type={vehicle.type} className="profile-vehicle__art" />
+                                    <VehiclePicture id={vehicle.id} type={vehicle.type} />
                                     <div className="profile-vehicle__name">
                                         {vehicle.brand} {vehicle.model}
                                     </div>
@@ -246,16 +261,17 @@ export default function ProfilePage() {
                                     </dl>
                                     <div className="profile-animal-settings">
                                         <h3>{t('profileUi.vehicleAnimalTitle')}</h3>
-                                        <label className="profile-animal-settings__choice">
-                                            <input
-                                                type="checkbox"
-                                                checked={!!vehicle.supportsAnimalTransport}
-                                                readOnly
-                                                disabled
-                                            />
-                                            {t('profileUi.vehicleAnimalSuitable')}
-                                        </label>
-                                        <p className="sg-hint">{t('vehicle.supportsAnimals')}</p>
+                                        <p>
+                                            <span
+                                                className={`sg-status sg-status--${vehicle.supportsAnimalTransport ? 'active' : 'muted'}`}
+                                            >
+                                                {t(
+                                                    vehicle.supportsAnimalTransport
+                                                        ? 'profileUi.vehicleAnimalSuitable'
+                                                        : 'profileUi.vehicleAnimalUnsupported',
+                                                )}
+                                            </span>
+                                        </p>
                                     </div>
                                     <button
                                         className="sg-btn sg-btn--outline"

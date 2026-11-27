@@ -9,6 +9,7 @@ import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -28,8 +29,21 @@ public record ParcelOrderResponse(
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         ContactMethod contactMethod,
-        VehicleType vehicleType
+        VehicleType vehicleType,
+        @JsonFormat(pattern = "HH:mm") LocalTime time,
+        ItemSize size
 ) {
+    public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from, LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions, LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt, OffsetDateTime updatedAt, ContactMethod contactMethod, VehicleType vehicleType, LocalTime time) {
+        this(id, publicId, sender, from, to, category, description, weightKg, dimensions, date, budget, status, active, createdAt, updatedAt, contactMethod, vehicleType, time, null);
+    }
+
+    public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from,
+            LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions,
+            LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt,
+            OffsetDateTime updatedAt, ContactMethod contactMethod, VehicleType vehicleType) {
+        this(id, publicId, sender, from, to, category, description, weightKg, dimensions, date, budget, status,
+                active, createdAt, updatedAt, contactMethod, vehicleType, null);
+    }
     public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from,
             LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions,
             LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt,

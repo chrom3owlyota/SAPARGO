@@ -130,6 +130,22 @@
 .profile-vehicle {
     background: linear-gradient(160deg, #fffdfa, #fff 60%, #fbf7fc);
 }
+.profile-vehicle__photo {
+    float: right;
+    width: 160px;
+    height: 110px;
+    margin: 0 0 12px 12px;
+    border-radius: 16px;
+    object-fit: cover;
+}
+html[data-layout='mobile'] .profile-vehicle__photo {
+    float: none;
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 220px;
+    margin: 0 0 12px;
+}
 .profile-vehicle__name {
     font-family: var(--sg-font-heading, inherit);
     font-weight: 600;

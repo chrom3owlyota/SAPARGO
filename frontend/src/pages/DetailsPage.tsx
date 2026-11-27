@@ -1,5 +1,5 @@
+import { itemSizeLabel } from '../publications/itemSize';
 import { OwnerFieldEditor, OwnerTelegram } from '../publications/PublicationContactFields';
-import { AnimalRecipientPanel } from '../components/AnimalRecipient';
 import { PublicId } from '../components/PublicId';
 import { listingTypes } from '../promotions/api';
 import { ListingBadges } from '../promotions/PromotionCard';
@@ -153,8 +153,14 @@ export default function DetailsPage() {
                                 </h2>
                                 <p className="details-head__meta sg-muted">
                                     <DateTime
-                                        value={'date' in item ? item.date : item.departureAt}
-                                        dateOnly={'date' in item}
+                                        value={
+                                            'date' in item
+                                                ? item.time
+                                                    ? `${item.date}T${item.time}:00+06:00`
+                                                    : item.date
+                                                : item.departureAt
+                                        }
+                                        dateOnly={'date' in item && !item.time}
                                     />
                                 </p>
                             </div>
@@ -197,7 +203,7 @@ export default function DetailsPage() {
                                 {'weightKg' in item && type !== 'animals' && (
                                     <>
                                         {row('fields.weightKg', item.weightKg)}
-                                        {row('fields.dimensions', item.dimensions || '—')}
+                                        {row('fields.dimensions', itemSizeLabel(item) || '—')}
                                     </>
                                 )}
                                 {'vehicleType' in item && (
@@ -249,9 +255,7 @@ export default function DetailsPage() {
                                 />
                             </Panel>
                         )}
-                        {owner && type === 'animals' && (
-                            <AnimalRecipientPanel key={`${account?.id}:${item.id}`} id={item.id} />
-                        )}
+
                         {owner && <OwnerPromotions type={type} id={item.id} />}
                         {(type === 'cargo' || type === 'animals' || type === 'parcel') && (
                             <Panel title="photos.title">

@@ -24,8 +24,13 @@ public record FreeTransportCreateRequest(
         @NotNull FreeTransportPriceUnit priceUnit,
         BigDecimal price,
         ContactMethod contactMethod,
-        @Size(max = 100) String telegramContact
+        @Size(max = 100) String telegramContact,
+        Boolean allowsPets
 ) {
+    public FreeTransportCreateRequest(FreeTransportMode mode, LocationRequest from, LocationRequest to, LocationRequest area, OffsetDateTime availableFrom, OffsetDateTime availableUntil, String conditions, FreeTransportPriceUnit priceUnit, BigDecimal price, ContactMethod contactMethod, String telegramContact) {
+        this(mode, from, to, area, availableFrom, availableUntil, conditions, priceUnit, price, contactMethod, telegramContact, null);
+    }
+
     public FreeTransportCreateRequest(FreeTransportMode mode, LocationRequest from, LocationRequest to,
             LocationRequest area, OffsetDateTime availableFrom, OffsetDateTime availableUntil, String conditions,
             FreeTransportPriceUnit priceUnit, BigDecimal price) {
