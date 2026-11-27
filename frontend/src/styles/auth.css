@@ -247,3 +247,87 @@ html[data-layout='mobile'] .auth-card {
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
+.password-recovery {
+    display: grid;
+    gap: 8px;
+    width: calc(100% - 24px);
+    max-width: 480px;
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+}
+.password-recovery__back {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 6px;
+    min-height: 44px;
+    color: var(--sg-accent-dark);
+    font-size: 0.875rem;
+    text-underline-offset: 3px;
+}
+.password-recovery__card {
+    display: grid;
+    gap: clamp(16px, 4vw, 24px);
+    padding: clamp(16px, 5vw, 32px);
+    border: 1px solid #f0dfd4;
+    border-radius: clamp(20px, 5vw, 28px);
+    background: var(--sg-surface);
+}
+.password-recovery__header {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding-bottom: clamp(16px, 4vw, 24px);
+    border-bottom: 1px dashed #e6c9b7;
+    text-align: center;
+}
+.password-recovery__lock {
+    display: grid;
+    place-items: center;
+    width: clamp(52px, 13vw, 64px);
+    aspect-ratio: 1;
+    border: 6px solid var(--sg-primary-soft);
+    border-radius: 50%;
+    background: #fff9f5;
+    color: var(--sg-accent-dark);
+}
+.password-recovery__header h1 {
+    font-family: var(--sg-font);
+    font-size: clamp(1.5rem, 4vw, 1.875rem);
+    font-weight: 700;
+}
+.password-recovery__header p {
+    max-width: 36ch;
+    font-size: 0.9375rem;
+}
+.password-recovery__form,
+.password-recovery__result {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+.password-recovery__form .sg-input {
+    font-size: 16px;
+}
+.password-recovery__form .sg-input:not([aria-invalid='true']):focus {
+    border-color: var(--sg-accent-dark);
+}
+.password-recovery .credential-action {
+    width: 100%;
+    min-width: 0;
+    border-radius: var(--sg-radius-sm);
+    border-color: #e6a16b;
+    background: #f3b480;
+    font-weight: 650;
+    white-space: normal;
+}
+.password-recovery .credential-action:hover:not(:disabled) {
+    border-color: var(--sg-accent-dark);
+    background: #f8c8a3;
+}
+.password-recovery__result > p {
+    padding: 12px 14px;
+    border-radius: var(--sg-radius-sm);
+    background: var(--sg-primary-soft);
+}
