@@ -25,7 +25,11 @@
         "test:date-ui": "node scripts/check-date-input-ui.mjs",
         "test:promotion-ui": "node scripts/check-promotion-ui.mjs",
         "test:offer-hints": "node scripts/check-offer-hints.mjs",
-        "test:profile-return": "node scripts/check-profile-return.mjs"
+        "test:profile-return": "node scripts/check-profile-return.mjs",
+        "test:route-map": "node scripts/check-route-map.mjs",
+        "test:vehicle-profile": "node scripts/check-vehicle-profile.mjs",
+        "test:admin-balance-owner": "node scripts/check-admin-balance-owner.mjs",
+        "test:balance-notice": "node scripts/check-balance-notice.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",
