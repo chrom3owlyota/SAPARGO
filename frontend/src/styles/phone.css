@@ -2,8 +2,8 @@
 .phone-field > .sg-hint {
     padding-inline: 4px;
 }
-.phone-field > .sg-label {
-    font-weight: 650;
+.phone-field.sg-field > .sg-label {
+    font-weight: 500;
 }
 .phone-field > .sg-hint {
     color: #4b5565;
@@ -64,7 +64,7 @@
 }
 .phone-input__country-text > strong {
     font-size: 1rem;
-    font-weight: 700;
+    font-weight: 550;
 }
 .phone-input__country-row > .sg-icon {
     color: #4b5565;
@@ -98,7 +98,7 @@
     border-radius: 14px;
     background: #f0f1f3;
     font-size: 1.125rem;
-    font-weight: 700;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     user-select: none;
     cursor: text;
@@ -115,7 +115,7 @@
     color: inherit;
     font-family: inherit;
     font-size: 1.25rem;
-    font-weight: 700;
+    font-weight: 550;
     font-variant-numeric: tabular-nums;
 }
 .phone-input .phone-input__national:focus {
@@ -123,7 +123,7 @@
 }
 .phone-input__national::placeholder {
     color: var(--sg-muted);
-    font-weight: 500;
+    font-weight: 400;
 }
 @media (forced-colors: active) {
     .phone-input:focus-within {
