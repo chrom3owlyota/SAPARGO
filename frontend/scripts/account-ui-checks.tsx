@@ -7,6 +7,7 @@ import { LanguageProvider, translate } from '../src/i18n';
 import { SessionProvider } from '../src/session';
 import { LayoutProvider } from '../src/layout';
 import { resetCsrf } from '../src/api';
+import { iconPaths } from '../src/icon-paths';
 import { nameError, passwordErrors, type AccountRules } from '../src/accountRules';
 import type { PhoneCountry } from '../src/phone';
 import type { Account, Trip, TripRequest, FreeTransport, FreeTransportRequest } from '../src/types';
@@ -420,7 +421,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         await submit('#register-form');
         await settle(() => !!document.querySelector('#register-email-error'));
         assert.equal(input('#register-name').value, 'Valid Name');
-        assert.equal(input('#register-phone').value, '755123456');
+        assert.equal(input('#register-phone').value, '755 123 456');
         assert.equal(input('.phone-input__country').value, 'KG');
         assert.equal(writes[0].body?.phone, '+996755123456');
         assert.equal(input('#register-password').value, 'я'.repeat(36));
@@ -441,6 +442,11 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
 
         for (const language of ['ru', 'ky'] as const) {
             await mount('/profile.html#settings', true, language);
+            assert.equal(document.querySelector('.profile a[href="/profile.html#settings"]'), null);
+            assert.equal(
+                document.querySelector('#settings summary svg path')!.getAttribute('d'),
+                iconPaths.gear[0],
+            );
             assert.equal(document.querySelector('#password-change-form'), null);
             assert.equal(document.querySelector('#account-password-reset-form'), null);
             assert.ok(document.querySelector<HTMLDivElement>('#password-change-panel')!.hidden);
@@ -482,7 +488,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             await change('#profile-phone-input', '+998912345678');
             await submit('#phone-form');
             await settle(() => writes.some((w) => w.path === '/api/account/phone'));
-            assert.equal(input('#profile-phone-input').value, '912345678');
+            assert.equal(input('#profile-phone-input').value, '91 234 56 78');
             assert.equal(input('#phone-form .phone-input__country').value, 'UZ');
             await act(async () => actions[1].click());
             await settle(() => !!document.querySelector('#account-password-reset-form [role="status"]'));

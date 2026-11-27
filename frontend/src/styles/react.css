@@ -387,12 +387,6 @@ html[data-layout='desktop'] .feed-search--react .feed-search__route .feed-search
     width: 100%;
     min-height: 48px;
 }
-.profile-page-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-}
 .profile__title,
 .sg-menu__identity {
     min-width: 0;

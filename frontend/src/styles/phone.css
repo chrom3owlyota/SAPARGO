@@ -1,56 +1,137 @@
-.phone-input {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-    gap: 12px;
+.phone-field > .sg-label,
+.phone-field > .sg-hint {
+    padding-inline: 4px;
 }
-.phone-input__country.sg-select {
-    width: 100%;
+.phone-field > .sg-label {
+    font-weight: 650;
+}
+.phone-field > .sg-hint {
+    color: #4b5565;
+    margin: 4px 0 0;
+}
+.phone-input {
+    --phone-border: #dce0e7;
     min-width: 0;
-    padding-inline-end: 40px;
-    text-overflow: ellipsis;
-    background-position: right 14px center;
+    border: 1px solid var(--phone-border);
+    border-radius: 20px;
+    background: var(--sg-surface);
+    color: #141c2c;
+    transition:
+        border-color 0.15s,
+        box-shadow 0.15s;
+}
+.phone-input:focus-within {
+    border-color: #35724f;
+    box-shadow: 0 0 0 4px rgb(53 114 79 / 18%);
+}
+.phone-field.has-error .phone-input {
+    border-color: var(--sg-danger);
+}
+.phone-field.has-error .phone-input:focus-within {
+    box-shadow: 0 0 0 4px rgb(181 54 50 / 16%);
+}
+.phone-input__country-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 62px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--phone-border);
+    border-radius: 19px 19px 0 0;
+}
+.phone-input__country-row:has(select:focus-visible) {
+    background: #f4f7f5;
+}
+.phone-input__flag {
+    flex: none;
+    font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+    font-size: 24px;
+    line-height: 1;
+}
+.phone-input__country-text {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 2px;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+.phone-input__country-text > span {
+    color: #4b5565;
+    font-size: 0.8125rem;
+}
+.phone-input__country-text > strong {
+    font-size: 1rem;
+    font-weight: 700;
+}
+.phone-input__country-row > .sg-icon {
+    color: #4b5565;
+    flex: none;
+}
+.phone-input__country {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 16px;
+}
+.phone-input__country:disabled {
+    cursor: default;
 }
 .phone-input__number {
     display: flex;
     align-items: center;
     min-width: 0;
-    gap: 12px;
-    padding: 12px 16px;
+    gap: 10px;
+    padding: 8px;
 }
-.phone-input__number .sg-input {
+.phone-input__prefix {
+    display: grid;
+    place-items: center;
+    flex: none;
+    min-height: 48px;
+    padding-inline: 16px;
+    border-radius: 14px;
+    background: #f0f1f3;
+    font-size: 1.125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    cursor: text;
+}
+.phone-input .phone-input__national {
     flex: 1;
     min-width: 0;
     width: 100%;
-    min-height: 24px;
-    padding: 0;
+    min-height: 48px;
+    padding: 0 8px 0 0;
     border: 0;
     border-radius: 0;
     background: transparent;
-    box-shadow: none;
-    outline: none;
-}
-.phone-input__number:focus-within {
-    border-color: var(--sg-primary);
-    box-shadow: 0 0 0 3px rgba(234, 115, 26, 0.12);
-}
-.phone-input__number .sg-input:focus {
-    box-shadow: none;
-    outline: none;
-}
-.sg-field.has-error .phone-input__number {
-    border-color: var(--sg-danger);
-}
-.phone-input__prefix {
-    flex-shrink: 0;
+    color: inherit;
+    font-family: inherit;
+    font-size: 1.25rem;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
-    pointer-events: none;
-    user-select: none;
 }
-.phone-input__prefix:empty {
-    display: none;
+.phone-input .phone-input__national:focus {
+    outline: none;
 }
-@media (max-width: 480px) {
-    .phone-input {
-        grid-template-columns: minmax(0, 1fr);
+.phone-input__national::placeholder {
+    color: var(--sg-muted);
+    font-weight: 500;
+}
+@media (forced-colors: active) {
+    .phone-input:focus-within {
+        outline: 2px solid Highlight;
+        outline-offset: 3px;
+    }
+    .phone-input__country-row:has(select:focus-visible) {
+        outline: 1px solid Highlight;
+        outline-offset: -2px;
     }
 }
