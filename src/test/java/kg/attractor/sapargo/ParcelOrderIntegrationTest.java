@@ -27,6 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -104,6 +105,27 @@ class ParcelOrderIntegrationTest {
         assertNull(result.dimensions());
         assertEquals(new BigDecimal("0.00"), result.budget());
         assertEquals(new BigDecimal("0.001"), result.weightKg());
+    }
+
+    @Test
+    void httpRoundTripsOptionalTimeAndClearsItOnUpdate() throws Exception {
+        User sender = createUser("+996700123456");
+        var base = request(today().plusDays(1));
+        var timed = new ParcelOrderCreateRequest(base.from(), base.to(), base.category(), base.description(),
+                base.weightKg(), base.dimensions(), base.date(), base.budget(), null, null, null, LocalTime.of(12, 30));
+        String created = mvc.perform(post("/api/parcel-orders").with(user(sender.getEmail())).with(csrf())
+                        .contentType("application/json").content(json.writeValueAsString(timed)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.time").value("12:30"))
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(json.readTree(created).path("id").asString());
+        mvc.perform(get("/api/parcel-orders/" + id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.time").value("12:30"));
+        assertEquals(LocalTime.of(12, 30), jdbc.queryForObject(
+                "select delivery_time from parcel_orders where id = ?", LocalTime.class, id));
+        mvc.perform(put("/api/parcel-orders/" + id).with(user(sender.getEmail())).with(csrf())
+                        .contentType("application/json").content(json.writeValueAsString(base)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.time").doesNotExist());
+        assertNull(orders.findById(id).time());
     }
 
     @Test

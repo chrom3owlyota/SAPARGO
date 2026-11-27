@@ -73,32 +73,12 @@ public class AnimalRecipientService {
                 request.getRecipientPhone(), request.getHandoverComment(), editable);
     }
 
-    private static void apply(CargoRequest request, AnimalRecipientRequest recipient) {
-        if (recipient.type() == null) throw invalid("recipient.type", "required");
-        String comment = OfferMapper.trimToNull(recipient.handoverComment());
-        if (comment != null && comment.length() > 1000) throw invalid("recipient.handoverComment", "too_long");
-        String name;
-        String phone;
-        if (recipient.type() == AnimalRecipientType.SENDER) {
-            // Snapshot the sender's existing contact; profile edits must not change a booked handover.
-            name = request.getClient().getName();
-            phone = request.getClient().getPhone();
-        } else {
-            name = OfferMapper.trimToNull(recipient.name());
-            if (name == null) throw invalid("recipient.name", "required");
-            if (name.length() > 100) throw invalid("recipient.name", "too_long");
-            try {
-                phone = PhoneNumbers.normalize(recipient.phoneCountry(), recipient.phone(), false);
-            } catch (ApiException exception) {
-                Map<String, String> fields = new LinkedHashMap<>();
-                exception.getFieldErrors().forEach((key, value) -> fields.put("recipient." + key, value));
-                throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", fields);
-            }
-        }
-        request.setRecipientType(recipient.type());
-        request.setRecipientName(name);
-        request.setRecipientPhone(phone);
-        request.setHandoverComment(comment);
+    public static void apply(CargoRequest request, AnimalRecipientRequest recipient) {
+        var value = DeliveryRecipients.create(request.getClient(), recipient);
+        request.setRecipientType(value.getType());
+        request.setRecipientName(value.getName());
+        request.setRecipientPhone(value.getPhone());
+        request.setHandoverComment(value.getHandoverComment());
     }
 
     private boolean selectedDriver(CargoRequest request, User viewer) {

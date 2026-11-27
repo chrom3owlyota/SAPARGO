@@ -46,6 +46,11 @@ function input(selector: string) {
     assert.ok(element, selector);
     return element;
 }
+async function click(selector: string) {
+    const element = document.querySelector<HTMLElement>(selector);
+    assert.ok(element, selector);
+    await act(async () => element.click());
+}
 async function change(selector: string, value: string) {
     await act(async () => {
         const element = input(selector);
@@ -671,26 +676,25 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         await settle(() => !document.querySelector('.search-applied time'));
 
         await mount('/create.html?type=parcel', true);
-        const parcelDate = input('#parcel-date');
-        await act(async () => {
-            parcelDate.focus();
-            parcelDate.blur();
-        });
-        assert.equal(parcelDate.getAttribute('aria-invalid'), 'true');
-        await change('#parcel-date', '1');
+        const parcelDate = document.querySelector<HTMLButtonElement>('button#parcel-date')!;
         assert.equal(parcelDate.getAttribute('aria-invalid'), 'false');
-        await submit('#parcel-form');
+        await click('#parcel-form button.publication-creation__publish[type="submit"]');
         assert.equal(parcelDate.getAttribute('aria-invalid'), 'true');
+        assert.equal(parcelDate.getAttribute('aria-describedby'), 'parcel-date-error');
+        assert.ok(document.querySelector('#parcel-date-error'));
         assert.equal(
             writes.some((write) => write.path === '/api/parcel-orders'),
             false,
         );
-        await change('#parcel-date', '30.04.2096');
-        await act(async () => {
-            parcelDate.focus();
-            parcelDate.blur();
-        });
+        await click('button#parcel-date');
+        await click('dialog[open] .sg-calendar__grid button[aria-current="date"]');
+        assert.equal(document.querySelector('dialog[open]'), null);
         assert.equal(parcelDate.getAttribute('aria-invalid'), 'false');
+        assert.equal(document.querySelector('#parcel-date-error'), null);
+        assert.equal(
+            parcelDate.parentElement!.querySelector('button[aria-pressed="true"]')?.textContent,
+            translate('ru', 'date.today'),
+        );
 
         const search = new URLSearchParams({
             view: 'search',
@@ -712,14 +716,15 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         await settle(() => input('#ride-passengers').value === '3');
         assert.equal(input('#ride-from').value, 'Бишкек');
         assert.equal(input('#ride-to').value, 'Ош');
-        assert.equal(input('#ride-date').value, '25.11.2099');
+        assert.equal(document.querySelector('button#ride-date')?.textContent?.trim(), '25.11.2099');
         const saved = JSON.parse(sessionStorage.getItem('sapargo.publicationDraft.test-account.ride')!);
         assert.equal(saved.from.place.latitude, 42.87);
         assert.equal(saved.to.place.longitude, 72.8);
-        assert.equal(document.querySelector('.create-back')!.getAttribute('href'), '/?' + search);
-        await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+        await click('.publication-creation__source-back');
         assert.equal(input('#search-from').value, 'Бишкек');
         assert.equal(input('#search-to').value, 'Ош');
+        assert.equal(input('#search-date').value, '25.11.2099');
+        assert.equal(input('#search-minSeats').value, '3');
         // Exercise the actual home cards and create chooser with empty browser history.
         for (const type of ['parcel', 'cargo', 'animals']) {
             await mount('/', true);
@@ -730,11 +735,8 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             assert.ok(card, type);
             assert.ok(card.getAttribute('href')!.includes('back=home'));
             await act(async () => card.click());
-            assert.equal(
-                document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'),
-                '/',
-            );
-            await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+            assert.ok(document.querySelector(`#${type}-form`), type);
+            await click('.publication-creation__source-back');
             assert.ok(document.querySelector('#home-sections'));
             assert.equal(document.querySelector('.create-chooser'), null);
         }
@@ -743,45 +745,36 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             await act(async () =>
                 document.querySelectorAll<HTMLButtonElement>('.create-choice')[index].click(),
             );
-            assert.ok(document.querySelector('.create-back'), type);
-            assert.equal(
-                document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'),
-                '/create.html',
-            );
-            await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+            assert.ok(document.querySelector(`#${type}-form`), type);
+            await click('.publication-creation__source-back');
             assert.equal(document.querySelectorAll('.create-choice').length, 4);
         }
         for (const type of ['ride', 'parcel', 'cargo', 'animals', 'trip', 'free-transport']) {
-            await mount(`/create.html?type=${type}&back=home`, true);
-            assert.equal(
-                document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'),
-                '/',
-            );
+            const driver = type === 'trip' || type === 'free-transport';
+            await mount(`/create.html?type=${type}&back=home`, true, 'ru', driver);
+            assert.ok(document.querySelector(`#${type}-form`), type);
+            await click('.publication-creation__source-back');
+            assert.ok(document.querySelector('#home-sections'), type);
         }
         await mount('/', true, 'ru', true);
         const freeCard = document.querySelector<HTMLAnchorElement>('.dashboard-free-link')!;
         await act(async () => freeCard.click());
-        assert.equal(document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'), '/');
-        await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+        assert.ok(document.querySelector('#free-transport-form'));
+        await click('.publication-creation__source-back');
         assert.ok(document.querySelector('#home-sections'));
-        for (const index of [0, 1]) {
+        for (const [index, type] of ['trip', 'free-transport'].entries()) {
             await mount('/create.html', true, 'ru', true);
             assert.equal(document.querySelectorAll('.create-choice').length, 2);
             await act(async () =>
                 document.querySelectorAll<HTMLButtonElement>('.create-choice')[index].click(),
             );
-            assert.equal(
-                document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'),
-                '/create.html',
-            );
-            await act(async () => document.querySelector<HTMLAnchorElement>('.create-back')!.click());
+            assert.ok(document.querySelector(`#${type}-form`), type);
+            await click('.publication-creation__source-back');
             assert.equal(document.querySelectorAll('.create-choice').length, 2);
         }
-        await mount('/create.html?type=cargo&back=https://outside.test', true);
-        assert.equal(
-            document.querySelector<HTMLAnchorElement>('.create-back')!.getAttribute('href'),
-            '/create.html',
-        );
+        await mount('/create.html?type=cargo&returnTo=https://outside.test', true);
+        await click('.publication-creation__source-back');
+        assert.ok(document.querySelector('#home-sections'));
         for (const [mode, driver] of [
             ['passenger', false],
             ['parcel', false],

@@ -1,3 +1,6 @@
+import { ItemSizeFields } from '../components/ItemSizeFields';
+import { AnimalRecipientFields, useAnimalRecipient } from '../components/AnimalRecipient';
+import { blankSize, collectSize, dimensionLabel } from './itemSize';
 import { DateInput } from '../components/DateInput';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -101,10 +104,12 @@ export function ActionForm({
     label,
     submit,
     needsPhone = false,
+    shipment = false,
 }: {
     fields: ActionField[];
     label: string;
-    submit: (values: Record<string, string>) => Promise<unknown>;
+    submit: (values: Record<string, unknown>) => Promise<unknown>;
+    shipment?: boolean;
     needsPhone?: boolean;
 }) {
     const { t } = useLanguage();
@@ -116,6 +121,8 @@ export function ActionForm({
     const [errors, setErrors] = useState<Record<string, string>>({});
     const phone = usePhone();
     const formId = useId();
+    const [size, setSize] = useState(blankSize);
+    const recipient = useAnimalRecipient();
     const submitting = useRef(false);
     async function send(event: FormEvent) {
         event.preventDefault();
@@ -126,6 +133,9 @@ export function ActionForm({
             const problem = !value && !field.optional ? 'required' : field.validate?.(value);
             if (problem) invalid[field.name] = problem;
         }
+        const parcelSize = collectSize(size);
+        const receiver = recipient.collect();
+        if (shipment) Object.assign(invalid, parcelSize.errors, receiver.errors);
         const phoneValid = !needsPhone || phone.validate();
         setErrors(invalid);
         setError(undefined);
@@ -134,9 +144,10 @@ export function ActionForm({
         setBusy(true);
         try {
             if (needsPhone) await phone.save();
-            await submit(
-                Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()])),
-            );
+            await submit({
+                ...Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()])),
+                ...(shipment ? { size: parcelSize.size, recipient: receiver.body } : {}),
+            });
         } catch (caught) {
             setError(caught);
             if (caught instanceof ApiError) setErrors(caught.fieldErrors);
@@ -190,6 +201,30 @@ export function ActionForm({
                     )}
                 </Field>
             ))}
+            {shipment && (
+                <>
+                    <ItemSizeFields
+                        id={`${formId}-size`}
+                        value={size}
+                        errors={errors}
+                        onChange={(name, value) => {
+                            setSize((previous) => ({ ...previous, [name]: value }));
+                            setErrors((previous) => {
+                                const next = { ...previous };
+                                delete next[`size.${name}`];
+                                return next;
+                            });
+                        }}
+                    />
+                    {dimensionLabel(size) && <p className="sg-hint">{dimensionLabel(size)}</p>}
+                    <AnimalRecipientFields
+                        recipient={recipient}
+                        errors={errors}
+                        setErrors={setErrors}
+                        prefix="deliveryRecipient"
+                    />
+                </>
+            )}
             {needsPhone && <PhoneField phone={phone} />}
             <button className="sg-btn sg-btn--primary" disabled={busy}>
                 {t(label)}

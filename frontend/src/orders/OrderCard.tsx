@@ -20,6 +20,7 @@ export interface OrderRecord {
     price: string | number | null;
     priceKey: string;
     description?: string | null;
+    dimensions?: string | null;
     weightKg?: string | number;
     date?: string;
     departureAt?: string;
@@ -78,9 +79,10 @@ export function OrderCard({ record }: { record: OrderRecord }) {
                     {record.weightKg != null && <span>{t('card.weight', { weight: record.weightKg })}</span>}
                 </p>
             )}
+            {record.dimensions && <p className="order-card__description sg-muted">{record.dimensions}</p>}
             {(record.date || record.departureAt) && (
                 <p className="order-card__date sg-muted">
-                    <DateTime value={record.date || record.departureAt!} dateOnly={!!record.date} />
+                    <DateTime value={record.departureAt || record.date!} dateOnly={!record.departureAt} />
                 </p>
             )}
             {record.period && (

@@ -94,7 +94,7 @@ export function OwnerFieldEditor({
         return (
             <button
                 type="button"
-                className="sg-inline-action"
+                className="sg-btn sg-btn--outline"
                 onClick={() => {
                     setValue(initial);
                     setInvalid('');

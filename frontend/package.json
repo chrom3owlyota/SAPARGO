@@ -29,7 +29,8 @@
         "test:route-map": "node scripts/check-route-map.mjs",
         "test:vehicle-profile": "node scripts/check-vehicle-profile.mjs",
         "test:admin-balance-owner": "node scripts/check-admin-balance-owner.mjs",
-        "test:balance-notice": "node scripts/check-balance-notice.mjs"
+        "test:balance-notice": "node scripts/check-balance-notice.mjs",
+        "test:creation-ui": "node scripts/check-creation-ui.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",

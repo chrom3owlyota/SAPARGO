@@ -6,6 +6,11 @@ import jakarta.validation.constraints.Size;
 public record ParcelCreateRequest(
         @NotBlank
         @Size(max = 1000)
-        String description
+        String description,
+        ItemSize size, @jakarta.validation.Valid AnimalRecipientRequest recipient
 ) {
+    public ParcelCreateRequest(String description) {
+        this(description, null, null);
+    }
+
 }

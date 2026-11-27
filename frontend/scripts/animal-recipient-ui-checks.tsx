@@ -151,7 +151,8 @@ export async function run(countries: PhoneCountry[]) {
     assert.equal(document.querySelector('[name="recipient.name"]'), null);
     await click('Collect');
     assert.equal(JSON.parse(document.querySelector('output')!.textContent!).type, 'SENDER');
-    await change('select', 'OTHER');
+    await click(document.querySelector('[role="combobox"]')!.textContent!);
+    await click('Другой человек');
     await settle(() => !document.querySelector<HTMLSelectElement>('.phone-input__country')!.disabled);
     await click('Collect');
     assert.ok(document.querySelectorAll('.sg-field-error').length >= 2);
@@ -174,7 +175,8 @@ export async function run(countries: PhoneCountry[]) {
         phoneCountry: 'KG',
         handoverComment: 'Gate 3',
     });
-    await change('select', 'SENDER');
+    await click(document.querySelector('[role="combobox"]')!.textContent!);
+    await click('Я — отправитель');
     await click('Collect');
     assert.equal(JSON.parse(document.querySelector('output')!.textContent!).phone, null);
     await click('KY');

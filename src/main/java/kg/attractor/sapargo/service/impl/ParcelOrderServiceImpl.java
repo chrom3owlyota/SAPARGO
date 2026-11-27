@@ -79,6 +79,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         ParcelOrder order = new ParcelOrder();
         order.setSender(sender);
         fill(order, request, today);
+        order.setRecipient(DeliveryRecipients.create(sender, request.recipient()));
         return toResponse(orders.saveAndFlush(order), today);
     }
 
@@ -100,6 +101,10 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         if (request.date() == null || request.date().isBefore(today)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("date", "invalid"));
         }
+        if (request.time() != null && !request.date().atTime(request.time()).atZone(OfferMapper.BISHKEK)
+                .isAfter(java.time.ZonedDateTime.now(OfferMapper.BISHKEK))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("time", "must_be_future"));
+        }
         order.setContactMethod(request.contactMethod());
         order.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         order.setFrom(toLocation(request.from()));
@@ -107,8 +112,18 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         order.setCategory(catalog.requireActive(CatalogKind.PARCEL_CATEGORY, request.category(), "category"));
         order.setDescription(request.description().trim());
         order.setWeightKg(request.weightKg().setScale(3));
-        order.setDimensions(OfferMapper.trimToNull(request.dimensions()));
+        if (ItemSizes.hasValues(request.size()) || Boolean.TRUE.equals(request.sizeChanged())) {
+            var size = ItemSizes.read(request.size());
+            order.setSize(size);
+            order.setDimensions(ItemSizes.label(size));
+        } else if (order.getId() == null || order.getSize() == null) {
+            // A missing or empty legacy field during an unrelated edit must not erase the original.
+            String text = OfferMapper.trimToNull(request.dimensions());
+            if (text != null || order.getId() == null) order.setDimensions(text);
+        }
+        if (request.recipient() != null) order.setRecipient(DeliveryRecipients.create(order.getSender(), request.recipient()));
         order.setDeliveryDate(request.date());
+        order.setDeliveryTime(request.time());
         order.setBudget(OfferMapper.money(request.budget()));
         order.setVehicleType(request.vehicleType());
     }
@@ -201,7 +216,8 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
                 order.getDeliveryDate(), OfferMapper.money(order.getBudget()), order.getStatus(),
                 isActive(order, today) && order.getRemovedAt() == null, OfferMapper.toBishkek(order.getCreatedAt()),
-                OfferMapper.toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType());
+                OfferMapper.toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType(),
+                order.getDeliveryTime(), ItemSizes.view(order.getSize()));
     }
 
     private static Location toLocation(LocationRequest request) {

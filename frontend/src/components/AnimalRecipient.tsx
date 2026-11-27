@@ -1,3 +1,4 @@
+import { RecipientChoice } from './RecipientChoice';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
@@ -14,6 +15,7 @@ export function useAnimalRecipient(initial?: AnimalRecipient) {
     const [name, setName] = useState(initial?.name || '');
     const [handoverComment, setComment] = useState(initial?.handoverComment || '');
     const phone = usePhoneNumber(initial?.phone || '');
+    const [dirty, setDirty] = useState(false);
     function collect() {
         const errors: Record<string, string> = {};
         if (type === 'OTHER') {
@@ -34,14 +36,36 @@ export function useAnimalRecipient(initial?: AnimalRecipient) {
             },
         };
     }
-    return { type, setType, name, setName, handoverComment, setComment, phone, collect };
+    return {
+        type,
+        setType: (value: AnimalRecipientType) => {
+            setDirty(true);
+            setType(value);
+        },
+        name,
+        setName: (value: string) => {
+            setDirty(true);
+            setName(value);
+        },
+        handoverComment,
+        setComment: (value: string) => {
+            setDirty(true);
+            setComment(value);
+        },
+        phone,
+        collect,
+        dirty,
+        touch: () => setDirty(true),
+    };
 }
 
 export function AnimalRecipientFields({
     recipient,
     errors,
     setErrors,
+    prefix = 'animalRecipient',
 }: {
+    prefix?: string;
     recipient: ReturnType<typeof useAnimalRecipient>;
     errors: Record<string, string>;
     setErrors: React.Dispatch<React.SetStateAction<Record<string, string>>>;
@@ -57,21 +81,24 @@ export function AnimalRecipientFields({
         });
     }
     return (
-        <fieldset className="sg-form animal-recipient-fields">
-            <legend className="sg-label">{t('animalRecipient.title')}</legend>
-            <p className="sg-hint">{t('animalRecipient.editHint')}</p>
+        <fieldset
+            className={`sg-form animal-recipient-fields${prefix === 'deliveryRecipient' ? ' delivery-recipient-fields' : ''}`}
+        >
+            <legend className="sg-label">{t(`${prefix}.title`)}</legend>
+            <p className="sg-hint">{t(`${prefix}.editHint`)}</p>
             <Field
                 id={`${id}-type`}
                 name="recipient.type"
-                label="animalRecipient.who"
+                label={`${prefix}.who`}
                 error={errors['recipient.type']}
             >
-                <select
+                <RecipientChoice
                     id={`${id}-type`}
-                    className="sg-input"
                     value={recipient.type}
-                    onChange={(event) => {
-                        recipient.setType(event.target.value as AnimalRecipientType);
+                    prefix={prefix}
+                    invalid={!!errors['recipient.type']}
+                    onChange={(value) => {
+                        recipient.setType(value);
                         clearErrors(
                             'recipient.type',
                             'recipient.name',
@@ -79,17 +106,14 @@ export function AnimalRecipientFields({
                             'recipient.phoneCountry',
                         );
                     }}
-                >
-                    <option value="SENDER">{t('animalRecipient.senderOption')}</option>
-                    <option value="OTHER">{t('animalRecipient.other')}</option>
-                </select>
+                />
             </Field>
             {recipient.type === 'OTHER' && (
                 <>
                     <Field
                         id={`${id}-name`}
                         name="recipient.name"
-                        label="animalRecipient.name"
+                        label={`${prefix}.name`}
                         error={errors['recipient.name']}
                     >
                         <input
@@ -111,17 +135,20 @@ export function AnimalRecipientFields({
                     <PhoneInput
                         id={`${id}-phone`}
                         name="recipient.phone"
-                        label="animalRecipient.phone"
+                        label={`${prefix}.phone`}
                         phone={recipient.phone}
                         error={errors['recipient.phone'] || errors['recipient.phoneCountry']}
-                        onEdit={() => clearErrors('recipient.phone', 'recipient.phoneCountry')}
+                        onEdit={() => {
+                            recipient.touch();
+                            clearErrors('recipient.phone', 'recipient.phoneCountry');
+                        }}
                     />
                 </>
             )}
             <Field
                 id={`${id}-comment`}
                 name="recipient.handoverComment"
-                label="animalRecipient.comment"
+                label={`${prefix}.comment`}
                 error={errors['recipient.handoverComment']}
             >
                 <textarea
@@ -140,21 +167,27 @@ export function AnimalRecipientFields({
     );
 }
 
-export function AnimalRecipientDetails({ recipient }: { recipient: AnimalRecipient }) {
+export function AnimalRecipientDetails({
+    recipient,
+    prefix = 'animalRecipient',
+}: {
+    recipient: AnimalRecipient;
+    prefix?: string;
+}) {
     const { t } = useLanguage();
-    if (!recipient.type) return <p className="sg-hint">{t('animalRecipient.unspecified')}</p>;
+    if (!recipient.type) return <p className="sg-hint">{t(`${prefix}.unspecified`)}</p>;
     return (
         <dl className="details-info">
             <div className="details-info__row">
-                <dt>{t('animalRecipient.who')}</dt>
-                <dd>{t(recipient.type === 'SENDER' ? 'animalRecipient.sender' : 'animalRecipient.other')}</dd>
+                <dt>{t(`${prefix}.who`)}</dt>
+                <dd>{t(`${prefix}.${recipient.type === 'SENDER' ? 'sender' : 'other'}`)}</dd>
             </div>
             <div className="details-info__row">
-                <dt>{t('animalRecipient.name')}</dt>
+                <dt>{t(`${prefix}.name`)}</dt>
                 <dd>{recipient.name}</dd>
             </div>
             <div className="details-info__row">
-                <dt>{t('animalRecipient.phone')}</dt>
+                <dt>{t(`${prefix}.phone`)}</dt>
                 <dd>
                     {recipient.phone && /^\+[1-9]\d{7,14}$/.test(recipient.phone) ? (
                         <a href={`tel:${recipient.phone}`}>{recipient.phone}</a>
@@ -165,7 +198,7 @@ export function AnimalRecipientDetails({ recipient }: { recipient: AnimalRecipie
             </div>
             {recipient.handoverComment && (
                 <div className="details-info__row">
-                    <dt>{t('animalRecipient.comment')}</dt>
+                    <dt>{t(`${prefix}.comment`)}</dt>
                     <dd className="details-comment">{recipient.handoverComment}</dd>
                 </div>
             )}
@@ -178,9 +211,13 @@ function RecipientEditor({
     initial,
     onSaved,
     onCancel,
+    endpoint,
+    prefix,
 }: {
     id: string;
     initial: AnimalRecipient;
+    endpoint: string;
+    prefix: string;
     onSaved: (value: AnimalRecipient) => void;
     onCancel: () => void;
 }) {
@@ -201,7 +238,7 @@ function RecipientEditor({
         setBusy(true);
         try {
             onSaved(
-                await request<AnimalRecipient>(`/api/animal-requests/${id}/recipient`, {
+                await request<AnimalRecipient>(`/api/${endpoint}/${id}/recipient`, {
                     method: 'PATCH',
                     body: { recipient: result.body },
                 }),
@@ -218,9 +255,14 @@ function RecipientEditor({
         <form className="sg-form" noValidate onSubmit={submit}>
             <FormError error={error} fieldErrors={errors} />
             <fieldset className="animal-recipient-fields sg-form" disabled={busy}>
-                <AnimalRecipientFields recipient={recipient} errors={errors} setErrors={setErrors} />
+                <AnimalRecipientFields
+                    recipient={recipient}
+                    errors={errors}
+                    setErrors={setErrors}
+                    prefix={prefix}
+                />
                 <button className="sg-btn sg-btn--primary" type="submit">
-                    {t('animalRecipient.save')}
+                    {t(`${prefix}.save`)}
                 </button>{' '}
                 <button className="sg-btn sg-btn--outline" type="button" onClick={onCancel}>
                     {t('common.cancel')}
@@ -230,23 +272,31 @@ function RecipientEditor({
     );
 }
 
-export function AnimalRecipientPanel({ id }: { id: string }) {
+export function AnimalRecipientPanel({
+    id,
+    endpoint = 'animal-requests',
+    prefix = 'animalRecipient',
+}: {
+    id: string;
+    endpoint?: string;
+    prefix?: string;
+}) {
     const { account } = useSession();
     const { t } = useLanguage();
     const client = useQueryClient();
     const [editing, setEditing] = useState(false);
     const [saved, setSaved] = useState(false);
-    const key = ['animal-recipient', account?.id, id];
+    const key = ['animal-recipient', account?.id, id, endpoint];
     const data = useQuery({
         queryKey: key,
-        queryFn: () => request<AnimalRecipient>(`/api/animal-requests/${id}/recipient`),
+        queryFn: () => request<AnimalRecipient>(`/api/${endpoint}/${id}/recipient`),
         enabled: !!account,
         retry: false,
         staleTime: 0,
         gcTime: 0,
     });
     return (
-        <Panel title="animalRecipient.title">
+        <Panel title={`${prefix}.title`}>
             {data.isPending ? (
                 <State />
             ) : data.isError ? (
@@ -256,6 +306,8 @@ export function AnimalRecipientPanel({ id }: { id: string }) {
                     key={id}
                     id={id}
                     initial={data.data}
+                    endpoint={endpoint}
+                    prefix={prefix}
                     onCancel={() => setEditing(false)}
                     onSaved={(value) => {
                         client.setQueryData(key, value);
@@ -266,10 +318,8 @@ export function AnimalRecipientPanel({ id }: { id: string }) {
                 />
             ) : (
                 <>
-                    <AnimalRecipientDetails recipient={data.data} />
-                    <p className="sg-hint">
-                        {t(data.data.editable ? 'animalRecipient.editHint' : 'animalRecipient.locked')}
-                    </p>
+                    <AnimalRecipientDetails recipient={data.data} prefix={prefix} />
+                    <p className="sg-hint">{t(`${prefix}.${data.data.editable ? 'editHint' : 'locked'}`)}</p>
                     {data.data.editable && (
                         <button
                             className="sg-btn sg-btn--outline"
@@ -278,10 +328,10 @@ export function AnimalRecipientPanel({ id }: { id: string }) {
                                 setSaved(false);
                             }}
                         >
-                            {t('animalRecipient.edit')}
+                            {t(`${prefix}.edit`)}
                         </button>
                     )}
-                    {saved && <p role="status">{t('animalRecipient.saved')}</p>}
+                    {saved && <p role="status">{t(`${prefix}.saved`)}</p>}
                 </>
             )}
         </Panel>
