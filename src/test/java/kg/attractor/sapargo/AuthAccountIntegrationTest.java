@@ -283,7 +283,7 @@ class AuthAccountIntegrationTest {
         vehicle.put("type", type);
         vehicle.put("brand", "Test");
         vehicle.put("model", "Model");
-        vehicle.put("licensePlate", "A" + UUID.randomUUID().toString().substring(0, 8));
+        vehicle.put("licensePlate", TestPlates.random());
         vehicle.put("color", "White");
         vehicle.put("passengerCapacity", 2);
         return vehicle;

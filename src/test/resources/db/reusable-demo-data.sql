@@ -18,8 +18,8 @@ ON CONFLICT (user_id, role_id) DO NOTHING;
 INSERT INTO vehicles (
     id, owner_id, vehicle_type, brand, model, license_plate, color, passenger_capacity, load_capacity_kg, body_type
 ) VALUES
-    ('c30c5640-2a82-55f1-88ca-dd6d7daf3fab', 'ce644917-2810-58dc-bb37-c5d765d2b13d', 'CAR', 'Toyota', 'Camry', 'DEMO001', 'Белый', 4, NULL, NULL),
-    ('bd780f3f-a575-5cb7-b393-cf1e1a0810db', 'ff257abe-945f-59c9-ad46-a689176ba186', 'PORTER', 'Hyundai', 'Porter', 'DEMO002', 'Синий', 2, 1000, 'CLOSED')
+    ('c30c5640-2a82-55f1-88ca-dd6d7daf3fab', 'ce644917-2810-58dc-bb37-c5d765d2b13d', 'CAR', 'Toyota', 'Camry', '01777SGA', 'Белый', 4, NULL, NULL),
+    ('bd780f3f-a575-5cb7-b393-cf1e1a0810db', 'ff257abe-945f-59c9-ad46-a689176ba186', 'PORTER', 'Hyundai', 'Porter', '01888SGB', 'Синий', 2, 1000, 'CLOSED')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO trips (

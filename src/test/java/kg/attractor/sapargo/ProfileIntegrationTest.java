@@ -390,7 +390,7 @@ class ProfileIntegrationTest {
         body.put("type", type);
         body.put("brand", "Toyota");
         body.put("model", "Camry");
-        body.put("licensePlate", "01KG" + UUID.randomUUID().toString().substring(0, 6));
+        body.put("licensePlate", TestPlates.random());
         body.put("color", color);
         body.put("passengerCapacity", 2);
         body.put("loadCapacityKg", null);
