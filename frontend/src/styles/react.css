@@ -293,15 +293,95 @@ html[data-layout='desktop'] .feed-search--react .feed-search__route .feed-search
     margin-top: 24px;
     padding: 24px;
 }
-.dashboard-how ol {
-    display: grid;
-    gap: 12px;
-    margin-bottom: 0;
-    padding-left: 24px;
+.dashboard-how h2 {
+    margin: 0;
 }
-.dashboard-how li::marker {
+.dashboard-how__lead {
+    margin: 4px 0 0;
+    color: var(--sg-muted);
+}
+.dashboard-how__steps {
+    display: grid;
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.dashboard-how__step {
+    position: relative;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-content: start;
+    column-gap: 14px;
+    padding-bottom: 20px;
+}
+.dashboard-how__step:last-child {
+    padding-bottom: 0;
+}
+.dashboard-how__step:not(:last-child)::before {
+    position: absolute;
+    top: 50px;
+    bottom: 6px;
+    left: 21px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--sg-border);
+    content: '';
+}
+.dashboard-how__icon {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: var(--sg-radius-sm);
+    background: var(--sg-primary-soft);
     color: var(--sg-accent-dark);
+}
+.dashboard-how__number {
+    color: var(--sg-accent-dark);
+    font-size: 0.75rem;
     font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.dashboard-how__step h3 {
+    margin: 2px 0 0;
+    color: var(--sg-ink);
+    font-family: var(--sg-font);
+    font-size: 1rem;
+    font-weight: 600;
+}
+.dashboard-how__step p {
+    margin: 2px 0 0;
+    color: var(--sg-muted);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+.dashboard-how__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 22px;
+}
+.dashboard-how__actions .sg-btn {
+    max-width: 100%;
+    white-space: normal;
+}
+html[data-layout='desktop'] .dashboard-how__steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+}
+html[data-layout='desktop'] .dashboard-how__step {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+    padding-bottom: 0;
+}
+html[data-layout='desktop'] .dashboard-how__step:not(:last-child)::before {
+    top: 21px;
+    right: -12px;
+    bottom: auto;
+    left: 58px;
+    width: auto;
+    height: 2px;
 }
 .dashboard-create {
     margin-top: 20px;
