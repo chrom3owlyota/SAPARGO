@@ -7,6 +7,8 @@ import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.VehicleService;
+import kg.attractor.sapargo.validation.LicensePlates;
+import org.springframework.dao.DataIntegrityViolationException;
 import jakarta.persistence.EntityManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,10 +22,13 @@ import java.util.Optional;
 public class VehicleServiceImpl implements VehicleService {
     private final VehicleRepository vehicleRepository;
     private final EntityManager entityManager;
+    private final LicensePlates licensePlates;
 
-    public VehicleServiceImpl(VehicleRepository vehicleRepository, EntityManager entityManager) {
+    public VehicleServiceImpl(VehicleRepository vehicleRepository, EntityManager entityManager,
+                              LicensePlates licensePlates) {
         this.vehicleRepository = vehicleRepository;
         this.entityManager = entityManager;
+        this.licensePlates = licensePlates;
     }
 
     @Override
@@ -56,34 +61,58 @@ public class VehicleServiceImpl implements VehicleService {
             throw new ApiException(HttpStatus.CONFLICT, "vehicle_already_exists");
         }
         validateConditionalFields(request, fieldPrefix);
+        String field = fieldPrefix + "licensePlate";
+        String plate = licensePlates.validate(request.licensePlate(), field);
+        if (vehicleRepository.existsByLicensePlate(plate)) throw plateTaken(field);
 
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
-        apply(vehicle, request);
-        return vehicleRepository.save(vehicle);
+        apply(vehicle, request, plate);
+        return save(vehicle, field);
     }
 
     @Override
     @Transactional
     public Vehicle update(User owner, VehicleRequest request) {
         Vehicle vehicle = findByOwnerIdForUpdate(owner.getId());
-        if (isInUse(vehicle) && !sameExceptAnimalSupport(vehicle, request)) {
+        String plate = LicensePlates.normalize(request.licensePlate());
+        if (isInUse(vehicle) && !sameExceptAnimalSupport(vehicle, request, plate)) {
             throw new ApiException(HttpStatus.CONFLICT, "vehicle_in_use");
         }
         validateConditionalFields(request, "");
-        apply(vehicle, request);
-        return vehicleRepository.saveAndFlush(vehicle);
+        if (!plate.equals(vehicle.getLicensePlate())) {
+            plate = licensePlates.validate(request.licensePlate(), "licensePlate");
+            if (vehicleRepository.existsByLicensePlateAndIdNot(plate, vehicle.getId())) {
+                throw plateTaken("licensePlate");
+            }
+        }
+        apply(vehicle, request, plate);
+        return save(vehicle, "licensePlate");
+    }
+
+    private Vehicle save(Vehicle vehicle, String field) {
+        try {
+            return vehicleRepository.saveAndFlush(vehicle);
+        } catch (DataIntegrityViolationException exception) {
+            String message = exception.getMostSpecificCause().getMessage();
+            if (message != null && message.contains("uq_vehicles_license_plate")) throw plateTaken(field);
+            throw exception;
+        }
+    }
+
+    private static ApiException plateTaken(String field) {
+        return new ApiException(HttpStatus.CONFLICT, "license_plate_taken", Map.of(field, "license_plate_taken"));
     }
 
     private boolean isInUse(Vehicle vehicle) {
         return vehicleRepository.isInUse(vehicle.getId());
     }
 
-    private void apply(Vehicle vehicle, VehicleRequest request) {
+    private void apply(Vehicle vehicle, VehicleRequest request, String plate) {
         vehicle.setType(request.type());
         vehicle.setBrand(request.brand().trim());
         vehicle.setModel(request.model().trim());
-        vehicle.setLicensePlate(request.licensePlate().trim());
+        vehicle.setLicensePlate(plate);
         vehicle.setColor(request.color().trim());
         vehicle.setPassengerCapacity(request.passengerCapacity());
         vehicle.setLoadCapacityKg(request.loadCapacityKg());
@@ -91,11 +120,11 @@ public class VehicleServiceImpl implements VehicleService {
         vehicle.setSupportsAnimalTransport(request.supportsAnimalTransport());
     }
 
-    private boolean sameExceptAnimalSupport(Vehicle vehicle, VehicleRequest request) {
+    private boolean sameExceptAnimalSupport(Vehicle vehicle, VehicleRequest request, String plate) {
         return vehicle.getType() == request.type()
                 && vehicle.getBrand().equals(request.brand().trim())
                 && vehicle.getModel().equals(request.model().trim())
-                && vehicle.getLicensePlate().equals(request.licensePlate().trim())
+                && vehicle.getLicensePlate().equals(plate)
                 && vehicle.getColor().equals(request.color().trim())
                 && vehicle.getPassengerCapacity() == request.passengerCapacity()
                 && sameDecimal(vehicle.getLoadCapacityKg(), request.loadCapacityKg())

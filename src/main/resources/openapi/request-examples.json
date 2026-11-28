@@ -194,7 +194,7 @@
     "type": "CAR",
     "brand": "Toyota",
     "model": "Camry",
-    "licensePlate": "01 KG 123 ABC",
+    "licensePlate": "01 123 ABC",
     "color": "Белый",
     "passengerCapacity": 4,
     "supportsAnimalTransport": false

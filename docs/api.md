@@ -39,7 +39,7 @@
 | DTO | Поля и ограничения |
 | --- | --- |
 | `LocationRequest` | `label`: 1-255; `latitude`, `longitude`: координаты; `localityKey`: 1-100, стабильный ключ населённого пункта; `localityName`: 1-100, название для отображения. Поля берутся из выбранного результата карты, а не только из набранного текста |
-| `VehicleRequest` | `type`: CAR/MINIVAN/PORTER/GAZELLE/TRUCK; `brand`, `model`, `color`: 1-100; `licensePlate`: 1-20; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для PORTER/GAZELLE/TRUCK, иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
+| `VehicleRequest` | `type`: CAR/MINIVAN/PORTER/GAZELLE/TRUCK; `brand`, `model`, `color`: 1-100; `licensePlate`: госномер КР в одном из форматов `01 123 ABC`, `01 123 AB` (юрлица) или `B 1234 AB` (старый образец); регистр, пробелы, `-`, `.` и похожие кириллические буквы допускаются и приводятся к виду `01123ABC`; код региона проверяется по GET `/api/license-plates/rules`; номер уникален среди всех автомобилей; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для PORTER/GAZELLE/TRUCK, иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
 | `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky; `phone`: необязательно для клиента, обязательно при автомобиле; `phoneCountry`: ISO страны, правила — [phone-numbers.md](phone-numbers.md); `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
 | `PhoneUpdateRequest` | `phone`: национальная часть или полный международный номер; `phoneCountry`: ISO из GET `/api/phone-countries`; запись в E.164, проверка длины и диапазона страны; совместимость старых запросов описана в [phone-numbers.md](phone-numbers.md) |
 | `LanguageUpdateRequest` | `language`: ru/ky |
@@ -93,15 +93,16 @@
 | POST `/api/auth/logout` | Текущая сессия, без полей | 204 | 403 csrf_invalid |
 | GET `/api/account` | Вошедший; без полей | 200 AccountResponse | 401 authentication_required |
 | GET `/api/phone-countries` | Публично; без тела | 200 массив стран и правил: id, nameRu, nameKy, callingCode, nationalPattern, nationalLengths, example | — |
+| GET `/api/license-plates/rules` | Публично; без тела | 200 `regions` (коды для `01 123 ABC` и `01 123 AB`) и `legacyRegions` (буквы старого образца `B 1234 AB`). Список задаётся в `sapargo.license-plates` | — |
 | PATCH `/api/account/phone` | Вошедший; PhoneUpdateRequest | 200 AccountResponse | 400 validation_failed |
 | PATCH `/api/account/language` | Вошедший; LanguageUpdateRequest | 200 AccountResponse | 400 validation_failed |
 | GET `/api/account/vehicle` | Вошедший; без полей | 200 VehicleResponse | 404 not_found, если авто нет |
-| POST `/api/account/vehicle` | Вошедший клиент с телефоном; VehicleRequest | 201 VehicleResponse; добавляется DRIVER | 409 vehicle_already_exists/phone_required |
+| POST `/api/account/vehicle` | Вошедший клиент с телефоном; VehicleRequest | 201 VehicleResponse; добавляется DRIVER | 409 vehicle_already_exists/phone_required/license_plate_taken; 400 validation_failed (`licensePlate`: required, license_plate_format, license_plate_region) |
 | PATCH `/api/account/name` | Вошедший; NameUpdateRequest | 200 AccountResponse | 400 validation_failed |
 | GET `/api/auth/rules` | Все; без полей | 200 AccountRulesResponse, ограничения имени и нового пароля | — |
 | POST `/api/account/password` | Вошедший; PasswordChangeRequest, текущий и новый пароли | 204; текущая сессия сохранена, остальные сессии и старые ссылки завершены | 400 validation_failed/password_mismatch |
 | POST `/api/account/password-reset` | Вошедший; тело не требуется | 204; запрос ссылки на email текущего аккаунта | 429 too_many_requests |
-| PUT `/api/account/vehicle` | Вошедший владелец автомобиля; VehicleRequest | 200 VehicleResponse | 409 vehicle_required/vehicle_in_use; 400 validation_failed |
+| PUT `/api/account/vehicle` | Вошедший владелец автомобиля; VehicleRequest | 200 VehicleResponse | 409 vehicle_required/vehicle_in_use/license_plate_taken; 400 validation_failed. Неизменённый ранее сохранённый номер повторно не проверяется по формату |
 | GET `/api/users/{id}` | Все; ID пользователя | 200 PublicUserResponse | 404 not_found |
 
 Адрес email аккаунта изменить нельзя. Пароль меняется с проверкой текущего пароля либо сбрасывается через одноразовую ссылку (раздел 19). Телефон для подтверждённой перевозки берётся из текущего аккаунта; смена телефона обновляет контакт, но не маршрут или цену. Правила изменения автомобиля и публичного профиля - в разделе 12.

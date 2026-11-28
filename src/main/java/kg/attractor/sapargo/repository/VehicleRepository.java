@@ -21,7 +21,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
     Optional<Vehicle> findByIdForUpdate(@Param("id") UUID id);
 
     boolean existsByOwner_Id(UUID ownerId);
-    boolean existsByLicensePlateIgnoreCase(String licensePlate);
+    boolean existsByLicensePlate(String licensePlate);
+    boolean existsByLicensePlateAndIdNot(String licensePlate, UUID id);
 
     @Query(value = """
             select exists (

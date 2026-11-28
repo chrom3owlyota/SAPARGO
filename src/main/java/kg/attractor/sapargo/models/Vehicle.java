@@ -8,6 +8,7 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import kg.attractor.sapargo.models.enums.VehicleType;
+import kg.attractor.sapargo.validation.LicensePlates;
 
 import java.time.OffsetDateTime;
 
@@ -73,4 +74,10 @@ public class Vehicle {
 
     @OneToMany(mappedBy = "vehicle")
     private List<CargoOffer> cargoOffers = new ArrayList<>();
+
+    @PrePersist
+    @PreUpdate
+    void normalizeLicensePlate() {
+        licensePlate = LicensePlates.normalize(licensePlate);
+    }
 }
