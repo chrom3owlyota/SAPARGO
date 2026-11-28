@@ -209,7 +209,7 @@ export function run() {
         );
         assert.match(newServiceRule, /id="commission-target"/);
         assert.match(commission, language === 'ru' ? /Комиссия отключена/ : /Комиссия өчүрүлгөн/);
-        const catalog = render('/admin.html?tab=catalog', admin, (client) =>
+        const catalog = render('/admin.html?tab=catalog&id=c', admin, (client) =>
             client.setQueryData(
                 ['admin', admin.id, 'catalog', { kind: 'PARCEL_CATEGORY' }],
                 [
@@ -232,6 +232,8 @@ export function run() {
             ),
         );
         assert.match(catalog, language === 'ru' ? /Стекло/ : /Айнек/);
+        assert.match(catalog, /Код · GLASS/);
+        assert.doesNotMatch(catalog, /Код \* · GLASS/);
         assert.doesNotMatch(catalog, language === 'ru' ? />Удалить</ : />Өчүрүү</);
         const readonly = render('/admin.html?tab=catalog&kind=VEHICLE_TYPE', admin, (client) =>
             client.setQueryData(
