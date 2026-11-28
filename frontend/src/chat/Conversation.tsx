@@ -46,6 +46,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     const [offline, setOffline] = useState(false);
     const [fresh, setFresh] = useState(false);
     const [text, setText] = useState('');
+    const [peerRead, setPeerRead] = useState(0);
     const listRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const lastId = useRef(0);
@@ -80,6 +81,12 @@ export function Conversation({ type, id }: { type: string; id: string }) {
             return merge(current, incoming);
         });
     }, []);
+    const seePeerRead = useCallback((value?: number) => {
+        if (value) setPeerRead((current) => Math.max(current, value));
+    }, []);
+    useEffect(() => {
+        seePeerRead(header.data?.interlocutorLastReadMessageId);
+    }, [header.data, seePeerRead]);
     const markRead = useCallback(() => {
         if (document.visibilityState !== 'visible' || lastIncoming.current <= readSent.current) return;
         const target = lastIncoming.current;
@@ -106,6 +113,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                 readSent.current = 0;
                 stick.current = true;
                 setMessages([]);
+                setPeerRead(page.interlocutorLastReadMessageId || 0);
                 setHasMore(page.hasMore);
                 add(page.items, true);
                 setStatus('ready');
@@ -144,6 +152,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                     );
                     if (stopped) return;
                     add(page.items);
+                    seePeerRead(page.interlocutorLastReadMessageId);
                     markRead();
                     more = page.hasMore;
                     failures = 0;
@@ -184,7 +193,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
             window.removeEventListener('online', online);
             pollNow.current = () => undefined;
         };
-    }, [status, closed, path, add, markRead]);
+    }, [status, closed, path, add, markRead, seePeerRead]);
 
     useEffect(() => {
         if (status === 'ready') markRead();
@@ -504,6 +513,22 @@ export function Conversation({ type, id }: { type: string; id: string }) {
                                             <time dateTime={message.createdAt}>
                                                 {clock(message.createdAt, language)}
                                             </time>
+                                            {message.mine &&
+                                                (message.id <= peerRead ? (
+                                                    <span className="chat-bubble__status is-read">
+                                                        <span aria-hidden="true">✓✓</span> {t('chat.read')}
+                                                    </span>
+                                                ) : (
+                                                    <span
+                                                        className="chat-bubble__status"
+                                                        title={t('chat.sent')}
+                                                    >
+                                                        <span aria-hidden="true">✓</span>
+                                                        <span className="sg-visually-hidden">
+                                                            {t('chat.sent')}
+                                                        </span>
+                                                    </span>
+                                                ))}
                                         </span>
                                     </div>
                                 </div>
