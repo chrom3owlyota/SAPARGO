@@ -247,7 +247,7 @@ export function Shell({ children }: { children: ReactNode }) {
                             aria-haspopup="dialog"
                             onClick={() => setMenu(true)}
                         >
-                            <Icon name="settings" />
+                            <Icon name="gear" />
                         </button>
                     </div>
                 </div>

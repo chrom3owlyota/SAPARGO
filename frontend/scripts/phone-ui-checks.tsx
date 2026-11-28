@@ -41,14 +41,17 @@ async function settle(condition: () => boolean) {
         });
     assert.ok(condition());
 }
-async function change(selector: string, value: string) {
+async function change(selector: string, value: string, caret?: number, inputType?: string) {
     await act(async () => {
         const input = document.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
-        const proto =
-            input instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+        const isSelect = input instanceof HTMLSelectElement;
+        const proto = isSelect ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
         Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(input, value);
+        if (!isSelect && caret !== undefined) input.setSelectionRange(caret, caret);
         input.dispatchEvent(
-            new Event(input instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }),
+            isSelect
+                ? new Event('change', { bubbles: true })
+                : new window.InputEvent('input', { bubbles: true, inputType }),
         );
     });
 }
@@ -127,9 +130,12 @@ export async function run(countries: PhoneCountry[]) {
     await mount();
     await settle(() => country().options.length === 11);
     assert.equal(country().value, 'KG');
-    assert.ok(country().classList.contains('sg-select'));
+    const countryRow = document.querySelector('.phone-input__country-row')!;
     const frame = document.querySelector('.phone-input__number')!;
-    assert.ok(frame.classList.contains('sg-input'));
+    assert.ok(countryRow.contains(country()));
+    assert.equal(countryRow.nextElementSibling, frame);
+    assert.equal(countryRow.querySelector('strong')!.textContent, 'Кыргызстан');
+    assert.equal(countryRow.querySelector('.phone-input__flag')!.textContent, '🇰🇬');
     assert.ok(frame.contains(number()));
     assert.ok(frame.querySelector('.phone-input__prefix'));
     assert.equal(frame.querySelector('.phone-input__prefix')!.getAttribute('contenteditable'), null);
@@ -152,7 +158,22 @@ export async function run(countries: PhoneCountry[]) {
     }
     assert.equal(document.querySelector('.phone-input__prefix')!.textContent, '+996');
     assert.equal(number().inputMode, 'numeric');
-    assert.ok(country().getAttribute('aria-label'));
+    assert.equal(country().getAttribute('aria-label'), 'Страна');
+    assert.equal(number().placeholder, '700 123 456');
+    await act(async () => number().focus());
+    await change('#test-phone', '755607343');
+    assert.equal(number().value, '755 607 343');
+    await change('#test-phone', '755 6207 343', 6, 'insertText');
+    assert.equal(number().value, '755 620 734 3');
+    assert.equal(number().selectionStart, 6);
+    await change('#test-phone', '755607343');
+    await change('#test-phone', '755607 343', 3, 'deleteContentBackward');
+    assert.equal(number().value, '756 073 43');
+    assert.equal(number().selectionStart, 2);
+    await change('#test-phone', '755607343');
+    await change('#test-phone', '755607 343', 3, 'deleteContentForward');
+    assert.equal(number().value, '755 073 43');
+    assert.equal(number().selectionStart, 3);
     await change('#test-phone', '700123456');
     await change('select', 'AM');
     assert.ok(document.querySelector('.sg-field-error'));
@@ -161,27 +182,28 @@ export async function run(countries: PhoneCountry[]) {
     await change('select', 'TJ');
     await change('#test-phone', '001234567');
     assert.equal(country().value, 'TJ');
-    assert.equal(number().value, '001234567');
+    assert.equal(number().value, '001 234 567');
     assert.equal(document.querySelector('.sg-field-error'), null);
     await paste('+998 (91) 234-56-78');
     assert.equal(country().value, 'UZ');
-    assert.equal(number().value, '912345678');
+    assert.equal(number().value, '91 234 56 78');
     assert.equal(document.querySelector('.phone-input__prefix')!.textContent, '+998');
     assert.equal(document.querySelectorAll('.phone-input__prefix input').length, 0);
     await paste('007 771 000 99 98');
     assert.equal(country().value, 'KZ');
-    assert.equal(number().value, '7710009998');
+    assert.equal(number().value, '771 000 99 98');
     await act(async () => {
         document.querySelector<HTMLButtonElement>('#save')!.click();
     });
     await settle(() => document.querySelector('output')!.textContent === 'failed');
     assert.deepEqual(submitted, { phone: '+77710009998', phoneCountry: 'KZ' });
     assert.equal(country().value, 'KZ');
-    assert.equal(number().value, '7710009998');
+    assert.equal(number().value, '771 000 99 98');
     await act(async () => {
         document.querySelector<HTMLButtonElement>('#ky')!.click();
     });
     assert.match(country().textContent!, /Казакстан/);
+    assert.equal(countryRow.querySelector('strong')!.textContent, 'Казакстан');
     for (const code of [
         'invalid_phone',
         'unsupported_phone_country',
@@ -196,7 +218,7 @@ export async function run(countries: PhoneCountry[]) {
     assert.equal(number().value, '+12025550123');
     assert.ok(document.querySelector('.sg-field-error'));
     await mount('+996 (700) 123-456');
-    await settle(() => country().value === 'KG' && number().value === '700123456');
+    await settle(() => country().value === 'KG' && number().value === '700 123 456');
     await mount('legacy value');
     await settle(() => number().value === 'legacy value' && !country().disabled);
     assert.equal(country().value, '');
