@@ -372,6 +372,33 @@ export function run() {
             }),
         );
         assert.match(nothing, language === 'ru' ? /Ничего не найдено/ : /Эч нерсе табылган жок/);
+        const listing = (id: string, from: string, to: string | null) => ({
+            id,
+            publicId: 'SGO' + id.toUpperCase(),
+            type: 'FREE_TRANSPORT',
+            status: 'OPEN',
+            author: { id: admin.id, name: 'Водитель' },
+            from,
+            to,
+            removed: false,
+            removalReason: null,
+            authorRestricted: false,
+            visibleInSearch: true,
+            link: '/details.html?type=free-transport&id=' + id,
+        });
+        for (const id of ['area', 'route']) {
+            const listings = render('/admin.html?tab=listings&id=' + id, admin, (client) =>
+                client.setQueryData(['admin', admin.id, 'listings', { page: 0, size: 20 }], {
+                    items: [listing('area', 'Бишкек', null), listing('route', 'Бишкек', 'Ош')],
+                    page: 0,
+                    size: 20,
+                    totalElements: 2,
+                }),
+            );
+            assert.doesNotMatch(listings, /null|undefined|→ <|→ ·|→\s*$/m, id);
+            assert.match(listings, /Бишкек → Ош/, id);
+            assert.match(listings, id === 'area' ? /<h2>Бишкек<\/h2>/ : /<h2>Бишкек → Ош<\/h2>/, id);
+        }
         const beyond = render('/admin.html?tab=listings&page=9', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'listings', { page: 9, size: 20 }], {
                 items: [],
