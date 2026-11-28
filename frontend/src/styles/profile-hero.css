@@ -1,0 +1,256 @@
+.profile-hero.profile-identity {
+    display: grid;
+    padding: 0;
+    overflow: hidden;
+    background: var(--sg-surface);
+}
+.profile-hero__top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px 20px;
+    min-width: 0;
+    padding: 28px 28px 24px;
+}
+.profile-hero__avatar {
+    position: relative;
+    flex: 0 0 auto;
+}
+.profile-hero__avatar .sg-avatar {
+    width: 88px;
+    height: 88px;
+    flex: 0 0 88px;
+    font-size: 2rem;
+    font-weight: 600;
+    background: linear-gradient(145deg, #8a5a9e, #4f2d63);
+    color: #fff;
+}
+.profile-hero__camera {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #2a221d;
+    color: #fff;
+    cursor: pointer;
+}
+.profile-hero__camera:focus-visible,
+.profile-hero__photo-btn:focus-visible {
+    outline: 3px solid rgba(234, 115, 26, 0.45);
+    outline-offset: 2px;
+}
+.profile-hero__who {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    flex: 1 1 200px;
+    min-width: 0;
+}
+.profile-hero__name {
+    min-width: 0;
+    margin: 0;
+    font-size: 1.7rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.profile-hero__role {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #fde3d3;
+    color: #a2431d;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.profile-hero__public {
+    margin-left: auto;
+    border: 1px solid var(--sg-border-strong);
+    border-radius: 999px;
+    background: var(--sg-surface);
+    color: var(--sg-ink);
+}
+.profile-hero__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid #f1e3d8;
+    background: #fdf3ec;
+}
+.profile-hero__facts > li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 16px 28px;
+    color: var(--sg-muted);
+    font-size: 0.9rem;
+}
+.profile-hero__facts > li + li {
+    border-left: 1px solid #ecdcd0;
+}
+.profile-hero__facts span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.profile-hero__facts .sg-icon {
+    flex: 0 0 auto;
+}
+.profile-hero__reviews a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+}
+.profile-hero__reviews a:hover {
+    color: var(--sg-ink);
+}
+.profile-hero__photo-btn {
+    display: none;
+}
+.profile-hero__photos {
+    padding: 20px 28px 24px;
+}
+@media (max-width: 900px) {
+    html[data-layout='desktop'] .profile-hero__facts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    html[data-layout='desktop'] .profile-hero__facts > li + li {
+        border-left: 0;
+        border-top: 1px solid #ecdcd0;
+    }
+}
+html[data-layout='mobile'] .profile-hero.profile-identity {
+    grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
+    grid-template-areas:
+        'avatar avatar avatar avatar'
+        'name name name name'
+        'email email email email'
+        '. since role .'
+        'reviews reviews reviews reviews'
+        'public public public public'
+        'photo photo photo photo'
+        'photos photos photos photos';
+    gap: 10px 8px;
+    padding: 28px 18px 20px;
+    text-align: center;
+    background: linear-gradient(180deg, #fde3d0 0%, #fff6ef 42%, #fff 100%);
+}
+html[data-layout='mobile'] .profile-hero__top,
+html[data-layout='mobile'] .profile-hero__who,
+html[data-layout='mobile'] .profile-hero__facts {
+    display: contents;
+}
+html[data-layout='mobile'] .profile-hero__avatar {
+    grid-area: avatar;
+    justify-self: center;
+    margin-bottom: 4px;
+}
+html[data-layout='mobile'] .profile-hero__avatar .sg-avatar {
+    width: 96px;
+    height: 96px;
+    flex-basis: 96px;
+    border: 4px solid #fff;
+    box-shadow: 0 6px 18px rgba(48, 32, 16, 0.12);
+}
+html[data-layout='mobile'] .profile-hero__camera {
+    display: none;
+}
+html[data-layout='mobile'] .profile-hero__name {
+    grid-area: name;
+    font-size: 1.6rem;
+}
+html[data-layout='mobile'] .profile-hero__facts > li {
+    padding: 0;
+    border: 0;
+    font-size: 0.92rem;
+}
+html[data-layout='mobile'] .profile-hero__email {
+    grid-area: email;
+    justify-content: center;
+    margin-top: -4px;
+}
+html[data-layout='mobile'] .profile-hero__email .sg-icon {
+    display: none;
+}
+html[data-layout='mobile'] .profile-hero__since {
+    grid-area: since;
+    margin-top: 6px;
+    white-space: nowrap;
+}
+html[data-layout='mobile'] .profile-hero__role {
+    grid-area: role;
+    align-self: center;
+    margin-top: 6px;
+}
+html[data-layout='mobile'] .profile-hero__reviews {
+    grid-area: reviews;
+    margin-top: 10px;
+}
+html[data-layout='mobile'] .profile-hero__reviews a {
+    display: flex;
+    width: 100%;
+    min-height: 52px;
+    padding: 12px 18px;
+    border: 1px solid #f1e3d8;
+    border-radius: 999px;
+    background: var(--sg-surface);
+    text-align: left;
+}
+html[data-layout='mobile'] .profile-hero__reviews a span {
+    flex: 1;
+}
+html[data-layout='mobile'] .profile-hero__public {
+    grid-area: public;
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    justify-content: center;
+    border-color: transparent;
+    background: #2a221d;
+    color: #fff;
+}
+html[data-layout='mobile'] .profile-hero__photo-btn {
+    grid-area: photo;
+    display: inline-flex;
+    width: 100%;
+    min-height: 52px;
+    justify-content: center;
+    border-radius: 999px;
+}
+html[data-layout='mobile'] .profile-hero__photos {
+    grid-area: photos;
+    padding: 6px 0 0;
+    text-align: left;
+}
+@media (max-width: 360px) {
+    html[data-layout='mobile'] .profile-hero.profile-identity {
+        grid-template-areas:
+            'avatar avatar avatar avatar'
+            'name name name name'
+            'email email email email'
+            'since since since since'
+            'role role role role'
+            'reviews reviews reviews reviews'
+            'public public public public'
+            'photo photo photo photo'
+            'photos photos photos photos';
+    }
+    html[data-layout='mobile'] .profile-hero__since,
+    html[data-layout='mobile'] .profile-hero__role {
+        justify-self: center;
+    }
+}
