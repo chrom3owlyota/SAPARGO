@@ -30,7 +30,8 @@
         "test:vehicle-profile": "node scripts/check-vehicle-profile.mjs",
         "test:admin-balance-owner": "node scripts/check-admin-balance-owner.mjs",
         "test:balance-notice": "node scripts/check-balance-notice.mjs",
-        "test:creation-ui": "node scripts/check-creation-ui.mjs"
+        "test:creation-ui": "node scripts/check-creation-ui.mjs",
+        "test:role-settings": "node scripts/check-role-settings.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",
