@@ -731,6 +731,26 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         assert.equal(input('#search-to').value, 'Ош');
         assert.equal(input('#search-date').value, '25.11.2099');
         assert.equal(input('#search-minSeats').value, '3');
+        for (const language of ['ru', 'ky'] as const) {
+            await mount('/', false, language);
+            await settle(() => !!document.querySelector('.dashboard-how'));
+            const how = document.querySelector('.dashboard-how')!;
+            assert.equal(how.querySelectorAll('.dashboard-how__step').length, 4, language);
+            assert.match(how.textContent!, language === 'ru' ? /Как это работает/ : /Бул кантип иштейт/);
+            assert.doesNotMatch(how.textContent!, /dashboard\./, language);
+            assert.deepEqual(
+                [...how.querySelectorAll('.dashboard-how__actions a')].map((link) =>
+                    link.getAttribute('href'),
+                ),
+                ['/?view=search', '/create.html?type=trip&back=home'],
+            );
+        }
+        await mount('/', true);
+        assert.equal(
+            document.querySelector('.dashboard-how'),
+            null,
+            'Signed-in users see their orders instead',
+        );
         // Exercise the actual home cards and create chooser with empty browser history.
         for (const type of ['parcel', 'cargo', 'animals']) {
             await mount('/', true);
