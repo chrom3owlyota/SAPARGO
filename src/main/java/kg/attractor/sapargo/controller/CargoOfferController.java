@@ -35,7 +35,7 @@ public class CargoOfferController {
     @Operation(summary = "Предложить перевозку груза",
             description = "Водитель с телефоном/авто, не автор. CargoOfferCreateRequest. 201 CargoOfferResponse, PENDING.")
     @ApiResponse(responseCode = "403", description = "Доступ запрещён (self_request)")
-    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (duplicate_offer, publication_closed, vehicle_required, phone_required, vehicle_type_mismatch)")
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (duplicate_offer, offer_rejected, publication_closed, vehicle_required, phone_required, vehicle_type_mismatch)")
     @PostMapping("/cargo-requests/{cargoRequestId}/offers")
     @ApiResponse(responseCode = "201", description = "Предложение по грузу создано", useReturnTypeSchema = true)
     public ResponseEntity<CargoOfferResponse> create(@PathVariable UUID cargoRequestId,
@@ -91,6 +91,16 @@ public class CargoOfferController {
     @PostMapping("/cargo-offers/{id}/withdraw")
     public CargoOfferResponse withdraw(@PathVariable UUID id) {
         return cargoOfferService.withdraw(id);
+    }
+
+    @Operation(summary = "Отклонить предложение водителя",
+            description = "Автор заявки отклоняет одно ожидающее предложение, заявка остаётся открытой. 200 CargoOfferResponse, REJECTED.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "403", description = "Доступ запрещён")
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (invalid_state, publication_closed)")
+    @PostMapping("/cargo-offers/{id}/reject")
+    public CargoOfferResponse reject(@PathVariable UUID id) {
+        return cargoOfferService.reject(id);
     }
 
     @Operation(summary = "Посмотреть контакты участников перевозки",
