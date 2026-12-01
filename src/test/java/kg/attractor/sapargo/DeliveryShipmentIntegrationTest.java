@@ -224,7 +224,7 @@ class DeliveryShipmentIntegrationTest {
         value = users.saveAndFlush(value);
         if (isDriver) {
             Vehicle vehicle = new Vehicle();
-            vehicle.setOwner(value); vehicle.setType(VehicleType.PORTER); vehicle.setBrand("Test");
+            vehicle.setOwner(value); vehicle.setType("PORTER"); vehicle.setBrand("Test");
             vehicle.setModel("Test"); vehicle.setColor("White"); vehicle.setPassengerCapacity(2);
             vehicle.setLicensePlate("S" + UUID.randomUUID().toString().substring(0, 8));
             vehicle.setLoadCapacityKg(new BigDecimal("1000")); vehicle.setBodyType(BodyType.CLOSED);

@@ -1,6 +1,5 @@
 package kg.attractor.sapargo.dto;
 
-import kg.attractor.sapargo.models.enums.VehicleType;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -21,7 +20,7 @@ public record RideRequestCreateRequest(
         @Size(max = 1000) String comment,
         @NotNull ContactMethod contactMethod,
         @Size(max = 100) String telegramContact,
-        VehicleType vehicleType
+        String vehicleType
 ) {
     public RideRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
             Integer passengers, Boolean baggage, BigDecimal desiredPrice, String comment,

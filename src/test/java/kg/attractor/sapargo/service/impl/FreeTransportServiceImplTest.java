@@ -61,7 +61,7 @@ class FreeTransportServiceImplTest {
         vehicle = new Vehicle();
         vehicle.setId(UUID.randomUUID());
         vehicle.setOwner(driver);
-        vehicle.setType(VehicleType.PORTER);
+        vehicle.setType("PORTER");
         vehicle.setLicensePlate("PRIVATE");
     }
 
@@ -73,7 +73,7 @@ class FreeTransportServiceImplTest {
                 NOW.minusHours(1), NOW.plusHours(1), FreeTransportPriceUnit.PER_HOUR, new BigDecimal("100")));
         assertEquals(driver.getId(), result.driver().id());
         assertEquals(vehicle.getId(), result.vehicle().id());
-        assertEquals(VehicleType.PORTER, result.vehicle().type());
+        assertEquals("PORTER", result.vehicle().type());
         assertEquals("Бишкек", result.from().label());
         assertEquals("kg:bishkek", result.from().localityKey());
         assertNull(result.area());

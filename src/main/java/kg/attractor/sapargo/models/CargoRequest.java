@@ -9,7 +9,6 @@ import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -137,9 +136,11 @@ public class CargoRequest {
     @Column(name = "animal_count")
     private Integer animalCount;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "vehicle_type", nullable = false, length = 30)
-    private VehicleType vehicleType;
+    private String vehicleType;
+
+    @Column(name = "service_category", length = 30)
+    private String serviceCategory;
 
     @Column(name = "weight_kg", precision = 12, scale = 3)
     private BigDecimal weightKg;

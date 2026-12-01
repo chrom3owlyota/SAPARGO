@@ -29,36 +29,36 @@ class SearchFiltersControllerTest {
 
     @Test void passengerRequestsCombineSeatsPriceVehicleAndPagination() {
         var page = new PageResponse<RideRequestResponse>(List.of(), 2, 10, 31);
-        when(rides.search("from", "to", date, 3, limit, VehicleType.MINIVAN, 2, 10)).thenReturn(page);
+        when(rides.search("from", "to", date, 3, limit, "MINIVAN", 2, 10)).thenReturn(page);
         assertSame(page, new RideRequestController(rides).search("from", "to", date,
-                "3", "500.25", VehicleType.MINIVAN, 2, 10));
+                "3", "500.25", "MINIVAN", 2, 10));
     }
 
     @Test void parcelRequestsCombinePriceVehicleAndPagination() {
         var page = new PageResponse<ParcelOrderResponse>(List.of(), 2, 10, 31);
-        when(parcels.search("from", "to", date, VehicleType.CAR, limit, 2, 10)).thenReturn(page);
+        when(parcels.search("from", "to", date, "CAR", limit, 2, 10)).thenReturn(page);
         assertSame(page, new ParcelOrderController(parcels).search("from", "to", date,
-                "500.25", VehicleType.CAR, 2, 10));
+                "500.25", "CAR", 2, 10));
     }
 
     @Test void freeTransportCombinesCapacityPriceRouteAndPagination() {
         var page = new PageResponse<FreeTransportResponse>(List.of(), 2, 10, 31);
         when(transports.search(FreeTransportMode.ROUTE, "from", "to", null, date,
-                VehicleType.MINIVAN, 3, limit, 2, 10)).thenReturn(page);
+                "MINIVAN", 3, limit, 2, 10)).thenReturn(page);
         assertSame(page, new FreeTransportController(transports).search(FreeTransportMode.ROUTE,
-                "from", "to", null, date, VehicleType.MINIVAN, "3", "500.25", 2, 10));
+                "from", "to", null, date, "MINIVAN", "3", "500.25", 2, 10));
     }
 
     @Test void cargoAndAnimalPricesKeepTheirExistingSortAndPaging() {
         var page = new PageResponse<CargoRequestResponse>(List.of(), 2, 10, 31);
-        when(publications.searchCargo("from", "to", date, VehicleType.PORTER,
+        when(publications.searchCargo("from", "to", date, "PORTER",
                 CargoSort.PRICE_DESC, limit, 2, 10)).thenReturn(page);
         assertSame(page, new CargoRequestController(publications).search("from", "to", date,
-                VehicleType.PORTER, CargoSort.PRICE_DESC, "500.25", 2, 10));
-        when(publications.searchAnimals("from", "to", date, VehicleType.TRUCK,
+                "PORTER", CargoSort.PRICE_DESC, "500.25", null, 2, 10));
+        when(publications.searchAnimals("from", "to", date, "TRUCK",
                 CargoSort.PUBLISHED, limit, 2, 10)).thenReturn(page);
         assertSame(page, new AnimalRequestController(publications, cargo).search("from", "to", date,
-                VehicleType.TRUCK, CargoSort.PUBLISHED, "500.25", 2, 10));
+                "TRUCK", CargoSort.PUBLISHED, "500.25", null, 2, 10));
     }
 
     @Test void invalidNumericFiltersNeverReachTheServices() {
@@ -72,7 +72,7 @@ class SearchFiltersControllerTest {
             assertThrows(ApiException.class, () -> new ParcelOrderController(parcels)
                     .search(null, null, null, value, null, 0, 20));
             assertThrows(ApiException.class, () -> new AnimalRequestController(publications, cargo)
-                    .search(null, null, null, null, null, value, 0, 20));
+                    .search(null, null, null, null, null, value, null, 0, 20));
         }
         verifyNoInteractions(rides, parcels, transports, publications);
     }

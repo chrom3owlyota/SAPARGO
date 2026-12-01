@@ -1,6 +1,5 @@
 package kg.attractor.sapargo.dto;
 
-import kg.attractor.sapargo.models.enums.VehicleType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import kg.attractor.sapargo.models.enums.ContactMethod;
@@ -29,18 +28,18 @@ public record ParcelOrderResponse(
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         ContactMethod contactMethod,
-        VehicleType vehicleType,
+        String vehicleType,
         @JsonFormat(pattern = "HH:mm") LocalTime time,
         ItemSize size
 ) {
-    public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from, LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions, LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt, OffsetDateTime updatedAt, ContactMethod contactMethod, VehicleType vehicleType, LocalTime time) {
+    public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from, LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions, LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt, OffsetDateTime updatedAt, ContactMethod contactMethod, String vehicleType, LocalTime time) {
         this(id, publicId, sender, from, to, category, description, weightKg, dimensions, date, budget, status, active, createdAt, updatedAt, contactMethod, vehicleType, time, null);
     }
 
     public ParcelOrderResponse(UUID id, String publicId, UserSummaryResponse sender, LocationResponse from,
             LocationResponse to, String category, String description, BigDecimal weightKg, String dimensions,
             LocalDate date, BigDecimal budget, ParcelOrderStatus status, boolean active, OffsetDateTime createdAt,
-            OffsetDateTime updatedAt, ContactMethod contactMethod, VehicleType vehicleType) {
+            OffsetDateTime updatedAt, ContactMethod contactMethod, String vehicleType) {
         this(id, publicId, sender, from, to, category, description, weightKg, dimensions, date, budget, status,
                 active, createdAt, updatedAt, contactMethod, vehicleType, null);
     }

@@ -6,6 +6,7 @@ import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { Account, PublicProfile, VehicleType } from '../types';
 import { Action, DateTime, Field, FormError, Icon } from '../components/ui';
+import { CatalogLabel } from '../components/Catalog';
 import { LanguageSwitch, LayoutSwitch } from '../components/Shell';
 import { Photos, usePhotos } from '../components/Photos';
 import { Avatar } from '../components/ui';
@@ -297,13 +298,18 @@ export default function ProfilePage() {
                                                 <div className="profile-info__row" key={name}>
                                                     <dt>{t(`vehicle.fields.${name}`)}</dt>
                                                     <dd>
-                                                        {name === 'type'
-                                                            ? t(`vehicleType.${vehicle.type}`)
-                                                            : name === 'bodyType'
-                                                              ? t(`bodyType.${vehicle.bodyType}`)
-                                                              : name === 'color'
-                                                                ? colorName(vehicle.color)
-                                                                : vehicle[name]}
+                                                        {name === 'type' ? (
+                                                            <CatalogLabel
+                                                                kind="VEHICLE_TYPE"
+                                                                code={vehicle.type}
+                                                            />
+                                                        ) : name === 'bodyType' ? (
+                                                            t(`bodyType.${vehicle.bodyType}`)
+                                                        ) : name === 'color' ? (
+                                                            colorName(vehicle.color)
+                                                        ) : (
+                                                            vehicle[name]
+                                                        )}
                                                     </dd>
                                                 </div>
                                             ))}

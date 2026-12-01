@@ -3,7 +3,8 @@ package kg.attractor.sapargo;
 import kg.attractor.sapargo.config.SecurityConfig;
 import kg.attractor.sapargo.config.SecurityErrorWriter;
 import kg.attractor.sapargo.controller.MapController;
-import kg.attractor.sapargo.dto.LocationResponse;
+import kg.attractor.sapargo.dto.PlaceResponse;
+import kg.attractor.sapargo.dto.PlaceType;
 import kg.attractor.sapargo.dto.PlacesResponse;
 import kg.attractor.sapargo.dto.RouteResponse;
 import kg.attractor.sapargo.exception.ApiException;
@@ -37,7 +38,8 @@ class MapControllerTests {
 
     @Test
     void placesAreAvailableWithoutLogin() throws Exception {
-        LocationResponse naryn = new LocationResponse("Нарын", 41.4287, 75.9911, "kg:naryn", "Нарын");
+        PlaceResponse naryn = new PlaceResponse("Нарын", 41.4287, 75.9911, "kg:naryn", "Нарын",
+                "Нарын", PlaceType.CITY, "");
         when(mapService.findPlaces("Нарын", "ru")).thenReturn(new PlacesResponse(List.of(naryn)));
 
         mvc.perform(get("/api/maps/places").param("q", "Нарын"))
@@ -45,12 +47,15 @@ class MapControllerTests {
                 .andExpect(jsonPath("$.items[0].label").value("Нарын"))
                 .andExpect(jsonPath("$.items[0].latitude").value(41.4287))
                 .andExpect(jsonPath("$.items[0].localityKey").value("kg:naryn"))
-                .andExpect(jsonPath("$.items[0].localityName").value("Нарын"));
+                .andExpect(jsonPath("$.items[0].localityName").value("Нарын"))
+                .andExpect(jsonPath("$.items[0].name").value("Нарын"))
+                .andExpect(jsonPath("$.items[0].type").value("CITY"));
     }
 
     @Test
     void suggestionsAreAvailableWithoutLogin() throws Exception {
-        LocationResponse place = new LocationResponse("Бишкек", 42.8746, 74.5698, "kg:bishkek", "Бишкек");
+        PlaceResponse place = new PlaceResponse("Бишкек", 42.8746, 74.5698, "kg:bishkek", "Бишкек",
+                "Бишкек", PlaceType.CITY, "");
         when(mapService.suggestPlaces("Биш", "ky")).thenReturn(new PlacesResponse(List.of(place)));
         mvc.perform(get("/api/maps/places").param("q", "Биш").param("language", "ky").param("suggest", "true"))
                 .andExpect(status().isOk())

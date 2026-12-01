@@ -157,12 +157,12 @@ class PrototypeFlowIntegrationTest {
         User driver = user(true);
         Vehicle vehicle = vehicles.findByOwner_Id(driver.getId()).orElseThrow();
         TripResponse carTrip = trip(driver, 2, true, future());
-        vehicle.setType(VehicleType.TRUCK);
+        vehicle.setType("TRUCK");
         vehicles.saveAndFlush(vehicle);
         TripResponse truckTrip = trip(driver, 1, true, future());
         assertEquals(3, as(driver, () -> publications.changeSeats(carTrip.id(), 3)).offeredSeats());
 
-        vehicle.setType(VehicleType.CAR);
+        vehicle.setType("CAR");
         vehicles.saveAndFlush(vehicle);
         jdbc.update("update trips set offered_seats = 3 where id = ?", truckTrip.id());
         assertEquals(3, publications.getTrip(truckTrip.id()).offeredSeats());
@@ -224,12 +224,12 @@ class PrototypeFlowIntegrationTest {
         User client = user(false), driver = user(true), other = user(true);
         for (User owner : List.of(driver, other)) {
             Vehicle vehicle = vehicles.findByOwner_Id(owner.getId()).orElseThrow();
-            vehicle.setType(VehicleType.PORTER);
+            vehicle.setType("PORTER");
             vehicle.setLoadCapacityKg(new BigDecimal("1000.000"));
             vehicles.saveAndFlush(vehicle);
         }
         var cargo = as(client, () -> publications.createCargo(new CargoRequestCreateRequest(location("A"), location("B"),
-                future(), "Мебель", VehicleType.PORTER, new BigDecimal("100.000"), "1 x 1 x 1", new BigDecimal("2000"), null, null, ContactMethod.WHATSAPP, null)));
+                future(), "Мебель", "PORTER", new BigDecimal("100.000"), "1 x 1 x 1", new BigDecimal("2000"), null, null, ContactMethod.WHATSAPP, null)));
         UUID chosen = as(driver, () -> offers.create(cargo.id(), new CargoOfferCreateRequest(new BigDecimal("2500"), null))).id();
         UUID rejected = as(other, () -> offers.create(cargo.id(), new CargoOfferCreateRequest(new BigDecimal("2000"), null))).id();
         as(client, () -> offers.accept(chosen));
@@ -284,17 +284,17 @@ class PrototypeFlowIntegrationTest {
         User client = user(false);
         LocalDate date = LocalDate.now(ZoneOffset.ofHours(6)).plusDays(3);
         OffsetDateTime start = date.atStartOfDay().atOffset(ZoneOffset.ofHours(6));
-        CargoRequestResponse first = cargo(client, VehicleType.PORTER, start);
-        CargoRequestResponse second = cargo(client, VehicleType.PORTER, start.plusHours(23));
-        cargo(client, VehicleType.PORTER, start.minusMinutes(1));
-        cargo(client, VehicleType.PORTER, start.plusDays(1));
-        cargo(client, VehicleType.TRUCK, start.plusHours(1));
-        CargoRequestResponse closed = cargo(client, VehicleType.PORTER, start.plusHours(2));
+        CargoRequestResponse first = cargo(client, "PORTER", start);
+        CargoRequestResponse second = cargo(client, "PORTER", start.plusHours(23));
+        cargo(client, "PORTER", start.minusMinutes(1));
+        cargo(client, "PORTER", start.plusDays(1));
+        cargo(client, "TRUCK", start.plusHours(1));
+        CargoRequestResponse closed = cargo(client, "PORTER", start.plusHours(2));
         as(client, () -> publications.finishCargo(closed.id(), false));
-        var result = publications.searchCargo(routeKey, routeKey, date, VehicleType.PORTER, 0, 1);
+        var result = publications.searchCargo(routeKey, routeKey, date, "PORTER", 0, 1);
         assertEquals(2, result.totalElements());
         assertEquals(first.id(), result.items().get(0).id());
-        assertEquals(second.id(), publications.searchCargo(routeKey, routeKey, date, VehicleType.PORTER, 1, 1).items().get(0).id());
+        assertEquals(second.id(), publications.searchCargo(routeKey, routeKey, date, "PORTER", 1, 1).items().get(0).id());
         assertEquals(3, publications.searchCargo(routeKey, null, date, null, 0, 20).totalElements());
         assertEquals(5, publications.searchCargo(routeKey, " ", null, null, 0, 20).totalElements());
         assertEquals(0, publications.searchCargo(routeKey, "other", date, null, 0, 20).totalElements());
@@ -314,8 +314,8 @@ class PrototypeFlowIntegrationTest {
         assertEquals(completed.id(), history.items().get(0).id());
         assertEquals(1, history.items().get(0).availableSeats());
         assertEquals(TripStatus.COMPLETED, history.items().get(0).status());
-        CargoRequestResponse own = cargo(driver, VehicleType.PORTER, future());
-        cargo(other, VehicleType.TRUCK, future());
+        CargoRequestResponse own = cargo(driver, "PORTER", future());
+        cargo(other, "TRUCK", future());
         var ownCargo = as(driver, () -> publications.myCargo(null, 0, 20));
         assertEquals(1, ownCargo.totalElements());
         assertEquals(own.id(), ownCargo.items().get(0).id());
@@ -351,7 +351,7 @@ class PrototypeFlowIntegrationTest {
         expect("invalid_request", () -> publications.searchCargo(null, null, null, null, 0, 0));
     }
 
-    private CargoRequestResponse cargo(User client, VehicleType type, OffsetDateTime departure) {
+    private CargoRequestResponse cargo(User client, String type, OffsetDateTime departure) {
         return as(client, () -> publications.createCargo(new CargoRequestCreateRequest(location("A"), location("B"),
                 departure, "Мебель", type, new BigDecimal("100.000"), "1 x 1 x 1", new BigDecimal("2000"), null)));
     }
@@ -378,7 +378,7 @@ class PrototypeFlowIntegrationTest {
         if (driver) user.addRole(roles.findByRoleName(RoleName.DRIVER).orElseThrow());
         user = users.saveAndFlush(user); testUsers.add(user.getId());
         if (driver) {
-            Vehicle vehicle = new Vehicle(); vehicle.setOwner(user); vehicle.setType(VehicleType.CAR);
+            Vehicle vehicle = new Vehicle(); vehicle.setOwner(user); vehicle.setType("CAR");
             vehicle.setBrand("Test"); vehicle.setModel("Car"); vehicle.setColor("White");
             vehicle.setLicensePlate("P" + UUID.randomUUID().toString().substring(0, 8)); vehicle.setPassengerCapacity(4);
             vehicles.saveAndFlush(vehicle);

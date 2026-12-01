@@ -1,6 +1,5 @@
 package kg.attractor.sapargo.dto;
 
-import kg.attractor.sapargo.models.enums.VehicleType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -26,7 +25,7 @@ public record RideRequestResponse(
         boolean active,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
-        VehicleType vehicleType
+        String vehicleType
 ) {
     public RideRequestResponse(UUID id, String publicId, UserSummaryResponse passenger, LocationResponse from,
             LocationResponse to, OffsetDateTime departureAt, int passengers, boolean baggage, BigDecimal desiredPrice,

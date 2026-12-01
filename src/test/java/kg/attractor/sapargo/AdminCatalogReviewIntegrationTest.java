@@ -5,7 +5,6 @@ import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.Review;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.ReviewRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
@@ -117,11 +116,14 @@ class AdminCatalogReviewIntegrationTest {
 
         mvc.perform(get("/api/admin/catalog").with(as(admin)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.kind == 'VEHICLE_TYPE' && @.code == 'PORTER')].editable").value(false))
+                .andExpect(jsonPath("$[?(@.kind == 'VEHICLE_TYPE' && @.code == 'PORTER')].editable").value(true))
+                .andExpect(jsonPath("$[?(@.kind == 'SERVICE_TYPE' && @.code == 'TRIP')].editable").value(false))
                 .andExpect(jsonPath("$[?(@.kind == 'SERVICE_TYPE' && @.code == 'TRIP')].system").value(true))
                 .andExpect(jsonPath("$[?(@.kind == 'PARCEL_CATEGORY' && @.code == 'BOX')].deletable").value(false));
-        create(admin, item("VEHICLE_TYPE", "BUS" + suffix)).andExpect(status().isConflict())
+        create(admin, item("SERVICE_TYPE", "BUS" + suffix)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("catalog_read_only"));
+        create(admin, item("VEHICLE_TYPE", "BUS" + suffix)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.appliesTo").value("invalid"));
         create(admin, item("PARCEL_CATEGORY", "1bad")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.code").value("invalid"));
         create(admin, "{\"kind\":\"PARCEL_CATEGORY\",\"code\":\"" + code + "\",\"nameRu\":\" \",\"nameKy\":\"Айнек\"}")
@@ -164,9 +166,9 @@ class AdminCatalogReviewIntegrationTest {
         mvc.perform(get("/api/my/parcel-orders").with(as(sender)))
                 .andExpect(jsonPath("$.items[0].category").value(code));
 
-        String porter = jdbc.queryForObject("select id from catalog_items where kind = 'VEHICLE_TYPE' and code = 'PORTER'",
+        String trip = jdbc.queryForObject("select id from catalog_items where kind = 'SERVICE_TYPE' and code = 'TRIP'",
                 String.class);
-        update(admin, porter, "{\"nameRu\":\"Портер\"}").andExpect(status().isConflict())
+        update(admin, trip, "{\"nameRu\":\"Рейс\"}").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("catalog_read_only"));
         String documents = jdbc.queryForObject(
                 "select id from catalog_items where kind = 'PARCEL_CATEGORY' and code = 'DOCUMENTS'", String.class);
@@ -313,7 +315,7 @@ class AdminCatalogReviewIntegrationTest {
         cargo.setTo(location("to"));
         cargo.setDepartureAt(OffsetDateTime.now(ZoneOffset.ofHours(6)).plusDays(2));
         cargo.setCargoType("Мебель");
-        cargo.setVehicleType(VehicleType.PORTER);
+        cargo.setVehicleType("PORTER");
         cargo.setWeightKg(new BigDecimal("150.000"));
         cargo.setDimensions("Диван");
         cargo.setBudget(new BigDecimal("2500.00"));

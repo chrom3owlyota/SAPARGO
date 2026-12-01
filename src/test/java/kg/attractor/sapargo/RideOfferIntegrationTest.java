@@ -15,7 +15,6 @@ import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.RideOfferStatus;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.RideOfferRepository;
 import kg.attractor.sapargo.repository.RideRequestRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
@@ -579,7 +578,7 @@ class RideOfferIntegrationTest {
         UUID offerId = createOffer(driver, requestId, "500.00");
         as(passenger, () -> rideOfferService.accept(offerId));
         Vehicle car = vehicles.findByOwner_Id(driver.getId()).orElseThrow();
-        var change = new kg.attractor.sapargo.dto.VehicleRequest(VehicleType.CAR, "Changed", car.getModel(),
+        var change = new kg.attractor.sapargo.dto.VehicleRequest("CAR", "Changed", car.getModel(),
                 car.getLicensePlate(), car.getColor(), 1, null, null, false);
         assertEquals("vehicle_in_use", assertThrows(ApiException.class,
                 () -> vehicleService.update(driver, change)).getCode());
@@ -736,7 +735,7 @@ class RideOfferIntegrationTest {
         users.saveAndFlush(owner);
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
-        vehicle.setType(VehicleType.CAR);
+        vehicle.setType("CAR");
         vehicle.setBrand("Test");
         vehicle.setModel("Model");
         vehicle.setColor("WHITE");

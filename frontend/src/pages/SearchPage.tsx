@@ -83,8 +83,10 @@ function routeParams(params: URLSearchParams, start: Record<string, string>) {
             const value = params.get(name + field);
             if (value) next.set(name + field, value);
         }
-    const date = params.get('date');
-    if (date) next.set('date', date);
+    for (const name of ['date', 'vehicleType', 'serviceCategory']) {
+        const value = params.get(name);
+        if (value) next.set(name, value);
+    }
     return next;
 }
 function createType(mode: Mode, role: Role) {
@@ -130,6 +132,7 @@ function filters(params: URLSearchParams) {
         date: params.get('date') || '',
         freeMode: params.get('freeMode') || '',
         vehicleType: params.get('vehicleType') || '',
+        serviceCategory: params.get('serviceCategory') || '',
         minSeats: params.get('minSeats') || '',
         maxPrice: params.get('maxPrice') || '',
     };
@@ -220,6 +223,11 @@ export function PublicationCard({
                     </p>
                 )}
             {type === 'cargo' && <h4 className="feed-card__cargo-type">{cargo.cargoType}</h4>}
+            {(type === 'cargo' || type === 'animals') && cargo.serviceCategory && (
+                <span className="sg-chip feed-card__service">
+                    <CatalogLabel kind="SERVICE_CATEGORY" code={cargo.serviceCategory} />
+                </span>
+            )}
             {type === 'animals' && (
                 <h4 className="feed-card__cargo-type">
                     <CatalogLabel kind="ANIMAL_TYPE" code={cargo.animalType ?? ''} /> · {cargo.animalCount}
@@ -259,6 +267,8 @@ export function PublicationCard({
 export default function SearchPage() {
     const [params, setParams] = useSearchParams();
     const { t } = useLanguage();
+    const vehicleLabel = useCatalogLabel('VEHICLE_TYPE');
+    const serviceLabel = useCatalogLabel('SERVICE_CATEGORY');
     const { role, isAdmin } = useSession();
     const searchReturn = useSearchReturn();
     const available: readonly Mode[] = isAdmin
@@ -302,12 +312,22 @@ export default function SearchPage() {
     const area = free && draft.freeMode === 'AREA';
     const rawSort = params.get('sort');
     const sortable = mode === 'cargo' || mode === 'animals';
+    const cargoMode = sortable;
+    const vehicleOptions = useCatalogOptions(
+        'VEHICLE_TYPE',
+        cargoMode ? 'CARGO' : mode === 'passenger' || mode === 'rides' ? 'PASSENGER' : undefined,
+    ).options;
+    const serviceOptions = useCatalogOptions(
+        'SERVICE_CATEGORY',
+        mode === 'animals' ? 'ANIMALS' : 'CARGO',
+    ).options;
     const sort = sortable && cargoSorts.some((value) => value === rawSort) ? rawSort : null;
     const searchParams = {
         fromLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.from.place?.localityKey,
         toLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.to.place?.localityKey,
         date: applied.date,
         vehicleType: applied.vehicleType,
+        serviceCategory: mode === 'cargo' || mode === 'animals' ? applied.serviceCategory : undefined,
         minSeats: seatFilter ? applied.minSeats : undefined,
         maxPrice: applied.maxPrice,
         mode: free ? applied.freeMode : mode === 'passenger' || mode === 'parcel' ? mode : undefined,
@@ -371,8 +391,20 @@ export default function SearchPage() {
             const place = draft[name].place;
             if (place) writePlace(next, name, place);
         }
-        for (const name of ['date', 'vehicleType', 'minSeats', 'maxPrice', 'freeMode'] as const)
-            if (draft[name] && (name !== 'minSeats' || seatFilter) && (name !== 'freeMode' || free))
+        for (const name of [
+            'date',
+            'vehicleType',
+            'serviceCategory',
+            'minSeats',
+            'maxPrice',
+            'freeMode',
+        ] as const)
+            if (
+                draft[name] &&
+                (name !== 'minSeats' || seatFilter) &&
+                (name !== 'freeMode' || free) &&
+                (name !== 'serviceCategory' || cargoMode)
+            )
                 next.set(name, draft[name]);
         if (sort) next.set('sort', sort);
         setParams(next);
@@ -633,16 +665,36 @@ export default function SearchPage() {
                                                     : 'search.anyTripVehicle',
                                             )}
                                         </option>
-                                        {(mode === 'cargo' || mode === 'animals'
-                                            ? ['PORTER', 'GAZELLE', 'TRUCK']
-                                            : ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK']
-                                        ).map((value) => (
-                                            <option key={value} value={value}>
-                                                {t(`vehicleType.${value}`)}
+                                        {vehicleOptions.map((option) => (
+                                            <option key={option.value} value={option.value}>
+                                                {option.label}
                                             </option>
                                         ))}
                                     </select>
                                 </Field>
+                                {cargoMode && serviceOptions.length > 0 && (
+                                    <Field
+                                        id="search-service"
+                                        label="fields.serviceCategory"
+                                        className="search-filters__vehicle"
+                                    >
+                                        <select
+                                            className="sg-select"
+                                            id="search-service"
+                                            value={draft.serviceCategory}
+                                            onChange={(event) =>
+                                                setDraft({ ...draft, serviceCategory: event.target.value })
+                                            }
+                                        >
+                                            <option value="">{t('search.anyServiceCategory')}</option>
+                                            {serviceOptions.map((option) => (
+                                                <option key={option.value} value={option.value}>
+                                                    {option.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                )}
                             </div>
                         </section>
                     </div>
@@ -702,7 +754,10 @@ export default function SearchPage() {
                             </span>
                         )}
                         {applied.vehicleType && (
-                            <span className="sg-chip">{t(`vehicleType.${applied.vehicleType}`)}</span>
+                            <span className="sg-chip">{vehicleLabel(applied.vehicleType)}</span>
+                        )}
+                        {cargoMode && applied.serviceCategory && (
+                            <span className="sg-chip">{serviceLabel(applied.serviceCategory)}</span>
                         )}
                         {seatFilter && applied.minSeats && (
                             <span className="sg-chip">
@@ -812,4 +867,4 @@ export default function SearchPage() {
         </div>
     );
 }
-import { CatalogLabel } from '../components/Catalog';
+import { CatalogLabel, useCatalogLabel, useCatalogOptions } from '../components/Catalog';

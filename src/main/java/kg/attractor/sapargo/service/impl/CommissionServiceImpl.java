@@ -5,6 +5,8 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.CommissionSetting;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.*;
+import kg.attractor.sapargo.models.enums.CatalogKind;
+import kg.attractor.sapargo.repository.CatalogItemRepository;
 import kg.attractor.sapargo.repository.CommissionSettingRepository;
 import kg.attractor.sapargo.service.CommissionService;
 import kg.attractor.sapargo.service.UserService;
@@ -25,10 +27,13 @@ import java.util.Optional;
 public class CommissionServiceImpl implements CommissionService {
     private final CommissionSettingRepository repository;
     private final UserService users;
+    private final CatalogItemRepository catalog;
 
-    public CommissionServiceImpl(CommissionSettingRepository repository, UserService users) {
+    public CommissionServiceImpl(CommissionSettingRepository repository, UserService users,
+                                 CatalogItemRepository catalog) {
         this.repository = repository;
         this.users = users;
+        this.catalog = catalog;
     }
 
     @Override
@@ -44,6 +49,9 @@ public class CommissionServiceImpl implements CommissionService {
             throw new ApiException(HttpStatus.FORBIDDEN, "forbidden");
         }
         validate(request);
+        if (request.vehicleType() != null && !catalog.existsByKindAndCode(CatalogKind.VEHICLE_TYPE, request.vehicleType())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
+        }
         CommissionSetting setting = find(request.scope(), request.serviceType(), request.vehicleType())
                 .orElseGet(CommissionSetting::new);
         setting.setScope(request.scope());
@@ -57,7 +65,7 @@ public class CommissionServiceImpl implements CommissionService {
     }
 
     @Override
-    public CommissionCalculationResponse calculate(OrderType serviceType, VehicleType vehicleType, BigDecimal amount) {
+    public CommissionCalculationResponse calculate(OrderType serviceType, String vehicleType, BigDecimal amount) {
         if (serviceType == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("serviceType", "required"));
         }
@@ -89,7 +97,7 @@ public class CommissionServiceImpl implements CommissionService {
         repository.findById(id).ifPresent(repository::delete);
     }
 
-    private Optional<CommissionSetting> find(CommissionScope scope, OrderType service, VehicleType vehicle) {
+    private Optional<CommissionSetting> find(CommissionScope scope, OrderType service, String vehicle) {
         return switch (scope) {
             case GENERAL -> repository.findByScopeAndVehicleTypeIsNullAndServiceTypeIsNull(scope);
             case SERVICE -> repository.findByScopeAndServiceType(scope, service);

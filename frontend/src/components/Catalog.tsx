@@ -3,24 +3,45 @@ import { request } from '../api';
 import { hasTranslation, localName, useLanguage } from '../i18n';
 import { Field, State } from './ui';
 
-export type EditableCatalog = 'ANIMAL_TYPE' | 'PARCEL_CATEGORY';
-interface Item {
+export type EditableCatalog = 'ANIMAL_TYPE' | 'PARCEL_CATEGORY' | 'VEHICLE_TYPE' | 'SERVICE_CATEGORY';
+export type CatalogUsage = 'PASSENGER' | 'CARGO' | 'ANIMALS';
+export interface CatalogItem {
     code: string;
     nameRu: string;
     nameKy: string;
+    active?: boolean;
+    appliesTo?: string[];
+}
+const labelKeys: Record<EditableCatalog, string> = {
+    ANIMAL_TYPE: 'animalType',
+    PARCEL_CATEGORY: 'parcelCategory',
+    VEHICLE_TYPE: 'vehicleType',
+    SERVICE_CATEGORY: 'serviceCategory',
+};
+const legacyCargoVehicles = ['PORTER', 'GAZELLE', 'TRUCK'];
+const vehicleTypes = new Map<string, CatalogItem>();
+export function cargoVehicle(code?: string | null) {
+    if (!code) return false;
+    const item = vehicleTypes.get(code);
+    if (!item?.appliesTo) return legacyCargoVehicles.includes(code);
+    return item.appliesTo.includes('CARGO') && !item.appliesTo.includes('PASSENGER');
 }
 export function useCatalog(kind: EditableCatalog, enabled = true, includeInactive = false) {
     return useQuery({
         queryKey: includeInactive ? ['catalog', kind, 'labels'] : ['catalog', kind],
         enabled,
-        queryFn: ({ signal }) =>
-            request<Item[]>(`/api/catalog?kind=${kind}${includeInactive ? '&includeInactive=true' : ''}`, {
-                signal,
-            }),
+        queryFn: async ({ signal }) => {
+            const items = await request<CatalogItem[]>(
+                `/api/catalog?kind=${kind}${includeInactive ? '&includeInactive=true' : ''}`,
+                { signal },
+            );
+            const list = Array.isArray(items) ? items : [];
+            if (kind === 'VEHICLE_TYPE') for (const item of list) vehicleTypes.set(item.code, item);
+            return list;
+        },
     });
 }
-export const catalogKey = (kind: EditableCatalog, code: string) =>
-    `${kind === 'ANIMAL_TYPE' ? 'animalType' : 'parcelCategory'}.${code}`;
+export const catalogKey = (kind: EditableCatalog, code: string) => `${labelKeys[kind]}.${code}`;
 export function useCatalogLabel(kind: EditableCatalog) {
     const { language, t } = useLanguage();
     const result = useCatalog(kind, true, true);
@@ -28,6 +49,19 @@ export function useCatalogLabel(kind: EditableCatalog) {
         const item = result.data?.find((value) => value.code === code);
         const key = catalogKey(kind, code);
         return item ? localName(item, language, key) : hasTranslation(key) ? t(key) : code;
+    };
+}
+export function useCatalogOptions(kind: EditableCatalog, usage?: CatalogUsage, keep?: string) {
+    const result = useCatalog(kind, true, true);
+    const label = useCatalogLabel(kind);
+    const items = (result.data ?? []).filter(
+        (item) =>
+            item.code === keep ||
+            (item.active !== false && (!usage || !item.appliesTo || item.appliesTo.includes(usage))),
+    );
+    return {
+        result,
+        options: items.map((item) => ({ value: item.code, label: label(item.code) })),
     };
 }
 export function CatalogLabel({ kind, code }: { kind: EditableCatalog; code: string }) {

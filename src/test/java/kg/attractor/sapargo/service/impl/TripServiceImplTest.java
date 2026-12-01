@@ -8,8 +8,8 @@ import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.TripRepository;
+import kg.attractor.sapargo.service.CatalogService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import kg.attractor.sapargo.service.VehicleService;
@@ -45,6 +45,7 @@ class TripServiceImplTest {
     private RestrictionService restrictionService;
 
     private TripServiceImpl tripService;
+    private final CatalogService catalogService = mock(CatalogService.class);
 
     private User driver;
     private Vehicle vehicle;
@@ -56,8 +57,12 @@ class TripServiceImplTest {
                 tripRepository,
                 userService,
                 vehicleService,
-                restrictionService
+                restrictionService,
+                catalogService
         );
+
+        lenient().when(catalogService.cargoVehicle(any()))
+                .thenAnswer(call -> java.util.Arrays.asList("PORTER", "GAZELLE", "TRUCK").contains(call.<String>getArgument(0)));
 
         Role driverRole = new Role();
         driverRole.setId(UUID.randomUUID());
@@ -215,7 +220,7 @@ class TripServiceImplTest {
 
     @Test
     void shouldAllowOnePassengerInCargoVehicle() {
-        vehicle.setType(VehicleType.GAZELLE);
+        vehicle.setType("GAZELLE");
         vehicle.setPassengerCapacity(2);
         when(userService.getCurrentUser()).thenReturn(driver);
         when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
@@ -229,7 +234,7 @@ class TripServiceImplTest {
 
     @Test
     void shouldAllowCargoVehicleWithoutPassenger() {
-        vehicle.setType(VehicleType.TRUCK);
+        vehicle.setType("TRUCK");
         when(userService.getCurrentUser()).thenReturn(driver);
         when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
         when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -242,7 +247,7 @@ class TripServiceImplTest {
 
     @Test
     void shouldRejectSeveralPassengersInCargoVehicle() {
-        vehicle.setType(VehicleType.PORTER);
+        vehicle.setType("PORTER");
         vehicle.setPassengerCapacity(3);
         when(userService.getCurrentUser()).thenReturn(driver);
         when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
@@ -256,7 +261,7 @@ class TripServiceImplTest {
 
     @Test
     void shouldRejectPassengerWhenCargoVehicleHasNoSeats() {
-        vehicle.setType(VehicleType.PORTER);
+        vehicle.setType("PORTER");
         vehicle.setPassengerCapacity(0);
         when(userService.getCurrentUser()).thenReturn(driver);
         when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);

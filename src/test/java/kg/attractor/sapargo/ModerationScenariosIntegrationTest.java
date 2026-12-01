@@ -11,7 +11,6 @@ import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.FreeTransportRepository;
 import kg.attractor.sapargo.repository.ParcelOrderRepository;
 import kg.attractor.sapargo.repository.RideRequestRepository;
@@ -98,7 +97,7 @@ class ModerationScenariosIntegrationTest {
     @Test
     void passengerAndParcelRequestsRespectRestrictions() throws Exception {
         User admin = admin();
-        User driver = driver("Водитель", VehicleType.CAR);
+        User driver = driver("Водитель", "CAR");
         User passenger = account("Пассажир", RoleName.CLIENT);
         User sender = account("Отправитель", RoleName.CLIENT);
         Trip trip = trip(driver);
@@ -132,7 +131,7 @@ class ModerationScenariosIntegrationTest {
     @Test
     void adminCancelsConfirmedPassengerOrderOfBlockedDriver() throws Exception {
         User admin = admin();
-        User driver = driver("Водитель", VehicleType.CAR);
+        User driver = driver("Водитель", "CAR");
         User passenger = account("Пассажир", RoleName.CLIENT);
         Trip trip = trip(driver);
         String request = id(mvc.perform(post("/api/trips/{id}/passenger-requests", trip.getId())
@@ -167,8 +166,8 @@ class ModerationScenariosIntegrationTest {
     void rideParcelOrderAndFreeTransportRespectRestrictions() throws Exception {
         User admin = admin();
         User passenger = account("Пассажир", RoleName.CLIENT);
-        User driver = driver("Водитель", VehicleType.MINIVAN);
-        User porter = driver("Грузовой", VehicleType.PORTER);
+        User driver = driver("Водитель", "MINIVAN");
+        User porter = driver("Грузовой", "PORTER");
         RideRequest ride = ride(passenger);
         String rideOffer = id(mvc.perform(post("/api/ride-requests/{id}/offers", ride.getId()).with(csrf()).with(as(driver))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"price\":\"700\",\"comment\":null}"))
@@ -286,7 +285,7 @@ class ModerationScenariosIntegrationTest {
         return account("Админ", RoleName.ADMIN);
     }
 
-    private User driver(String name, VehicleType type) {
+    private User driver(String name, String type) {
         User user = account(name, RoleName.DRIVER);
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(user);
@@ -296,7 +295,7 @@ class ModerationScenariosIntegrationTest {
         vehicle.setColor("White");
         vehicle.setLicensePlate("S" + UUID.randomUUID().toString().substring(0, 8));
         vehicle.setPassengerCapacity(4);
-        if (type == VehicleType.PORTER) {
+        if ("PORTER".equals(type)) {
             vehicle.setLoadCapacityKg(new BigDecimal("1000.000"));
             vehicle.setBodyType(kg.attractor.sapargo.models.enums.BodyType.OPEN);
         }

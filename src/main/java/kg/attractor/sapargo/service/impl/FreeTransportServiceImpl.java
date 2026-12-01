@@ -19,7 +19,6 @@ import kg.attractor.sapargo.models.VehicleSnapshot;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
 import kg.attractor.sapargo.models.enums.FreeTransportStatus;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.FreeTransportRepository;
 import kg.attractor.sapargo.repository.FreeTransportRequestRepository;
 import kg.attractor.sapargo.models.enums.FreeTransportRequestStatus;
@@ -142,14 +141,14 @@ public class FreeTransportServiceImpl implements FreeTransportService {
 
     @Override
     public PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey,
-                                                      String toLocalityKey, String areaLocalityKey, LocalDate date, VehicleType vehicleType,
+                                                      String toLocalityKey, String areaLocalityKey, LocalDate date, String vehicleType,
                                                       int page, int size) {
         return search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, null, null, page, size);
     }
 
     @Override
     public PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey, String toLocalityKey, String areaLocalityKey,
-            LocalDate date, VehicleType vehicleType, Integer minSeats, BigDecimal maxPrice, int page, int size) {
+            LocalDate date, String vehicleType, Integer minSeats, BigDecimal maxPrice, int page, int size) {
         pageRequest(page, size);
         String fromKey = key(fromLocalityKey);
         String toKey = key(toLocalityKey);
