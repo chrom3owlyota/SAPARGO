@@ -230,7 +230,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
     );
     const vehicleOptions = useCatalogOptions(
         'VEHICLE_TYPE',
-        type === 'ride' ? 'PASSENGER' : type === 'cargo' || type === 'animals' ? 'CARGO' : undefined,
+        type === 'ride' ? 'PASSENGER' : type === 'cargo' ? 'CARGO' : undefined,
         editing ? source?.initial.vehicleType : undefined,
     ).options;
     const serviceOptions = useCatalogOptions(
