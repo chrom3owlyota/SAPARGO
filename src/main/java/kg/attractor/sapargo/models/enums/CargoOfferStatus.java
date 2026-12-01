@@ -4,5 +4,6 @@ public enum CargoOfferStatus {
     PENDING,
     ACCEPTED,
     NOT_SELECTED,
-    WITHDRAWN
+    WITHDRAWN,
+    REJECTED
 }

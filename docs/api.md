@@ -197,12 +197,13 @@
 | POST `/api/parcel-requests/{id}/reject` | Водитель до цены или отправитель после цены; без тела | 200 ParcelRequestResponse, REJECTED | 409 invalid_state |
 | POST `/api/parcel-requests/{id}/cancel` | Участники; без тела | 200 ParcelRequestResponse, CANCELLED | 409 invalid_state |
 | GET `/api/parcel-requests/{id}/contacts` | Участники после подтверждения; без тела | 200 TransportContactsResponse | 409 contacts_unavailable |
-| POST `/api/cargo-requests/{cargoRequestId}/offers` | Водитель с телефоном/авто, не автор; CargoOfferCreateRequest | 201 CargoOfferResponse, PENDING | 409 duplicate_offer/publication_closed/vehicle_required/phone_required/vehicle_type_mismatch; 403 self_request |
+| POST `/api/cargo-requests/{cargoRequestId}/offers` | Водитель с телефоном/авто, не автор; CargoOfferCreateRequest | 201 CargoOfferResponse, PENDING | 409 duplicate_offer/offer_rejected/publication_closed/vehicle_required/phone_required/vehicle_type_mismatch; 403 self_request |
 | GET `/api/cargo-requests/{cargoRequestId}/offers` | Автор заявки; page/size | 200 страница CargoOfferResponse | 403 forbidden |
 | GET `/api/my/cargo-offers` | Водитель; scope/page/size | 200 страница своих CargoOfferResponse | 401 authentication_required; 400 invalid_request |
 | GET `/api/cargo-offers/{id}` | Водитель предложения или автор заявки; без тела | 200 CargoOfferResponse | 404 not_found |
 | POST `/api/cargo-offers/{id}/accept` | Автор заявки; без тела | 200 CargoOfferResponse, ACCEPTED; родитель DRIVER_SELECTED | 409 driver_already_selected/publication_closed/invalid_state |
 | POST `/api/cargo-offers/{id}/withdraw` | Водитель предложения; без тела | 200 CargoOfferResponse, WITHDRAWN | 409 invalid_state |
+| POST `/api/cargo-offers/{id}/reject` | Автор заявки; без тела; только PENDING в открытой заявке | 200 CargoOfferResponse, REJECTED; заявка остаётся OPEN | 403 водителю предложения, 404 постороннему, 409 invalid_state/publication_closed |
 | GET `/api/cargo-offers/{id}/contacts` | Участники принятого предложения; без тела | 200 TransportContactsResponse | 409 contacts_unavailable |
 
 После изменения заявки интерфейс обновляет её и родительскую публикацию, получая актуальные места и статус с сервера.
@@ -225,7 +226,7 @@
 | PassengerRequest | PENDING → CONFIRMED/REJECTED/CANCELLED/CLOSED; CONFIRMED → COMPLETED/CANCELLED |
 | ParcelRequest | WAITING_PRICE → PRICE_OFFERED/REJECTED/CANCELLED/CLOSED; PRICE_OFFERED → CONFIRMED/REJECTED/CANCELLED/CLOSED; CONFIRMED → COMPLETED/CANCELLED |
 | CargoRequest | OPEN → DRIVER_SELECTED/CANCELLED; DRIVER_SELECTED → COMPLETED/CANCELLED |
-| CargoOffer | PENDING → ACCEPTED/NOT_SELECTED/WITHDRAWN; ACCEPTED сохраняется как результат выбора, дальнейшее состояние перевозки читается из CargoRequest |
+| CargoOffer | PENDING → ACCEPTED/NOT_SELECTED/WITHDRAWN/REJECTED; ACCEPTED сохраняется как результат выбора, дальнейшее состояние перевозки читается из CargoRequest |
 
 Коды неизменны между языками. Переводы пользовательских статусов берутся из прототипа.
 
@@ -234,7 +235,7 @@
 - Повторная отмена CANCELLED - 200 без изменений. REJECTED/CLOSED/COMPLETED не превращаются в CANCELLED. В транзакции отмены поездки PENDING/CONFIRMED и незавершённые посылки отменяются; закрытые ранее сохраняются. При завершении подтверждённые получают COMPLETED, ожидающие - CLOSED.
 - До departureAt разрешены создание и подтверждение. После времени PENDING пассажиры и WAITING_PRICE/PRICE_OFFERED посылки получают CLOSED. Проверка выполняется при каждом действии и чтении; плановая очистка может дополнять её, но не заменяет. Подтверждённые остаются до отмены/завершения.
 - У груза нет дополнительного enum CLOSED: после departureAt `acceptingOffers=false`, ожидающие предложения получают NOT_SELECTED. OPEN может сохраняться как историческое состояние «исполнитель не выбран», но не попадает в активную ленту.
-- Один водитель имеет не более одного PENDING/ACCEPTED предложения на грузовую заявку. При выборе одного предложения атомарно меняются оно, CargoRequest и остальные PENDING → NOT_SELECTED. Одновременный второй выбор - 409 driver_already_selected. Повторный выбор того же принятого предложения - 200 без изменений. Отзыв только PENDING, повтор WITHDRAWN - 200. Для выбранного водителя отмена выполняется через родительскую грузовую заявку.
+- Один водитель имеет не более одного PENDING/ACCEPTED предложения на грузовую заявку. При выборе одного предложения атомарно меняются оно, CargoRequest и остальные PENDING → NOT_SELECTED. Одновременный второй выбор - 409 driver_already_selected. Повторный выбор того же принятого предложения - 200 без изменений. Отзыв только PENDING, повтор WITHDRAWN - 200. Автор заявки может отклонить одно PENDING предложение (REJECTED): заявка остаётся OPEN, остальные предложения и приём новых сохраняются, отказ не считается отменой заказа. Повторное отклонение - 200 без изменений, принять отклонённое предложение нельзя (409 invalid_state). Водитель отклонённого предложения не может отправить новое по этой заявке (409 offer_rejected). Для выбранного водителя отмена выполняется через родительскую грузовую заявку.
 - Автомобиль предложения должен совпадать с требуемым типом. Вес/габариты/кузов видны водителю; автоматического расчёта размещения нет.
 - Посылка не меняет пассажирские места. Цену можно предложить один раз в WAITING_PRICE; затем отправитель принимает или отклоняет её. После согласования цена сохраняется неизменной.
 - Изменение мест или исполнителя выполняется в транзакции. Порядок блокировок: сначала родительская поездка или грузовая заявка, затем зависимая запись.
@@ -399,7 +400,7 @@ Email, телефон, госномер, язык и роли в публичн�
 | CargoRequest | OPEN с departureAt позже текущего времени; DRIVER_SELECTED | COMPLETED, CANCELLED; OPEN с прошедшим departureAt (исполнитель не выбран) |
 | PassengerRequest | PENDING, CONFIRMED | COMPLETED, CANCELLED, REJECTED, CLOSED |
 | ParcelRequest | WAITING_PRICE, PRICE_OFFERED, CONFIRMED | COMPLETED, CANCELLED, REJECTED, CLOSED |
-| CargoOffer | PENDING; ACCEPTED, если родительская заявка DRIVER_SELECTED | NOT_SELECTED, WITHDRAWN; ACCEPTED, если родительская заявка COMPLETED или CANCELLED |
+| CargoOffer | PENDING; ACCEPTED, если родительская заявка DRIVER_SELECTED | NOT_SELECTED, WITHDRAWN, REJECTED; ACCEPTED, если родительская заявка COMPLETED или CANCELLED |
 
 Прошедшая поездка без подтверждённых пассажиров и посылок переходит в history, в `/api/my/activity` она получает статус `EXPIRED`. Статус поездки и заявок при этом не меняется, заказ не завершается, комиссия не начисляется. Прошедшая поездка с подтверждённым пассажиром или посылкой остаётся в active, пока водитель не завершит или не отменит её по обычным правилам. Одна поездка всегда попадает только в один из двух списков. Перед фильтрацией выполняется та же проверка времени, что и при чтении: ожидающие заявки прошедших поездок получают CLOSED и попадают в history.
 
@@ -488,12 +489,13 @@ ParcelOrderResponse содержит `id`, `sender: {id, name}`, `from`, `to`, `
 
 | Метод и URL | Кто и что передаёт | Успех | Ошибки сценария |
 | --- | --- | --- | --- |
-| POST `/api/parcel-orders/{parcelOrderId}/offers` | Водитель с телефоном и авто, JSON `{price, pickupAt, comment?}` | 201 ParcelOfferResponse, `PENDING` | 400 `validation_failed`, 403 `self_request`, 409 `duplicate_offer` или `publication_closed` |
+| POST `/api/parcel-orders/{parcelOrderId}/offers` | Водитель с телефоном и авто, JSON `{price, pickupAt, comment?}` | 201 ParcelOfferResponse, `PENDING` | 400 `validation_failed`, 403 `self_request`, 409 `duplicate_offer`, `offer_rejected` или `publication_closed` |
 | GET `/api/parcel-orders/{parcelOrderId}/offers` | Автор публикации, `page` и `size` | 200 страница ParcelOfferResponse | 403 для другого пользователя |
 | GET `/api/my/parcel-offers` | Свои предложения, `scope=active/history` или без фильтра, `page` и `size` | 200 страница ParcelOfferResponse | 400 `invalid_request` |
 | GET `/api/parcel-offers/{id}` | Водитель предложения или отправитель | 200 ParcelOfferResponse | 404 для постороннего |
 | POST `/api/parcel-offers/{id}/accept` | Автор публикации выбирает водителя | 200 ParcelOfferResponse, `ACCEPTED` | 403 для другого пользователя, 409 при выборе другого водителя или закрытии |
 | POST `/api/parcel-offers/{id}/withdraw` | Водитель отзывает своё ожидающее предложение | 200 ParcelOfferResponse, `WITHDRAWN` | 403 для другого водителя, 409 при недопустимом переходе |
+| POST `/api/parcel-offers/{id}/reject` | Отправитель отклоняет одно ожидающее предложение, публикация остаётся `OPEN` | 200 ParcelOfferResponse, `REJECTED` | 403 не отправителю, 409 `invalid_state` или `publication_closed` |
 | GET `/api/parcel-offers/{id}/contacts` | Два участника после выбора и после завершения | 200 TransportContactsResponse | 409 `contacts_unavailable` до согласования; 404 для постороннего при действующем соглашении |
 | POST `/api/parcel-orders/{parcelOrderId}/complete` | Выбранный водитель завершает перевозку не раньше `pickupAt` выбранного предложения | 200 ParcelOfferResponse выбранного предложения | 403 при отсутствии права, 404 для неизвестного ID, 409 departure_not_reached |
 
@@ -557,12 +559,13 @@ RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`
 
 | Метод и URL | Кто и что передаёт | Успех | Ошибки сценария |
 | --- | --- | --- | --- |
-| POST `/api/ride-requests/{rideRequestId}/offers` | Водитель с телефоном и авто, JSON `{price, comment?}` | 201 RideOfferResponse, `PENDING` | 400 `validation_failed`, 403 `self_request`, 409 `duplicate_offer` или `publication_closed` |
+| POST `/api/ride-requests/{rideRequestId}/offers` | Водитель с телефоном и авто, JSON `{price, comment?}` | 201 RideOfferResponse, `PENDING` | 400 `validation_failed`, 403 `self_request`, 409 `duplicate_offer`, `offer_rejected` или `publication_closed` |
 | GET `/api/ride-requests/{rideRequestId}/offers` | Автор публикации, `page` и `size` | 200 страница RideOfferResponse | 403 для другого пользователя |
 | GET `/api/my/ride-offers` | Свои предложения, `scope=active/history` или без фильтра, `page` и `size` | 200 страница RideOfferResponse | 400 `invalid_request` |
 | GET `/api/ride-offers/{id}` | Водитель предложения или пассажир | 200 RideOfferResponse | 404 для постороннего |
 | POST `/api/ride-offers/{id}/accept` | Автор публикации выбирает водителя | 200 RideOfferResponse, `ACCEPTED` | 403 для другого пользователя, 409 при выборе другого водителя или закрытии |
 | POST `/api/ride-offers/{id}/withdraw` | Водитель отзывает своё ожидающее предложение | 200 RideOfferResponse, `WITHDRAWN` | 403 для другого водителя, 409 при недопустимом переходе |
+| POST `/api/ride-offers/{id}/reject` | Пассажир отклоняет одно ожидающее предложение, публикация остаётся `OPEN` | 200 RideOfferResponse, `REJECTED` | 403 не пассажиру, 409 `invalid_state` или `publication_closed` |
 | GET `/api/ride-requests/{rideRequestId}/contacts` | Два участника после выбора и после завершения | 200 TransportContactsResponse | 409 `contacts_unavailable` до согласования; 403 для постороннего при действующем соглашении |
 | POST `/api/ride-requests/{id}/complete` | Выбранный водитель завершает перевозку не раньше `departureAt` | 200 RideRequestResponse со статусом COMPLETED | 403 при отсутствии права, 404 для неизвестного ID, 409 departure_not_reached |
 
@@ -1380,6 +1383,7 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 | `OFFER_RECEIVED` | Новое предложение на самостоятельный пассажирский заказ либо самостоятельную посылку | Автор объявления | `RIDE_OFFER`, `PARCEL_OFFER` |
 | `OFFER_ACCEPTED` | Автор выбрал исполнителя | Выбранный водитель | `RIDE_OFFER`, `PARCEL_OFFER` |
 | `OFFER_NOT_SELECTED` | Выбран другой исполнитель; публикация закрыта; срок истёк | Водитель ожидающего предложения | `RIDE_OFFER`, `PARCEL_OFFER`, `CARGO_OFFER` |
+| `OFFER_REJECTED` | Автор заявки отклонил предложение | Водитель отклонённого предложения | `RIDE_OFFER`, `PARCEL_OFFER`, `CARGO_OFFER` |
 | `ORDER_CANCELLED` | Отмена уже принятого заказа | Второй участник | `PASSENGER_REQUEST`, `PARCEL_REQUEST`, `FREE_TRANSPORT_REQUEST`, `RIDE_OFFER`, `PARCEL_ORDER`, `CARGO_REQUEST` |
 | `ORDER_COMPLETED` | Завершение принятого заказа | Второй участник | `PASSENGER_REQUEST`, `PARCEL_REQUEST`, `FREE_TRANSPORT_REQUEST`, `RIDE_REQUEST`, `PARCEL_ORDER`, `CARGO_REQUEST` |
 | `REQUEST_CLOSED` | Ожидающий запрос закрыт без принятия | Автор ожидающего запроса | `PASSENGER_REQUEST`, `PARCEL_REQUEST`, `FREE_TRANSPORT_REQUEST` |
@@ -1399,6 +1403,7 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 | `OFFER_RECEIVED` | Получено новое предложение | Жаңы сунуш түштү |
 | `OFFER_ACCEPTED` | Ваше предложение принято | Сунушуңуз кабыл алынды |
 | `OFFER_NOT_SELECTED` | Предложение закрыто | Сунуш жабылды |
+| `OFFER_REJECTED` | Ваше предложение отклонено | Сунушуңуз четке кагылды |
 | `ORDER_CANCELLED` | Заказ отменён | Буйрутма жокко чыгарылды |
 | `ORDER_COMPLETED` | Заказ завершён | Буйрутма аяктады |
 | `REQUEST_CLOSED` | Запрос закрыт | Суроо-талап жабылды |

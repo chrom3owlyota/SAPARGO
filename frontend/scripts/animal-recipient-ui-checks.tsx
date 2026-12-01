@@ -196,7 +196,7 @@ export async function run(countries: PhoneCountry[]) {
         document.querySelector<HTMLInputElement>('[name="recipient.name"]')!.value,
         'Changed recipient',
     );
-    assert.equal(document.querySelector<HTMLInputElement>('[name="recipient.phone"]')!.value, '755999888');
+    assert.equal(document.querySelector<HTMLInputElement>('[name="recipient.phone"]')!.value, '755 999 888');
     assert.equal(document.querySelector<HTMLSelectElement>('.phone-input__country')!.value, 'KG');
     assert.equal(submitted.recipient.phone, '+996755999888');
     fail = false;
