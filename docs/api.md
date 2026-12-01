@@ -30,7 +30,7 @@
 
 `GET /api/auth/rules` доступен без входа и возвращает действующие ограничения для интерфейса: `{"nameMinLength":1,"nameMaxLength":100,"passwordMinLength":8,"passwordMaxLength":64,"passwordMaxUtf8Bytes":72}`. Регистрация, смена и восстановление используют одну серверную проверку нового пароля; интерфейс получает её пределы через этот API. Новая политика не применяется к текущему паролю при его проверке. Новый пароль с любым пробельным символом недопустим: `fieldErrors.password = password_whitespace`. Длина считается одинаково в Java и JavaScript (единицы UTF-16), предел байт — по UTF-8. Проверка длины не является защитой от перебора; требования к регистру, цифрам и специальным символам текущей политикой не заданы.
 
-Язык - `ru`/`ky` (код кыргызского - `ky`, не `kg`). Для гостя по умолчанию `ru`, затем выбор браузера. При регистрации сохраняется текущий выбор; после входа `/api/account` возвращает язык аккаунта. `PATCH /api/account/language` сохраняет смену для следующих входов. По стабильным кодам ошибок фронт выбирает текст RU/KY; текст пользователя автоматически не переводится.
+Язык - `ru`/`ky`/`en` (код кыргызского - `ky`, не `kg`). Эти значения принимают регистрация, смена языка аккаунта и параметр `language` поиска мест. Для гостя по умолчанию `ru`, выбор сохраняется в браузере. При регистрации сохраняется текущий выбор; после входа `/api/account` возвращает язык аккаунта. `PATCH /api/account/language` сохраняет смену для следующих входов. По стабильным кодам ошибок фронт выбирает текст RU/KY/EN; письмо восстановления пароля отправляется на языке аккаунта; текст пользователя автоматически не переводится.
 
 ## 3. Входные DTO
 
@@ -40,9 +40,9 @@
 | --- | --- |
 | `LocationRequest` | `label`: 1-255; `latitude`, `longitude`: координаты; `localityKey`: 1-100, стабильный ключ населённого пункта; `localityName`: 1-100, название для отображения. Поля берутся из выбранного результата карты, а не только из набранного текста |
 | `VehicleRequest` | `type`: CAR/MINIVAN/PORTER/GAZELLE/TRUCK; `brand`, `model`: 1-100; `color`: обязательный код цвета WHITE/BLACK/GRAY/SILVER/RED/BLUE/LIGHT_BLUE/GREEN/BEIGE/BROWN/YELLOW/ORANGE/PURPLE/BURGUNDY/GOLD, другое значение — 400 `validation_failed` с `fieldErrors.color = invalid_color` (`vehicle.color` при регистрации); `licensePlate`: 1-20; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для PORTER/GAZELLE/TRUCK, иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
-| `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky; `phone`: необязательно для клиента, обязательно при автомобиле; `phoneCountry`: ISO страны, правила — [phone-numbers.md](phone-numbers.md); `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
+| `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky/en; `phone`: необязательно для клиента, обязательно при автомобиле; `phoneCountry`: ISO страны, правила — [phone-numbers.md](phone-numbers.md); `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
 | `PhoneUpdateRequest` | `phone`: национальная часть или полный международный номер; `phoneCountry`: ISO из GET `/api/phone-countries`; запись в E.164, проверка длины и диапазона страны; совместимость старых запросов описана в [phone-numbers.md](phone-numbers.md) |
-| `LanguageUpdateRequest` | `language`: ru/ky |
+| `LanguageUpdateRequest` | `language`: ru/ky/en |
 | `NameUpdateRequest` | `name`: 1-100, как при регистрации |
 | `TripCreateRequest` | `from`, `to`: LocationRequest; `departureAt`; `offeredSeats`: целое 0..passengerCapacity автомобиля, для грузового автомобиля (PORTER, GAZELLE, TRUCK) только 0 или 1, дробное количество мест отклоняется; `pricePerPassenger`: деньги, обязательно при offeredSeats > 0, иначе null; `allowsParcels`, `allowsBaggage`, `allowsAnimals`: boolean; `allowsAnimals` необязательно и по умолчанию false; `comment`: необязательно ≤1000. Есть хотя бы место или allowsParcels=true. Ошибки мест возвращаются в `fieldErrors.offeredSeats`: `out_of_range`, `cargo_one_passenger`, `passenger_capacity`, `trip_needs_capability`, для дробного числа `invalid_precision` |
 | `CargoRequestCreateRequest` | `from`, `to`, `departureAt`; `vehicleType`: PORTER/GAZELLE/TRUCK; `cargoType`: 1-200; `weightKg`; `lengthM`, `widthM`, `heightM`: габариты в метрах, от 0,01 до 30, до двух знаков после запятой, указываются все три; `dimensions`: до 1000 символов, только для старых клиентов без отдельных габаритов; `budget`: деньги; `comment`: необязательно ≤1000 |
@@ -950,7 +950,7 @@ AdminUserSummaryResponse:
 }
 ```
 
-AdminUserResponse содержит `id`, `name`, `email`, `phone` (строка или null), `roles`, `language` (`ru` или `ky`), `createdAt`, `updatedAt` и `vehicle` - VehicleResponse из раздела 5 (тип, марка, модель, госномер, цвет, пассажирские места, грузоподъёмность, тип кузова) или null, если автомобиля нет. Отсутствие автомобиля - обычный ответ 200 с `vehicle: null`, а не ошибка.
+AdminUserResponse содержит `id`, `name`, `email`, `phone` (строка или null), `roles`, `language` (`ru`, `ky` или `en`), `createdAt`, `updatedAt` и `vehicle` - VehicleResponse из раздела 5 (тип, марка, модель, госномер, цвет, пассажирские места, грузоподъёмность, тип кузова) или null, если автомобиля нет. Отсутствие автомобиля - обычный ответ 200 с `vehicle: null`, а не ошибка.
 
 В ответах нет хеша пароля, идентификаторов сессии, CSRF-токенов и других служебных данных. Оба адреса только читают данные: записи пользователя и автомобиля не изменяются, `updatedAt` остаётся прежним.
 
