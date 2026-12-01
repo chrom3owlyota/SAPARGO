@@ -199,28 +199,44 @@ export default function ProfilePage() {
                         </li>
                         <li className="profile-hero__since">
                             <Icon name="calendar" size={16} />
-                            <span>
-                                {t('publicProfile.since')}{' '}
-                                {rating.data?.registeredAt ? (
-                                    <DateTime value={rating.data.registeredAt} numeric />
-                                ) : (
-                                    '…'
-                                )}
-                            </span>
+                            {rating.isError ? (
+                                <span>{t('profileUi.sinceFailed')}</span>
+                            ) : (
+                                <span>
+                                    {t('publicProfile.since')}{' '}
+                                    {rating.data?.registeredAt ? (
+                                        <DateTime value={rating.data.registeredAt} numeric />
+                                    ) : (
+                                        '…'
+                                    )}
+                                </span>
+                            )}
                         </li>
                         <li className="profile-hero__reviews">
-                            <Link to={`${publicUrl}#reviews`}>
-                                {rating.data?.rating == null && <Icon name="star" size={16} />}
-                                <span>
-                                    {rating.data?.rating != null
-                                        ? t('reviews.summary', {
-                                              average: rating.data.rating,
-                                              count: rating.data.reviewsCount,
-                                          })
-                                        : t('profileUi.noReviews')}
-                                </span>
-                                <Icon name="chevron-right" size={16} />
-                            </Link>
+                            {rating.isError ? (
+                                <button type="button" onClick={() => void rating.refetch()}>
+                                    <Icon name="star" size={16} />
+                                    <span>{t('profileUi.reviewsFailed')}</span>
+                                </button>
+                            ) : rating.isPending ? (
+                                <>
+                                    <Icon name="star" size={16} />
+                                    <span>{t('states.loading')}</span>
+                                </>
+                            ) : (
+                                <Link to={`${publicUrl}#reviews`}>
+                                    {rating.data.rating == null && <Icon name="star" size={16} />}
+                                    <span>
+                                        {rating.data.rating != null
+                                            ? t('reviews.summary', {
+                                                  average: rating.data.rating,
+                                                  count: rating.data.reviewsCount,
+                                              })
+                                            : t('profileUi.noReviews')}
+                                    </span>
+                                    <Icon name="chevron-right" size={16} />
+                                </Link>
+                            )}
                         </li>
                     </ul>
                     <button

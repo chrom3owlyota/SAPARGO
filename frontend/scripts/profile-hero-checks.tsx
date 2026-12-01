@@ -22,10 +22,13 @@ let roles = ['CLIENT', 'ADMIN'];
 let name = 'admin';
 let email = 'admin@demo.test';
 let rating: number | null = null;
+let fail = false;
+let gate: Promise<void> | null = null;
 
 export async function run() {
     for (const dictionary of [ru, kg]) {
         assert.ok(dictionary.profileUi.changePhoto);
+        assert.ok(dictionary.profileUi.sinceFailed && dictionary.profileUi.reviewsFailed);
         for (const role of ['ADMIN', 'DRIVER', 'CLIENT'] as const)
             assert.ok(dictionary.profileUi.roleBadge[role], role);
     }
@@ -43,6 +46,9 @@ export async function run() {
                 roles,
                 vehicle: null,
             });
+        if (path === '/api/users/me' && gate) await gate;
+        if (path === '/api/users/me' && fail)
+            return Response.json({ code: 'service_unavailable' }, { status: 503 });
         if (path === '/api/users/me')
             return Response.json({
                 id: 'me',
@@ -60,7 +66,7 @@ export async function run() {
 
     let root: ReturnType<typeof createRoot> | undefined;
     let client: QueryClient | undefined;
-    async function mount() {
+    async function mount(ready = () => !!document.querySelector('.profile-hero__since time')) {
         if (root) await act(async () => root!.unmount());
         client?.clear();
         client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -82,7 +88,7 @@ export async function run() {
                 </QueryClientProvider>,
             ),
         );
-        await settle(() => !!document.querySelector('.profile-hero__since time'));
+        await settle(ready);
     }
     const hero = () => document.querySelector('.profile-hero')!;
     const text = (selector: string) => hero().querySelector(selector)?.textContent || '';
@@ -130,6 +136,29 @@ export async function run() {
         rating = null;
         await mount();
         assert.equal(text('.profile-hero__role'), ru.profileUi.roleBadge.CLIENT);
+
+        let open = () => {};
+        gate = new Promise((resolve) => {
+            open = resolve;
+        });
+        await mount(() => !!document.querySelector('.profile-hero__name'));
+        assert.equal(text('.profile-hero__reviews'), ru.states.loading, 'Loading is not shown as no reviews');
+        open();
+        gate = null;
+        await settle(() => !!document.querySelector('.profile-hero__since time'));
+        assert.equal(text('.profile-hero__reviews'), ru.profileUi.noReviews);
+
+        fail = true;
+        await mount(() => !!document.querySelector('.profile-hero__reviews button'));
+        assert.equal(text('.profile-hero__since'), ru.profileUi.sinceFailed);
+        assert.ok(!text('.profile-hero__since').includes('…'), 'No endless dots after an error');
+        assert.equal(text('.profile-hero__reviews'), ru.profileUi.reviewsFailed);
+        assert.ok(!hero().textContent!.includes(ru.profileUi.noReviews), 'Error is not shown as no reviews');
+        fail = false;
+        await act(async () => hero().querySelector<HTMLButtonElement>('.profile-hero__reviews button')!.click());
+        await settle(() => !!document.querySelector('.profile-hero__since time'));
+        assert.match(text('.profile-hero__since'), /03\.11\.2026/);
+        assert.equal(text('.profile-hero__reviews'), ru.profileUi.noReviews);
     } finally {
         if (root) await act(async () => root!.unmount());
         client?.clear();
