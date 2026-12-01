@@ -49,6 +49,7 @@ export async function run() {
     let settings = { enabled: false, text: '' };
     let failSend = false;
     let responseGate: Promise<void> | undefined;
+    let autoReplyResponseGate: Promise<void> | undefined;
     let readAttempts = 0;
     const sentIds: string[] = [];
     globalThis.fetch = async (input, options) => {
@@ -58,8 +59,12 @@ export async function run() {
         if (url.pathname === '/api/csrf') data = { headerName: 'X-CSRF-TOKEN', token: 'test' };
         else if (url.pathname === '/api/photos') data = [];
         else if (url.pathname === '/api/chats/auto-reply') {
-            if (method === 'PUT') settings = JSON.parse(String(options?.body));
+            if (method === 'PUT') {
+                const submitted = JSON.parse(String(options?.body));
+                settings = { enabled: submitted.enabled, text: submitted.text.trim() };
+            }
             data = settings;
+            if (method === 'PUT' && autoReplyResponseGate) await autoReplyResponseGate;
         } else if (url.pathname === path)
             data = {
                 orderType: 'PASSENGER',
@@ -222,19 +227,37 @@ export async function run() {
         });
         await settle(() => !!document.querySelector('#auto-reply-text'));
         await type('#auto-reply-text', 'Скоро отвечу');
+        let releaseAutoReplyResponse!: () => void;
+        autoReplyResponseGate = new Promise<void>((resolve) => {
+            releaseAutoReplyResponse = resolve;
+        });
+        const saveReply = document.querySelector<HTMLButtonElement>('.chat-auto-reply__actions button')!;
         await act(async () =>
             document
                 .querySelector('form')!
                 .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
         );
-        await settle(() => !!document.querySelector('.chat-auto-reply__saved'));
-        await type('#auto-reply-text', 'Незаконченный текст');
+        await settle(() => saveReply.disabled && settings.text === 'Скоро отвечу');
+        assert.ok(document.querySelector<HTMLButtonElement>('.chat-auto-reply__switch')!.disabled);
+        await type('#auto-reply-text', ' Незаконченный текст ');
+        await act(async () => releaseAutoReplyResponse());
+        await settle(() => !saveReply.disabled);
+        autoReplyResponseGate = undefined;
+        assert.equal(
+            document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
+            ' Незаконченный текст ',
+        );
+        assert.equal(
+            document.querySelector('.chat-auto-reply__saved'),
+            null,
+            'The acknowledgement applies to the submitted text, not the draft',
+        );
         await act(async () => {
             await client.invalidateQueries({ queryKey: ['chat-auto-reply'] });
         });
         assert.equal(
             document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
-            'Незаконченный текст',
+            ' Незаконченный текст ',
         );
         await act(async () => document.querySelector<HTMLButtonElement>('.chat-auto-reply__switch')!.click());
         await settle(
@@ -245,8 +268,16 @@ export async function run() {
         assert.equal(settings.text, 'Скоро отвечу', 'The switch must save the configured reply');
         assert.equal(
             document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
-            'Незаконченный текст',
+            ' Незаконченный текст ',
         );
+        await act(async () =>
+            document
+                .querySelector('form')!
+                .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+        );
+        await settle(() => !!document.querySelector('.chat-auto-reply__saved'));
+        assert.equal(settings.text, 'Незаконченный текст');
+        assert.equal(document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value, settings.text);
         await act(async () =>
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
         );
