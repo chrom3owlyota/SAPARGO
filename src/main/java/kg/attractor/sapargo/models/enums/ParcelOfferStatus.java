@@ -4,5 +4,6 @@ public enum ParcelOfferStatus {
     PENDING,
     ACCEPTED,
     NOT_SELECTED,
-    WITHDRAWN
+    WITHDRAWN,
+    REJECTED
 }

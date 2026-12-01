@@ -49,6 +49,7 @@ const successTypes = new Set([
 const expiredTypes = new Set(['OFFER_NOT_SELECTED', 'CARGO_OFFER_NOT_SELECTED', 'REQUEST_CLOSED']);
 const dangerTypes = new Set([
     'REQUEST_REJECTED',
+    'OFFER_REJECTED',
     'ORDER_CANCELLED',
     'ORDER_CANCELLED_BY_ADMIN',
     'ACCOUNT_RESTRICTED',

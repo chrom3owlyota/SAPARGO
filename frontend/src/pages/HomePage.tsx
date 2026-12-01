@@ -9,6 +9,12 @@ import { Orders, useOrders } from '../orders/Orders';
 import { PublicationCard, endpoints, type Mode } from './SearchPage';
 import type { Page, Publication } from '../types';
 
+export function isCurrentOffer(item: Publication, now = Date.now()) {
+    if ('availableUntil' in item) return item.active && Date.parse(item.availableUntil) > now;
+    if ('date' in item) return item.date >= today();
+    return Date.parse(item.departureAt) > now;
+}
+
 function NearestOffer({ mode }: { mode: Mode }) {
     const { t } = useLanguage();
     const result = useQuery({
@@ -24,13 +30,7 @@ function NearestOffer({ mode }: { mode: Mode }) {
                     }),
                     { signal },
                 );
-                const nearest = result.items.find((item) =>
-                    'availableFrom' in item
-                        ? Date.parse(item.availableFrom) > Date.now()
-                        : 'date' in item
-                          ? item.date >= today()
-                          : Date.parse(item.departureAt) > Date.now(),
-                );
+                const nearest = result.items.find((item) => isCurrentOffer(item));
                 if (nearest) return nearest;
                 if (!result.items.length || (page + 1) * result.size >= result.totalElements) return null;
                 page++;
@@ -58,6 +58,13 @@ function NearestOffer({ mode }: { mode: Mode }) {
         </section>
     );
 }
+
+const howSteps = [
+    ['find', 'search'],
+    ['agree', 'message'],
+    ['contact', 'phone'],
+    ['go', 'star'],
+] as const;
 
 export default function HomePage() {
     const { account, role } = useSession();
@@ -138,13 +145,38 @@ export default function HomePage() {
                 ) : (
                     <>
                         <PopularDirections />
-                        <section className="dashboard-how sg-card">
-                            <h2>{t('dashboard.howTitle')}</h2>
-                            <ol>
-                                {['find', 'book', 'confirm'].map((key) => (
-                                    <li key={key}>{t(`dashboard.howSteps.${key}`)}</li>
+                        <section className="dashboard-how sg-card" aria-labelledby="dashboard-how-title">
+                            <h2 id="dashboard-how-title">{t('dashboard.howTitle')}</h2>
+                            <p className="dashboard-how__lead">{t('dashboard.howLead')}</p>
+                            <ol className="dashboard-how__steps">
+                                {howSteps.map(([key, icon], index) => (
+                                    <li className="dashboard-how__step" key={key}>
+                                        <span className="dashboard-how__icon">
+                                            <Icon name={icon} size={22} />
+                                        </span>
+                                        <div>
+                                            <span className="dashboard-how__number">
+                                                {t('dashboard.howStep', { number: index + 1 })}
+                                            </span>
+                                            <h3>{t(`dashboard.howSteps.${key}.title`)}</h3>
+                                            <p>{t(`dashboard.howSteps.${key}.text`)}</p>
+                                        </div>
+                                    </li>
                                 ))}
                             </ol>
+                            <div className="dashboard-how__actions">
+                                <Link className="sg-btn sg-btn--primary" to="/?view=search">
+                                    <Icon name="search" size={18} />
+                                    {t('dashboard.howFind')}
+                                </Link>
+                                <Link
+                                    className="sg-btn sg-btn--outline"
+                                    to="/create.html?type=trip&back=home"
+                                >
+                                    <Icon name="car" size={18} />
+                                    {t('dashboard.howDriver')}
+                                </Link>
+                            </div>
                         </section>
                     </>
                 )}

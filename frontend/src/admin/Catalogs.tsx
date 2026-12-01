@@ -83,7 +83,7 @@ export function Catalogs() {
                             <RecordHeading
                                 kind="catalog"
                                 icon="catalog"
-                                reference={t('catalogs.code') + ' · ' + item.code}
+                                reference={t('catalogs.codeValue') + ' · ' + item.code}
                                 title={language === 'ky' ? item.nameKy : item.nameRu}
                             />
                             <p>

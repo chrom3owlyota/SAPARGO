@@ -55,6 +55,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
     if (offers.isPending) return <State />;
     if (offers.isError) return <State state="error" retry={() => void offers.refetch()} />;
     const active = offers.data.find((offer) => ['PENDING', 'ACCEPTED'].includes(offer.status));
+    const rejected = !owner && offers.data.some((offer) => offer.status === 'REJECTED');
     const selected =
         !owner &&
         offers.data.some(
@@ -91,7 +92,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
         !!account.vehicle &&
         !(animals && !account.vehicle.supportsAnimalTransport) &&
         !mismatch;
-    const canOffer = !owner && !active && open && suitable;
+    const canOffer = !owner && !active && !rejected && open && suitable;
     const emptyHint = offers.data.length
         ? null
         : owner
@@ -250,6 +251,24 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                                     action={() => act(`/api/${type}-offers/${offer.id}/accept`)}
                                 />
                             )}
+                            {owner && open && offer.status === 'PENDING' && (
+                                <Action
+                                    label="details.offers.reject"
+                                    confirm="details.offers.rejectConfirm"
+                                    confirmDetails={
+                                        <>
+                                            <p>
+                                                {offer.driver.name} · <Money value={offer.price} />
+                                            </p>
+                                            <p className="sg-muted">{t('details.offers.rejectNote')}</p>
+                                        </>
+                                    }
+                                    action={() => act(`/api/${type}-offers/${offer.id}/reject`)}
+                                />
+                            )}
+                            {!owner && offer.status === 'REJECTED' && (
+                                <p className="details-hint">{t('details.offers.rejectedHint')}</p>
+                            )}
                             {!owner && open && offer.status === 'PENDING' && (
                                 <Action
                                     label={
@@ -300,6 +319,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                 {emptyHint && <p className="details-hint details-offers__empty">{t(emptyHint)}</p>}
                 {!owner &&
                     !active &&
+                    !rejected &&
                     open &&
                     (role !== 'driver' || !account.vehicle ? (
                         <RolePrompt driver />

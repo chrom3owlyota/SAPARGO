@@ -21,5 +21,7 @@ public interface CargoOfferService {
 
     CargoOfferResponse withdraw(UUID id);
 
+    CargoOfferResponse reject(UUID id);
+
     TransportContactsResponse getContacts(UUID id);
 }

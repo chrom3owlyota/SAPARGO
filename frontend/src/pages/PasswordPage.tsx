@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, request, resetCsrf } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
-import { Field, FormError, State } from '../components/ui';
+import { Field, FormError, Icon, State } from '../components/ui';
 import { passwordErrors } from '../accountRules';
 import { AccountRulesNotice, NewPasswordFields, useAccountRules } from '../components/AccountRulesFields';
 
@@ -107,94 +107,123 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
             setBusy(false);
         }
     }
+    const content = done ? (
+        <section className={reset ? 'sg-card integration-card' : 'password-recovery__result'} role="status">
+            <FormError error={error} />
+            <p className={reset ? 'auth-success' : undefined}>
+                {t(reset ? 'password.saved' : 'password.sent')}
+            </p>
+            {reset ? (
+                <button
+                    type="button"
+                    className="sg-btn credential-action"
+                    disabled={busy}
+                    onClick={() => void finishReset()}
+                >
+                    {t('nav.login')}
+                </button>
+            ) : (
+                <Link className="sg-btn sg-btn--primary credential-action" to="/login.html">
+                    {t('nav.login')}
+                </Link>
+            )}
+        </section>
+    ) : checking ? (
+        <State />
+    ) : reset && !valid ? (
+        <>
+            <FormError error={error} />
+            <State
+                state="error"
+                title={checkFailed ? undefined : 'future.password.invalidTitle'}
+                text={checkFailed ? undefined : 'future.password.invalidText'}
+                retry={checkFailed ? () => setAttempt((value) => value + 1) : undefined}
+            >
+                {!checkFailed && (
+                    <Link className="sg-btn sg-btn--outline" to="/forgot-password.html">
+                        {t('future.password.newLink')}
+                    </Link>
+                )}
+            </State>
+        </>
+    ) : (
+        <form
+            className={reset ? 'sg-card account-form__card' : 'password-recovery__form'}
+            noValidate
+            onSubmit={submit}
+        >
+            <FormError error={error} />
+            {reset ? (
+                <>
+                    <AccountRulesNotice query={rules} />
+                    <NewPasswordFields
+                        id="reset"
+                        password={password}
+                        confirmation={confirmation}
+                        onChange={(name, value) =>
+                            name === 'password' ? setPassword(value) : setConfirmation(value)
+                        }
+                        errors={errors}
+                        rules={rules.data}
+                        visible={visible}
+                        onToggle={() => setVisible(!visible)}
+                    />
+                </>
+            ) : (
+                <Field id="reset-email" name="email" label="fields.email" error={errors.email}>
+                    <div className="sg-input-icon">
+                        <Icon name="mail" size={20} />
+                        <input
+                            id="reset-email"
+                            className="sg-input"
+                            type="email"
+                            autoComplete="email"
+                            required
+                            maxLength={254}
+                            value={email}
+                            aria-invalid={!!errors.email}
+                            aria-describedby={errors.email ? 'reset-email-error' : undefined}
+                            onChange={(event) => setEmail(event.target.value)}
+                        />
+                    </div>
+                </Field>
+            )}
+            <button
+                type="submit"
+                className="sg-btn sg-btn--primary credential-action"
+                disabled={busy || (reset && !rules.data)}
+            >
+                {t(reset ? 'future.password.save' : 'future.password.send')}
+            </button>
+        </form>
+    );
+
     return (
         <div className="sg-page">
-            <div className="sg-container account-section">
-                <Link className="sg-inline-action" to="/login.html">
+            <div className={reset ? 'sg-container account-section' : 'password-recovery'}>
+                <Link className={reset ? 'sg-inline-action' : 'password-recovery__back'} to="/login.html">
+                    {!reset && <Icon name="arrow-left" size={16} />}
                     {t('future.password.backLogin')}
                 </Link>
-                <h1>{t(reset ? 'future.password.resetTitle' : 'future.password.forgotTitle')}</h1>
-                {done ? (
-                    <section className="sg-card integration-card" role="status">
-                        <FormError error={error} />
-                        <p className={reset ? 'auth-success' : undefined}>
-                            {t(reset ? 'password.saved' : 'password.sent')}
-                        </p>
-                        {reset ? (
-                            <button
-                                type="button"
-                                className="sg-btn credential-action"
-                                disabled={busy}
-                                onClick={() => void finishReset()}
-                            >
-                                {t('nav.login')}
-                            </button>
-                        ) : (
-                            <Link className="sg-btn sg-btn--primary credential-action" to="/login.html">
-                                {t('nav.login')}
-                            </Link>
-                        )}
-                    </section>
-                ) : checking ? (
-                    <State />
-                ) : reset && !valid ? (
+                {reset ? (
                     <>
-                        <FormError error={error} />
-                        <State
-                            state="error"
-                            title={checkFailed ? undefined : 'future.password.invalidTitle'}
-                            text={checkFailed ? undefined : 'future.password.invalidText'}
-                            retry={checkFailed ? () => setAttempt((value) => value + 1) : undefined}
-                        >
-                            {!checkFailed && (
-                                <Link className="sg-btn sg-btn--outline" to="/forgot-password.html">
-                                    {t('future.password.newLink')}
-                                </Link>
-                            )}
-                        </State>
+                        <h1>{t('future.password.resetTitle')}</h1>
+                        {content}
                     </>
                 ) : (
-                    <form className="sg-card account-form__card" noValidate onSubmit={submit}>
-                        <FormError error={error} />
-                        {reset ? (
-                            <>
-                                <AccountRulesNotice query={rules} />
-                                <NewPasswordFields
-                                    id="reset"
-                                    password={password}
-                                    confirmation={confirmation}
-                                    onChange={(name, value) =>
-                                        name === 'password' ? setPassword(value) : setConfirmation(value)
-                                    }
-                                    errors={errors}
-                                    rules={rules.data}
-                                    visible={visible}
-                                    onToggle={() => setVisible(!visible)}
-                                />
-                            </>
-                        ) : (
-                            <Field id="reset-email" name="email" label="fields.email" error={errors.email}>
-                                <input
-                                    id="reset-email"
-                                    className="sg-input"
-                                    type="email"
-                                    autoComplete="email"
-                                    required
-                                    maxLength={254}
-                                    value={email}
-                                    aria-invalid={!!errors.email}
-                                    aria-describedby={errors.email ? 'reset-email-error' : undefined}
-                                    onChange={(event) => setEmail(event.target.value)}
-                                />
-                            </Field>
-                        )}
-                        <button
-                            className="sg-btn sg-btn--primary credential-action"
-                            disabled={busy || (reset && !rules.data)}
-                        >
-                            {t(reset ? 'future.password.save' : 'future.password.send')}
-                        </button>
-                    </form>
+                    <section
+                        className="sg-card password-recovery__card"
+                        aria-labelledby="password-recovery-title"
+                    >
+                        <header className="password-recovery__header">
+                            <span className="password-recovery__lock">
+                                <Icon name="lock" size={26} />
+                            </span>
+                            <h1 id="password-recovery-title">{t('future.password.forgotTitle')}</h1>
+                            {!done && <p>{t('future.password.forgotLead')}</p>}
+                        </header>
+                        {content}
+                    </section>
                 )}
             </div>
         </div>

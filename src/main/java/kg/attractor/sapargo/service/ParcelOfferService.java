@@ -11,6 +11,7 @@ public interface ParcelOfferService {
     ParcelOfferResponse findById(UUID id);
     ParcelOfferResponse accept(UUID id);
     ParcelOfferResponse withdraw(UUID id);
+    ParcelOfferResponse reject(UUID id);
     ParcelOfferResponse complete(UUID parcelOrderId);
     TransportContactsResponse getContacts(UUID id);
 }

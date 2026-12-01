@@ -31,6 +31,8 @@
         "test:admin-balance-owner": "node scripts/check-admin-balance-owner.mjs",
         "test:balance-notice": "node scripts/check-balance-notice.mjs",
         "test:creation-ui": "node scripts/check-creation-ui.mjs",
+        "test:role-settings": "node scripts/check-role-settings.mjs",
+        "test:home-discover": "node scripts/check-home-discover.mjs",
         "test:profile-hero": "node scripts/check-profile-hero.mjs"
     },
     "dependencies": {
