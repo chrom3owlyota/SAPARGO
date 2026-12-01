@@ -35,7 +35,8 @@
         "test:home-discover": "node scripts/check-home-discover.mjs",
         "test:vehicle-color": "node scripts/check-vehicle-color.mjs",
         "test:chat-read": "node scripts/check-chat-read.mjs",
-        "test:profile-hero": "node scripts/check-profile-hero.mjs"
+        "test:profile-hero": "node scripts/check-profile-hero.mjs",
+        "test:english-language": "node scripts/check-english-language.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",
