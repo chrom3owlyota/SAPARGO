@@ -38,7 +38,7 @@ public class RideOfferController {
             description = "Водитель с телефоном и авто, JSON `{price, comment?}`. 201 RideOfferResponse, `PENDING`.")
     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (validation_failed)")
     @ApiResponse(responseCode = "403", description = "Доступ запрещён (self_request)")
-    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (duplicate_offer, publication_closed)")
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (duplicate_offer, offer_rejected, publication_closed)")
     @PostMapping("/ride-requests/{rideRequestId}/offers")
     @ApiResponse(responseCode = "201", description = "Предложение по заявке пассажира создано", useReturnTypeSchema = true)
     public ResponseEntity<RideOfferResponse> create(
@@ -102,6 +102,16 @@ public class RideOfferController {
     @PostMapping("/ride-offers/{id}/withdraw")
     public RideOfferResponse withdraw(@PathVariable UUID id) {
         return rideOfferService.withdraw(id);
+    }
+
+    @Operation(summary = "Отклонить предложение поездки",
+            description = "Пассажир отклоняет одно ожидающее предложение, заявка остаётся открытой. 200 RideOfferResponse, `REJECTED`.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "403", description = "Доступ запрещён")
+    @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (invalid_state, publication_closed)")
+    @PostMapping("/ride-offers/{id}/reject")
+    public RideOfferResponse reject(@PathVariable UUID id) {
+        return rideOfferService.reject(id);
     }
 
     @Operation(summary = "Посмотреть контакты по выбранному предложению",

@@ -60,13 +60,33 @@ const offer: Offer = {
 
 let account: Record<string, unknown> = {};
 let offers: Offer[] = [];
+const posted: string[] = [];
 
 export async function run() {
     assert.ok(ru.details.offers.emptyDriver);
     assert.ok(kg.details.offers.emptyDriver);
-    globalThis.fetch = async (input) => {
+    for (const language of [ru, kg]) {
+        assert.ok(language.details.offers.reject);
+        assert.ok(language.details.offers.rejectConfirm);
+        assert.ok(language.details.offers.rejectNote);
+        assert.ok(language.details.offers.rejectedHint);
+        assert.ok(language.status.offer.REJECTED);
+        assert.ok(language.status.parcelOffer.REJECTED);
+        assert.ok(language.notifications.types.OFFER_REJECTED);
+        assert.ok(language.errors.offer_rejected);
+    }
+    globalThis.fetch = async (input, init) => {
         const url = new URL(String(input), 'http://localhost');
         let data: unknown;
+        if (init?.method === 'POST' && url.pathname.endsWith('/reject')) {
+            posted.push(url.pathname);
+            offers = offers.map((entry) =>
+                url.pathname === `/api/cargo-offers/${entry.id}/reject`
+                    ? { ...entry, status: 'REJECTED' }
+                    : entry,
+            );
+            return Response.json(offers.find((entry) => url.pathname.includes(entry.id)));
+        }
         if (url.pathname === '/api/csrf') data = { headerName: 'X-CSRF-TOKEN', token: 'test' };
         else if (url.pathname === '/api/account') data = account;
         else if (
@@ -152,6 +172,38 @@ export async function run() {
         assert.ok(!text().includes(owner));
         assert.ok(text().includes(ru.status.offer.PENDING), 'Offer status is shown');
         assert.ok(text().includes(ru.details.offers.withdraw));
+
+        const buttons = (label: string) =>
+            [...document.querySelectorAll('button')].filter((button) => button.textContent === label);
+        localStorage.removeItem('sapargo.role.driver');
+        account = { id: 'client', name: 'Клиент', language: 'ru', roles: ['CLIENT'], vehicle: null };
+        const second = { ...offer, id: 'offer-2', driver: { id: 'driver-2', name: 'Второй' }, price: '4800' };
+        offers = [offer, second];
+        await mount(cargo);
+        assert.equal(buttons(ru.details.offers.accept).length, 2, 'Each pending offer can be chosen');
+        assert.equal(buttons(ru.details.offers.reject).length, 2, 'Each pending offer can be rejected');
+        await act(async () => buttons(ru.details.offers.reject)[0].click());
+        assert.ok(text().includes(ru.details.offers.rejectConfirm), 'Rejection asks for confirmation');
+        assert.ok(text().includes(ru.details.offers.rejectNote), 'Confirmation explains the request stays open');
+        await act(async () => buttons(ru.common.yes)[0].click());
+        await settle(() => text().includes(ru.status.offer.REJECTED));
+        assert.deepEqual(posted, ['/api/cargo-offers/offer-1/reject']);
+        assert.equal(buttons(ru.details.offers.reject).length, 1, 'Rejected offer has no actions');
+        assert.equal(buttons(ru.details.offers.accept).length, 1, 'Other offer can still be chosen');
+        assert.ok(text().includes(ru.status.offer.PENDING));
+
+        await mount({ ...cargo, status: 'DRIVER_SELECTED', acceptingOffers: false } as Cargo);
+        assert.equal(buttons(ru.details.offers.reject).length, 0, 'Closed request cannot reject offers');
+
+        localStorage.setItem('sapargo.role.driver', 'driver');
+        account = driverAccount('PORTER');
+        offers = [{ ...offer, status: 'REJECTED' }];
+        await mount(cargo);
+        assert.ok(text().includes(ru.status.offer.REJECTED), 'Driver sees the rejected status');
+        assert.ok(text().includes(ru.details.offers.rejectedHint));
+        assert.ok(!text().includes(ru.details.offers.send), 'Rejected driver cannot send a new offer');
+        assert.ok(!text().includes(ru.details.offers.withdraw));
+        assert.equal(buttons(ru.details.offers.reject).length, 0, 'Driver cannot reject offers');
     } finally {
         if (root) await act(async () => root!.unmount());
     }

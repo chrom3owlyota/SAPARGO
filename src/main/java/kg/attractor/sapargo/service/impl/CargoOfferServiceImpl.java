@@ -112,6 +112,10 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         if (hasActiveOffer) {
             throw conflict("duplicate_offer");
         }
+        if (cargoOfferRepository.existsByCargoRequest_IdAndVehicle_Owner_IdAndStatusIn(
+                cargoRequestId, driver.getId(), EnumSet.of(CargoOfferStatus.REJECTED))) {
+            throw conflict("offer_rejected");
+        }
 
         restrictionService.requireDriverAvailable(driver);
         CargoOffer offer = new CargoOffer();
@@ -239,6 +243,35 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         }
         offer.setStatus(CargoOfferStatus.WITHDRAWN);
         return response(cargoOfferRepository.saveAndFlush(offer));
+    }
+
+    @Override
+    @Transactional(noRollbackFor = ApiException.class)
+    public CargoOfferResponse reject(UUID id) {
+        User user = userService.getCurrentUser();
+        CargoOffer offer = loadForChange(id, user);
+        CargoRequest cargo = offer.getCargoRequest();
+        if (!isAuthor(cargo, user)) {
+            throw forbidden();
+        }
+        if (offer.getStatus() == CargoOfferStatus.REJECTED) {
+            return response(offer);
+        }
+        markNotSelectedIfExpired(offer);
+        cargoOfferRepository.flush();
+        if (offer.getStatus() != CargoOfferStatus.PENDING) {
+            throw conflict("invalid_state");
+        }
+        if (!acceptsOffers(cargo)) {
+            throw conflict("publication_closed");
+        }
+        offer.setStatus(CargoOfferStatus.REJECTED);
+        cargoOfferRepository.flush();
+        notificationService.send(offer.getVehicle().getOwner(), user,
+                kg.attractor.sapargo.models.enums.NotificationType.OFFER_REJECTED,
+                "CARGO_OFFER", offer.getId(),
+                "/details.html?type=cargo&id=" + cargo.getId(), null);
+        return response(offer);
     }
 
     @Override

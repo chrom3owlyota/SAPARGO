@@ -22,5 +22,7 @@ public interface RideOfferService {
 
     RideOfferResponse withdraw(UUID id);
 
+    RideOfferResponse reject(UUID id);
+
     TransportContactsResponse getContacts(UUID rideRequestId);
 }
