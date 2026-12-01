@@ -6,7 +6,7 @@ export interface ItemSize {
 export type Language = 'ru' | 'ky';
 export type Role = 'client' | 'driver';
 export type Layout = 'auto' | 'mobile' | 'desktop';
-export type VehicleType = 'CAR' | 'MINIVAN' | 'PORTER' | 'GAZELLE' | 'TRUCK';
+export type VehicleType = string;
 export type BodyType = 'OPEN' | 'CLOSED' | 'TENT' | 'REFRIGERATED' | 'OTHER';
 export interface Person {
     id: string;
@@ -151,6 +151,7 @@ export interface Cargo extends TimedRoute {
     animalCount?: number;
     client: Person;
     vehicleType: VehicleType;
+    serviceCategory?: string | null;
     cargoType: string;
     weightKg: string;
     dimensions: string | null;
