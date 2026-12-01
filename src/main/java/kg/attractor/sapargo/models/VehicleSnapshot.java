@@ -5,7 +5,6 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import kg.attractor.sapargo.models.enums.BodyType;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -20,9 +19,8 @@ public class VehicleSnapshot {
     @Column(name = "agreed_vehicle_id")
     private UUID id;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "agreed_vehicle_type", length = 32)
-    private VehicleType type;
+    private String type;
 
     @Column(name = "agreed_vehicle_brand", length = 100)
     private String brand;
