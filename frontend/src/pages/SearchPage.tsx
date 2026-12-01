@@ -144,7 +144,7 @@ export function PublicationCard({
     mode: Mode;
     effects?: Effect[];
 }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const publicationLink = usePublicationLink();
     if (mode === 'freeTransport') return <FreeTransportCard item={item as FreeTransport} effects={effects} />;
     const trip = item as Trip,
@@ -213,9 +213,12 @@ export function PublicationCard({
                     dateOnly={type === 'parcel' && !parcel.time}
                 />
             </p>
-            {(type === 'cargo' || type === 'parcel') && itemSizeLabel(type === 'parcel' ? parcel : cargo) && (
-                <p className="feed-card__dimensions">{itemSizeLabel(type === 'parcel' ? parcel : cargo)}</p>
-            )}
+            {(type === 'cargo' || type === 'parcel') &&
+                itemSizeLabel(type === 'parcel' ? parcel : cargo, language) && (
+                    <p className="feed-card__dimensions">
+                        {itemSizeLabel(type === 'parcel' ? parcel : cargo, language)}
+                    </p>
+                )}
             {type === 'cargo' && <h4 className="feed-card__cargo-type">{cargo.cargoType}</h4>}
             {type === 'animals' && (
                 <h4 className="feed-card__cargo-type">

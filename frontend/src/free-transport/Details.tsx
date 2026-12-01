@@ -32,7 +32,7 @@ import { PublicationEditing } from '../publications/PublicationEditing';
 
 export default function FreeTransportDetails({ item }: { item: FreeTransport }) {
     const { account, role, isAdmin, setRole } = useSession();
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const client = useQueryClient();
     const author = account?.id === item.driver.id;
     const requests = useQuery({
@@ -188,8 +188,10 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                         <DateTime value={entry.date} dateOnly />
                                     </p>
                                     <p className="details-comment">{entry.description}</p>
-                                    {dimensionLabel(entry.size) && (
-                                        <p className="details-comment">{dimensionLabel(entry.size)}</p>
+                                    {dimensionLabel(entry.size, language) && (
+                                        <p className="details-comment">
+                                            {dimensionLabel(entry.size, language)}
+                                        </p>
                                     )}
                                     {(!author || ['ACCEPTED', 'COMPLETED'].includes(entry.status)) && (
                                         <AnimalRecipientPanel
@@ -316,7 +318,7 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
 }
 
 function RequestForm({ item }: { item: FreeTransport }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const client = useQueryClient();
     const phone = usePhone();
     const [values, setValues] = useState({ date: '', description: '', comment: '' });
@@ -419,7 +421,7 @@ function RequestForm({ item }: { item: FreeTransport }) {
                     });
                 }}
             />
-            {dimensionLabel(size) && <p className="sg-hint">{dimensionLabel(size)}</p>}
+            {dimensionLabel(size, language) && <p className="sg-hint">{dimensionLabel(size, language)}</p>}
             <AnimalRecipientFields
                 recipient={recipient}
                 errors={errors}
