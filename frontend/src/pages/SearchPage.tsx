@@ -315,7 +315,7 @@ export default function SearchPage() {
     const cargoMode = sortable;
     const vehicleOptions = useCatalogOptions(
         'VEHICLE_TYPE',
-        cargoMode ? 'CARGO' : mode === 'passenger' || mode === 'rides' ? 'PASSENGER' : undefined,
+        mode === 'cargo' ? 'CARGO' : mode === 'passenger' || mode === 'rides' ? 'PASSENGER' : undefined,
     ).options;
     const serviceOptions = useCatalogOptions(
         'SERVICE_CATEGORY',

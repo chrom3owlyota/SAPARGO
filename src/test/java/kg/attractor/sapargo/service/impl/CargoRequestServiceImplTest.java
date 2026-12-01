@@ -293,19 +293,17 @@ class CargoRequestServiceImplTest {
     }
 
     @Test
-    void shouldRejectPassengerVehicleForAnimals() {
+    void shouldAllowPassengerVehicleForAnimals() {
         when(userService.getCurrentUser()).thenReturn(client);
-        when(catalogService.requireApplicable(CatalogKind.VEHICLE_TYPE, "CAR", CatalogUsage.CARGO, "vehicleType"))
-                .thenThrow(new ApiException(HttpStatus.BAD_REQUEST, "validation_failed",
-                        java.util.Map.of("vehicleType", "invalid")));
+        when(catalogService.requireApplicable(CatalogKind.VEHICLE_TYPE, "CAR", null, "vehicleType")).thenReturn("CAR");
+        when(cargoRequestRepository.save(any(CargoRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
         AnimalRequestCreateRequest animals = new AnimalRequestCreateRequest(request.from(), request.to(),
-                request.departureAt(), "SHEEP", BigDecimal.ONE, "CAR", new BigDecimal("3000"), null);
+                request.departureAt(), "DOG", BigDecimal.ONE, "CAR", new BigDecimal("1500"), null);
 
-        ApiException exception = assertThrows(ApiException.class, () -> cargoRequestService.createAnimals(animals));
+        cargoRequestService.createAnimals(animals);
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
-        assertEquals("invalid", exception.getFieldErrors().get("vehicleType"));
-        verify(cargoRequestRepository, never()).save(any(CargoRequest.class));
-        verify(catalogService, never()).requireActive(any(), any(), any());
+        verify(catalogService).requireApplicable(CatalogKind.VEHICLE_TYPE, "CAR", null, "vehicleType");
+        verify(catalogService, never()).requireApplicable(CatalogKind.VEHICLE_TYPE, "CAR", CatalogUsage.CARGO,
+                "vehicleType");
     }
 }
