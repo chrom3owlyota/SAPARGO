@@ -12,12 +12,16 @@ export interface Person {
     id: string;
     name: string;
 }
+export type PlaceType = 'CITY' | 'VILLAGE' | 'AIRPORT' | 'STATION' | 'BUS_STATION' | 'DISTRICT' | 'PLACE';
 export interface Place {
     label: string;
     localityKey: string;
     localityName: string;
     latitude?: number;
     longitude?: number;
+    name?: string;
+    type?: PlaceType;
+    area?: string;
 }
 export interface Vehicle {
     id: string;
