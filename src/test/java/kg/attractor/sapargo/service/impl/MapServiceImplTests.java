@@ -98,6 +98,15 @@ class MapServiceImplTests {
     }
 
     @Test
+    void englishCityNameKeepsSharedKey() {
+        var en = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("Bishkek", "Bishkek, Kyrgyzstan",
+                "42.8746", "74.5698", "city", "relation", 17L, "boundary"), "en");
+        assertEquals("kg:bishkek", en.localityKey());
+        assertEquals("Bishkek", en.localityName());
+        assertEquals("Bishkek", en.label());
+    }
+
+    @Test
     void tooShortQueryIsRejected() {
         ApiException error = assertThrows(ApiException.class, () -> service.findPlaces(" a ", "ru"));
         assertEquals("invalid_request", error.getCode());
@@ -106,6 +115,7 @@ class MapServiceImplTests {
     @Test
     void unknownLanguageIsRejected() {
         ApiException error = assertThrows(ApiException.class, () -> service.findPlaces("Нарын", "kg"));
+        assertThrows(ApiException.class, () -> service.findPlaces("Нарын", "de"));
         assertEquals("invalid_request", error.getCode());
     }
 
