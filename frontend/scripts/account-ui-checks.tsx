@@ -823,6 +823,28 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             '/complaints.html',
         );
         assert.ok(document.querySelector('.my-secondary-actions')!.nextElementSibling);
+        const scrollIntoView = HTMLElement.prototype.scrollIntoView;
+        let headingScrolls = 0;
+        HTMLElement.prototype.scrollIntoView = function () {
+            if (this.classList.contains('page-heading')) headingScrolls++;
+        };
+        try {
+            await mount('/?view=my&page=1', true, 'ru', true);
+            await settle(() => !!document.querySelector('.my-role-action'));
+            assert.equal(headingScrolls, 0, 'Opening My must keep the restored position');
+            await act(async () => document.querySelector<HTMLButtonElement>('.my-role-action')!.click());
+            await settle(() => headingScrolls === 1);
+            assert.equal(document.querySelector('.page-heading__eyebrow')!.textContent, 'Режим клиента');
+            await act(async () => document.querySelector<HTMLButtonElement>('.my-role-action')!.click());
+            await settle(() => headingScrolls === 2);
+            await act(async () =>
+                document.querySelectorAll<HTMLButtonElement>('.my-section-tabs button')[1].click(),
+            );
+            await settle(() => !!document.querySelector('.my-section-tabs button.is-active:last-child'));
+            assert.equal(headingScrolls, 2, 'Changing the list without a role switch must not scroll');
+        } finally {
+            HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        }
 
         await mount('/trip-actions-test', true, 'ru', true);
         await settle(() => document.querySelectorAll('.details-request-panel').length === 2);
