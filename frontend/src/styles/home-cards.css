@@ -53,5 +53,12 @@ html[data-layout='mobile'] .dashboard-orders .orders-list {
 .dashboard-orders .order-card,
 .dashboard-orders .sg-state {
     box-sizing: border-box;
-    min-height: 300px;
+    min-height: 360px;
+}
+.dashboard-orders .order-card__description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
 }
