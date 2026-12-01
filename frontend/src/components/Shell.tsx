@@ -1,7 +1,8 @@
 import { BalanceNotice } from '../balance/BalanceNotice';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { useLanguage } from '../i18n';
+import { languages, useLanguage } from '../i18n';
+import type { Language } from '../types';
 import { useLayout } from '../layout';
 import { useSession } from '../session';
 import { Action, Avatar, DateTime, Icon, Modal } from './ui';
@@ -21,11 +22,12 @@ const links = [
     { key: 'my', to: '/?view=my', icon: 'inbox' },
     { key: 'profile', to: '/profile.html', icon: 'user' },
 ];
+const languageCodes: Record<Language, string> = { ru: 'РУС', ky: 'КЫР', en: 'ENG' };
 export function LanguageSwitch({ className = '' }: { className?: string }) {
     const { language, t } = useLanguage();
     const { saveLanguage, savingLanguage } = useSession();
     const [failed, setFailed] = useState(false);
-    async function choose(next: 'ru' | 'ky') {
+    async function choose(next: Language) {
         try {
             await saveLanguage(next);
             setFailed(false);
@@ -36,7 +38,7 @@ export function LanguageSwitch({ className = '' }: { className?: string }) {
     return (
         <>
             <div className={`sg-lang ${className}`} role="group" aria-label={t('language.label')}>
-                {(['ru', 'ky'] as const).map((value) => (
+                {languages.map((value) => (
                     <button
                         key={value}
                         type="button"
@@ -46,7 +48,7 @@ export function LanguageSwitch({ className = '' }: { className?: string }) {
                         aria-pressed={language === value}
                         onClick={() => void choose(value)}
                     >
-                        {value === 'ru' ? 'РУС' : 'КЫР'}
+                        {languageCodes[value]}
                     </button>
                 ))}
             </div>

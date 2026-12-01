@@ -37,7 +37,8 @@
         "test:chat-read": "node scripts/check-chat-read.mjs",
         "test:profile-hero": "node scripts/check-profile-hero.mjs",
         "test:place-types": "node scripts/check-place-types.mjs",
-        "test:service-vehicle-catalog": "node scripts/check-service-vehicle-catalog.mjs"
+        "test:service-vehicle-catalog": "node scripts/check-service-vehicle-catalog.mjs",
+        "test:english-language": "node scripts/check-english-language.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",

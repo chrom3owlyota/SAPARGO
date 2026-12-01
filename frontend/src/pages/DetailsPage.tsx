@@ -41,7 +41,7 @@ export default function DetailsPage() {
     const location = useLocation();
     const requestedType = (params.get('type') || 'trip') as PublicationType;
     const id = params.get('id') || '';
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const colorName = useColorName();
     const backPath = publicationBackPath(params, location.state);
     const backLink = <BackLink className="sg-inline-action" to={backPath} replace />;
@@ -205,7 +205,7 @@ export default function DetailsPage() {
                                 {'weightKg' in item && type !== 'animals' && (
                                     <>
                                         {row('fields.weightKg', item.weightKg)}
-                                        {row('fields.dimensions', itemSizeLabel(item) || '—')}
+                                        {row('fields.dimensions', itemSizeLabel(item, language) || '—')}
                                     </>
                                 )}
                                 {'vehicleType' in item && (

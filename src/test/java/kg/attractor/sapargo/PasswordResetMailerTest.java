@@ -30,8 +30,11 @@ class PasswordResetMailerTest {
         assertArrayEquals(new String[]{"bound@example.com"}, message.getValue().getTo());
         assertNull(message.getValue().getCc());
         assertNull(message.getValue().getBcc());
-        assertEquals(language == Language.KY ? "SaparGo: сырсөздү калыбына келтирүү" : "SaparGo: восстановление пароля",
-                message.getValue().getSubject());
+        assertEquals(switch (language) {
+            case KY -> "SaparGo: сырсөздү калыбына келтирүү";
+            case EN -> "SaparGo: password recovery";
+            case RU -> "SaparGo: восстановление пароля";
+        }, message.getValue().getSubject());
         assertTrue(message.getValue().getText().contains("https://sapargo.test/reset-password.html#token=test-token"));
     }
 }

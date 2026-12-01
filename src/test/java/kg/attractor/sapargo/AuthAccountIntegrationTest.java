@@ -68,7 +68,7 @@ class AuthAccountIntegrationTest {
                 case "missing" -> request.remove("language");
                 case "null" -> request.put("language", null);
                 case "empty" -> request.put("language", "");
-                default -> request.put("language", "en");
+                default -> request.put("language", "de");
             }
             MockHttpSession session = new MockHttpSession();
             json(post("/api/auth/register"), session, request)
@@ -81,8 +81,8 @@ class AuthAccountIntegrationTest {
     }
 
     @Test
-    void registrationCreatesClientAndAuthenticatedSessionForBothLanguages() throws Exception {
-        for (String language : List.of("ru", "ky")) {
+    void registrationCreatesClientAndAuthenticatedSessionForEveryLanguage() throws Exception {
+        for (String language : List.of("ru", "ky", "en")) {
             String email = email();
             MockHttpSession session = new MockHttpSession();
             json(post("/api/auth/register"), session, registration(email, language))
@@ -100,6 +100,21 @@ class AuthAccountIntegrationTest {
             assertFalse(vehicles.existsByOwner_Id(user.getId()));
             assertAuthority(session, "ROLE_CLIENT");
         }
+    }
+
+    @Test
+    void englishLanguageIsSavedInAccount() throws Exception {
+        String email = email();
+        MockHttpSession session = new MockHttpSession();
+        json(post("/api/auth/register"), session, registration(email, "ru")).andExpect(status().isCreated());
+        json(patch("/api/account/language"), session, Map.of("language", "en"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.language").value("en"));
+        assertEquals(Language.EN, users.findByEmailIgnoreCase(email).orElseThrow().getLanguage());
+        mvc.perform(get("/api/account").session(session))
+                .andExpect(jsonPath("$.language").value("en"));
+        json(patch("/api/account/language"), session, Map.of("language", "de"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -24,7 +24,7 @@ public class MapController {
     }
 
     @Operation(summary = "Найти населённый пункт",
-            description = "Все. `q`: 2-200 символов, `language`: ru/ky (по умолчанию ru). 200 `{\"items\":[PlaceResponse]}`, максимум 10: LocationResponse плюс name, type (CITY, VILLAGE, AIRPORT, STATION, BUS_STATION, DISTRICT, PLACE) и area. пустой список, если нет совпадений.")
+            description = "Все. `q`: 2-200 символов, `language`: ru/ky/en (по умолчанию ru). 200 `{\"items\":[PlaceResponse]}`, максимум 10: LocationResponse плюс name, type (CITY, VILLAGE, AIRPORT, STATION, BUS_STATION, DISTRICT, PLACE) и area. пустой список, если нет совпадений.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @ApiResponse(responseCode = "429", description = "Слишком много запросов (map_rate_limited)")
