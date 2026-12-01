@@ -9,5 +9,5 @@ import java.util.UUID;
 
 public record CommissionSettingResponse(UUID id, CommissionScope scope, OrderType serviceType,
                                         String vehicleType, boolean enabled, BigDecimal percent,
-                                        UUID updatedBy, OffsetDateTime updatedAt) {
+                                        UUID updatedBy, OffsetDateTime updatedAt, String serviceCategory) {
 }

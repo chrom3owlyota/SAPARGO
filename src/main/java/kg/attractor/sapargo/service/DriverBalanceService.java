@@ -104,11 +104,17 @@ public class DriverBalanceService {
     @Transactional
     public void charge(User driver, OrderType type, UUID orderId, String vehicleType,
                        BigDecimal orderAmount, String orderLink) {
+        charge(driver, type, orderId, vehicleType, null, orderAmount, orderLink);
+    }
+
+    @Transactional
+    public void charge(User driver, OrderType type, UUID orderId, String vehicleType, String serviceCategory,
+                       BigDecimal orderAmount, String orderLink) {
         requireDriver(driver);
         BigDecimal before = lock(driver.getId());
         if (operations.existsByTypeAndOrderTypeAndOrderId(BalanceOperationType.COMMISSION, type, orderId)) return;
         if (orderAmount == null) throw new ApiException(HttpStatus.CONFLICT, "order_total_required");
-        CommissionCalculationResponse calculation = commissions.calculate(type, vehicleType, orderAmount);
+        CommissionCalculationResponse calculation = commissions.calculate(type, vehicleType, serviceCategory, orderAmount);
         BigDecimal debit = calculation.commission().negate();
         BigDecimal after = before.add(debit);
         jdbc.update("update driver_balances set amount = ? where driver_id = ?", after, driver.getId());

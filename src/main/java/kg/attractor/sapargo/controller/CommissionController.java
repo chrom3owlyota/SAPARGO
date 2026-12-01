@@ -31,7 +31,7 @@ public class CommissionController {
     }
 
     @Operation(summary = "Сохранить правило комиссии",
-            description = "ADMIN + CSRF. Создать или заменить по ключу `(scope, serviceType, vehicleType)`.")
+            description = "ADMIN + CSRF. Создать или заменить по ключу `(scope, serviceType, serviceCategory, vehicleType)`.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @PutMapping
     public CommissionSettingResponse upsert(@RequestBody CommissionSettingRequest request) {
@@ -39,13 +39,15 @@ public class CommissionController {
     }
 
     @Operation(summary = "Рассчитать комиссию по условиям заказа",
-            description = "Только ADMIN. Для суммы заказа в сомах применяется первое найденное правило в порядке транспорт, услуга, общая ставка. Отключённое правило или ставка 0% дают нулевую комиссию. Расчёт не создаёт финансовую операцию.")
+            description = "Только ADMIN. Для суммы заказа в сомах применяется первое найденное правило в порядке транспорт, категория услуги, тип услуги, общая ставка. Отключённое правило или ставка 0% дают нулевую комиссию. Расчёт не создаёт финансовую операцию.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/calculate")
     public CommissionCalculationResponse calculate(@RequestParam OrderType serviceType,
                                                     @RequestParam(required = false) String vehicleType,
+                                                    @RequestParam(required = false) String serviceCategory,
                                                     @RequestParam BigDecimal amount) {
-        return commissions.calculate(serviceType, vehicleType, amount);
+        if (serviceCategory == null) return commissions.calculate(serviceType, vehicleType, amount);
+        return commissions.calculate(serviceType, vehicleType, serviceCategory, amount);
     }
 
     @Operation(summary = "Удалить правило комиссии",
