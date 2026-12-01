@@ -102,7 +102,7 @@ public class DriverBalanceService {
     }
 
     @Transactional
-    public void charge(User driver, OrderType type, UUID orderId, VehicleType vehicleType,
+    public void charge(User driver, OrderType type, UUID orderId, String vehicleType,
                        BigDecimal orderAmount, String orderLink) {
         requireDriver(driver);
         BigDecimal before = lock(driver.getId());
@@ -193,7 +193,7 @@ public class DriverBalanceService {
     public record AdminOperationResult(BalanceOperation operation, boolean created) {
     }
 
-    public VehicleType vehicleType(VehicleSnapshot snapshot, Vehicle vehicle) {
+    public String vehicleType(VehicleSnapshot snapshot, Vehicle vehicle) {
         return snapshot != null && snapshot.getType() != null ? snapshot.getType()
                 : vehicle == null ? null : vehicle.getType();
     }

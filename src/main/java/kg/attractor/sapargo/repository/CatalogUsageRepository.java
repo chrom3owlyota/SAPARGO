@@ -19,10 +19,20 @@ public class CatalogUsageRepository {
                     union all select 'RIDE_REQUEST', count(*) from ride_requests
                     union all select 'FREE_TRANSPORT', count(*) from free_transports
                     """,
+            CatalogKind.SERVICE_CATEGORY, """
+                    select service_category as code, count(*) as used from cargo_requests
+                    where service_category is not null group by service_category
+                    """,
             CatalogKind.VEHICLE_TYPE, """
                     select code, sum(used) as used from (
                       select vehicle_type as code, count(*) as used from vehicles group by vehicle_type
                       union all select vehicle_type, count(*) from cargo_requests group by vehicle_type
+                      union all select vehicle_type, count(*) from ride_requests
+                        where vehicle_type is not null group by vehicle_type
+                      union all select vehicle_type, count(*) from parcel_orders
+                        where vehicle_type is not null group by vehicle_type
+                      union all select vehicle_type, count(*) from commission_settings
+                        where vehicle_type is not null group by vehicle_type
                     ) usage group by code
                     """,
             CatalogKind.BODY_TYPE, "select body_type as code, count(*) as used from vehicles where body_type is not null group by body_type",

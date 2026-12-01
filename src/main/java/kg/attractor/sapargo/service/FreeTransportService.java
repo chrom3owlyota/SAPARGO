@@ -6,7 +6,6 @@ import kg.attractor.sapargo.dto.FreeTransportResponse;
 import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
-import kg.attractor.sapargo.models.enums.VehicleType;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -18,7 +17,7 @@ public interface FreeTransportService {
     FreeTransportResponse findById(UUID id);
 
     PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey,
-            String toLocalityKey, String areaLocalityKey, LocalDate date, VehicleType vehicleType,
+            String toLocalityKey, String areaLocalityKey, LocalDate date, String vehicleType,
             int page, int size);
 
     PageResponse<FreeTransportResponse> findMine(MyScope scope, int page, int size);
@@ -27,5 +26,5 @@ public interface FreeTransportService {
 
     FreeTransportResponse withdraw(UUID id);
     PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey, String toLocalityKey, String areaLocalityKey,
-            LocalDate date, VehicleType vehicleType, Integer minSeats, BigDecimal maxPrice, int page, int size);
+            LocalDate date, String vehicleType, Integer minSeats, BigDecimal maxPrice, int page, int size);
 }

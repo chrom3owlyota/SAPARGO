@@ -10,7 +10,6 @@ import kg.attractor.sapargo.dto.FreeTransportResponse;
 import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.models.enums.FreeTransportMode;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.service.FreeTransportService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -59,11 +58,12 @@ public class FreeTransportController {
             @RequestParam(required = false) String toLocalityKey,
             @RequestParam(required = false) String areaLocalityKey,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) VehicleType vehicleType,
+            @RequestParam(required = false) String vehicleType,
             @RequestParam(required = false) String minSeats,
             @RequestParam(required = false) String maxPrice,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        vehicleType = SearchFilterValues.code(vehicleType);
         if (minSeats == null && maxPrice == null) return transports.search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey,
                 date, vehicleType, page, size);
         return transports.search(mode, fromLocalityKey, toLocalityKey, areaLocalityKey, date, vehicleType, SearchFilterValues.minSeats(minSeats), SearchFilterValues.maxPrice(maxPrice), page, size);

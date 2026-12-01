@@ -11,4 +11,8 @@ public interface CatalogService {
     List<CatalogItemResponse> labels(CatalogKind kind);
 
     String requireActive(CatalogKind kind, String code, String field);
+
+    String requireApplicable(CatalogKind kind, String code, String usage, String field);
+
+    boolean cargoVehicle(String code);
 }

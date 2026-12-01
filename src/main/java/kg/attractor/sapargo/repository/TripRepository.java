@@ -5,7 +5,6 @@ import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
 import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import kg.attractor.sapargo.models.enums.TripStatus;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -50,13 +49,13 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
                       @Param("dateTo") OffsetDateTime dateTo, @Param("parcelsOnly") boolean parcelsOnly,
                       @Param("confirmed") PassengerRequestStatus confirmed,
                       @Param("minSeats") Integer minSeats, @Param("maxPrice") BigDecimal maxPrice,
-                      @Param("vehicleType") VehicleType vehicleType,
+                      @Param("vehicleType") String vehicleType,
                       @Param("allowsAnimals") Boolean allowsAnimals, Pageable pageable);
 
     default Page<Trip> search(TripStatus status, OffsetDateTime now, String fromKey, String toKey,
                               boolean filterDate, OffsetDateTime dateFrom, OffsetDateTime dateTo,
                               boolean parcelsOnly, PassengerRequestStatus confirmed, Integer minSeats,
-                              BigDecimal maxPrice, VehicleType vehicleType, Pageable pageable) {
+                              BigDecimal maxPrice, String vehicleType, Pageable pageable) {
         return search(status, now, fromKey, toKey, filterDate, dateFrom, dateTo, parcelsOnly,
                 confirmed, minSeats, maxPrice, vehicleType, null, pageable);
     }

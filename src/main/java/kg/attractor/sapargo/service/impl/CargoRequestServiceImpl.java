@@ -11,6 +11,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.CatalogKind;
+import kg.attractor.sapargo.models.enums.CatalogUsage;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.service.CargoRequestService;
 import kg.attractor.sapargo.service.CatalogService;
@@ -138,10 +139,10 @@ public class CargoRequestServiceImpl implements CargoRequestService {
     }
 
     private void fill(CargoRequest cargoRequest, CargoRequestCreateRequest request) {
-        if (request.vehicleType() == kg.attractor.sapargo.models.enums.VehicleType.CAR
-                || request.vehicleType() == kg.attractor.sapargo.models.enums.VehicleType.MINIVAN) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
-        }
+        String vehicleType = catalogValue(CatalogKind.VEHICLE_TYPE, cargoRequest.getVehicleType(),
+                request.vehicleType(), CatalogUsage.CARGO, "vehicleType");
+        String serviceCategory = optionalCatalogValue(CatalogKind.SERVICE_CATEGORY,
+                cargoRequest.getServiceCategory(), request.serviceCategory(), CatalogUsage.CARGO);
         boolean changeSize = ItemSizes.hasValues(request.size()) || Boolean.TRUE.equals(request.sizeChanged());
         var newSize = changeSize ? ItemSizes.read(request.size()) : null;
         if (changeSize) {
@@ -166,7 +167,8 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         cargoRequest.setTo(toLocation(request.to()));
         cargoRequest.setDepartureAt(request.departureAt());
         cargoRequest.setCargoType(request.cargoType().trim());
-        cargoRequest.setVehicleType(request.vehicleType());
+        cargoRequest.setVehicleType(vehicleType);
+        cargoRequest.setServiceCategory(serviceCategory);
         cargoRequest.setWeightKg(request.weightKg().setScale(3));
         if (changeSize) {
             cargoRequest.setLengthM(newSize.getLengthCm().movePointLeft(2).setScale(4));
@@ -189,9 +191,10 @@ public class CargoRequestServiceImpl implements CargoRequestService {
     }
 
     private void fill(CargoRequest animalRequest, AnimalRequestCreateRequest request) {
-        if (!request.vehicleType().isCargo()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
-        }
+        String vehicleType = catalogValue(CatalogKind.VEHICLE_TYPE, animalRequest.getVehicleType(),
+                request.vehicleType(), CatalogUsage.CARGO, "vehicleType");
+        String serviceCategory = optionalCatalogValue(CatalogKind.SERVICE_CATEGORY,
+                animalRequest.getServiceCategory(), request.serviceCategory(), CatalogUsage.ANIMALS);
         animalRequest.setContactMethod(request.contactMethod());
         animalRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         animalRequest.setFrom(toLocation(request.from()));
@@ -200,12 +203,24 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         animalRequest.setCargoType(null);
         animalRequest.setAnimalType(catalogService.requireActive(CatalogKind.ANIMAL_TYPE, request.animalType(), "animalType"));
         animalRequest.setAnimalCount(request.animalCount().intValueExact());
-        animalRequest.setVehicleType(request.vehicleType());
+        animalRequest.setVehicleType(vehicleType);
+        animalRequest.setServiceCategory(serviceCategory);
         animalRequest.setWeightKg(null);
         animalRequest.setDimensions(null);
         animalRequest.setBudget(OfferMapper.money(request.budget()));
         animalRequest.setComment(OfferMapper.trimToNull(request.comment()));
         animalRequest.setLoaders(0);
+    }
+
+    private String catalogValue(CatalogKind kind, String current, String requested, String usage, String field) {
+        String value = requested == null ? null : requested.trim();
+        if (value != null && value.equals(current)) return value;
+        return catalogService.requireApplicable(kind, value, usage, field);
+    }
+
+    private String optionalCatalogValue(CatalogKind kind, String current, String requested, String usage) {
+        if (requested == null || requested.isBlank()) return null;
+        return catalogValue(kind, current, requested, usage, "serviceCategory");
     }
 
     private Location toLocation(LocationRequest request) {

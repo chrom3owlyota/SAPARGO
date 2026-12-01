@@ -4,9 +4,10 @@ import kg.attractor.sapargo.dto.VehicleRequest;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.enums.CatalogKind;
 import kg.attractor.sapargo.models.enums.VehicleColor;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.VehicleRepository;
+import kg.attractor.sapargo.service.CatalogService;
 import kg.attractor.sapargo.service.VehicleService;
 import jakarta.persistence.EntityManager;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.Optional;
 
@@ -21,10 +23,13 @@ import java.util.Optional;
 public class VehicleServiceImpl implements VehicleService {
     private final VehicleRepository vehicleRepository;
     private final EntityManager entityManager;
+    private final CatalogService catalogService;
 
-    public VehicleServiceImpl(VehicleRepository vehicleRepository, EntityManager entityManager) {
+    public VehicleServiceImpl(VehicleRepository vehicleRepository, EntityManager entityManager,
+                              CatalogService catalogService) {
         this.vehicleRepository = vehicleRepository;
         this.entityManager = entityManager;
+        this.catalogService = catalogService;
     }
 
     @Override
@@ -56,7 +61,7 @@ public class VehicleServiceImpl implements VehicleService {
         if (existsByOwnerId(owner.getId())) {
             throw new ApiException(HttpStatus.CONFLICT, "vehicle_already_exists");
         }
-        validateConditionalFields(request, fieldPrefix);
+        validateConditionalFields(request, fieldPrefix, null);
 
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
@@ -71,7 +76,7 @@ public class VehicleServiceImpl implements VehicleService {
         if (isInUse(vehicle) && !sameExceptAnimalSupport(vehicle, request)) {
             throw new ApiException(HttpStatus.CONFLICT, "vehicle_in_use");
         }
-        validateConditionalFields(request, "");
+        validateConditionalFields(request, "", vehicle.getType());
         apply(vehicle, request);
         return vehicleRepository.saveAndFlush(vehicle);
     }
@@ -81,7 +86,7 @@ public class VehicleServiceImpl implements VehicleService {
     }
 
     private void apply(Vehicle vehicle, VehicleRequest request) {
-        vehicle.setType(request.type());
+        vehicle.setType(request.type().trim());
         vehicle.setBrand(request.brand().trim());
         vehicle.setModel(request.model().trim());
         vehicle.setLicensePlate(request.licensePlate().trim());
@@ -93,7 +98,7 @@ public class VehicleServiceImpl implements VehicleService {
     }
 
     private boolean sameExceptAnimalSupport(Vehicle vehicle, VehicleRequest request) {
-        return vehicle.getType() == request.type()
+        return Objects.equals(vehicle.getType(), request.type().trim())
                 && vehicle.getBrand().equals(request.brand().trim())
                 && vehicle.getModel().equals(request.model().trim())
                 && vehicle.getLicensePlate().equals(request.licensePlate().trim())
@@ -108,10 +113,10 @@ public class VehicleServiceImpl implements VehicleService {
         return first.compareTo(second) == 0;
     }
 
-    private void validateConditionalFields(VehicleRequest request, String fieldPrefix) {
-        boolean cargo = request.type() == VehicleType.PORTER
-                || request.type() == VehicleType.GAZELLE
-                || request.type() == VehicleType.TRUCK;
+    private void validateConditionalFields(VehicleRequest request, String fieldPrefix, String currentType) {
+        String type = request.type().trim();
+        if (!type.equals(currentType)) catalogService.requireActive(CatalogKind.VEHICLE_TYPE, type, fieldPrefix + "type");
+        boolean cargo = catalogService.cargoVehicle(type);
 
         String loadCapacityField = fieldPrefix + "loadCapacityKg";
         String bodyTypeField = fieldPrefix + "bodyType";

@@ -142,7 +142,7 @@ public class TripMatchServiceImpl implements TripMatchService {
                 request.getDimensions(), money(request.getBudget()), request.getComment(), request.getLoaders(),
                 request.getStatus(), true, toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()),
                 request.getRequestType(), request.getAnimalType(), request.getAnimalCount(), request.getContactMethod(),
-                request.getLengthM(), request.getWidthM(), request.getHeightM());
+                request.getLengthM(), request.getWidthM(), request.getHeightM(), request.getServiceCategory());
     }
 
     private static LocationResponse location(Location value) {

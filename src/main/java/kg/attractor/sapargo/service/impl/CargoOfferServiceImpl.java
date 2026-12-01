@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.UUID;
 import java.util.List;
+import java.util.Objects;
 
 import static kg.attractor.sapargo.service.impl.OfferMapper.conflict;
 import static kg.attractor.sapargo.service.impl.OfferMapper.forbidden;
@@ -101,7 +102,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         if (!acceptsOffers(cargo) || restrictionService.isRestricted(cargo.getClient().getId())) {
             throw conflict("publication_closed");
         }
-        if (vehicle.getType() != cargo.getVehicleType()) {
+        if (!Objects.equals(vehicle.getType(), cargo.getVehicleType())) {
             throw conflict("vehicle_type_mismatch");
         }
         if (cargo.getRequestType() == CargoRequestKind.ANIMALS && !vehicle.isSupportsAnimalTransport()) {
@@ -201,7 +202,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         }
         restrictionService.requireAvailable(offer.getVehicle().getOwner());
         Vehicle currentVehicle = vehicles.findByOwnerIdForUpdate(offer.getVehicle().getOwner().getId());
-        if (currentVehicle.getType() != cargo.getVehicleType()) {
+        if (!Objects.equals(currentVehicle.getType(), cargo.getVehicleType())) {
             throw conflict("vehicle_type_mismatch");
         }
         if (cargo.getRequestType() == CargoRequestKind.ANIMALS && !currentVehicle.isSupportsAnimalTransport()) {
