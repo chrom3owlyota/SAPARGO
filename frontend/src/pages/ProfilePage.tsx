@@ -132,6 +132,7 @@ export default function ProfilePage() {
     const navigate = useNavigate();
     const [editing, setEditing] = useState(location.hash === '#vehicle' && !account?.vehicle);
     const [added, setAdded] = useState(false);
+    const [photoOpen, setPhotoOpen] = useState(false);
     const rating = useQuery({
         queryKey: ['public-profile', account?.id],
         queryFn: ({ signal }) => request<PublicProfile>(`/api/users/${account!.id}`, { signal }),
@@ -139,6 +140,11 @@ export default function ProfilePage() {
     });
     if (!account) return null;
     const vehicle = account.vehicle;
+    const mainRole = account.roles.includes('ADMIN')
+        ? 'ADMIN'
+        : account.roles.includes('DRIVER')
+          ? 'DRIVER'
+          : 'CLIENT';
     const publicUrl = profileLink(account.id);
     const menu = [
         ['/?view=my', 'inbox', 'profileUi.myOrders'],
@@ -153,45 +159,93 @@ export default function ProfilePage() {
         <div className="sg-page">
             <div className="sg-container profile">
                 <h1 className="profile-page-heading">{t('nav.profile')}</h1>
-                <section className="profile-identity sg-card">
-                    <div className="profile__head">
-                        <Avatar name={account.name} userId={account.id} />
-                        <div className="profile__title">
-                            <h2>{account.name}</h2>
-                            <p className="profile-email">
-                                {t('fields.email')}: {account.email}
-                            </p>
-                            {rating.data?.registeredAt && (
-                                <p className="profile-since sg-muted">
-                                    {t('publicProfile.since')}{' '}
-                                    <DateTime value={rating.data.registeredAt} numeric />
-                                </p>
-                            )}
-                            <Link className="sg-inline-action profile-rating" to={`${publicUrl}#reviews`}>
-                                <Icon name="star" size={16} />
-                                {rating.data?.rating != null
-                                    ? t('reviews.summary', {
-                                          average: rating.data.rating,
-                                          count: rating.data.reviewsCount,
-                                      })
-                                    : t('profileUi.noReviews')}
-                                <Icon name="chevron-right" size={16} />
-                            </Link>
+                <section className="profile-identity profile-hero sg-card">
+                    <div className="profile-hero__top">
+                        <div className="profile-hero__avatar">
+                            <Avatar name={account.name} userId={account.id} />
+                            <button
+                                type="button"
+                                className="profile-hero__camera"
+                                aria-label={t('profileUi.changePhoto')}
+                                aria-expanded={photoOpen}
+                                onClick={() => setPhotoOpen(!photoOpen)}
+                            >
+                                <Icon name="camera" size={16} />
+                            </button>
                         </div>
-                        <Link
-                            className="sg-btn sg-btn--outline sg-btn--sm profile-public-link"
-                            to={publicUrl}
-                        >
+                        <div className="profile-hero__who">
+                            <h2 className="profile-hero__name">{account.name}</h2>
+                            <span className="profile-hero__role">
+                                <Icon name="shield" size={14} />
+                                {t(`profileUi.roleBadge.${mainRole}`)}
+                            </span>
+                        </div>
+                        <Link className="sg-btn profile-hero__public" to={publicUrl}>
                             <Icon name="eye" size={18} />
                             {t('profile.viewPublic')}
                         </Link>
                     </div>
-                    <details className="profile-photo-preview">
-                        <summary className="sg-inline-action">{t('profileUi.profilePhoto')}</summary>
-                        <div className="profile-photo-preview__body">
+                    <ul className="profile-hero__facts">
+                        <li className="profile-hero__email">
+                            <Icon name="mail" size={16} />
+                            <span>{account.email}</span>
+                        </li>
+                        <li className="profile-hero__since">
+                            <Icon name="calendar" size={16} />
+                            {rating.isError ? (
+                                <span>{t('profileUi.sinceFailed')}</span>
+                            ) : (
+                                <span>
+                                    {t('publicProfile.since')}{' '}
+                                    {rating.data?.registeredAt ? (
+                                        <DateTime value={rating.data.registeredAt} numeric />
+                                    ) : (
+                                        '…'
+                                    )}
+                                </span>
+                            )}
+                        </li>
+                        <li className="profile-hero__reviews">
+                            {rating.isError ? (
+                                <button type="button" onClick={() => void rating.refetch()}>
+                                    <Icon name="star" size={16} />
+                                    <span>{t('profileUi.reviewsFailed')}</span>
+                                </button>
+                            ) : rating.isPending ? (
+                                <>
+                                    <Icon name="star" size={16} />
+                                    <span>{t('states.loading')}</span>
+                                </>
+                            ) : (
+                                <Link to={`${publicUrl}#reviews`}>
+                                    {rating.data.rating == null && <Icon name="star" size={16} />}
+                                    <span>
+                                        {rating.data.rating != null
+                                            ? t('reviews.summary', {
+                                                  average: rating.data.rating,
+                                                  count: rating.data.reviewsCount,
+                                              })
+                                            : t('profileUi.noReviews')}
+                                    </span>
+                                    <Icon name="chevron-right" size={16} />
+                                </Link>
+                            )}
+                        </li>
+                    </ul>
+                    <button
+                        type="button"
+                        className="sg-btn sg-btn--outline profile-hero__photo-btn"
+                        aria-expanded={photoOpen}
+                        onClick={() => setPhotoOpen(!photoOpen)}
+                    >
+                        <Icon name="camera" size={18} />
+                        {t('profileUi.profilePhoto')}
+                    </button>
+                    {photoOpen && (
+                        <div className="profile-hero__photos profile-photo-preview__body">
                             <Photos ownerType="PROFILE" ownerId={account.id} editable />
                         </div>
-                    </details>
+                    )}
                 </section>
                 <div className="profile__grid">
                     <div className="profile__column">
