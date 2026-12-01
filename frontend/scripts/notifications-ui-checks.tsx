@@ -305,6 +305,8 @@ export async function run() {
         assert.equal(document.querySelectorAll('.notification-group--actions .notification-row').length, 2);
         assert.ok(driverItems[0].read === false);
         assert.ok(document.querySelector<HTMLButtonElement>('.notifications__read-all')?.disabled);
+        if (!document.querySelector('[data-role-choice="driver"]')) await click('.sg-header__menu');
+        assert.ok(document.querySelector('[data-role-choice="driver"]'), 'Role switch lives in settings');
         await click('[data-role-choice="driver"]');
         await settle(() => document.querySelector('.notifications__filter')?.textContent === 'Все · 1');
         assert.equal(document.querySelector('.notification-count')?.textContent, '1');
@@ -312,6 +314,8 @@ export async function run() {
         await click('.notifications__filter:nth-child(3)');
         await settle(() => !!document.querySelector('[data-notification-id="driver-only"]'));
         assert.equal(document.querySelectorAll('.notification-row').length, 1);
+        if (!document.querySelector('[data-role-choice="client"]')) await click('.sg-header__menu');
+        assert.ok(document.querySelector('[data-role-choice="client"]'), 'Role switch lives in settings');
         await click('[data-role-choice="client"]');
         await settle(() => document.querySelector('.notifications__filter')?.textContent === 'Все · 27');
         assert.equal(path, '/notifications.html?category=OFFERS');
