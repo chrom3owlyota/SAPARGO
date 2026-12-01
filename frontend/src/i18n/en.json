@@ -236,7 +236,9 @@
         "heightM": "Height",
         "needsLoaders": "Loaders needed",
         "needsLoadersHint": "Check this if the driver needs to find helpers for loading and unloading.",
-        "previousCargoSize": "Dimensions from the previous draft:"
+        "previousCargoSize": "Dimensions from the previous draft:",
+        "serviceCategory": "Service category",
+        "noServiceCategory": "No category"
     },
     "placeholders": {
         "email": "name@example.com",
@@ -324,7 +326,8 @@
             "invalid": "Enter a number in meters, for example 1.5.",
             "out_of_range": "Enter from 0.01 to 30 m.",
             "invalid_precision": "No more than two decimal places."
-        }
+        },
+        "catalog_applies_to": "Choose at least one applicability option."
     },
     "errors": {
         "network_error": "No connection to the server. Check your internet and try again.",
@@ -413,7 +416,8 @@
         "balance_top_up_amount_invalid": "Enter an amount from 0.01 to 1,000,000,000 som with no more than two decimal places.",
         "promotion_card_invalid": "Check the card number, cardholder name, expiry date and CVC/CVV.",
         "departure_not_reached": "The order can be completed only after the departure time.",
-        "publication_locked": "The terms are already agreed with the participant: the route, date and price cannot be changed unilaterally."
+        "publication_locked": "The terms are already agreed with the participant: the route, date and price cannot be changed unilaterally.",
+        "catalog_applicability_locked": "This value is already used in records, so its applicability cannot be changed."
     },
     "status": {
         "trip": {
@@ -492,7 +496,15 @@
         "MINIVAN": "Minivan",
         "PORTER": "Porter",
         "GAZELLE": "Gazelle",
-        "TRUCK": "Truck"
+        "TRUCK": "Truck",
+        "TAXI": "Taxi",
+        "MINIBUS": "Minibus",
+        "BUS": "Bus",
+        "VAN": "Van",
+        "SEMI_TRUCK": "Semi-truck",
+        "TOW_TRUCK": "Tow truck",
+        "SPECIAL_EQUIPMENT": "Special equipment",
+        "OTHER": "Other"
     },
     "vehicleColor": {
         "WHITE": "White",
@@ -590,7 +602,8 @@
             "PUBLISHED": "Newest first",
             "PRICE_ASC": "Cheapest first",
             "PRICE_DESC": "Most expensive first"
-        }
+        },
+        "anyServiceCategory": "Any category"
     },
     "card": {
         "trip": "Trip",
@@ -2140,7 +2153,8 @@
             "HIGHLIGHT": "Highlight",
             "URGENT": "Urgent",
             "PROMOTION": "Promotion",
-            "PROMOTION_TARIFF": "Promotion rate"
+            "PROMOTION_TARIFF": "Promotion rate",
+            "SERVICE_CATEGORY": "Service categories"
         },
         "changeFields": {
             "removed": "Removed by an administrator",
@@ -2421,7 +2435,18 @@
         "disableHint": "A disabled value cannot be chosen for a new request. Existing requests are kept.",
         "deleteTitle": "Delete the catalog value?",
         "chooseAgain": "The value is unavailable. Choose another one.",
-        "noActive": "No active values yet. Creating requests of this kind is temporarily unavailable."
+        "noActive": "No active values yet. Creating requests of this kind is temporarily unavailable.",
+        "appliesTo": "Applies to",
+        "usages": {
+            "PASSENGER": "Passenger transport",
+            "CARGO": "Cargo transport",
+            "ANIMALS": "Animal transport"
+        },
+        "appliesToHint": {
+            "VEHICLE_TYPE": "Passenger types are offered in passenger requests and the trip filter, cargo types in cargo requests and animal transport. A type that applies only to cargo requires a load capacity and takes one passenger on a trip.",
+            "SERVICE_CATEGORY": "The category appears in the form, card and search filter of the selected request types."
+        },
+        "appliesToLocked": "This value is already in use, so its applicability cannot be changed."
     },
     "adminReviews": {
         "authorId": "Review author",
@@ -2792,5 +2817,9 @@
         "edit": "Change recipient",
         "save": "Save",
         "saved": "Recipient saved"
+    },
+    "serviceCategory": {
+        "MOVING": "Moving",
+        "COMMERCIAL_CARGO": "Commercial cargo"
     }
 }
