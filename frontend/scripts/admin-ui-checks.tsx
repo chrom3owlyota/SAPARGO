@@ -235,16 +235,16 @@ export function run() {
         assert.match(catalog, /Код · GLASS/);
         assert.doesNotMatch(catalog, /Код \* · GLASS/);
         assert.doesNotMatch(catalog, language === 'ru' ? />Удалить</ : />Өчүрүү</);
-        const readonly = render('/admin.html?tab=catalog&kind=VEHICLE_TYPE', admin, (client) =>
+        const readonly = render('/admin.html?tab=catalog&kind=SERVICE_TYPE', admin, (client) =>
             client.setQueryData(
-                ['admin', admin.id, 'catalog', { kind: 'VEHICLE_TYPE' }],
+                ['admin', admin.id, 'catalog', { kind: 'SERVICE_TYPE' }],
                 [
                     {
                         id: 'v',
-                        kind: 'VEHICLE_TYPE',
-                        code: 'TRUCK',
-                        nameRu: 'Грузовик',
-                        nameKy: 'Жүк ташуучу',
+                        kind: 'SERVICE_TYPE',
+                        code: 'TRIP',
+                        nameRu: 'Поездка',
+                        nameKy: 'Сапар',
                         active: true,
                         system: true,
                         editable: false,
