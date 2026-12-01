@@ -46,14 +46,47 @@ public class MapServiceImpl implements MapService {
                     double latitude, double longitude, double radiusKm) {
 
         String name(String language) {
+            if ("en".equals(language)) return nameEn();
             return "ky".equals(language) ? nameKy : nameRu;
+        }
+
+        String nameEn() {
+            return ENGLISH_NAMES.getOrDefault(key, nameRu);
         }
 
         boolean named(String name) {
             String value = normalize(name);
-            return value.equals(normalize(nameRu)) || value.equals(normalize(nameKy));
+            return value.equals(normalize(nameRu)) || value.equals(normalize(nameKy))
+                    || value.equals(normalize(nameEn()));
         }
     }
+
+    static final Map<String, String> ENGLISH_NAMES = Map.ofEntries(
+            Map.entry("kg:bishkek", "Bishkek"),
+            Map.entry("kg:osh", "Osh"),
+            Map.entry("kg:naryn", "Naryn"),
+            Map.entry("kg:cholpon-ata", "Cholpon-Ata"),
+            Map.entry("kg:bosteri", "Bosteri"),
+            Map.entry("kg:karakol", "Karakol"),
+            Map.entry("kg:balykchy", "Balykchy"),
+            Map.entry("kg:talas", "Talas"),
+            Map.entry("kg:jalal-abad", "Jalal-Abad"),
+            Map.entry("kg:batken", "Batken"),
+            Map.entry("kg:tokmok", "Tokmok"),
+            Map.entry("kg:kant", "Kant"),
+            Map.entry("kg:kara-balta", "Kara-Balta"),
+            Map.entry("kg:sokuluk", "Sokuluk"),
+            Map.entry("kg:kemin", "Kemin"),
+            Map.entry("kg:uzgen", "Uzgen"),
+            Map.entry("kg:kochkor", "Kochkor"),
+            Map.entry("kg:at-bashy", "At-Bashy"),
+            Map.entry("kg:toktogul", "Toktogul"),
+            Map.entry("kg:kyzyl-kiya", "Kyzyl-Kiya"),
+            Map.entry("kg:tash-kumyr", "Tash-Kumyr"),
+            Map.entry("kg:mailuu-suu", "Mailuu-Suu"),
+            Map.entry("kg:bokonbaevo", "Bokonbaevo"),
+            Map.entry("kg:tamchy", "Tamchy")
+    );
 
     static final List<Locality> LOCALITIES = List.of(
             new Locality("kg:bishkek", "Бишкек", "Бишкек", 42.8746, 74.5698, 15),
@@ -161,7 +194,7 @@ public class MapServiceImpl implements MapService {
         if (text.length() < 2 || text.length() > 200) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
-        if (!"ru".equals(language) && !"ky".equals(language)) {
+        if (!"ru".equals(language) && !"ky".equals(language) && !"en".equals(language)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
 
