@@ -20,7 +20,7 @@ public record RegisterRequest(
         @NotBlank String password,
         @Schema(minLength = AccountRules.PASSWORD_MIN_LENGTH, maxLength = AccountRules.PASSWORD_MAX_LENGTH)
         @NotBlank String passwordConfirmation,
-        @NotBlank @Pattern(regexp = "ru|ky", message = "invalid") String language,
+        @NotBlank @Pattern(regexp = "ru|ky|en", message = "invalid") String language,
         @Size(max = 64) String phone,
         @Valid VehicleRequest vehicle,
         @Schema(implementation = PhoneCountry.class, description = "Страна телефона из GET /api/phone-countries")
