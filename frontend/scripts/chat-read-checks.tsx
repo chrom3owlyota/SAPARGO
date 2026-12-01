@@ -36,6 +36,11 @@ async function settle(condition: () => boolean, rounds = 100) {
 
 export async function run() {
     assert.ok(ru.chat.read && ru.chat.sent && kg.chat.read && kg.chat.sent);
+    await scenario(false);
+    await scenario(true);
+}
+
+async function scenario(closed: boolean) {
     const messages = [
         message(9, 'Здравствуйте', false),
         message(10, 'Добрый день', true),
@@ -52,8 +57,8 @@ export async function run() {
         else if (url.pathname === path)
             data = {
                 orderType: 'PASSENGER',
-                orderStatus: 'CONFIRMED',
-                canSend: true,
+                orderStatus: closed ? 'COMPLETED' : 'CONFIRMED',
+                canSend: !closed,
                 myRole: 'CUSTOMER',
                 interlocutor: { id: 'driver', name: 'Водитель' },
                 conditions: null,
@@ -121,6 +126,9 @@ export async function run() {
         peerRead = 11;
         await settle(() => !!status(2)?.classList.contains('is-read'), 80);
         assert.ok(bubbles()[2].textContent!.includes(ru.chat.read), 'Status updates without reload');
+        if (closed) {
+            assert.ok(document.querySelector('textarea')?.disabled, 'Closed chat still does not allow sending');
+        }
     } finally {
         await act(async () => root.unmount());
         client.clear();

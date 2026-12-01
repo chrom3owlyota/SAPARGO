@@ -127,7 +127,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
     }, [path, attempt, add]);
 
     useEffect(() => {
-        if (status !== 'ready' || closed) return;
+        if (status !== 'ready') return;
         let stopped = false;
         let running = false;
         let again = false;
@@ -193,7 +193,7 @@ export function Conversation({ type, id }: { type: string; id: string }) {
             window.removeEventListener('online', online);
             pollNow.current = () => undefined;
         };
-    }, [status, closed, path, add, markRead, seePeerRead]);
+    }, [status, path, add, markRead, seePeerRead]);
 
     useEffect(() => {
         if (status === 'ready') markRead();
