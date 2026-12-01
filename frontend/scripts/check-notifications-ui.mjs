@@ -10,6 +10,12 @@ for (const key of ['window', 'document', 'localStorage', 'HTMLElement', 'Event',
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+dom.window.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+};
+dom.window.HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+};
 globalThis.ResizeObserver = class {
     observe() {}
     disconnect() {}

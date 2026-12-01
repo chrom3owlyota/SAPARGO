@@ -517,16 +517,6 @@ body:has(.publication-creation) {
 .publication-creation__review-actions > button {
     flex-shrink: 0;
 }
-.publication-creation .phone-input {
-    grid-template-columns: minmax(80px, 0.7fr) minmax(0, 1fr);
-}
-.publication-creation .phone-input__number {
-    padding: 0 10px;
-}
-.publication-creation .phone-input__number input {
-    padding: 10px 0;
-    border: 0;
-}
 
 @media (min-width: 768px) and (max-width: 1099px) {
     .creation-page--form > .create {
@@ -890,9 +880,6 @@ html[data-layout='mobile'] .creation-page:not(.creation-page--form) .create-back
 }
 .publication-creation__places:has(> .sg-field:only-child) .sg-field::before {
     display: none;
-}
-.publication-creation .phone-input__number {
-    min-width: 0;
 }
 .publication-creation .sg-hint {
     margin: 0;

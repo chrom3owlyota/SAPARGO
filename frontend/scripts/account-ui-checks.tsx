@@ -7,6 +7,7 @@ import { LanguageProvider, translate } from '../src/i18n';
 import { SessionProvider } from '../src/session';
 import { LayoutProvider } from '../src/layout';
 import { resetCsrf } from '../src/api';
+import { iconPaths } from '../src/icon-paths';
 import { nameError, passwordErrors, type AccountRules } from '../src/accountRules';
 import type { PhoneCountry } from '../src/phone';
 import type { Account, Trip, TripRequest, FreeTransport, FreeTransportRequest } from '../src/types';
@@ -420,7 +421,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         await submit('#register-form');
         await settle(() => !!document.querySelector('#register-email-error'));
         assert.equal(input('#register-name').value, 'Valid Name');
-        assert.equal(input('#register-phone').value, '755123456');
+        assert.equal(input('#register-phone').value, '755 123 456');
         assert.equal(input('.phone-input__country').value, 'KG');
         assert.equal(writes[0].body?.phone, '+996755123456');
         assert.equal(input('#register-password').value, 'я'.repeat(36));
@@ -441,6 +442,11 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
 
         for (const language of ['ru', 'ky'] as const) {
             await mount('/profile.html#settings', true, language);
+            assert.equal(document.querySelector('.profile a[href="/profile.html#settings"]'), null);
+            assert.equal(
+                document.querySelector('#settings summary svg path')!.getAttribute('d'),
+                iconPaths.gear[0],
+            );
             assert.equal(document.querySelector('#password-change-form'), null);
             assert.equal(document.querySelector('#account-password-reset-form'), null);
             assert.ok(document.querySelector<HTMLDivElement>('#password-change-panel')!.hidden);
@@ -482,7 +488,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             await change('#profile-phone-input', '+998912345678');
             await submit('#phone-form');
             await settle(() => writes.some((w) => w.path === '/api/account/phone'));
-            assert.equal(input('#profile-phone-input').value, '912345678');
+            assert.equal(input('#profile-phone-input').value, '91 234 56 78');
             assert.equal(input('#phone-form .phone-input__country').value, 'UZ');
             await act(async () => actions[1].click());
             await settle(() => !!document.querySelector('#account-password-reset-form [role="status"]'));
@@ -725,6 +731,26 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         assert.equal(input('#search-to').value, 'Ош');
         assert.equal(input('#search-date').value, '25.11.2099');
         assert.equal(input('#search-minSeats').value, '3');
+        for (const language of ['ru', 'ky'] as const) {
+            await mount('/', false, language);
+            await settle(() => !!document.querySelector('.dashboard-how'));
+            const how = document.querySelector('.dashboard-how')!;
+            assert.equal(how.querySelectorAll('.dashboard-how__step').length, 4, language);
+            assert.match(how.textContent!, language === 'ru' ? /Как это работает/ : /Бул кантип иштейт/);
+            assert.doesNotMatch(how.textContent!, /dashboard\./, language);
+            assert.deepEqual(
+                [...how.querySelectorAll('.dashboard-how__actions a')].map((link) =>
+                    link.getAttribute('href'),
+                ),
+                ['/?view=search', '/create.html?type=trip&back=home'],
+            );
+        }
+        await mount('/', true);
+        assert.equal(
+            document.querySelector('.dashboard-how'),
+            null,
+            'Signed-in users see their orders instead',
+        );
         // Exercise the actual home cards and create chooser with empty browser history.
         for (const type of ['parcel', 'cargo', 'animals']) {
             await mount('/', true);
@@ -797,6 +823,28 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             '/complaints.html',
         );
         assert.ok(document.querySelector('.my-secondary-actions')!.nextElementSibling);
+        const scrollIntoView = HTMLElement.prototype.scrollIntoView;
+        let headingScrolls = 0;
+        HTMLElement.prototype.scrollIntoView = function () {
+            if (this.classList.contains('page-heading')) headingScrolls++;
+        };
+        try {
+            await mount('/?view=my&page=1', true, 'ru', true);
+            await settle(() => !!document.querySelector('.my-role-action'));
+            assert.equal(headingScrolls, 0, 'Opening My must keep the restored position');
+            await act(async () => document.querySelector<HTMLButtonElement>('.my-role-action')!.click());
+            await settle(() => headingScrolls === 1);
+            assert.equal(document.querySelector('.page-heading__eyebrow')!.textContent, 'Режим клиента');
+            await act(async () => document.querySelector<HTMLButtonElement>('.my-role-action')!.click());
+            await settle(() => headingScrolls === 2);
+            await act(async () =>
+                document.querySelectorAll<HTMLButtonElement>('.my-section-tabs button')[1].click(),
+            );
+            await settle(() => !!document.querySelector('.my-section-tabs button.is-active:last-child'));
+            assert.equal(headingScrolls, 2, 'Changing the list without a role switch must not scroll');
+        } finally {
+            HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        }
 
         await mount('/trip-actions-test', true, 'ru', true);
         await settle(() => document.querySelectorAll('.details-request-panel').length === 2);

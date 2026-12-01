@@ -25,7 +25,7 @@ import { useLanguage } from '../i18n';
 import type { Page } from '../types';
 import { DateTime, Guest, State } from '../components/ui';
 
-import type { UserRow, Listing, OrderRow, AdminAction } from '../admin/types';
+import { listingPlace, type UserRow, type Listing, type OrderRow, type AdminAction } from '../admin/types';
 import {
     AdminNoticeProvider,
     AdminStatus,
@@ -268,7 +268,7 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                     return {
                         id: item.id,
                         kind: item.type,
-                        title: item.from + ' → ' + item.to,
+                        title: listingPlace(item),
                         meta: [item.publicId && '#' + item.publicId, t('admin.kinds.' + item.type)]
                             .filter(Boolean)
                             .join(' · '),
@@ -325,7 +325,7 @@ function ListingDetails({ item }: { item: Listing }) {
                 kind="listings"
                 icon="megaphone"
                 reference={<PublicId value={item.publicId} href={item.link} />}
-                title={item.from + ' → ' + item.to}
+                title={listingPlace(item)}
                 status={<AdminStatus value={item.status} />}
             />
             <p>{t('admin.kinds.' + item.type)}</p>
@@ -339,7 +339,7 @@ function ListingDetails({ item }: { item: Listing }) {
             {!item.removed && (
                 <ReasonAction
                     label="admin.removeListing"
-                    target={item.author.name + ' · ' + item.from + ' → ' + item.to}
+                    target={[item.author.name, listingPlace(item)].filter(Boolean).join(' · ')}
                     path={'/api/admin/listings/' + item.type + '/' + item.id + '/remove'}
                 />
             )}

@@ -80,9 +80,33 @@ export function LayoutSwitch() {
     );
 }
 
+export function RoleSwitch() {
+    const { role, setRole } = useSession();
+    const { t } = useLanguage();
+    return (
+        <>
+            <div className="sg-segmented sg-role-switch" role="group" aria-label={t('shell.role')}>
+                {(['client', 'driver'] as const).map((value) => (
+                    <button
+                        type="button"
+                        key={value}
+                        className={`sg-segmented__option${value === role ? ' is-active' : ''}`}
+                        data-role-choice={value}
+                        aria-pressed={value === role}
+                        onClick={() => setRole(value)}
+                    >
+                        {t(`shell.${value}`)}
+                    </button>
+                ))}
+            </div>
+            <p className="sg-hint sg-role-switch__hint">{t('shell.roleHint')}</p>
+        </>
+    );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
     useRememberCreationOrigin();
-    const { account, pending, error, role, isAdmin, setRole, logout } = useSession();
+    const { account, pending, error, isAdmin, logout } = useSession();
     const { t } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
@@ -247,7 +271,7 @@ export function Shell({ children }: { children: ReactNode }) {
                             aria-haspopup="dialog"
                             onClick={() => setMenu(true)}
                         >
-                            <Icon name="settings" />
+                            <Icon name="gear" />
                         </button>
                     </div>
                 </div>
@@ -261,30 +285,6 @@ export function Shell({ children }: { children: ReactNode }) {
                             <Icon name="shield" />
                             {t('nav.admin')}
                         </Link>
-                    </div>
-                )}
-                {!isAdmin && account?.vehicle && active !== 'my' && active !== 'admin' && (
-                    <div className="sg-container sg-header__role">
-                        <div className="sg-role" id="sg-role">
-                            <div
-                                className="sg-segmented sg-role__options"
-                                role="group"
-                                aria-label={t('shell.role')}
-                            >
-                                {(['client', 'driver'] as const).map((value) => (
-                                    <button
-                                        type="button"
-                                        key={value}
-                                        className={`sg-segmented__option${value === role ? ' is-active' : ''}`}
-                                        data-role-choice={value}
-                                        aria-pressed={value === role}
-                                        onClick={() => setRole(value)}
-                                    >
-                                        {t(`shell.${value}`)}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
                     </div>
                 )}
             </header>
@@ -320,6 +320,12 @@ export function Shell({ children }: { children: ReactNode }) {
             {menu && (
                 <Modal title="shell.settings" onClose={() => setMenu(false)}>
                     {accountLinks}
+                    {!isAdmin && account?.vehicle && (
+                        <>
+                            <p className="sg-label">{t('shell.role')}</p>
+                            <RoleSwitch />
+                        </>
+                    )}
                     <p className="sg-label">{t('language.label')}</p>
                     <LanguageSwitch />
                     <p className="sg-label">{t('layout.label')}</p>

@@ -273,21 +273,6 @@ a {
     margin-left: auto;
     flex-shrink: 0;
 }
-.sg-header__role:has(.sg-role[hidden]) {
-    display: none;
-}
-.sg-header__role {
-    display: flex;
-    justify-content: flex-end;
-    padding-bottom: 10px;
-}
-.sg-role__options {
-    width: 260px;
-}
-.sg-role .sg-segmented__option {
-    min-height: 44px;
-    font-size: 0.85rem;
-}
 .sg-lang {
     display: inline-flex;
     align-items: center;
@@ -471,9 +456,6 @@ a {
     }
     .sg-nav__link {
         flex: 1;
-    }
-    .sg-header__role {
-        justify-content: center;
     }
 }
 
