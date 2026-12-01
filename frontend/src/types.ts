@@ -3,7 +3,7 @@ export interface ItemSize {
     widthCm: string;
     heightCm: string;
 }
-export type Language = 'ru' | 'ky';
+export type Language = 'ru' | 'ky' | 'en';
 export type Role = 'client' | 'driver';
 export type Layout = 'auto' | 'mobile' | 'desktop';
 export type VehicleType = 'CAR' | 'MINIVAN' | 'PORTER' | 'GAZELLE' | 'TRUCK';
