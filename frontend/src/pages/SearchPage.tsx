@@ -660,7 +660,7 @@ export default function SearchPage() {
                                     >
                                         <option value="">
                                             {t(
-                                                mode === 'cargo' || mode === 'animals'
+                                                mode === 'cargo'
                                                     ? 'search.anyVehicle'
                                                     : 'search.anyTripVehicle',
                                             )}
