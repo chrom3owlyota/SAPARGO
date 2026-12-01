@@ -166,6 +166,17 @@ class ProfileIntegrationTest {
     }
 
     @Test
+    void swaggerVehicleExamplePassesValidation() throws Exception {
+        User driver = account(VehicleType.CAR);
+        byte[] docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        Object example = mapper.readTree(docs).at("/components/schemas/VehicleRequest/example");
+        mvc.perform(json(put("/api/account/vehicle"), example).with(user(driver.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.color").value("WHITE"));
+    }
+
+    @Test
     void activeCargoOffersBlockVehicleUpdate() throws Exception {
         User client = account(null);
         User driver = account(VehicleType.PORTER);
