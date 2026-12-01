@@ -9,7 +9,19 @@ import type { Person } from '../types';
 import { FilterTabs, RecordWorkspace } from './Workspace';
 import { Results, useAdmin, useAdminNotice } from './common';
 
-const kinds = ['PARCEL_CATEGORY', 'ANIMAL_TYPE', 'SERVICE_TYPE', 'VEHICLE_TYPE', 'BODY_TYPE'];
+const kinds = [
+    'PARCEL_CATEGORY',
+    'ANIMAL_TYPE',
+    'SERVICE_CATEGORY',
+    'VEHICLE_TYPE',
+    'SERVICE_TYPE',
+    'BODY_TYPE',
+];
+const editableKinds = ['PARCEL_CATEGORY', 'ANIMAL_TYPE', 'SERVICE_CATEGORY', 'VEHICLE_TYPE'];
+const applicability: Record<string, string[]> = {
+    VEHICLE_TYPE: ['PASSENGER', 'CARGO'],
+    SERVICE_CATEGORY: ['CARGO', 'ANIMALS'],
+};
 interface Item {
     id: string;
     kind: string;
@@ -20,6 +32,7 @@ interface Item {
     system: boolean;
     editable: boolean;
     sortOrder: number;
+    appliesTo?: string[];
     usageCount: number;
     deletable: boolean;
     updatedAt: string;
@@ -33,7 +46,7 @@ export function Catalogs() {
     const kind = kinds.find((value) => value === params.get('kind')) ?? 'PARCEL_CATEGORY';
     const result = useAdmin<Item[]>('catalog', { kind });
     const [editing, setEditing] = useState<Item | 'new' | null>(null);
-    const editable = kind === 'PARCEL_CATEGORY' || kind === 'ANIMAL_TYPE';
+    const editable = editableKinds.includes(kind);
     const notice = useAdminNotice();
     async function refresh() {
         await Promise.all([
@@ -92,6 +105,12 @@ export function Catalogs() {
                                 </span>{' '}
                                 {item.system && <span className="sg-chip">{t('catalogs.system')}</span>}
                             </p>
+                            {!!item.appliesTo?.length && (
+                                <p>
+                                    {t('catalogs.appliesTo')}:{' '}
+                                    {item.appliesTo.map((value) => t(`catalogs.usages.${value}`)).join(', ')}
+                                </p>
+                            )}
                             <p>{t('catalogs.usage', { count: item.usageCount })}</p>
                             <p className="sg-muted">
                                 {t('adminSettings.updated')} <DateTime value={item.updatedAt} />
@@ -165,6 +184,11 @@ function CatalogEditor({
         sortOrder: String(item?.sortOrder ?? 0),
         active: item?.active ?? true,
     });
+    const usages = applicability[kind] ?? [];
+    const [appliesTo, setAppliesTo] = useState<string[]>(
+        item?.appliesTo?.length ? item.appliesTo : usages.slice(0, 1),
+    );
+    const usageLocked = !!item && item.usageCount > 0;
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<unknown>();
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -178,6 +202,7 @@ function CatalogEditor({
         for (const name of ['nameRu', 'nameKy'] as const)
             if (!values[name].trim()) invalid[name] = 'required';
         if (!/^\d{1,4}$/.test(values.sortOrder)) invalid.sortOrder = 'out_of_range';
+        if (usages.length && !appliesTo.length) invalid.appliesTo = 'catalog_applies_to';
         setErrors(invalid);
         setError(undefined);
         if (Object.keys(invalid).length) return;
@@ -192,6 +217,7 @@ function CatalogEditor({
                     nameKy: values.nameKy.trim(),
                     sortOrder: Number(values.sortOrder),
                     active: values.active,
+                    ...(usages.length && !usageLocked && { appliesTo }),
                 },
             });
             await onSaved();
@@ -229,6 +255,42 @@ function CatalogEditor({
                         />
                     </Field>
                 ))}
+                {usages.length > 0 && (
+                    <fieldset className="sg-fieldset" aria-invalid={!!errors.appliesTo}>
+                        <legend className="sg-label">{t('catalogs.appliesTo')}</legend>
+                        {usages.map((usage) => (
+                            <label className="sg-check" key={usage}>
+                                <input
+                                    type="checkbox"
+                                    name="appliesTo"
+                                    value={usage}
+                                    checked={appliesTo.includes(usage)}
+                                    disabled={busy || usageLocked}
+                                    onChange={(event) =>
+                                        setAppliesTo(
+                                            usages.filter((value) =>
+                                                value === usage
+                                                    ? event.target.checked
+                                                    : appliesTo.includes(value),
+                                            ),
+                                        )
+                                    }
+                                />
+                                <span>{t(`catalogs.usages.${usage}`)}</span>
+                            </label>
+                        ))}
+                        <p className="sg-hint">
+                            {t(usageLocked ? 'catalogs.appliesToLocked' : `catalogs.appliesToHint.${kind}`)}
+                        </p>
+                        {errors.appliesTo && (
+                            <p className="sg-field-error" role="alert">
+                                {t(
+                                    `fieldErrors.${errors.appliesTo === 'invalid' ? 'catalog_applies_to' : errors.appliesTo}`,
+                                )}
+                            </p>
+                        )}
+                    </fieldset>
+                )}
                 <label className="sg-check">
                     <input
                         type="checkbox"
