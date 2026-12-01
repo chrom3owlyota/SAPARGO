@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
-import { hasTranslation, useLanguage } from '../i18n';
+import { hasTranslation, localName, useLanguage } from '../i18n';
 import { Field, State } from './ui';
 
 export type EditableCatalog = 'ANIMAL_TYPE' | 'PARCEL_CATEGORY';
@@ -19,13 +19,15 @@ export function useCatalog(kind: EditableCatalog, enabled = true, includeInactiv
             }),
     });
 }
+export const catalogKey = (kind: EditableCatalog, code: string) =>
+    `${kind === 'ANIMAL_TYPE' ? 'animalType' : 'parcelCategory'}.${code}`;
 export function useCatalogLabel(kind: EditableCatalog) {
     const { language, t } = useLanguage();
     const result = useCatalog(kind, true, true);
     return (code: string) => {
         const item = result.data?.find((value) => value.code === code);
-        const key = `${kind === 'ANIMAL_TYPE' ? 'animalType' : 'parcelCategory'}.${code}`;
-        return item ? (language === 'ky' ? item.nameKy : item.nameRu) : hasTranslation(key) ? t(key) : code;
+        const key = catalogKey(kind, code);
+        return item ? localName(item, language, key) : hasTranslation(key) ? t(key) : code;
     };
 }
 export function CatalogLabel({ kind, code }: { kind: EditableCatalog; code: string }) {
@@ -70,7 +72,7 @@ export function CatalogSelect({
                 )}
                 {result.data?.map((item) => (
                     <option key={item.code} value={item.code}>
-                        {language === 'ky' ? item.nameKy : item.nameRu}
+                        {localName(item, language, catalogKey(kind, item.code))}
                     </option>
                 ))}
             </select>
