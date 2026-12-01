@@ -299,7 +299,7 @@ class ParcelOfferIntegrationTest {
         vehicle.setBrand("Toyota");
         vehicle.setModel("Camry");
         vehicle.setLicensePlate("T" + UUID.randomUUID().toString().replace("-", "").substring(0, 7));
-        vehicle.setColor("White");
+        vehicle.setColor("WHITE");
         vehicle.setPassengerCapacity(4);
         vehicle.setLoadCapacityKg(new BigDecimal("300.000"));
         vehicle.setBodyType(BodyType.CLOSED);

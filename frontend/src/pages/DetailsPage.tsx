@@ -23,6 +23,7 @@ import { FavoriteButton } from '../components/Favorites';
 import { TripCapabilities } from '../components/TripCapabilities';
 import { cargoVehicle } from '../publications/draft';
 import { publicationBackPath } from '../navigation/publicationReturn';
+import { useColorName } from '../components/ColorSelect';
 
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
@@ -41,6 +42,7 @@ export default function DetailsPage() {
     const requestedType = (params.get('type') || 'trip') as PublicationType;
     const id = params.get('id') || '';
     const { t } = useLanguage();
+    const colorName = useColorName();
     const backPath = publicationBackPath(params, location.state);
     const backLink = <BackLink className="sg-inline-action" to={backPath} replace />;
     const { account } = useSession();
@@ -186,7 +188,7 @@ export default function DetailsPage() {
                                     <>
                                         {row(
                                             'freeTransport.vehicle',
-                                            `${item.vehicle.brand} ${item.vehicle.model}, ${item.vehicle.color}`,
+                                            `${item.vehicle.brand} ${item.vehicle.model}, ${colorName(item.vehicle.color)}`,
                                         )}
                                         {cargoVehicle(item.vehicle.type) &&
                                             item.offeredSeats <= 1 &&

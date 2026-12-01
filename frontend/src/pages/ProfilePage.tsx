@@ -11,6 +11,7 @@ import { Photos, usePhotos } from '../components/Photos';
 import { Avatar } from '../components/ui';
 import { VehicleArt } from '../components/VehicleArt';
 import { VehicleForm } from '../components/VehicleForm';
+import { useColorName } from '../components/ColorSelect';
 import { PhoneInput, usePhoneNumber } from '../components/PhoneField';
 import { nameError, normalizeName } from '../accountRules';
 import { AccountRulesNotice, useAccountRules } from '../components/AccountRulesFields';
@@ -125,6 +126,7 @@ function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Acc
 export default function ProfilePage() {
     const { account, isAdmin, setRole, logout } = useSession();
     const { t } = useLanguage();
+    const colorName = useColorName();
     const location = useLocation();
     const profileLink = usePublicProfileLink();
     const navigate = useNavigate();
@@ -299,7 +301,9 @@ export default function ProfilePage() {
                                                             ? t(`vehicleType.${vehicle.type}`)
                                                             : name === 'bodyType'
                                                               ? t(`bodyType.${vehicle.bodyType}`)
-                                                              : vehicle[name]}
+                                                              : name === 'color'
+                                                                ? colorName(vehicle.color)
+                                                                : vehicle[name]}
                                                     </dd>
                                                 </div>
                                             ))}

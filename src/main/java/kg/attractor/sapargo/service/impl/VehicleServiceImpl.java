@@ -4,6 +4,7 @@ import kg.attractor.sapargo.dto.VehicleRequest;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
+import kg.attractor.sapargo.models.enums.VehicleColor;
 import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.VehicleService;
@@ -114,6 +115,11 @@ public class VehicleServiceImpl implements VehicleService {
 
         String loadCapacityField = fieldPrefix + "loadCapacityKg";
         String bodyTypeField = fieldPrefix + "bodyType";
+
+        if (!VehicleColor.isKnown(request.color().trim())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed",
+                    Map.of(fieldPrefix + "color", "invalid_color"));
+        }
 
         if (cargo && request.loadCapacityKg() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed",
