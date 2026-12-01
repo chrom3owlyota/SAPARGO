@@ -6,7 +6,6 @@ import kg.attractor.sapargo.models.Notification;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.NotificationRepository;
@@ -129,8 +128,8 @@ class NotificationIntegrationTest {
 
     @Test
     void scopedInboxKeepsOlderPendingActionsUntilTheOfferIsDecided() throws Exception {
-        User recipient = driver("Клиент и водитель", VehicleType.PORTER);
-        User carrier = driver("Перевозчик", VehicleType.PORTER);
+        User recipient = driver("Клиент и водитель", "PORTER");
+        User carrier = driver("Перевозчик", "PORTER");
         CargoRequest cargo = cargo(recipient);
         String offerId = id(offer(carrier, cargo, "2800").andExpect(status().isCreated()));
         for (int i = 0; i < 21; i++) notice(recipient, NotificationType.ORDER_COMPLETED, null);
@@ -182,10 +181,10 @@ class NotificationIntegrationTest {
     void offersAndSelectionNotifyTheRightPeopleOnce() throws Exception {
         User client = account("Клиент", false);
         CargoRequest cargo = cargo(client);
-        User chosen = driver("Водитель 1", VehicleType.PORTER);
-        User other = driver("Водитель 2", VehicleType.PORTER);
-        User third = driver("Водитель 3", VehicleType.PORTER);
-        User gazelle = driver("Газель", VehicleType.GAZELLE);
+        User chosen = driver("Водитель 1", "PORTER");
+        User other = driver("Водитель 2", "PORTER");
+        User third = driver("Водитель 3", "PORTER");
+        User gazelle = driver("Газель", "GAZELLE");
 
         String chosenOffer = id(offer(chosen, cargo, "2800").andExpect(status().isCreated()));
         count(client, 1);
@@ -241,8 +240,8 @@ class NotificationIntegrationTest {
     void readingOneNotificationDecreasesCountOnceAndOnlyForOwner() throws Exception {
         User client = account("Клиент", false);
         CargoRequest cargo = cargo(client);
-        User first = driver("Водитель 1", VehicleType.PORTER);
-        User second = driver("Водитель 2", VehicleType.PORTER);
+        User first = driver("Водитель 1", "PORTER");
+        User second = driver("Водитель 2", "PORTER");
         offer(first, cargo, "2800").andExpect(status().isCreated());
         offer(second, cargo, "2900").andExpect(status().isCreated());
 
@@ -275,7 +274,7 @@ class NotificationIntegrationTest {
     void withdrawnAndExpiredOffersDoNotNotify() throws Exception {
         User client = account("Клиент", false);
         CargoRequest cargo = cargo(client);
-        User driver = driver("Водитель", VehicleType.PORTER);
+        User driver = driver("Водитель", "PORTER");
         String offerId = id(offer(driver, cargo, "2800").andExpect(status().isCreated()));
         mvc.perform(post("/api/cargo-offers/{id}/withdraw", offerId).with(csrf()).with(user(driver.getEmail())))
                 .andExpect(status().isOk());
@@ -330,14 +329,14 @@ class NotificationIntegrationTest {
         request.setTo(location("Токмок"));
         request.setDepartureAt(OffsetDateTime.now(ZoneOffset.ofHours(6)).plusDays(2));
         request.setCargoType("Мебель");
-        request.setVehicleType(VehicleType.PORTER);
+        request.setVehicleType("PORTER");
         request.setWeightKg(new BigDecimal("150.000"));
         request.setDimensions("Диван");
         request.setBudget(new BigDecimal("2500.00"));
         return cargoRequests.saveAndFlush(request);
     }
 
-    private User driver(String name, VehicleType type) {
+    private User driver(String name, String type) {
         User user = account(name, true);
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(user);

@@ -10,7 +10,6 @@ import kg.attractor.sapargo.models.enums.BodyType;
 import kg.attractor.sapargo.models.enums.ParcelOfferStatus;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.UserRepository;
@@ -295,7 +294,7 @@ class ParcelOfferIntegrationTest {
         users.saveAndFlush(driver);
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(driver);
-        vehicle.setType(VehicleType.CAR);
+        vehicle.setType("CAR");
         vehicle.setBrand("Toyota");
         vehicle.setModel("Camry");
         vehicle.setLicensePlate("T" + UUID.randomUUID().toString().replace("-", "").substring(0, 7));

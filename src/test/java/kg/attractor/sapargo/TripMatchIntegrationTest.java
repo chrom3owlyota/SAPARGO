@@ -15,7 +15,6 @@ import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.TripStatus;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.ParcelOrderRepository;
 import kg.attractor.sapargo.repository.PassengerRequestRepository;
@@ -80,7 +79,7 @@ class TripMatchIntegrationTest {
     @BeforeEach
     void setUp() {
         driver = account("Driver");
-        porter = vehicle(driver, VehicleType.PORTER, 3);
+        porter = vehicle(driver, "PORTER", 3);
         client = account("Client");
     }
 
@@ -125,9 +124,9 @@ class TripMatchIntegrationTest {
         parcelOrders.saveAndFlush(parcelCancelled);
         String ownParcel = parcel(driver, tripDay).getId().toString();
 
-        String cargoMatching = cargo(client, at(tripDay, 15), VehicleType.PORTER).getId().toString();
-        String cargoOtherType = cargo(client, at(tripDay, 15), VehicleType.GAZELLE).getId().toString();
-        CargoRequest cargoTaken = cargo(client, at(tripDay, 16), VehicleType.PORTER);
+        String cargoMatching = cargo(client, at(tripDay, 15), "PORTER").getId().toString();
+        String cargoOtherType = cargo(client, at(tripDay, 15), "GAZELLE").getId().toString();
+        CargoRequest cargoTaken = cargo(client, at(tripDay, 16), "PORTER");
         cargoTaken.setStatus(CargoRequestStatus.DRIVER_SELECTED);
         cargoRequests.saveAndFlush(cargoTaken);
 
@@ -171,7 +170,7 @@ class TripMatchIntegrationTest {
         confirmedPassenger(trip);
         ride(client, at(tripDay, 9), 1, fromKey, toKey);
         parcel(client, tripDay);
-        String cargoMatching = cargo(client, at(tripDay, 15), VehicleType.PORTER).getId().toString();
+        String cargoMatching = cargo(client, at(tripDay, 15), "PORTER").getId().toString();
 
         matches(driver, trip)
                 .andExpect(status().isOk())
@@ -184,9 +183,9 @@ class TripMatchIntegrationTest {
     @Test
     void cargoNeedsSameVehicleType() throws Exception {
         User carDriver = account("Car driver");
-        vehicle(carDriver, VehicleType.CAR, 4);
+        vehicle(carDriver, "CAR", 4);
         Trip trip = trip(carDriver, 3, true, at(tripDay, 12));
-        cargo(client, at(tripDay, 15), VehicleType.PORTER);
+        cargo(client, at(tripDay, 15), "PORTER");
 
         matches(carDriver, trip)
                 .andExpect(status().isOk())
@@ -274,7 +273,7 @@ class TripMatchIntegrationTest {
         return parcelOrders.saveAndFlush(order);
     }
 
-    private CargoRequest cargo(User owner, OffsetDateTime departure, VehicleType type) {
+    private CargoRequest cargo(User owner, OffsetDateTime departure, String type) {
         CargoRequest request = new CargoRequest();
         request.setClient(owner);
         request.setFrom(location("Бишкек", fromKey));
@@ -288,7 +287,7 @@ class TripMatchIntegrationTest {
         return cargoRequests.saveAndFlush(request);
     }
 
-    private Vehicle vehicle(User owner, VehicleType type, int capacity) {
+    private Vehicle vehicle(User owner, String type, int capacity) {
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
         vehicle.setType(type);

@@ -10,7 +10,6 @@ import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.BodyType;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.UserRepository;
@@ -89,8 +88,8 @@ class OfferRejectionIntegrationTest {
     void cargoClientRejectsOneOfferAndChoosesAnother() throws Exception {
         User client = account(false);
         CargoRequest cargo = cargo(client);
-        User first = driver(VehicleType.PORTER);
-        User second = driver(VehicleType.PORTER);
+        User first = driver("PORTER");
+        User second = driver("PORTER");
         String firstOffer = id(offer(first, "/api/cargo-requests/{id}/offers", cargo.getId(), cargoBody("2800")));
         String secondOffer = id(offer(second, "/api/cargo-requests/{id}/offers", cargo.getId(), cargoBody("3000")));
         var actions = get("/api/notifications/actions").with(user(client.getEmail()))
@@ -141,8 +140,8 @@ class OfferRejectionIntegrationTest {
     void rejectingTheOnlyRideOfferKeepsRequestOpenForNewOffers() throws Exception {
         User passenger = account(false);
         UUID ride = as(passenger, () -> rideRequests.create(rideRequest())).id();
-        User first = driver(VehicleType.CAR);
-        User second = driver(VehicleType.CAR);
+        User first = driver("CAR");
+        User second = driver("CAR");
         String body = "{\"price\":\"700\",\"comment\":\"Еду утром\"}";
         String rejected = id(offer(first, "/api/ride-requests/{id}/offers", ride, body));
 
@@ -175,8 +174,8 @@ class OfferRejectionIntegrationTest {
     void parcelSenderRejectsOfferAndOnlySenderCanDoIt() throws Exception {
         User sender = account(false);
         UUID order = as(sender, () -> parcelOrders.create(parcelOrder())).id();
-        User first = driver(VehicleType.CAR);
-        User second = driver(VehicleType.CAR);
+        User first = driver("CAR");
+        User second = driver("CAR");
         String firstOffer = id(offer(first, "/api/parcel-orders/{id}/offers", order, parcelBody("400")));
         String secondOffer = id(offer(second, "/api/parcel-orders/{id}/offers", order, parcelBody("450")));
 
@@ -248,7 +247,7 @@ class OfferRejectionIntegrationTest {
         request.setTo(location("Токмок"));
         request.setDepartureAt(OffsetDateTime.now(ZoneOffset.ofHours(6)).plusDays(2));
         request.setCargoType("Мебель");
-        request.setVehicleType(VehicleType.PORTER);
+        request.setVehicleType("PORTER");
         request.setWeightKg(new BigDecimal("150.000"));
         request.setDimensions("Диван");
         request.setBudget(new BigDecimal("2500.00"));
@@ -265,7 +264,7 @@ class OfferRejectionIntegrationTest {
         return location;
     }
 
-    private User driver(VehicleType type) {
+    private User driver(String type) {
         User user = account(true);
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(user);
