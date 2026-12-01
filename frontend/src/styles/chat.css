@@ -380,7 +380,10 @@
     overflow-wrap: anywhere;
 }
 .chat-bubble__meta {
-    display: none;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
     color: var(--chat-muted);
     font-size: 12px;
     text-align: right;
@@ -811,7 +814,16 @@
     padding: 11px 13px 8px;
 }
 [data-layout='mobile'] .chat-bubble__meta {
-    display: block;
+    display: flex;
+}
+.chat-bubble__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+.chat-bubble__status.is-read {
+    color: #ffffff;
+    font-weight: 600;
 }
 [data-layout='mobile'] .chat-completion {
     width: 100%;

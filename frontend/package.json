@@ -33,7 +33,8 @@
         "test:creation-ui": "node scripts/check-creation-ui.mjs",
         "test:role-settings": "node scripts/check-role-settings.mjs",
         "test:home-discover": "node scripts/check-home-discover.mjs",
-        "test:vehicle-color": "node scripts/check-vehicle-color.mjs"
+        "test:vehicle-color": "node scripts/check-vehicle-color.mjs",
+        "test:chat-read": "node scripts/check-chat-read.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",

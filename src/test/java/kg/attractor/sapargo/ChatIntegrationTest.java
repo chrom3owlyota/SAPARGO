@@ -248,6 +248,44 @@ class ChatIntegrationTest {
     }
 
     @Test
+    void senderSeesWhenInterlocutorReadMessages() throws Exception {
+        User driver = driver("Водитель", VehicleType.CAR);
+        User passenger = account("Пассажир", RoleName.CLIENT);
+        String request = confirmed(trip(driver), driver, passenger);
+        long first = id(send(passenger, "PASSENGER", request, UUID.randomUUID(), "Здравствуйте"));
+        long second = id(send(passenger, "PASSENGER", request, UUID.randomUUID(), "Во сколько выезд?"));
+
+        mvc.perform(get("/api/chats/PASSENGER/{id}", request).with(as(passenger)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(0));
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", request).with(as(passenger)))
+                .andExpect(jsonPath("$.items[1].createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(0));
+        mvc.perform(get("/api/chats/PASSENGER/{id}", request).with(as(passenger)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(0));
+
+        read(driver, request, first);
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", request)
+                        .param("after", String.valueOf(second)).with(as(passenger)))
+                .andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(first));
+
+        read(driver, request, second);
+        mvc.perform(get("/api/chats/PASSENGER/{id}", request).with(as(passenger)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(second));
+        mvc.perform(get("/api/chats/PASSENGER/{id}", request).with(as(driver)))
+                .andExpect(jsonPath("$.lastReadMessageId").value(second));
+
+        long answer = id(send(driver, "PASSENGER", request, UUID.randomUUID(), "В 9:00"));
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", request).with(as(driver)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(second));
+        mvc.perform(get("/api/chats/PASSENGER/{id}", request).with(as(driver)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(second));
+        read(passenger, request, answer);
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", request).with(as(driver)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(answer));
+    }
+
+    @Test
     void sendingIsClosedAfterCompletionOrCancellationButHistoryRemains() throws Exception {
         User driver = driver("Водитель", VehicleType.CAR);
         User first = account("Первый", RoleName.CLIENT);
