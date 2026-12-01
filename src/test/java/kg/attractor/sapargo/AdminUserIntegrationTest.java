@@ -6,7 +6,6 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.BodyType;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.UserRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
@@ -276,7 +275,7 @@ class AdminUserIntegrationTest {
     private Vehicle vehicle(User owner) {
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
-        vehicle.setType(VehicleType.PORTER);
+        vehicle.setType("PORTER");
         vehicle.setBrand("Hyundai");
         vehicle.setModel("Porter");
         vehicle.setColor("White");

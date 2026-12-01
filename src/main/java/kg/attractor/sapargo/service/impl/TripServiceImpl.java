@@ -11,6 +11,7 @@ import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.VehicleSnapshot;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.TripRepository;
+import kg.attractor.sapargo.service.CatalogService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.TripService;
 import kg.attractor.sapargo.service.UserService;
@@ -26,17 +27,20 @@ public class TripServiceImpl implements TripService {
     private final UserService userService;
     private final VehicleService vehicleService;
     private final RestrictionService restrictionService;
+    private final CatalogService catalogService;
 
     public TripServiceImpl(
             TripRepository tripRepository,
             UserService userService,
             VehicleService vehicleService,
-            RestrictionService restrictionService
+            RestrictionService restrictionService,
+            CatalogService catalogService
     ) {
         this.tripRepository = tripRepository;
         this.userService = userService;
         this.vehicleService = vehicleService;
         this.restrictionService = restrictionService;
+        this.catalogService = catalogService;
     }
 
     @Override
@@ -102,7 +106,7 @@ public class TripServiceImpl implements TripService {
 
     private void fill(Trip trip, TripCreateRequest request, VehicleSnapshot snapshot) {
         int seats = request.offeredSeats().intValueExact();
-        TripSeats.validate(snapshot, seats, request.allowsParcels());
+        TripSeats.validate(snapshot, catalogService.cargoVehicle(snapshot.getType()), seats, request.allowsParcels());
 
         boolean pickupAtAddress = Boolean.TRUE.equals(request.allowsPickupAtAddress());
         boolean smallCargo = Boolean.TRUE.equals(request.allowsSmallCargo());

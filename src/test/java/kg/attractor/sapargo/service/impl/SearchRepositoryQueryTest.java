@@ -2,7 +2,6 @@ package kg.attractor.sapargo.service.impl;
 
 import jakarta.persistence.Entity;
 import kg.attractor.sapargo.models.FreeTransport;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.*;
 import kg.attractor.sapargo.service.*;
 import org.hibernate.boot.MetadataSources;
@@ -60,7 +59,7 @@ class SearchRepositoryQueryTest {
                 when(transports.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
                 var service = new FreeTransportServiceImpl(transports, mock(VehicleService.class),
                         mock(UserService.class), mock(FreeTransportRequestRepository.class), mock(RestrictionService.class), Clock.systemUTC());
-                service.search(null, null, null, null, null, VehicleType.MINIVAN, 3, new BigDecimal("500.25"), 0, 20);
+                service.search(null, null, null, null, null, "MINIVAN", 3, new BigDecimal("500.25"), 0, 20);
                 @SuppressWarnings("unchecked")
                 ArgumentCaptor<Specification<FreeTransport>> capture = ArgumentCaptor.forClass(Specification.class);
                 verify(transports).findAll(capture.capture(), any(Pageable.class));

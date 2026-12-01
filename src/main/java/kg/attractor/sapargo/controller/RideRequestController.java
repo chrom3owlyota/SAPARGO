@@ -1,6 +1,5 @@
 package kg.attractor.sapargo.controller;
 
-import kg.attractor.sapargo.models.enums.VehicleType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -58,9 +57,10 @@ public class RideRequestController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) String minSeats,
             @RequestParam(required = false) String maxPrice,
-            @RequestParam(required = false) VehicleType vehicleType,
+            @RequestParam(required = false) String vehicleType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        vehicleType = SearchFilterValues.code(vehicleType);
         if (minSeats == null && maxPrice == null && vehicleType == null) return rideRequests.search(fromLocalityKey, toLocalityKey, date, page, size);
         return rideRequests.search(fromLocalityKey, toLocalityKey, date, SearchFilterValues.minSeats(minSeats), SearchFilterValues.maxPrice(maxPrice), vehicleType, page, size);
     }

@@ -7,8 +7,8 @@ import { Photos } from './Photos';
 import { Field, FormError } from './ui';
 import { PhoneField, usePhone } from './PhoneField';
 import { ColorSelect, isVehicleColor } from './ColorSelect';
+import { cargoVehicle, useCatalogOptions } from './Catalog';
 
-const vehicleTypes = ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'];
 const bodyTypes = ['OPEN', 'CLOSED', 'TENT', 'REFRIGERATED', 'OTHER'];
 export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
     const { account, setAccount } = useSession();
@@ -33,7 +33,8 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
     const [error, setError] = useState<unknown>();
     const [busy, setBusy] = useState(false);
     const lock = useRef(false);
-    const cargo = ['PORTER', 'GAZELLE', 'TRUCK'].includes(values.type);
+    const vehicleTypes = useCatalogOptions('VEHICLE_TYPE', undefined, vehicle?.type).options;
+    const cargo = cargoVehicle(values.type);
     async function submit(event: FormEvent) {
         event.preventDefault();
         if (lock.current || !account) return;
@@ -132,9 +133,12 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                                     <option value="">
                                         {t(name === 'type' ? 'vehicle.chooseType' : 'vehicle.chooseBody')}
                                     </option>
-                                    {(name === 'type' ? vehicleTypes : bodyTypes).map((value) => (
-                                        <option key={value} value={value}>
-                                            {t(`${name === 'type' ? 'vehicleType' : 'bodyType'}.${value}`)}
+                                    {(name === 'type'
+                                        ? vehicleTypes
+                                        : bodyTypes.map((value) => ({ value, label: t(`bodyType.${value}`) }))
+                                    ).map((option) => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
                                         </option>
                                     ))}
                                 </select>

@@ -10,7 +10,6 @@ import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.Language;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.TripStatus;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.ParcelRequestRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.TripRepository;
@@ -66,7 +65,7 @@ class ParcelRequestJpaIntegrationTest {
 
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(driver);
-        vehicle.setType(VehicleType.CAR);
+        vehicle.setType("CAR");
         vehicle.setBrand("Test");
         vehicle.setModel("Car");
         vehicle.setLicensePlate("TEST-" + UUID.randomUUID().toString().substring(0, 8));

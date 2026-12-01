@@ -10,7 +10,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import kg.attractor.sapargo.models.enums.VehicleType;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -35,7 +34,7 @@ public record CargoRequestCreateRequest(
         String cargoType,
 
         @NotNull
-        VehicleType vehicleType,
+        String vehicleType,
 
         @NotNull
         @jakarta.validation.constraints.Digits(integer = 9, fraction = 3)
@@ -61,28 +60,29 @@ public record CargoRequestCreateRequest(
         BigDecimal lengthM,
         BigDecimal widthM,
         BigDecimal heightM,
-        ItemSize size, Boolean sizeChanged, @jakarta.validation.Valid AnimalRecipientRequest recipient
+        ItemSize size, Boolean sizeChanged, @jakarta.validation.Valid AnimalRecipientRequest recipient,
+        @Size(max = 30) String serviceCategory
 ) {
-    public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt, String cargoType, VehicleType vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget, String comment, Integer loaders, ContactMethod contactMethod, String telegramContact, BigDecimal lengthM, BigDecimal widthM, BigDecimal heightM) {
-        this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders, contactMethod, telegramContact, lengthM, widthM, heightM, null, null, null);
+    public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt, String cargoType, String vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget, String comment, Integer loaders, ContactMethod contactMethod, String telegramContact, BigDecimal lengthM, BigDecimal widthM, BigDecimal heightM) {
+        this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders, contactMethod, telegramContact, lengthM, widthM, heightM, null, null, null, null);
     }
 
         public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
-                                         String cargoType, VehicleType vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget,
+                                         String cargoType, String vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget,
                                          String comment, Integer loaders, ContactMethod contactMethod, String telegramContact) {
                 this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders,
                         contactMethod, telegramContact, null, null, null);
         }
 
         public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
-                                         String cargoType, VehicleType vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget,
+                                         String cargoType, String vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget,
                                          String comment, Integer loaders) {
                 this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders, null,
                         null);
         }
 
         public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,
-                                         String cargoType, VehicleType vehicleType, BigDecimal weightKg,
+                                         String cargoType, String vehicleType, BigDecimal weightKg,
                                          String dimensions, BigDecimal budget, String comment) {
                 this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, null);
         }

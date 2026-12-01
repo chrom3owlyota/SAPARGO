@@ -6,6 +6,7 @@ import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { Cargo, Offer, Parcel, Ride } from '../types';
 import { Action, bishkekDateTime, DateTime, Guest, Money, State, Status } from '../components/ui';
+import { CatalogLabel } from '../components/Catalog';
 import { Contacts } from '../components/Contacts';
 import { ChatLink } from '../chat/ChatLink';
 import { OrderHistory } from '../components/OrderHistory';
@@ -217,7 +218,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                             {offer.vehicle && (
                                 <p className="sg-muted">
                                     {offer.vehicle.brand} {offer.vehicle.model} ·{' '}
-                                    {t(`vehicleType.${offer.vehicle.type}`)}
+                                    <CatalogLabel kind="VEHICLE_TYPE" code={offer.vehicle.type} />
                                 </p>
                             )}
                             {offer.pickupAt && (

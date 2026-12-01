@@ -74,7 +74,7 @@ class ProfileIntegrationTest {
 
     @Test
     void nameUpdateRequiresSessionValidatesLengthAndIsVisibleInPublications() throws Exception {
-        User driver = account(VehicleType.CAR);
+        User driver = account("CAR");
         TripResponse trip = trip(driver, future());
 
         mvc.perform(json(patch("/api/account/name"), Map.of("name", "Новое имя")))
@@ -99,7 +99,7 @@ class ProfileIntegrationTest {
 
     @Test
     void publishedFutureTripBlocksVehicleUpdateUntilItIsClosed() throws Exception {
-        User driver = account(VehicleType.CAR);
+        User driver = account("CAR");
         TripResponse trip = trip(driver, future());
         Map<String, Object> changed = vehicleBody("CAR", "BLUE");
 
@@ -123,7 +123,7 @@ class ProfileIntegrationTest {
 
     @Test
     void pastTripDoesNotBlockVehicleUpdateAndRulesMatchRegistration() throws Exception {
-        User driver = account(VehicleType.CAR);
+        User driver = account("CAR");
         User client = account(null);
         trip(driver, future());
         jdbc.update("update trips set departure_at = ? where driver_id = ?", OffsetDateTime.now().minusDays(1), driver.getId());
@@ -146,7 +146,7 @@ class ProfileIntegrationTest {
 
     @Test
     void vehicleColorMustComeFromTheList() throws Exception {
-        User driver = account(VehicleType.CAR);
+        User driver = account("CAR");
         for (String color : List.of("Синий", "blue", "OTHER", "#0000FF")) {
             mvc.perform(json(put("/api/account/vehicle"), vehicleBody("CAR", color)).with(user(driver.getEmail())))
                     .andExpect(status().isBadRequest())
@@ -167,7 +167,7 @@ class ProfileIntegrationTest {
 
     @Test
     void swaggerVehicleExamplePassesValidation() throws Exception {
-        User driver = account(VehicleType.CAR);
+        User driver = account("CAR");
         byte[] docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         Object example = mapper.readTree(docs).at("/components/schemas/VehicleRequest/example");
@@ -179,7 +179,7 @@ class ProfileIntegrationTest {
     @Test
     void activeCargoOffersBlockVehicleUpdate() throws Exception {
         User client = account(null);
-        User driver = account(VehicleType.PORTER);
+        User driver = account("PORTER");
         CargoRequestResponse cargo = cargo(client, future());
         UUID offer = as(driver, () -> offers.create(cargo.id(),
                 new CargoOfferCreateRequest(new BigDecimal("2000"), null))).id();
@@ -203,7 +203,7 @@ class ProfileIntegrationTest {
 
     @Test
     void publicProfileHidesPrivateDataAndCountsCompletedTransports() throws Exception {
-        User driver = account(VehicleType.CAR);
+        User driver = account("CAR");
         User passenger = account(null);
         TripResponse trip = trip(driver, future());
         UUID request = as(passenger, () -> passengers.create(trip.id())).id();
@@ -242,8 +242,8 @@ class ProfileIntegrationTest {
     @Test
     void completedCargoCountsForClientAndSelectedDriverOnly() throws Exception {
         User client = account(null);
-        User driver = account(VehicleType.PORTER);
-        User other = account(VehicleType.PORTER);
+        User driver = account("PORTER");
+        User other = account("PORTER");
         CargoRequestResponse cargo = cargo(client, future());
         UUID chosen = as(driver, () -> offers.create(cargo.id(),
                 new CargoOfferCreateRequest(new BigDecimal("2000"), null))).id();
@@ -259,7 +259,7 @@ class ProfileIntegrationTest {
 
     @Test
     void completedTripCountsOnceForDriverAndIncludesParcelSender() {
-        User driver = account(VehicleType.CAR);
+        User driver = account("CAR");
         User passenger = account(null);
         User sender = account(null);
         TripResponse trip = trip(driver, future());
@@ -277,7 +277,7 @@ class ProfileIntegrationTest {
 
     @Test
     void scopeSplitsTripsAndPassengerRequestsOnServer() throws Exception {
-        User driver = account(VehicleType.CAR);
+        User driver = account("CAR");
         User passenger = account(null);
         TripResponse trip = trip(driver, future());
         UUID request = as(passenger, () -> passengers.create(trip.id())).id();
@@ -314,7 +314,7 @@ class ProfileIntegrationTest {
 
     @Test
     void pastTripMovesToArchiveUnlessConfirmedTransportIsUnfinished() {
-        User driver = account(VehicleType.CAR);
+        User driver = account("CAR");
         User passenger = account(null);
         TripResponse empty = trip(driver, future());
         TripResponse future = trip(driver, future());
@@ -359,7 +359,7 @@ class ProfileIntegrationTest {
     @Test
     void scopeSplitsCargoRequestsAndOffersOnServer() throws Exception {
         User client = account(null);
-        User driver = account(VehicleType.PORTER);
+        User driver = account("PORTER");
         CargoRequestResponse open = cargo(client, future());
         CargoRequestResponse expired = cargo(client, future());
         jdbc.update("update cargo_requests set departure_at = ? where id = ?", OffsetDateTime.now().minusHours(1), expired.id());
@@ -441,7 +441,7 @@ class ProfileIntegrationTest {
         }
     }
 
-    private User account(VehicleType vehicleType) {
+    private User account(String vehicleType) {
         User user = new User();
         user.setName("Profile test");
         user.setEmail("profile-" + UUID.randomUUID() + "@example.com");
@@ -460,7 +460,7 @@ class ProfileIntegrationTest {
             vehicle.setColor("White");
             vehicle.setLicensePlate("P" + UUID.randomUUID().toString().substring(0, 8));
             vehicle.setPassengerCapacity(4);
-            if (vehicleType != VehicleType.CAR && vehicleType != VehicleType.MINIVAN) {
+            if (!"CAR".equals(vehicleType) && !"MINIVAN".equals(vehicleType)) {
                 vehicle.setLoadCapacityKg(new BigDecimal("1000.000"));
                 vehicle.setBodyType(BodyType.OPEN);
             }
@@ -480,7 +480,7 @@ class ProfileIntegrationTest {
 
     private CargoRequestResponse cargo(User client, OffsetDateTime departure) {
         return as(client, () -> publications.createCargo(new CargoRequestCreateRequest(location("A"), location("B"),
-                departure, "Мебель", VehicleType.PORTER, new BigDecimal("100.000"), "1 x 1 x 1",
+                departure, "Мебель", "PORTER", new BigDecimal("100.000"), "1 x 1 x 1",
                 new BigDecimal("2000"), null)));
     }
 

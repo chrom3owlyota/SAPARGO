@@ -12,7 +12,6 @@ import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.CargoSort;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.UserRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
@@ -125,11 +124,11 @@ class TripCargoExtrasIntegrationTest {
         User client = user(false);
         CargoRequestResponse animal = as(client, () -> publications.createAnimalRequest(
                 new AnimalRequestCreateRequest(location("A"), location("B"), future(), "SHEEP",
-                        new BigDecimal("12"), VehicleType.TRUCK, new BigDecimal("8000"), null)));
+                        new BigDecimal("12"), "TRUCK", new BigDecimal("8000"), null)));
 
         CargoRequestResponse loaded = publications.getAnimalRequest(animal.id());
-        var animals = publications.searchAnimals(routeKey, routeKey, null, VehicleType.TRUCK, 0, 20);
-        var cargo = publications.searchCargo(routeKey, routeKey, null, VehicleType.TRUCK, 0, 20);
+        var animals = publications.searchAnimals(routeKey, routeKey, null, "TRUCK", 0, 20);
+        var cargo = publications.searchCargo(routeKey, routeKey, null, "TRUCK", 0, 20);
 
         assertEquals(CargoRequestKind.ANIMALS, loaded.requestType());
         assertEquals("SHEEP", loaded.animalType());
@@ -187,10 +186,10 @@ class TripCargoExtrasIntegrationTest {
         assertEquals(List.of(cheap.id(), expensive.id(), middle.id()), ids(CargoSort.PUBLISHED));
         assertEquals(List.of(cheap.id(), middle.id(), expensive.id()), ids(CargoSort.PRICE_ASC));
         assertEquals(List.of(expensive.id(), middle.id(), cheap.id()), ids(CargoSort.PRICE_DESC));
-        var second = publications.searchCargo(routeKey, routeKey, null, VehicleType.PORTER, CargoSort.PRICE_ASC, 1, 1);
+        var second = publications.searchCargo(routeKey, routeKey, null, "PORTER", CargoSort.PRICE_ASC, 1, 1);
         assertEquals(3, second.totalElements());
         assertEquals(middle.id(), second.items().get(0).id());
-        assertEquals(0, publications.searchCargo(routeKey, routeKey, null, VehicleType.TRUCK, CargoSort.PRICE_ASC, 0, 20)
+        assertEquals(0, publications.searchCargo(routeKey, routeKey, null, "TRUCK", CargoSort.PRICE_ASC, 0, 20)
                 .totalElements());
     }
 
@@ -210,20 +209,20 @@ class TripCargoExtrasIntegrationTest {
     }
 
     private List<UUID> ids(CargoSort sort) {
-        return publications.searchCargo(routeKey, routeKey, null, VehicleType.PORTER, sort, 0, 20).items().stream()
+        return publications.searchCargo(routeKey, routeKey, null, "PORTER", sort, 0, 20).items().stream()
                 .map(CargoRequestResponse::id).toList();
     }
 
     private CargoRequestCreateRequest sized(BigDecimal budget, OffsetDateTime departure, BigDecimal length,
                                             BigDecimal width, BigDecimal height) {
         return new CargoRequestCreateRequest(location("A"), location("B"), departure, "Мебель",
-                VehicleType.PORTER, new BigDecimal("150.000"), null, budget, null, 1, null, null,
+                "PORTER", new BigDecimal("150.000"), null, budget, null, 1, null, null,
                 length, width, height);
     }
 
     private CargoRequestCreateRequest cargo(Integer loaders) {
         return new CargoRequestCreateRequest(location("A"), location("B"), future(), "Мебель",
-                VehicleType.PORTER, new BigDecimal("150.000"), "Диван 200 x 90 x 80 см",
+                "PORTER", new BigDecimal("150.000"), "Диван 200 x 90 x 80 см",
                 new BigDecimal("2000"), null, loaders);
     }
 
@@ -240,7 +239,7 @@ class TripCargoExtrasIntegrationTest {
         if (driver) {
             Vehicle vehicle = new Vehicle();
             vehicle.setOwner(user);
-            vehicle.setType(VehicleType.CAR);
+            vehicle.setType("CAR");
             vehicle.setBrand("Test");
             vehicle.setModel("Car");
             vehicle.setColor("White");

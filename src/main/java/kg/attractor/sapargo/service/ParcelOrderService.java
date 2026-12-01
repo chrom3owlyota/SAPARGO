@@ -1,6 +1,5 @@
 package kg.attractor.sapargo.service;
 
-import kg.attractor.sapargo.models.enums.VehicleType;
 import java.math.BigDecimal;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.ParcelOrderCreateRequest;
@@ -17,5 +16,5 @@ public interface ParcelOrderService {
     PageResponse<ParcelOrderResponse> findMine(int page, int size);
     ParcelOrderResponse cancel(UUID id);
     PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date,
-            VehicleType vehicleType, BigDecimal maxPrice, int page, int size);
+            String vehicleType, BigDecimal maxPrice, int page, int size);
 }

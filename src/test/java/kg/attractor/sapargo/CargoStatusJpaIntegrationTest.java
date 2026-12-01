@@ -10,7 +10,6 @@ import kg.attractor.sapargo.models.enums.CargoOfferStatus;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.Language;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoOfferRepository;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
@@ -69,7 +68,7 @@ class CargoStatusJpaIntegrationTest {
 
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(driver);
-        vehicle.setType(VehicleType.CAR);
+        vehicle.setType("CAR");
         vehicle.setBrand("Test");
         vehicle.setModel("Car");
         vehicle.setLicensePlate(
@@ -99,7 +98,7 @@ class CargoStatusJpaIntegrationTest {
         ));
         cargoRequest.setDepartureAt(OffsetDateTime.now().plusDays(1));
         cargoRequest.setCargoType("Furniture");
-        cargoRequest.setVehicleType(VehicleType.PORTER);
+        cargoRequest.setVehicleType("PORTER");
         cargoRequest.setWeightKg(BigDecimal.valueOf(100.500));
         cargoRequest.setDimensions("2 x 1 x 1 m");
         cargoRequest.setBudget(BigDecimal.valueOf(5000));

@@ -7,7 +7,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
-import kg.attractor.sapargo.models.enums.VehicleType;
 
 import java.time.OffsetDateTime;
 
@@ -39,9 +38,8 @@ public class Vehicle {
     @JoinColumn(name = "owner_id", nullable = false, unique = true)
     private User owner;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "vehicle_type", nullable = false, length = 20)
-    private VehicleType type;
+    @Column(name = "vehicle_type", nullable = false, length = 30)
+    private String type;
 
     @Column(nullable = false, length = 100)
     private String brand;
