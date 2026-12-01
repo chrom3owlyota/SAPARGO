@@ -35,6 +35,7 @@ export interface ChatHeader {
     lastMessageId: number;
     lastReadMessageId: number;
     unreadCount: number;
+    interlocutorLastReadMessageId?: number;
 }
 export interface ChatMessage {
     id: number;
@@ -49,6 +50,7 @@ export interface ChatMessage {
 export interface ChatMessagePage {
     items: ChatMessage[];
     hasMore: boolean;
+    interlocutorLastReadMessageId?: number;
 }
 export interface PendingMessage {
     clientMessageId: string;
