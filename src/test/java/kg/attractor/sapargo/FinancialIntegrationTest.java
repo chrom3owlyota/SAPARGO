@@ -152,6 +152,73 @@ class FinancialIntegrationTest {
     }
 
     @Test
+    void newVehicleCategoryChargesItsRateFromAgreedPriceAndKeepsHistory() throws Exception {
+        setting("\"scope\":\"SERVICE\",\"serviceType\":\"CARGO\",\"enabled\":true,\"percent\":7");
+        setting("\"scope\":\"VEHICLE\",\"vehicleType\":\"SEMI_TRUCK\",\"enabled\":true,\"percent\":2");
+        jdbc.update("update cargo_offers set price = 2000 where cargo_request_id = ?::uuid and status = 'ACCEPTED'", CARGO);
+        jdbc.update("update vehicles set vehicle_type = 'SEMI_TRUCK' where owner_id = ?", DRIVER_ID);
+        Departures.cargo(jdbc, CARGO);
+        postAs(DRIVER, "/api/cargo-requests/" + CARGO + "/complete", null).andExpect(status().isOk());
+        var operation = commission("CARGO", CARGO);
+        assertEquals(new BigDecimal("2000.00"), operation.get("order_amount"));
+        assertEquals(new BigDecimal("-40.00"), operation.get("amount"));
+        assertEquals(new BigDecimal("2.00"), operation.get("commission_percent"));
+        assertEquals("VEHICLE", operation.get("commission_scope"));
+
+        setting("\"scope\":\"VEHICLE\",\"vehicleType\":\"SEMI_TRUCK\",\"enabled\":true,\"percent\":5");
+        calculate("SEMI_TRUCK", null, "2000.00").andExpect(jsonPath("$.commission").value(100.0))
+                .andExpect(jsonPath("$.appliedScope").value("VEHICLE"));
+        assertEquals(operation, commission("CARGO", CARGO));
+        mvc.perform(get("/api/balance/operations").with(user(DRIVER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].amount").value(-40.0))
+                .andExpect(jsonPath("$.items[0].commissionPercent").value(2.0));
+    }
+
+    @Test
+    void serviceCategoryRuleSitsBetweenVehicleAndServiceType() throws Exception {
+        setting("\"scope\":\"SERVICE\",\"serviceType\":\"CARGO\",\"enabled\":true,\"percent\":7");
+        setting("\"scope\":\"SERVICE\",\"serviceCategory\":\"MOVING\",\"enabled\":true,\"percent\":4");
+        calculate("PORTER", "MOVING", "2000.00").andExpect(jsonPath("$.commission").value(80.0))
+                .andExpect(jsonPath("$.appliedScope").value("SERVICE"));
+        calculate("PORTER", "COMMERCIAL_CARGO", "2000.00").andExpect(jsonPath("$.commission").value(140.0));
+        setting("\"scope\":\"VEHICLE\",\"vehicleType\":\"PORTER\",\"enabled\":true,\"percent\":1");
+        calculate("PORTER", "MOVING", "2000.00").andExpect(jsonPath("$.commission").value(20.0))
+                .andExpect(jsonPath("$.appliedScope").value("VEHICLE"));
+        jdbc.update("delete from commission_settings where scope = 'VEHICLE'");
+        setting("\"scope\":\"SERVICE\",\"serviceCategory\":\"MOVING\",\"enabled\":true,\"percent\":0");
+        calculate("PORTER", "MOVING", "2000.00").andExpect(jsonPath("$.commission").value(0.0))
+                .andExpect(jsonPath("$.enabled").value(true));
+        setting("\"scope\":\"SERVICE\",\"serviceCategory\":\"MOVING\",\"enabled\":false");
+        calculate("PORTER", "MOVING", "2000.00").andExpect(jsonPath("$.commission").value(0.0))
+                .andExpect(jsonPath("$.enabled").value(false));
+        mvc.perform(put("/api/admin/commissions").with(user(ADMIN).roles("ADMIN")).with(csrf())
+                        .contentType("application/json")
+                        .content("{\"scope\":\"SERVICE\",\"serviceType\":\"CARGO\",\"serviceCategory\":\"MOVING\",\"enabled\":true,\"percent\":1}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/admin/commissions").with(user(ADMIN).roles("ADMIN")).with(csrf())
+                        .contentType("application/json")
+                        .content("{\"scope\":\"SERVICE\",\"serviceCategory\":\"UNKNOWN\",\"enabled\":true,\"percent\":1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.serviceCategory").value("invalid"));
+
+        jdbc.update("delete from commission_settings where service_category = 'MOVING'");
+        jdbc.update("update cargo_requests set service_category = 'MOVING' where id = ?::uuid", CARGO);
+        jdbc.update("update cargo_offers set price = 2000 where cargo_request_id = ?::uuid and status = 'ACCEPTED'", CARGO);
+        setting("\"scope\":\"SERVICE\",\"serviceCategory\":\"MOVING\",\"enabled\":true,\"percent\":3");
+        Departures.cargo(jdbc, CARGO);
+        postAs(DRIVER, "/api/cargo-requests/" + CARGO + "/complete", null).andExpect(status().isOk());
+        assertEquals(new BigDecimal("-60.00"), commission("CARGO", CARGO).get("amount"));
+    }
+
+    private ResultActions calculate(String vehicleType, String serviceCategory, String amount) throws Exception {
+        var request = get("/api/admin/commissions/calculate").with(user(ADMIN).roles("ADMIN"))
+                .param("serviceType", "CARGO").param("vehicleType", vehicleType).param("amount", amount);
+        if (serviceCategory != null) request.param("serviceCategory", serviceCategory);
+        return mvc.perform(request).andExpect(status().isOk());
+    }
+
+    @Test
     void pendingAndUnauthorizedCompletionCannotChangeMoneyOrStatistics() throws Exception {
         var before = statistics();
         var operationsBefore = jdbc.queryForList("select * from balance_operations order by id");
