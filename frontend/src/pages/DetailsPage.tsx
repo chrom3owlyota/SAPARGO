@@ -212,10 +212,21 @@ export default function DetailsPage() {
                                     <>
                                         {row(
                                             'vehicle.fields.type',
-                                            item.vehicleType
-                                                ? t(`vehicleType.${item.vehicleType}`)
-                                                : t('search.anyTripVehicle'),
+                                            item.vehicleType ? (
+                                                <CatalogLabel kind="VEHICLE_TYPE" code={item.vehicleType} />
+                                            ) : (
+                                                t('search.anyTripVehicle')
+                                            ),
                                         )}
+                                        {'serviceCategory' in item &&
+                                            item.serviceCategory &&
+                                            row(
+                                                'fields.serviceCategory',
+                                                <CatalogLabel
+                                                    kind="SERVICE_CATEGORY"
+                                                    code={item.serviceCategory}
+                                                />,
+                                            )}
                                         {'loaders' in item &&
                                             type !== 'animals' &&
                                             row('fields.needsLoaders', yesNo(item.loaders > 0))}

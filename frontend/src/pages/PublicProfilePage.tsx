@@ -6,6 +6,7 @@ import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { FreeTransport, Page, PublicProfile } from '../types';
 import { Avatar, DateTime, isNotFound, NotFound, State } from '../components/ui';
+import { CatalogLabel } from '../components/Catalog';
 import { BackLink } from '../components/Back';
 import { ReviewList } from '../components/Reviews';
 import { FreeTransportCard } from '../free-transport/components';
@@ -73,9 +74,14 @@ export default function PublicProfilePage() {
                         )}
                     </div>
                     <p className="sg-muted">
-                        {user.vehicle
-                            ? `${t(`vehicleType.${user.vehicle.type}`)} · ${user.vehicle.brand}`
-                            : t('publicProfile.noVehicle')}
+                        {user.vehicle ? (
+                            <>
+                                <CatalogLabel kind="VEHICLE_TYPE" code={user.vehicle.type} /> ·{' '}
+                                {user.vehicle.brand}
+                            </>
+                        ) : (
+                            t('publicProfile.noVehicle')
+                        )}
                     </p>
                     <div className="public-profile__stats">
                         {[

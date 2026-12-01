@@ -1,7 +1,13 @@
 import { ItemSizeFields } from '../components/ItemSizeFields';
 import { dimensionsFrom, dimensionFields } from '../publications/itemSize';
 import { DateInput, TimeInput } from '../components/DateInput';
-import { CatalogLabel, CatalogSelect, useCatalog } from '../components/Catalog';
+import {
+    CatalogLabel,
+    CatalogSelect,
+    useCatalog,
+    useCatalogLabel,
+    useCatalogOptions,
+} from '../components/Catalog';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -222,6 +228,18 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         type === 'animals' ? 'ANIMAL_TYPE' : 'PARCEL_CATEGORY',
         type === 'animals' || type === 'parcel',
     );
+    const vehicleOptions = useCatalogOptions(
+        'VEHICLE_TYPE',
+        type === 'ride' ? 'PASSENGER' : type === 'cargo' || type === 'animals' ? 'CARGO' : undefined,
+        editing ? source?.initial.vehicleType : undefined,
+    ).options;
+    const serviceOptions = useCatalogOptions(
+        'SERVICE_CATEGORY',
+        type === 'animals' ? 'ANIMALS' : 'CARGO',
+        editing ? source?.initial.serviceCategory : undefined,
+    ).options;
+    const vehicleLabel = useCatalogLabel('VEHICLE_TYPE');
+    const serviceLabel = useCatalogLabel('SERVICE_CATEGORY');
     const draftKey = `sapargo.publicationDraft.${account?.id}.${type}${source ? `.${source.mode}.${source.id}` : ''}`;
     const [draft, setDraft, clearDraft] = useDraft(draftKey, () => ({
         ...newDraft(),
@@ -606,6 +624,31 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
             </Field>
         );
     }
+    const choice = (
+        name: 'vehicleType' | 'serviceCategory',
+        label: string,
+        options: { value: string; label: string }[],
+        blank: string,
+    ) => (
+        <Field id={`${type}-${name}`} name={name} label={label} error={errors[name]}>
+            <select
+                id={`${type}-${name}`}
+                className="sg-select"
+                value={draft[name]}
+                onChange={(event) => update(name, event.target.value)}
+            >
+                <option value="">{t(blank)}</option>
+                {options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                        {option.label}
+                    </option>
+                ))}
+            </select>
+        </Field>
+    );
+    const serviceCategoryField =
+        serviceOptions.length > 0 &&
+        choice('serviceCategory', 'fields.serviceCategory', serviceOptions, 'fields.noServiceCategory');
     const check = (
         name:
             | 'allowsParcels'
@@ -954,28 +997,13 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                 )}
                             </>
                         )}
-                        {(type === 'ride' || type === 'parcel') && (
-                            <Field
-                                id={`${type}-vehicleType`}
-                                name="vehicleType"
-                                label="fields.preferredVehicleType"
-                                error={errors.vehicleType}
-                            >
-                                <select
-                                    id={`${type}-vehicleType`}
-                                    className="sg-select"
-                                    value={draft.vehicleType}
-                                    onChange={(event) => update('vehicleType', event.target.value)}
-                                >
-                                    <option value="">{t('search.anyTripVehicle')}</option>
-                                    {['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].map((value) => (
-                                        <option key={value} value={value}>
-                                            {t(`vehicleType.${value}`)}
-                                        </option>
-                                    ))}
-                                </select>
-                            </Field>
-                        )}
+                        {(type === 'ride' || type === 'parcel') &&
+                            choice(
+                                'vehicleType',
+                                'fields.preferredVehicleType',
+                                vehicleOptions,
+                                'search.anyTripVehicle',
+                            )}
                         {type === 'animals' && (
                             <div className="sg-form-grid sg-form-grid--2 publication-creation__animal-details">
                                 <CatalogSelect
@@ -988,26 +1016,26 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                     onChange={(value) => update('animalType', value)}
                                 />
                                 {publicationInput('animalCount')}
-                                {select(
+                                {choice(
                                     'vehicleType',
                                     'vehicle.fields.type',
-                                    ['PORTER', 'GAZELLE', 'TRUCK'],
-                                    'vehicleType',
-                                    true,
+                                    vehicleOptions,
+                                    'common.choose',
                                 )}
+                                {serviceCategoryField}
                                 {commentField}
                             </div>
                         )}
                         {type === 'cargo' && (
                             <>
                                 <div className="sg-form-grid sg-form-grid--2">
-                                    {select(
+                                    {choice(
                                         'vehicleType',
                                         'vehicle.fields.type',
-                                        ['PORTER', 'GAZELLE', 'TRUCK'],
-                                        'vehicleType',
-                                        true,
+                                        vehicleOptions,
+                                        'common.choose',
                                     )}
+                                    {serviceCategoryField}
                                     {field('cargoType', 'fields.cargoType', 'text', 200)}
                                 </div>
                                 <div className="publication-creation__cargo-size">
@@ -1297,8 +1325,11 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                             ((type === 'ride' || type === 'parcel') && draft.vehicleType)) &&
                             summary(
                                 'vehicle.fields.type',
-                                draft.vehicleType && t(`vehicleType.${draft.vehicleType}`),
+                                draft.vehicleType && vehicleLabel(draft.vehicleType),
                             )}
+                        {(type === 'cargo' || type === 'animals') &&
+                            draft.serviceCategory &&
+                            summary('fields.serviceCategory', serviceLabel(draft.serviceCategory))}
                         {type === 'cargo' && (
                             <>
                                 {summary('fields.cargoType', draft.cargoType)}

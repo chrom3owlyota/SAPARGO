@@ -1,3 +1,4 @@
+import { cargoVehicle } from '../components/Catalog';
 import { useQuery } from '@tanstack/react-query';
 import { query, request } from '../api';
 import { useSession } from '../session';
@@ -65,7 +66,7 @@ export function ReturnOrders({ from, to }: { from: Place; to: Place }) {
             const [rides, parcels, cargo] = await Promise.all([
                 request<Page<Ride>>(query('/api/ride-requests', params), { signal }),
                 request<Page<Parcel>>(query('/api/parcel-orders', params), { signal }),
-                ['PORTER', 'GAZELLE', 'TRUCK'].includes(account!.vehicle!.type)
+                cargoVehicle(account!.vehicle!.type)
                     ? request<Page<Cargo>>(
                           query('/api/cargo-requests', { ...params, vehicleType: account!.vehicle!.type }),
                           { signal },
