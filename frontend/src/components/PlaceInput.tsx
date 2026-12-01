@@ -9,6 +9,15 @@ export interface PlaceValue {
     place: Place | null;
 }
 export const emptyPlace = (): PlaceValue => ({ text: '', place: null });
+const same = (text = '') => text.trim().toLocaleLowerCase().replace(/ё/g, 'е');
+export function placeArea(place: Place, items: Place[]) {
+    if (!place.type || !place.area) return '';
+    const settlement = place.type === 'CITY' || place.type === 'VILLAGE';
+    const repeated = items.some(
+        (item) => item !== place && item.type === place.type && same(item.name) === same(place.name),
+    );
+    return settlement && !repeated ? '' : place.area;
+}
 export function PlaceInput({
     id,
     value,
@@ -194,7 +203,24 @@ export function PlaceInput({
                                     onMouseDown={(event) => event.preventDefault()}
                                     onClick={() => choose(place)}
                                 >
-                                    {place.label}
+                                    {place.type && place.name ? (
+                                        <>
+                                            <span className="sg-place-choice__title">
+                                                <span className="sg-place-choice__name">{place.name}</span>
+                                                <span className="sg-place-choice__type">
+                                                    {' · '}
+                                                    {t(`places.types.${place.type}`)}
+                                                </span>
+                                            </span>
+                                            {placeArea(place, items) && (
+                                                <span className="sg-place-choice__area">
+                                                    {placeArea(place, items)}
+                                                </span>
+                                            )}
+                                        </>
+                                    ) : (
+                                        place.label
+                                    )}
                                 </button>
                             </li>
                         ))}

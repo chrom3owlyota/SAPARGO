@@ -1,6 +1,7 @@
 package kg.attractor.sapargo.service.impl;
 
 import com.sun.net.httpserver.HttpServer;
+import kg.attractor.sapargo.dto.PlaceType;
 import kg.attractor.sapargo.exception.ApiException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,7 +68,7 @@ class PlaceSuggestionsTest {
         assertEquals("kg:bishkek", place.localityKey());
         assertEquals(42.876, place.latitude());
         assertTrue(query.contains("countrycode=KG"));
-        assertTrue(query.contains("limit=10"));
+        assertTrue(query.contains("limit=40"));
         assertEquals("ru", language);
         assertEquals(0, manualCalls.get());
     }
@@ -106,6 +107,84 @@ class PlaceSuggestionsTest {
         assertEquals("Ак-Суу, Ак-Суйский район, Иссык-Кульская область", items.get(0).label());
         assertEquals("osm:node:8", items.get(0).localityKey());
         assertEquals("Ак-Суу", items.get(0).localityName());
+    }
+
+    @Test
+    void manasAirportIsNotPushedOutBySameNamedPlaces() {
+        StringBuilder features = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            features.append("""
+                    {"geometry":{"type":"Point","coordinates":[74.48,42.44]},
+                     "properties":{"name":"Манас","countrycode":"KG","osm_key":"natural","osm_value":"peak","osm_type":"N","osm_id":%d}},
+                    """.formatted(100 + i));
+        }
+        response = """
+                {"features":[%s
+                  {"geometry":{"type":"Point","coordinates":[72.5271,42.4859]},
+                   "properties":{"name":"Манас","county":"Таласский район","state":"Таласская область","countrycode":"KG","osm_key":"place","osm_value":"village","osm_type":"N","osm_id":200}},
+                  {"geometry":{"type":"Point","coordinates":[74.4636,43.0582]},
+                   "properties":{"name":"Международный аэропорт Манас","county":"Сокулукский район","state":"Чуйская область","countrycode":"KG","osm_key":"aeroway","osm_value":"aerodrome","osm_type":"W","osm_id":300}}
+                ]}
+                """.formatted(features);
+        var items = service.suggestPlaces("Манас", "ru").items();
+        assertEquals(PlaceType.VILLAGE, items.get(0).type());
+        var airport = items.get(1);
+        assertEquals(PlaceType.AIRPORT, airport.type());
+        assertEquals("Международный аэропорт Манас", airport.name());
+        assertEquals("osm:way:300", airport.localityKey());
+        assertEquals("Международный аэропорт Манас", airport.localityName());
+        assertEquals(43.0582, airport.latitude());
+        assertEquals("Сокулукский район, Чуйская область", airport.area());
+    }
+
+    @Test
+    void cityAndStationWithTheSameNameHaveDifferentTypes() {
+        response = """
+                {"features":[
+                  {"geometry":{"type":"Point","coordinates":[74.6037,42.8761]},
+                   "properties":{"name":"Бишкек","countrycode":"KG","osm_key":"place","osm_value":"city","osm_type":"R","osm_id":1}},
+                  {"geometry":{"type":"Point","coordinates":[74.6057,42.8638]},
+                   "properties":{"name":"Бишкек 2","city":"Бишкек","countrycode":"KG","osm_key":"railway","osm_value":"station","osm_type":"N","osm_id":2}},
+                  {"geometry":{"type":"Point","coordinates":[74.6298,42.8874]},
+                   "properties":{"name":"Восточный автовокзал","city":"Бишкек","countrycode":"KG","osm_key":"amenity","osm_value":"bus_station","osm_type":"N","osm_id":3}},
+                  {"geometry":{"type":"Point","coordinates":[74.6273,42.8899]},
+                   "properties":{"name":"Рельсы","city":"Бишкек","countrycode":"KG","osm_key":"railway","osm_value":"rail","osm_type":"W","osm_id":4}}
+                ]}
+                """;
+        var items = service.suggestPlaces("Бишкек", "ru").items();
+        assertEquals(3, items.size());
+        assertEquals(PlaceType.CITY, items.get(0).type());
+        assertEquals("", items.get(0).area());
+        assertEquals(PlaceType.STATION, items.get(1).type());
+        assertEquals("Бишкек 2", items.get(1).name());
+        assertEquals("kg:bishkek", items.get(1).localityKey());
+        assertEquals("Бишкек", items.get(1).area());
+        assertEquals(PlaceType.BUS_STATION, items.get(2).type());
+    }
+
+    @Test
+    void stationOutsideCatalogKeepsItsOwnKeyAndDuplicatesAreMerged() {
+        response = """
+                {"features":[
+                  {"geometry":{"type":"Point","coordinates":[74.8501,42.8888]},
+                   "properties":{"name":"Кант","countrycode":"KG","osm_key":"place","osm_value":"town","osm_type":"N","osm_id":1}},
+                  {"geometry":{"type":"Point","coordinates":[74.8546,42.8918]},
+                   "properties":{"name":"Кант","countrycode":"KG","osm_key":"place","osm_value":"town","osm_type":"R","osm_id":2}},
+                  {"geometry":{"type":"Point","coordinates":[71.4497,42.7394]},
+                   "properties":{"name":"Манас","county":"Манасский район","countrycode":"KG","osm_key":"place","osm_value":"village","osm_type":"W","osm_id":5}},
+                  {"geometry":{"type":"Point","coordinates":[71.4487,42.7418]},
+                   "properties":{"name":"Манас","county":"Манасский район","countrycode":"KG","osm_key":"place","osm_value":"village","osm_type":"N","osm_id":6}},
+                  {"geometry":{"type":"Point","coordinates":[74.1242,42.8178]},
+                   "properties":{"name":"Беловодская","city":"Беловодское","countrycode":"KG","osm_key":"railway","osm_value":"halt","osm_type":"N","osm_id":3}}
+                ]}
+                """;
+        var items = service.suggestPlaces("Кант", "ru").items();
+        assertEquals(3, items.size());
+        assertEquals("kg:kant", items.get(0).localityKey());
+        assertEquals("osm:way:5", items.get(1).localityKey());
+        assertEquals(PlaceType.STATION, items.get(2).type());
+        assertEquals("osm:node:3", items.get(2).localityKey());
+        assertEquals("Беловодская", items.get(2).localityName());
     }
 
     @Test

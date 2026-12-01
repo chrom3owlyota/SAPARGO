@@ -1159,6 +1159,22 @@ body:not(.is-ready) main {
 .sg-place-choice[aria-selected='true'] {
     background: var(--sg-peach-gradient);
 }
+.sg-place-choice__title,
+.sg-place-choice__area {
+    display: block;
+}
+.sg-place-choice__name {
+    font-weight: 600;
+}
+.sg-place-choice__type {
+    color: var(--sg-muted);
+    white-space: nowrap;
+}
+.sg-place-choice__area {
+    margin-top: 2px;
+    font-size: 0.82rem;
+    color: var(--sg-muted);
+}
 .sg-place-credit {
     display: block;
     padding: 5px 8px 2px;
