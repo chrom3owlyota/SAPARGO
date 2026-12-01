@@ -156,16 +156,7 @@ export default function ProfilePage() {
     return (
         <div className="sg-page">
             <div className="sg-container profile">
-                <div className="profile-page-heading">
-                    <h1>{t('nav.profile')}</h1>
-                    <Link
-                        className="sg-icon-btn"
-                        to="/profile.html#settings"
-                        aria-label={t('shell.settings')}
-                    >
-                        <Icon name="gear" />
-                    </Link>
-                </div>
+                <h1 className="profile-page-heading">{t('nav.profile')}</h1>
                 <section className="profile-identity profile-hero sg-card">
                     <div className="profile-hero__top">
                         <div className="profile-hero__avatar">
@@ -387,7 +378,7 @@ export default function ProfilePage() {
                             open={location.hash === '#settings' || undefined}
                         >
                             <summary>
-                                <Icon name="settings" />
+                                <Icon name="gear" />
                                 <span>{t('profileUi.settings')}</span>
                                 <Icon name="chevron-down" />
                             </summary>
