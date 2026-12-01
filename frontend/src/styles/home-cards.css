@@ -50,6 +50,8 @@ html[data-layout='mobile'] .dashboard-orders .orders-list {
 .dashboard-orders .order-card > .order-card__open {
     align-self: flex-end;
 }
-.dashboard-orders > .sg-state {
+.dashboard-orders .order-card,
+.dashboard-orders .sg-state {
+    box-sizing: border-box;
     min-height: 300px;
 }
