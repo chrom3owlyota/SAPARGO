@@ -739,7 +739,7 @@ class RideOfferIntegrationTest {
         vehicle.setType(VehicleType.CAR);
         vehicle.setBrand("Test");
         vehicle.setModel("Model");
-        vehicle.setColor("White");
+        vehicle.setColor("WHITE");
         vehicle.setLicensePlate("T" + UUID.randomUUID()
                 .toString().replace("-", "").substring(0, 8));
         vehicle.setPassengerCapacity(4);

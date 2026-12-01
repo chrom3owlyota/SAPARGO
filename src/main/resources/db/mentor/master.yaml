@@ -30,3 +30,13 @@ databaseChangeLog:
             path: demo-avatars.sql
             relativeToChangelogFile: true
             encoding: UTF-8
+
+  - changeSet:
+      id: mentor-demo-004-vehicle-colors
+      author: Argen
+      dbms: postgresql
+      changes:
+        - sqlFile:
+            path: demo-vehicle-colors.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
