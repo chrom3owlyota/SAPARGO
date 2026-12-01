@@ -1434,15 +1434,15 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 
 Комиссии хранятся в `commission_settings` (миграция `024-commission-settings`), и меняются без правки кода. Они **только рассчитываются**, списаний денег, штрафов, платёжного шлюза и изменения баланса водителя в этом модуле нет. Процент от суммы применяется один раз с округлением до сотых (HALF_UP).
 
-Настройки имеют три `scope`: `VEHICLE` - один `vehicleType` из справочника `VEHICLE_TYPE` (неизвестный код - `vehicleType: invalid`); `SERVICE` - один `serviceType` из `OrderType` (`PASSENGER`, `PARCEL`, `CARGO`, `ANIMALS`, `PARCEL_ORDER`, `RIDE`, `FREE_TRANSPORT`); `GENERAL` - без обоих типов. Указывать два типа одновременно либо тип не соответствующий уровню нельзя. На каждый ключ существует максимум одна запись. `enabled=true` требует `percent` от `0` до `100` с максимум двумя знаками после точки. `0%` считается **заданной комиссией**. Для `enabled=false` следует передать `percent: null`: отключённый уровень останавливает поиск и даёт комиссию 0. **Отсутствующая строка** в таблице означает переход к более общему уровню.
+Настройки имеют три `scope`: `VEHICLE` - один `vehicleType` из справочника `VEHICLE_TYPE` (неизвестный код - `vehicleType: invalid`); `SERVICE` - либо один `serviceType` из `OrderType` (`PASSENGER`, `PARCEL`, `CARGO`, `ANIMALS`, `PARCEL_ORDER`, `RIDE`, `FREE_TRANSPORT`), либо одна `serviceCategory` из справочника `SERVICE_CATEGORY` (неизвестный код - `serviceCategory: invalid`), но не оба сразу; `GENERAL` - без обоих типов. Указывать два типа одновременно либо тип не соответствующий уровню нельзя. На каждый ключ существует максимум одна запись. `enabled=true` требует `percent` от `0` до `100` с максимум двумя знаками после точки. `0%` считается **заданной комиссией**. Для `enabled=false` следует передать `percent: null`: отключённый уровень останавливает поиск и даёт комиссию 0. **Отсутствующая строка** в таблице означает переход к более общему уровню.
 
-Правило поиска: VEHICLE → SERVICE → GENERAL → комиссия отсутствует (0). Проценты не суммируются; результат не кэшируется, каждый новый расчёт читает актуальные настройки из БД.
+Правило поиска: VEHICLE → SERVICE по категории услуги заказа (только грузовые заявки и перевозка животных с категорией) → SERVICE по виду перевозки → GENERAL → комиссия отсутствует (0). Проценты не суммируются; результат не кэшируется, каждый новый расчёт читает актуальные настройки из БД.
 
 | Метод | Доступ | Назначение |
 | --- | --- | --- |
 | GET `/api/admin/commissions` | ADMIN | Список сохранённых настроек, включая отключённые |
 | PUT `/api/admin/commissions` | ADMIN + CSRF | Создать или заменить по ключу `(scope, serviceType, vehicleType)` |
-| GET `/api/admin/commissions/calculate?serviceType=CARGO&vehicleType=PORTER&amount=1000.00` | ADMIN | Расчёт без изменения БД |
+| GET `/api/admin/commissions/calculate?serviceType=CARGO&vehicleType=PORTER&serviceCategory=MOVING&amount=1000.00` | ADMIN | Расчёт без изменения БД; `serviceCategory` необязателен |
 
 Запрос на создание/изменение:
 
@@ -1450,7 +1450,7 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 {"scope":"VEHICLE","vehicleType":"PORTER","serviceType":null,"enabled":true,"percent":5.00}
 ```
 
-Для `GENERAL` оба типа должны быть null; для `SERVICE` необходим `serviceType`, а `vehicleType` null; для `VEHICLE` наоборот. Ответ `CommissionSettingResponse`: `id`, `scope`, `serviceType`, `vehicleType`, `enabled`, `percent`, `updatedBy` (UUID администратора), `updatedAt` (ISO 8601). Обновление сохраняет прежний `id`, нового значения достаточно для изменения без перезапуска сервера.
+Для `GENERAL` оба типа должны быть null; для `SERVICE` необходим `serviceType`, а `vehicleType` null; для `VEHICLE` наоборот. Ответ `CommissionSettingResponse`: `id`, `scope`, `serviceType`, `serviceCategory`, `vehicleType`, `enabled`, `percent`, `updatedBy` (UUID администратора), `updatedAt` (ISO 8601). Обновление сохраняет прежний `id`, нового значения достаточно для изменения без перезапуска сервера.
 
 Пример расчёта:
 
