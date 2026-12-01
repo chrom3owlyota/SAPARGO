@@ -198,7 +198,7 @@ class FreeTransportIntegrationTest {
         expire(created.id());
         assertEquals(first.updatedAt(), as(driver, () -> transports.withdraw(created.id())).updatedAt());
         mvc.perform(post("/api/free-transports/" + created.id() + "/withdraw")
-                        .with(user(other.getEmail())).with(csrf())).andExpect(status().isForbidden());
+                .with(user(other.getEmail())).with(csrf())).andExpect(status().isForbidden());
         assertEquals("WITHDRAWN", jdbc.queryForObject("select status from free_transports where id = ?", String.class, created.id()));
     }
 
@@ -257,7 +257,7 @@ class FreeTransportIntegrationTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.availableFrom").value("invalid"));
         assertEquals(0, as(driver, () -> transports.findMine(null, 0, 20)).totalElements());
         mvc.perform(post("/api/free-transports").with(user(driver.getEmail())).with(csrf())
-                        .contentType("application/json").content(valid)).andExpect(status().isCreated());
+                .contentType("application/json").content(valid)).andExpect(status().isCreated());
         mvc.perform(get("/api/free-transports/" + UUID.randomUUID()))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("not_found"));
     }
@@ -615,7 +615,7 @@ class FreeTransportIntegrationTest {
             vehicle.setType(VehicleType.PORTER);
             vehicle.setBrand("Hyundai");
             vehicle.setModel("Porter");
-            vehicle.setColor("White");
+            vehicle.setColor("WHITE");
             vehicle.setLicensePlate("FREE-" + UUID.randomUUID().toString().substring(0, 8));
             vehicle.setPassengerCapacity(2);
             vehicle.setLoadCapacityKg(new BigDecimal("1000"));

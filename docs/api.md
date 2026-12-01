@@ -39,7 +39,7 @@
 | DTO | Поля и ограничения |
 | --- | --- |
 | `LocationRequest` | `label`: 1-255; `latitude`, `longitude`: координаты; `localityKey`: 1-100, стабильный ключ населённого пункта; `localityName`: 1-100, название для отображения. Поля берутся из выбранного результата карты, а не только из набранного текста |
-| `VehicleRequest` | `type`: CAR/MINIVAN/PORTER/GAZELLE/TRUCK; `brand`, `model`, `color`: 1-100; `licensePlate`: 1-20; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для PORTER/GAZELLE/TRUCK, иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
+| `VehicleRequest` | `type`: CAR/MINIVAN/PORTER/GAZELLE/TRUCK; `brand`, `model`: 1-100; `color`: обязательный код цвета WHITE/BLACK/GRAY/SILVER/RED/BLUE/LIGHT_BLUE/GREEN/BEIGE/BROWN/YELLOW/ORANGE/PURPLE/BURGUNDY/GOLD, другое значение — 400 `validation_failed` с `fieldErrors.color = invalid_color` (`vehicle.color` при регистрации); `licensePlate`: 1-20; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для PORTER/GAZELLE/TRUCK, иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
 | `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky; `phone`: необязательно для клиента, обязательно при автомобиле; `phoneCountry`: ISO страны, правила — [phone-numbers.md](phone-numbers.md); `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
 | `PhoneUpdateRequest` | `phone`: национальная часть или полный международный номер; `phoneCountry`: ISO из GET `/api/phone-countries`; запись в E.164, проверка длины и диапазона страны; совместимость старых запросов описана в [phone-numbers.md](phone-numbers.md) |
 | `LanguageUpdateRequest` | `language`: ru/ky |
@@ -56,7 +56,7 @@
 
 ## 4. Ответы
 
-`LocationResponse` повторяет поля LocationRequest. `VehicleResponse` содержит `id` и все поля VehicleRequest; полный ответ доступен владельцу. `PublicVehicleResponse` содержит `id`, `type`, `brand`, `model`, `color`, `passengerCapacity`, `loadCapacityKg`, `bodyType`, `supportsAnimalTransport`, без госномера. `UserSummaryResponse`: только `id`, `name`.
+`LocationResponse` повторяет поля LocationRequest. `VehicleResponse` содержит `id` и все поля VehicleRequest; полный ответ доступен владельцу. `PublicVehicleResponse` содержит `id`, `type`, `brand`, `model`, `color`, `passengerCapacity`, `loadCapacityKg`, `bodyType`, `supportsAnimalTransport`, без госномера. `UserSummaryResponse`: только `id`, `name`. `color` в ответах — код цвета; у автомобилей, добавленных до появления списка, может остаться прежний текст, если миграция 041 не распознала его.
 
 | DTO | Поля |
 | --- | --- |
@@ -76,7 +76,7 @@
 Пример TripResponse (для примеров ниже `trip` означает полный объект этой формы):
 
 ```json
-{"id":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","driver":{"id":"2c4e8a91-5b6d-4f20-a7c3-91d2e5f6a8b4","name":"Водитель"},"vehicle":{"id":"9a1c5e72-3d84-4b6f-8e20-c7a9d1f4b563","type":"CAR","brand":"Toyota","model":"Camry","color":"Белый","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"allowsAnimals":false,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
+{"id":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","driver":{"id":"2c4e8a91-5b6d-4f20-a7c3-91d2e5f6a8b4","name":"Водитель"},"vehicle":{"id":"9a1c5e72-3d84-4b6f-8e20-c7a9d1f4b563","type":"CAR","brand":"Toyota","model":"Camry","color":"WHITE","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"allowsAnimals":false,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
 ```
 
 Ключи `example:*` только для примера JSON; не создаются из названий городов. Правила формирования ключей описаны в [maps.md](maps.md).

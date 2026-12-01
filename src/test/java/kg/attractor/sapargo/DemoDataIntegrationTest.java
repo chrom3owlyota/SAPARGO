@@ -35,6 +35,13 @@ class DemoDataIntegrationTest {
         assertEquals("CANCELLED",jdbc.queryForObject("select status from cargo_requests where id='c57ec37d-ec0e-52c8-8b3f-3ecd75c35914'",String.class));
     }
 
+    @Test
+    void demoVehiclesGetColorCodes() {
+        new ResourceDatabasePopulator(new ClassPathResource("db/mentor/demo-vehicle-colors.sql")).execute(dataSource);
+        assertEquals("WHITE",jdbc.queryForObject("select color from vehicles where id='c30c5640-2a82-55f1-88ca-dd6d7daf3fab'",String.class));
+        assertEquals("BLUE",jdbc.queryForObject("select color from vehicles where id='bd780f3f-a575-5cb7-b393-cf1e1a0810db'",String.class));
+    }
+
     private Map<String,Long> counts() {
         Map<String,Long> values=new LinkedHashMap<>();
         for(String table:List.of("users","user_roles","vehicles","trips","cargo_requests","parcel_orders","ride_requests","passenger_requests","parcel_requests","cargo_offers"))

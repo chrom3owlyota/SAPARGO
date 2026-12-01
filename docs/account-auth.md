@@ -20,7 +20,7 @@
     "brand": "Hyundai",
     "model": "Porter",
     "licensePlate": "01KG123ABC",
-    "color": "Белый",
+    "color": "WHITE",
     "passengerCapacity": 1,
     "loadCapacityKg": "1000.000",
     "bodyType": "CLOSED"

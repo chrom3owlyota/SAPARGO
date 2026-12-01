@@ -32,7 +32,8 @@
         "test:balance-notice": "node scripts/check-balance-notice.mjs",
         "test:creation-ui": "node scripts/check-creation-ui.mjs",
         "test:role-settings": "node scripts/check-role-settings.mjs",
-        "test:home-discover": "node scripts/check-home-discover.mjs"
+        "test:home-discover": "node scripts/check-home-discover.mjs",
+        "test:vehicle-color": "node scripts/check-vehicle-color.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",
