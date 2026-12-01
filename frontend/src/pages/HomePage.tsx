@@ -9,6 +9,12 @@ import { Orders, useOrders } from '../orders/Orders';
 import { PublicationCard, endpoints, type Mode } from './SearchPage';
 import type { Page, Publication } from '../types';
 
+export function isCurrentOffer(item: Publication, now = Date.now()) {
+    if ('availableUntil' in item) return item.active && Date.parse(item.availableUntil) > now;
+    if ('date' in item) return item.date >= today();
+    return Date.parse(item.departureAt) > now;
+}
+
 function NearestOffer({ mode }: { mode: Mode }) {
     const { t } = useLanguage();
     const result = useQuery({
@@ -24,13 +30,7 @@ function NearestOffer({ mode }: { mode: Mode }) {
                     }),
                     { signal },
                 );
-                const nearest = result.items.find((item) =>
-                    'availableFrom' in item
-                        ? Date.parse(item.availableFrom) > Date.now()
-                        : 'date' in item
-                          ? item.date >= today()
-                          : Date.parse(item.departureAt) > Date.now(),
-                );
+                const nearest = result.items.find((item) => isCurrentOffer(item));
                 if (nearest) return nearest;
                 if (!result.items.length || (page + 1) * result.size >= result.totalElements) return null;
                 page++;

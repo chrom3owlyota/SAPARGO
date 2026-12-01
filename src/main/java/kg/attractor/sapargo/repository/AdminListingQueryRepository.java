@@ -39,7 +39,8 @@ public class AdminListingQueryRepository {
             from ride_requests r join users u on u.id = r.passenger_id
             union all
             select 'FREE_TRANSPORT', f.id, f.public_id, f.driver_id, u.name, f.status,
-                   coalesce(f.from_locality_name, f.area_locality_name), f.to_locality_name,
+                   coalesce(f.from_locality_name, f.from_label, f.area_locality_name, f.area_label),
+                   coalesce(f.to_locality_name, f.to_label),
                    f.available_from, cast(null as date), f.created_at, f.removed_at, f.removal_reason,
                    (f.status = 'OPEN' and f.available_until > :now)
             from free_transports f join users u on u.id = f.driver_id
