@@ -2,6 +2,9 @@ package kg.attractor.sapargo.repository;
 
 import jakarta.persistence.LockModeType;
 import kg.attractor.sapargo.models.Vehicle;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -21,6 +24,31 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
     Optional<Vehicle> findByIdForUpdate(@Param("id") UUID id);
 
     boolean existsByOwner_Id(UUID ownerId);
+
+    @EntityGraph(attributePaths = {"owner", "restrictedBy"})
+    @Query(value = """
+            select v from Vehicle v join v.owner o
+            where (:text = '' or lower(replace(replace(v.licensePlate, ' ', ''), '-', '')) like :plate escape '!'
+                or lower(o.name) like :text escape '!' or o.name like :raw escape '!'
+                or lower(o.email) like :text escape '!'
+                or (:phone <> '' and o.phone like :phone) or cast(v.id as string) = :exact)
+              and (:type = '' or v.type = :type)
+              and (:status = '' or (:status = 'RESTRICTED' and v.restrictedAt is not null)
+                or (:status = 'ACTIVE' and v.restrictedAt is null))
+            order by v.createdAt desc, v.id desc
+            """, countQuery = """
+            select count(v) from Vehicle v join v.owner o
+            where (:text = '' or lower(replace(replace(v.licensePlate, ' ', ''), '-', '')) like :plate escape '!'
+                or lower(o.name) like :text escape '!' or o.name like :raw escape '!'
+                or lower(o.email) like :text escape '!'
+                or (:phone <> '' and o.phone like :phone) or cast(v.id as string) = :exact)
+              and (:type = '' or v.type = :type)
+              and (:status = '' or (:status = 'RESTRICTED' and v.restrictedAt is not null)
+                or (:status = 'ACTIVE' and v.restrictedAt is null))
+            """)
+    Page<Vehicle> searchForAdmin(@Param("text") String text, @Param("raw") String raw, @Param("plate") String plate,
+                                 @Param("phone") String phone, @Param("exact") String exact,
+                                 @Param("type") String type, @Param("status") String status, Pageable pageable);
     boolean existsByLicensePlateIgnoreCase(String licensePlate);
 
     @Query(value = """
