@@ -9,5 +9,6 @@ public enum AdminTargetType {
     COMPLAINT,
     BALANCE_OPERATION,
     PROMOTION,
-    PROMOTION_TARIFF
+    PROMOTION_TARIFF,
+    VEHICLE
 }
