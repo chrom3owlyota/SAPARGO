@@ -1133,3 +1133,39 @@ html[data-view='admin'] .sg-bottom {
 .aw-owner strong {
     overflow-wrap: anywhere;
 }
+.admin-vehicle__info {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+}
+.admin-vehicle__info > div {
+    display: grid;
+    grid-template-columns: minmax(120px, 38%) minmax(0, 1fr);
+    gap: 12px;
+}
+.admin-vehicle__info dt {
+    color: var(--sg-muted);
+}
+.admin-vehicle__info dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.admin-vehicle__photos h3,
+.admin-vehicle__restriction h3 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+}
+.admin-vehicle__restriction {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+}
+.admin-vehicle__restriction p {
+    margin: 0;
+}
+@media (max-width: 560px) {
+    .admin-vehicle__info > div {
+        grid-template-columns: 1fr;
+        gap: 2px;
+    }
+}

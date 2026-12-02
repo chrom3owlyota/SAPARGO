@@ -29,6 +29,8 @@ function targetUrl(item: AdminAction) {
             return item.action === 'CATALOG_ITEM_DELETED'
                 ? null
                 : '/admin.html?tab=catalog&kind=' + encodeURIComponent(item.targetKind) + '&id=' + id;
+        case 'VEHICLE':
+            return '/admin.html?tab=vehicles&id=' + id;
         case 'LISTING': {
             const kind = Object.keys(listingTypes).find((key) => listingTypes[key] === item.targetKind);
             return kind ? '/details.html?type=' + kind + '&id=' + id : null;
