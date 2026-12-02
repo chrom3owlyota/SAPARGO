@@ -164,9 +164,9 @@ class FreeTransportServiceImplTest {
     @Test
     void missingVehicleAndPhoneAreSeparateConflicts() {
         when(users.getCurrentUser()).thenReturn(driver);
-        when(vehicles.findByOwnerIdForUpdate(driver.getId())).thenThrow(new ApiException(org.springframework.http.HttpStatus.CONFLICT, "vehicle_required"));
+        when(vehicles.findUsableByOwnerIdForUpdate(driver.getId())).thenThrow(new ApiException(org.springframework.http.HttpStatus.CONFLICT, "vehicle_required"));
         assertEquals("vehicle_required", assertThrows(ApiException.class, () -> service.create(valid())).getCode());
-        doReturn(vehicle).when(vehicles).findByOwnerIdForUpdate(driver.getId());
+        doReturn(vehicle).when(vehicles).findUsableByOwnerIdForUpdate(driver.getId());
         driver.setPhone(" ");
         assertEquals("phone_required", assertThrows(ApiException.class, () -> service.create(valid())).getCode());
         verifyNoInteractions(transports);
@@ -227,7 +227,7 @@ class FreeTransportServiceImplTest {
 
     private void authenticatedDriver() {
         when(users.getCurrentUser()).thenReturn(driver);
-        doReturn(vehicle).when(vehicles).findByOwnerIdForUpdate(driver.getId());
+        doReturn(vehicle).when(vehicles).findUsableByOwnerIdForUpdate(driver.getId());
     }
 
     private FreeTransport transport() {
