@@ -368,7 +368,7 @@ public class PublicationService {
                 trip.isAllowsPickupAtAddress(), trip.getPickupArea(), trip.isAllowsSmallCargo(),
                 trip.isAllowsAnimals(), trip.getComment(), trip.getStatus(),
                 trip.getStatus() == TripStatus.PUBLISHED && trip.getDepartureAt().isAfter(OffsetDateTime.now())
-                        && trip.getRemovedAt() == null,
+                        && trip.getRemovedAt() == null && !trip.getVehicle().isRestricted(),
                 toBishkek(trip.getCreatedAt()), toBishkek(trip.getUpdatedAt()), trip.getContactMethod(), trip.getParcelPrice());
     }
     private CargoRequestResponse cargoResponse(CargoRequest request) {

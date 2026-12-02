@@ -72,7 +72,7 @@ public class TripServiceImpl implements TripService {
         PublicationService.validateDeparture(request.departureAt());
         Vehicle vehicle;
         try {
-            vehicle = vehicleService.findByOwnerIdForUpdate(driver.getId());
+            vehicle = vehicleService.findUsableByOwnerIdForUpdate(driver.getId());
         } catch (ApiException exception) {
             if (exception.getStatus() == HttpStatus.NOT_FOUND) throw OfferMapper.conflict("vehicle_required");
             throw exception;

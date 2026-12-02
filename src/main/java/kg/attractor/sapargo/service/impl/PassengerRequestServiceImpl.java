@@ -121,6 +121,7 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         expire(request);
         ensureOpen(request.getTrip());
         if (request.getTrip().getRemovedAt() != null) throw conflict("publication_closed");
+        if (request.getTrip().getVehicle().isRestricted()) throw conflict("vehicle_restricted");
         if (request.getStatus() != PassengerRequestStatus.PENDING) throw conflict("invalid_state");
         restrictionService.requireAvailable(request.getPassenger());
         ensureSeat(request.getTrip());
@@ -216,7 +217,8 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
     }
 
     private void ensureListed(Trip trip) {
-        if (trip.getRemovedAt() != null || restrictionService.isRestricted(trip.getDriver().getId())) {
+        if (trip.getRemovedAt() != null || trip.getVehicle().isRestricted()
+                || restrictionService.isRestricted(trip.getDriver().getId())) {
             throw conflict("publication_closed");
         }
     }
