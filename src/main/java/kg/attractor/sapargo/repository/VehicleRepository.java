@@ -24,6 +24,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
     Optional<Vehicle> findByIdForUpdate(@Param("id") UUID id);
 
     boolean existsByOwner_Id(UUID ownerId);
+    boolean existsByLicensePlate(String licensePlate);
+    boolean existsByLicensePlateAndIdNot(String licensePlate, UUID id);
 
     @EntityGraph(attributePaths = {"owner", "restrictedBy"})
     @Query(value = """

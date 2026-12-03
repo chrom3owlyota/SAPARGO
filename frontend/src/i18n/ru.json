@@ -253,6 +253,9 @@
         "phone": "+996 700 123 456"
     },
     "fieldErrors": {
+        "license_plate_format": "Неверный формат. Примеры: 01 123 ABC, 01 123 AB, B 1234 AB.",
+        "license_plate_region": "Такого кода региона нет. Проверьте первые символы номера.",
+        "license_plate_taken": "Этот госномер уже зарегистрирован.",
         "required": "Заполните это поле.",
         "invalid_email": "Введите корректный email.",
         "invalid_length": "Недопустимая длина значения.",
@@ -341,6 +344,7 @@
         }
     },
     "errors": {
+        "license_plate_taken": "Этот госномер уже зарегистрирован.",
         "vehicle_restricted": "Администратор ограничил использование этого автомобиля. Новые объявления и отклики с ним недоступны.",
         "vehicle_restriction_active": "Ограничение уже действует. Обновите страницу.",
         "vehicle_restriction_not_active": "Ограничение уже снято. Обновите страницу.",
@@ -855,11 +859,12 @@
         "placeholders": {
             "brand": "Например, Toyota",
             "model": "Например, Camry",
-            "licensePlate": "01KG 123 ABC",
+            "licensePlate": "01 123 ABC",
             "color": "Например, белый",
             "passengerCapacity": "Например, 4",
             "loadCapacityKg": "Например, 1000"
         },
+        "licensePlateHint": "Например: 01 123 ABC, 01 123 AB или B 1234 AB. Пробелы расставятся сами.",
         "supportsAnimals": "Машина оборудована для перевозки животных",
         "chooseColor": "Выберите цвет автомобиля",
         "colorLegacy": "Раньше был указан цвет «{color}». Выберите цвет из списка."

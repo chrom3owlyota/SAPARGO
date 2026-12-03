@@ -338,7 +338,10 @@
             "out_of_range": "Enter from 0.01 to 30 m.",
             "invalid_precision": "No more than two decimal places."
         },
-        "catalog_applies_to": "Choose at least one applicability option."
+        "catalog_applies_to": "Choose at least one applicability option.",
+        "license_plate_format": "Invalid format. Examples: 01 123 ABC, 01 123 AB, B 1234 AB.",
+        "license_plate_region": "This region code does not exist. Check the first characters of the plate.",
+        "license_plate_taken": "This license plate is already registered."
     },
     "errors": {
         "network_error": "No connection to the server. Check your internet and try again.",
@@ -429,6 +432,7 @@
         "departure_not_reached": "The order can be completed only after the departure time.",
         "publication_locked": "The terms are already agreed with the participant: the route, date and price cannot be changed unilaterally.",
         "catalog_applicability_locked": "This value is already used in records, so its applicability cannot be changed.",
+        "license_plate_taken": "This license plate is already registered.",
         "vehicle_restricted": "An administrator has restricted this vehicle. New listings and offers with it are not available.",
         "vehicle_restriction_active": "The restriction is already active. Refresh the page.",
         "vehicle_restriction_not_active": "The restriction has already been lifted. Refresh the page."
@@ -856,6 +860,7 @@
             "passengerCapacity": "For example, 4",
             "loadCapacityKg": "For example, 1000"
         },
+        "licensePlateHint": "For example: 01 123 ABC, 01 123 AB or B 1234 AB. Spaces are added automatically.",
         "supportsAnimals": "The vehicle is equipped to transport animals",
         "chooseColor": "Choose the vehicle color",
         "colorLegacy": "The color “{color}” was specified earlier. Choose a color from the list."

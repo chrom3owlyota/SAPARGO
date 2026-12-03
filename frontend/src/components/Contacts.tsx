@@ -1,3 +1,4 @@
+import { formatPlate } from './licensePlate';
 import { AnimalRecipientDetails } from './AnimalRecipient';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -102,7 +103,7 @@ export function Contacts({ path }: { path: string }) {
             {data.data.licensePlate && (
                 <div>
                     <dt>{t('vehicle.fields.licensePlate')}</dt>
-                    <dd>{data.data.licensePlate}</dd>
+                    <dd>{formatPlate(data.data.licensePlate)}</dd>
                 </div>
             )}
         </dl>

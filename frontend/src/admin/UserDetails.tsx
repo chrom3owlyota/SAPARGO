@@ -1,3 +1,4 @@
+import { formatPlate } from '../components/licensePlate';
 import { RestrictionTerm, validDeadline } from './RestrictionTerm';
 import { RecordHeading } from './RecordHeading';
 import { useRef, useState, type FormEvent } from 'react';
@@ -147,7 +148,8 @@ export function UserDetails({ id }: { id: string }) {
                             <>
                                 <h3>{t('freeTransport.vehicle')}</h3>
                                 <p>
-                                    {user.vehicle.brand} {user.vehicle.model} · {user.vehicle.licensePlate}
+                                    {user.vehicle.brand} {user.vehicle.model} ·{' '}
+                                    {formatPlate(user.vehicle.licensePlate)}
                                 </p>
                                 <p>
                                     {t('vehicle.supportsAnimals')}:{' '}
