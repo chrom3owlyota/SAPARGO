@@ -5,6 +5,7 @@ import { DateTime } from '../components/ui';
 import { CatalogLabel, useCatalogOptions } from '../components/Catalog';
 import { useColorName } from '../components/ColorSelect';
 import { Photos } from '../components/Photos';
+import { formatPlate } from '../components/licensePlate';
 import type { Page } from '../types';
 import { AdminLink, AdminSearch, FilterFacets, RecordWorkspace } from './Workspace';
 import { ListEmpty, Pager, ReasonAction, Results, useAdmin, useListParams } from './common';
@@ -77,7 +78,7 @@ export function AdminVehicles() {
             row={(item) => ({
                 id: item.id,
                 title: `${item.brand} ${item.model}`,
-                meta: `${item.licensePlate} · ${item.owner.name}`,
+                meta: `${formatPlate(item.licensePlate)} · ${item.owner.name}`,
                 value: t('adminVehicles.statuses.' + (item.restricted ? 'RESTRICTED' : 'ACTIVE')),
                 icon: 'truck',
             })}
@@ -108,10 +109,11 @@ function VehicleDetails({ id, item }: { id: string; item?: AdminVehicle }) {
 function VehicleCard({ vehicle }: { vehicle: AdminVehicle }) {
     const { t } = useLanguage();
     const colorName = useColorName();
-    const target = `${vehicle.brand} ${vehicle.model} · ${vehicle.licensePlate}`;
+    const plate = formatPlate(vehicle.licensePlate);
+    const target = `${vehicle.brand} ${vehicle.model} · ${plate}`;
     const rows: [string, ReactNode][] = [
         ['vehicle.fields.type', <CatalogLabel kind="VEHICLE_TYPE" code={vehicle.type} />],
-        ['vehicle.fields.licensePlate', vehicle.licensePlate],
+        ['vehicle.fields.licensePlate', plate],
         ['vehicle.fields.color', colorName(vehicle.color)],
         ['vehicle.fields.passengerCapacity', vehicle.passengerCapacity],
     ];
@@ -126,7 +128,7 @@ function VehicleCard({ vehicle }: { vehicle: AdminVehicle }) {
             <RecordHeading
                 kind="vehicles"
                 icon="truck"
-                reference={vehicle.licensePlate}
+                reference={plate}
                 title={`${vehicle.brand} ${vehicle.model}`}
                 status={
                     <span className="sg-chip" data-status={vehicle.restricted ? 'RESTRICTED' : 'ACTIVE'}>
