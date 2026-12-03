@@ -343,7 +343,7 @@ export function run() {
             type: 'SEMI_TRUCK',
             brand: 'Volvo',
             model: 'FH',
-            licensePlate: '01KG777AAA',
+            licensePlate: '01777AAA',
             color: 'WHITE',
             passengerCapacity: 1,
             loadCapacityKg: 20000,
@@ -370,7 +370,7 @@ export function run() {
             });
             client.setQueryData(['admin', admin.id, 'vehicles/vehicle-1', {}], vehicle);
         });
-        assert.match(vehicles, /01KG777AAA/);
+        assert.match(vehicles, /01 777 AAA/);
         assert.match(vehicles, /Volvo FH/);
         assert.match(vehicles, /href="\/admin\.html\?tab=users&amp;id=driver-7"/);
         assert.match(vehicles, /Документы на проверке/);
@@ -387,7 +387,7 @@ export function run() {
                         targetKind: null,
                         targetId: 'vehicle-1',
                         reason: 'Документы на проверке',
-                        changes: { licensePlate: '01KG777AAA', vehicle: 'Volvo FH' },
+                        changes: { licensePlate: '01777AAA', vehicle: 'Volvo FH' },
                     },
                 ],
                 page: 0,
