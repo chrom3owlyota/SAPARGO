@@ -54,10 +54,10 @@ class AdminVehicleIntegrationTest {
 
     @Test
     void administratorFindsVehicleByPlateAndOpensOwner() throws Exception {
-        mvc.perform(get("/api/admin/vehicles").param("q", "demo 001").with(user(ADMIN).roles("ADMIN")))
+        mvc.perform(get("/api/admin/vehicles").param("q", "01 777 sga").with(user(ADMIN).roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(VEHICLE))
-                .andExpect(jsonPath("$.items[0].licensePlate").value("DEMO001"))
+                .andExpect(jsonPath("$.items[0].licensePlate").value("01777SGA"))
                 .andExpect(jsonPath("$.items[0].owner.id").value(DRIVER_ID))
                 .andExpect(jsonPath("$.items[0].restricted").value(false));
         mvc.perform(get("/api/admin/vehicles").param("q", "Водитель 1").param("type", "CAR")
