@@ -79,7 +79,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         ParcelOrder order = orders.findByIdForUpdate(parcelOrderId).orElseThrow(OfferMapper::notFound);
         if (isAuthor(order, driver)) throw new ApiException(HttpStatus.FORBIDDEN, "self_request");
         if (!hasPhone(driver)) throw conflict("phone_required");
-        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId());
+        Vehicle vehicle = vehicles.findUsableByOwnerIdForUpdate(driver.getId());
         if (!acceptsOffers(order) || restrictions.isRestricted(order.getSender().getId())) {
             throw conflict("publication_closed");
         }
@@ -171,7 +171,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         if (offer.getStatus() != ParcelOfferStatus.PENDING) throw conflict("invalid_state");
         restrictions.requireAvailable(offer.getVehicle().getOwner());
 
-        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(offer.getVehicle().getOwner().getId());
+        Vehicle vehicle = vehicles.findUsableByOwnerIdForUpdate(offer.getVehicle().getOwner().getId());
         restrictions.requireDriverAvailable(vehicle.getOwner());
         offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
         offer.setStatus(ParcelOfferStatus.ACCEPTED);

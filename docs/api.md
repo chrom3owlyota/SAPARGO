@@ -2087,3 +2087,24 @@ AdminBalanceOperationResult: `operation` (AdminBalanceOperationResponse), `balan
 - фиксацию договорной и фиксированной цены, однократную комиссию и отказ считать отсутствие суммы нулём;
 - права на изменение до и после согласования;
 - запрет изменения закрытых публикаций.
+
+## 34. Транспорт в админ-панели (#271)
+
+Раздел «Транспорт» показывает все автомобили. Миграция `046-vehicle-restrictions` добавляет в `vehicles` поля `restricted_at`, `restricted_by_id`, `restriction_reason` и действия журнала `VEHICLE_RESTRICTED`, `VEHICLE_RESTRICTION_LIFTED` с `targetType=VEHICLE`.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/admin/vehicles` | ADMIN; `q` (госномер без учёта регистра, пробелов и дефисов, имя, email или телефон владельца, ID), `type` (код `VEHICLE_TYPE`), `status` (`ACTIVE`/`RESTRICTED`), `page`, `size` | 200 страница AdminVehicleResponse, новые сначала | 400 invalid_request |
+| GET `/api/admin/vehicles/{id}` | ADMIN | 200 AdminVehicleResponse | 404 not_found |
+| POST `/api/admin/vehicles/{id}/restriction` | ADMIN + CSRF; ReasonRequest `{"reason":"..."}` до 1000 символов | 200 AdminVehicleResponse | 400 validation_failed; 404 not_found; 409 vehicle_restriction_active |
+| POST `/api/admin/vehicles/{id}/restriction/lift` | ADMIN + CSRF; `{"reason":"..."}` | 200 AdminVehicleResponse | 400 validation_failed; 404 not_found; 409 vehicle_restriction_not_active |
+
+AdminVehicleResponse: `id`, `type`, `brand`, `model`, `licensePlate`, `color`, `passengerCapacity`, `loadCapacityKg`, `bodyType`, `supportsAnimalTransport`, `owner` (`id`, `name`, `email`, `phone`), `restricted`, `restrictedAt`, `restrictionReason`, `restrictedBy` (`id`, `name` или null), `createdAt`, `updatedAt`.
+
+Пока действует ограничение:
+
+- водитель не может с этим автомобилем публиковать поездку или свободный транспорт, отправлять предложения по заявкам, подтверждать пассажиров и предлагать цену за посылку - 409 `vehicle_restricted`; клиент не может принять предложение такого водителя;
+- поездки и свободный транспорт с этим автомобилем не показываются в поиске и популярных направлениях, `acceptingRequests=false`, новые заявки на них - 409 `publication_closed`;
+- согласованные заказы, подробности объявлений и переписка остаются доступны участникам и администратору, их можно завершить.
+
+После снятия ограничения автомобиль снова доступен, объявления возвращаются в поиск. Наложение и снятие пишутся в журнал с причиной, администратором и временем; запись открывается фильтром `targetType=VEHICLE&targetId=...` в разделе «Журнал действий».

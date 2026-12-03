@@ -40,7 +40,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
             or (:parcelsOnly = false and t.pricePerPassenger <= :maxPrice))
           and (:vehicleType is null or t.vehicle.type = :vehicleType)
           and (:allowsAnimals is null or t.allowsAnimals = :allowsAnimals)
-          and t.removedAt is null and not exists (select r.id from UserRestriction r where r.user = t.driver
+          and t.removedAt is null and t.vehicle.restrictedAt is null
+          and not exists (select r.id from UserRestriction r where r.user = t.driver
             and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))
         """)
     Page<Trip> search(@Param("status") TripStatus status, @Param("now") OffsetDateTime now,
