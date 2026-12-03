@@ -38,7 +38,8 @@
         "test:profile-hero": "node scripts/check-profile-hero.mjs",
         "test:place-types": "node scripts/check-place-types.mjs",
         "test:service-vehicle-catalog": "node scripts/check-service-vehicle-catalog.mjs",
-        "test:english-language": "node scripts/check-english-language.mjs"
+        "test:english-language": "node scripts/check-english-language.mjs",
+        "test:favorites-page": "node scripts/check-favorites-page.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",
