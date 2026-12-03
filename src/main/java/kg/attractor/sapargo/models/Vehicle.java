@@ -73,6 +73,20 @@ public class Vehicle {
     @OneToMany(mappedBy = "vehicle")
     private List<CargoOffer> cargoOffers = new ArrayList<>();
 
+    @Column(name = "restricted_at")
+    private OffsetDateTime restrictedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "restricted_by_id")
+    private User restrictedBy;
+
+    @Column(name = "restriction_reason", length = 1000)
+    private String restrictionReason;
+
+    public boolean isRestricted() {
+        return restrictedAt != null;
+    }
+
     @PrePersist
     @PreUpdate
     void normalizeLicensePlate() {

@@ -18,6 +18,7 @@ public class PopularDirectionsRepository {
                 t.to.localityKey, max(coalesce(t.to.localityName, t.to.label)), count(t))
             from Trip t
             where t.status = :status and t.departureAt > :now and t.removedAt is null
+              and t.vehicle.restrictedAt is null
               and t.offeredSeats > (select count(p) from PassengerRequest p
                   where p.trip = t and p.status = :confirmed)
               and t.from.localityKey is not null and trim(t.from.localityKey) <> ''

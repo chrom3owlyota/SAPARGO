@@ -98,7 +98,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         if (!hasPhone(driver)) {
             throw conflict("phone_required");
         }
-        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId());
+        Vehicle vehicle = vehicles.findUsableByOwnerIdForUpdate(driver.getId());
         if (!acceptsOffers(cargo) || restrictionService.isRestricted(cargo.getClient().getId())) {
             throw conflict("publication_closed");
         }
@@ -201,7 +201,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
             throw conflict("invalid_state");
         }
         restrictionService.requireAvailable(offer.getVehicle().getOwner());
-        Vehicle currentVehicle = vehicles.findByOwnerIdForUpdate(offer.getVehicle().getOwner().getId());
+        Vehicle currentVehicle = vehicles.findUsableByOwnerIdForUpdate(offer.getVehicle().getOwner().getId());
         if (!Objects.equals(currentVehicle.getType(), cargo.getVehicleType())) {
             throw conflict("vehicle_type_mismatch");
         }

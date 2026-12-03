@@ -156,7 +156,7 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         FreeTransportRequest request = loadForChange(id, driver);
         FreeTransport transport = request.getFreeTransport();
         if (!isDriver(transport, driver)) throw forbidden();
-        vehicles.findByOwnerIdForUpdate(driver.getId());
+        vehicles.findUsableByOwnerIdForUpdate(driver.getId());
         OffsetDateTime now = now();
         if (request.getStatus() == ACCEPTED) return response(request, now);
         restrictions.requireCanAct(driver);
@@ -289,7 +289,7 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
 
     private static void ensureOpen(FreeTransport transport, OffsetDateTime now) {
         if (transport.getStatus() != FreeTransportStatus.OPEN || !transport.getAvailableUntil().isAfter(now)
-                || transport.getRemovedAt() != null) {
+                || transport.getRemovedAt() != null || transport.getVehicle().isRestricted()) {
             throw conflict("publication_closed");
         }
     }

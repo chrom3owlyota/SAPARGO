@@ -100,7 +100,7 @@ class TripServiceImplTest {
     @Test
     void shouldCreateTripForDriverWithOwnVehicle() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
         when(tripRepository.save(any(Trip.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -136,7 +136,7 @@ class TripServiceImplTest {
     @Test
     void shouldRejectSeatsAboveVehicleCapacity() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
 
         TripCreateRequest invalidRequest = new TripCreateRequest(
                 request.vehicleId(),
@@ -161,7 +161,7 @@ class TripServiceImplTest {
     @Test
     void shouldSavePickupAreaAndSmallCargo() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
         when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Trip result = tripService.create(withExtras(true, "  Асанбай, 7 микрорайон  ", true, true));
@@ -174,7 +174,7 @@ class TripServiceImplTest {
     @Test
     void shouldDropPickupAreaWithoutPickupFlag() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
         when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Trip result = tripService.create(withExtras(false, "Асанбай", false, true));
@@ -187,7 +187,7 @@ class TripServiceImplTest {
     @Test
     void shouldRejectSmallCargoWithoutParcels() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> tripService.create(withExtras(false, null, true, false)));
@@ -200,7 +200,7 @@ class TripServiceImplTest {
     @Test
     void shouldReturnFieldErrorForSeatsAboveCapacity() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
 
         ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(5, true)));
 
@@ -210,7 +210,7 @@ class TripServiceImplTest {
     @Test
     void shouldRequireCapabilityWithoutSeats() {
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
 
         ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(0, false)));
 
@@ -223,7 +223,7 @@ class TripServiceImplTest {
         vehicle.setType("GAZELLE");
         vehicle.setPassengerCapacity(2);
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
         when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Trip result = tripService.create(seats(1, false));
@@ -236,7 +236,7 @@ class TripServiceImplTest {
     void shouldAllowCargoVehicleWithoutPassenger() {
         vehicle.setType("TRUCK");
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
         when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Trip result = tripService.create(seats(0, true));
@@ -250,7 +250,7 @@ class TripServiceImplTest {
         vehicle.setType("PORTER");
         vehicle.setPassengerCapacity(3);
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
 
         ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(2, true)));
 
@@ -264,7 +264,7 @@ class TripServiceImplTest {
         vehicle.setType("PORTER");
         vehicle.setPassengerCapacity(0);
         when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
+        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
 
         ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(1, true)));
 

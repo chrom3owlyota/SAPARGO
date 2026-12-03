@@ -14,35 +14,33 @@ const LIMIT = 500;
 function AutoReplyForm({
     value,
     busy,
-    onSave,
+    saveText,
 }: {
     value: AutoReplySettings;
     busy: boolean;
-    onSave: (value: AutoReplySettings) => Promise<AutoReplySettings | undefined>;
+    saveText: (text: string) => Promise<AutoReplySettings | undefined>;
 }) {
     const { t } = useLanguage();
-    const [enabled, setEnabled] = useState(value.enabled);
     const [text, setText] = useState(value.text);
     const [error, setError] = useState<unknown>();
     const [fieldError, setFieldError] = useState('');
-    const [saved, setSaved] = useState<AutoReplySettings>();
-    useEffect(() => setEnabled(value.enabled), [value.enabled]);
+    const [saved, setSaved] = useState<string>();
     async function save(event: FormEvent) {
         event.preventDefault();
         if (busy) return;
         setSaved(undefined);
         setError(undefined);
-        if (enabled && !text.trim()) {
+        if (value.enabled && !text.trim()) {
             setFieldError('required');
             return;
         }
         setFieldError('');
-        const submitted = { enabled, text };
         try {
-            const result = await onSave(submitted);
+            const submitted = text;
+            const result = await saveText(submitted);
             if (!result) return;
-            setText((draft) => (draft === submitted.text ? result.text : draft));
-            setSaved(result);
+            setText((draft) => (draft === submitted ? result.text : draft));
+            setSaved(result.text);
         } catch (caught) {
             if (caught instanceof ApiError && caught.fieldErrors.text) setFieldError(caught.fieldErrors.text);
             else setError(caught);
@@ -50,18 +48,6 @@ function AutoReplyForm({
     }
     return (
         <form className="chat-auto-reply__form" onSubmit={save}>
-            <label className="chat-auto-reply__toggle">
-                <input
-                    type="checkbox"
-                    checked={enabled}
-                    disabled={busy}
-                    onChange={(event) => {
-                        setEnabled(event.target.checked);
-                        setSaved(undefined);
-                    }}
-                />
-                <span>{t('chat.autoReply.enabled')}</span>
-            </label>
             <Field id="auto-reply-text" name="autoReply" label="chat.autoReply.text" error={fieldError}>
                 <textarea
                     id="auto-reply-text"
@@ -72,7 +58,6 @@ function AutoReplyForm({
                     placeholder={t('chat.autoReply.placeholder')}
                     onChange={(event) => {
                         setText(event.target.value);
-                        setSaved(undefined);
                     }}
                 />
             </Field>
@@ -84,7 +69,7 @@ function AutoReplyForm({
                 <button className="sg-btn sg-btn--primary" disabled={busy} aria-busy={busy}>
                     {t('chat.autoReply.save')}
                 </button>
-                {saved && saved.enabled === enabled && saved.text === text && (
+                {saved !== undefined && saved === text && (
                     <span className="chat-auto-reply__saved" role="status">
                         {t('chat.autoReply.saved')}
                     </span>
@@ -98,10 +83,10 @@ export function AutoReply() {
     const { account } = useSession();
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
+    const saving = useRef(false);
     const [error, setError] = useState<unknown>();
     const details = useRef<HTMLDetailsElement>(null);
     const card = useRef<HTMLDivElement>(null);
-    const saving = useRef(false);
     const client = useQueryClient();
     const settingsKey = ['chat-auto-reply', account?.id] as const;
     const settings = useQuery({
@@ -135,14 +120,16 @@ export function AutoReply() {
             document.removeEventListener('keydown', escape);
         };
     }, [open]);
-    async function saveSettings(next: AutoReplySettings) {
-        if (saving.current) return;
+    async function update(change: Partial<AutoReplySettings>) {
+        const saved = client.getQueryData<AutoReplySettings>(settingsKey);
+        if (!saved || saving.current) return;
         saving.current = true;
         setBusy(true);
+        setError(undefined);
         try {
             const result = await request<AutoReplySettings>('/api/chats/auto-reply', {
                 method: 'PUT',
-                body: next,
+                body: { ...saved, ...change },
             });
             await client.cancelQueries({ queryKey: settingsKey, exact: true });
             client.setQueryData(settingsKey, result);
@@ -153,14 +140,14 @@ export function AutoReply() {
         }
     }
     async function toggle() {
-        if (!settings.data || busy) return;
-        if (!settings.data.enabled && !settings.data.text.trim()) {
+        const saved = client.getQueryData<AutoReplySettings>(settingsKey);
+        if (!saved || saving.current) return;
+        if (!saved.enabled && !saved.text.trim()) {
             if (details.current) details.current.open = true;
             return;
         }
-        setError(undefined);
         try {
-            await saveSettings({ ...settings.data, enabled: !settings.data.enabled });
+            await update({ enabled: !saved.enabled });
         } catch (caught) {
             setError(caught);
         }
@@ -202,17 +189,17 @@ export function AutoReply() {
                 <summary className="chat-outline-button">{t('chat.autoReply.configure')}</summary>
                 {open && (
                     <div className="chat-auto-reply__panel">
-                        {settings.data ? (
+                        {settings.isPending ? (
+                            <State />
+                        ) : settings.isError ? (
+                            <State state="error" retry={() => void settings.refetch()} />
+                        ) : (
                             <AutoReplyForm
                                 key={account?.id}
                                 value={settings.data}
                                 busy={busy}
-                                onSave={saveSettings}
+                                saveText={(text) => update({ text })}
                             />
-                        ) : settings.isError ? (
-                            <State state="error" retry={() => void settings.refetch()} />
-                        ) : (
-                            <State />
                         )}
                     </div>
                 )}

@@ -7,5 +7,5 @@ import java.math.BigDecimal;
 
 public record CommissionCalculationResponse(OrderType serviceType, String vehicleType, BigDecimal amount,
                                             BigDecimal percent, BigDecimal commission, CommissionScope appliedScope,
-                                            boolean enabled) {
+                                            boolean enabled, String serviceCategory) {
 }

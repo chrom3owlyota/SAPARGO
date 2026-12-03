@@ -56,6 +56,13 @@ public class VehicleServiceImpl implements VehicleService {
     }
 
     @Override
+    public Vehicle findUsableByOwnerIdForUpdate(UUID ownerId) {
+        Vehicle vehicle = findByOwnerIdForUpdate(ownerId);
+        if (vehicle.isRestricted()) throw new ApiException(HttpStatus.CONFLICT, "vehicle_restricted");
+        return vehicle;
+    }
+
+    @Override
     public boolean existsByOwnerId(UUID ownerId) {
         return vehicleRepository.existsByOwner_Id(ownerId);
     }

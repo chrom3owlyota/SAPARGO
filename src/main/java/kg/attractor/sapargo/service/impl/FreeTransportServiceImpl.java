@@ -89,7 +89,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     public FreeTransportResponse create(FreeTransportCreateRequest request) {
         User driver = users.getCurrentUser();
         restrictions.requireCanAct(driver);
-        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId());
+        Vehicle vehicle = vehicles.findUsableByOwnerIdForUpdate(driver.getId());
         entityManager.refresh(vehicle);
         if (!hasPhone(driver)) throw conflict("phone_required");
         OffsetDateTime now = now();
@@ -305,7 +305,8 @@ public class FreeTransportServiceImpl implements FreeTransportService {
                     cb.isNull(restriction.get("liftedAt")),
                     cb.or(cb.isNull(restriction.get("endsAt")),
                             cb.greaterThan(restriction.<OffsetDateTime>get("endsAt"), now)));
-            return cb.and(cb.isNull(root.get("removedAt")), cb.not(cb.exists(restricted)));
+            return cb.and(cb.isNull(root.get("removedAt")), cb.isNull(root.get("vehicle").get("restrictedAt")),
+                    cb.not(cb.exists(restricted)));
         };
     }
 
@@ -349,7 +350,8 @@ public class FreeTransportServiceImpl implements FreeTransportService {
                 location(transport.getTo()), location(transport.getArea()), toBishkek(transport.getAvailableFrom()),
                 toBishkek(transport.getAvailableUntil()), transport.getConditions(), transport.getPriceUnit(),
                 transport.getPrice() == null ? null : money(transport.getPrice()), transport.getStatus(),
-                isActive(transport, now) && transport.getRemovedAt() == null, toBishkek(transport.getCreatedAt()),
+                isActive(transport, now) && transport.getRemovedAt() == null && !transport.getVehicle().isRestricted(),
+                toBishkek(transport.getCreatedAt()),
                 toBishkek(transport.getUpdatedAt()), transport.getContactMethod(), transport.isAllowsPets());
     }
 }
