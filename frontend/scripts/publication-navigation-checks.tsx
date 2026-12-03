@@ -71,6 +71,13 @@ const trip = {
     acceptingRequests: false,
 };
 
+const catalogVehicles = [
+    ['CAR', 'PASSENGER'],
+    ['MINIVAN', 'PASSENGER'],
+    ['PORTER', 'CARGO'],
+    ['GAZELLE', 'CARGO'],
+    ['TRUCK', 'CARGO'],
+].map(([code, usage]) => ({ code, nameRu: code, nameKy: code, active: true, appliesTo: [usage] }));
 export async function run() {
     for (const value of [
         null,
@@ -223,6 +230,8 @@ export async function run() {
                 );
             data = trip;
         } else if (['/api/photos', '/api/promotions/active'].includes(url.pathname)) data = [];
+        else if (url.pathname === '/api/catalog')
+            data = url.searchParams.get('kind') === 'VEHICLE_TYPE' ? catalogVehicles : [];
         else if (url.pathname === '/api/reviews/ratings')
             data = [{ userId: 'driver', average: null, count: 0 }];
         else if (url.pathname.startsWith('/api/my/'))

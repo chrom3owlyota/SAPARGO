@@ -64,7 +64,7 @@ departureAt - ISO 8601 с UTC+6: 2026-10-08T11:00:00+06:00, в Java OffsetDateTi
 
 GET /api/auth/rules доступен без входа и возвращает действующие ограничения для интерфейса: {"nameMinLength":1,"nameMaxLength":100,"passwordMinLength":8,"passwordMaxLength":64,"passwordMaxUtf8Bytes":72}. Регистрация, смена и восстановление используют одну серверную проверку нового пароля; интерфейс получает её пределы через этот API. Новая политика не применяется к текущему паролю при его проверке. Новый пароль с любым пробельным символом недопустим: fieldErrors.password = password_whitespace. Длина считается одинаково в Java и JavaScript (единицы UTF-16), предел байт — по UTF-8. Проверка длины не является защитой от перебора; требования к регистру, цифрам и специальным символам текущей политикой не заданы.
 
-Язык - ru/ky (код кыргызского - ky, не kg). Для гостя по умолчанию ru, затем выбор браузера. При регистрации сохраняется текущий выбор; после входа /api/account возвращает язык аккаунта. PATCH /api/account/language сохраняет смену для следующих входов. По стабильным кодам ошибок фронт выбирает текст RU/KY; текст пользователя автоматически не переводится.
+Язык - ru/ky/en (код кыргызского - ky, не kg). Эти значения принимают регистрация, смена языка аккаунта и параметр language поиска мест. Для гостя по умолчанию ru, выбор сохраняется в браузере. При регистрации сохраняется текущий выбор; после входа /api/account возвращает язык аккаунта. PATCH /api/account/language сохраняет смену для следующих входов. По стабильным кодам ошибок фронт выбирает текст RU/KY/EN; письмо восстановления пароля отправляется на языке аккаунта; текст пользователя автоматически не переводится.
 
 3. Входные DTO
 
@@ -100,7 +100,7 @@ VehicleRequest
 
 
 
-type: CAR/MINIVAN/PORTER/GAZELLE/TRUCK; brand, model, color: 1-100; licensePlate: 1-20; passengerCapacity: целое 0-60 без водителя; loadCapacityKg, bodyType: обязательны для PORTER/GAZELLE/TRUCK, иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; supportsAnimalTransport: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных
+type: активный код из справочника VEHICLE_TYPE (иначе type: invalid); brand, model: 1-100; color: обязательный код цвета WHITE/BLACK/GRAY/SILVER/RED/BLUE/LIGHT_BLUE/GREEN/BEIGE/BROWN/YELLOW/ORANGE/PURPLE/BURGUNDY/GOLD, другое значение — 400 validation_failed с fieldErrors.color = invalid_color (vehicle.color при регистрации); licensePlate: госномер КР в одном из форматов 01 123 ABC, 01 123 AB (юрлица) или B 1234 AB (старый образец); регистр, пробелы, -, . и похожие кириллические буквы допускаются и приводятся к виду 01123ABC; код региона проверяется по GET /api/license-plates/rules; номер уникален среди всех автомобилей; passengerCapacity: целое 0-60 без водителя; loadCapacityKg, bodyType: обязательны для грузового типа (применимость только CARGO), иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; supportsAnimalTransport: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных
 
 
 
@@ -110,7 +110,7 @@ RegisterRequest
 
 
 
-name: 1-100; email: корректный адрес ≤254; password, passwordConfirmation: правило выше; language: ru/ky; phone: необязательно для клиента, обязательно при автомобиле; phoneCountry: ISO страны, правила — phone-numbers.md; vehicle: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER
+name: 1-100; email: корректный адрес ≤254; password, passwordConfirmation: правило выше; language: ru/ky/en; phone: необязательно для клиента, обязательно при автомобиле; phoneCountry: ISO страны, правила — phone-numbers.md; vehicle: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER
 
 
 
@@ -130,7 +130,7 @@ LanguageUpdateRequest
 
 
 
-language: ru/ky
+language: ru/ky/en
 
 
 
@@ -160,7 +160,7 @@ CargoRequestCreateRequest
 
 
 
-from, to, departureAt; vehicleType: PORTER/GAZELLE/TRUCK; cargoType: 1-200; weightKg; lengthM, widthM, heightM: габариты в метрах, от 0,01 до 30, до двух знаков после запятой, указываются все три; dimensions: до 1000 символов, только для старых клиентов без отдельных габаритов; budget: деньги; comment: необязательно ≤1000
+from, to, departureAt; vehicleType: активный тип транспорта с применимостью CARGO; serviceCategory: необязательно, активная категория услуги с применимостью CARGO; cargoType: 1-200; weightKg; lengthM, widthM, heightM: габариты в метрах, от 0,01 до 30, до двух знаков после запятой, указываются все три; dimensions: до 1000 символов, только для старых клиентов без отдельных габаритов; budget: деньги; comment: необязательно ≤1000
 
 
 
@@ -170,7 +170,7 @@ AnimalRequestCreateRequest
 
 
 
-from, to, departureAt; animalType: HORSES/COWS/SHEEP/GOATS/OTHER; animalCount: целое 1–10 000; vehicleType: PORTER/GAZELLE/TRUCK, иначе fieldErrors.vehicleType=invalid; budget: деньги; comment: необязательно ≤1000; recipient: AnimalRecipientRequest, необязателен для совместимости (по умолчанию SENDER), см. animal-recipient.md. Вес, габариты, грузчики и cargoType не передаются
+from, to, departureAt; animalType: HORSES/COWS/SHEEP/GOATS/OTHER; animalCount: целое 1–10 000; vehicleType: активный тип транспорта с применимостью CARGO, иначе fieldErrors.vehicleType=invalid; serviceCategory: необязательно, активная категория с применимостью ANIMALS; budget: деньги; comment: необязательно ≤1000; recipient: AnimalRecipientRequest, необязателен для совместимости (по умолчанию SENDER), см. animal-recipient.md. Вес, габариты, грузчики и cargoType не передаются
 
 
 
@@ -216,7 +216,7 @@ price: деньги; comment: необязательно ≤1000; автомоб
 
 4. Ответы
 
-LocationResponse повторяет поля LocationRequest. VehicleResponse содержит id и все поля VehicleRequest; полный ответ доступен владельцу. PublicVehicleResponse содержит id, type, brand, model, color, passengerCapacity, loadCapacityKg, bodyType, supportsAnimalTransport, без госномера. UserSummaryResponse: только id, name.
+LocationResponse повторяет поля LocationRequest. VehicleResponse содержит id и все поля VehicleRequest; полный ответ доступен владельцу. PublicVehicleResponse содержит id, type, brand, model, color, passengerCapacity, loadCapacityKg, bodyType, supportsAnimalTransport, без госномера. UserSummaryResponse: только id, name. color в ответах — код цвета; у автомобилей, добавленных до появления списка, может остаться прежний текст, если миграция 041 не распознала его.
 
 
 
@@ -258,7 +258,7 @@ CargoRequestResponse
 
 
 
-id, client (UserSummaryResponse), from, to, departureAt, vehicleType, cargoType, weightKg, dimensions, budget, comment, status, acceptingOffers (boolean), createdAt, updatedAt, requestType (CARGO/ANIMALS), animalType, animalCount. Для ANIMALS поля cargoType, weightKg, dimensions равны null
+id, client (UserSummaryResponse), from, to, departureAt, vehicleType, cargoType, weightKg, dimensions, budget, comment, status, acceptingOffers (boolean), createdAt, updatedAt, requestType (CARGO/ANIMALS), animalType, animalCount, serviceCategory (код или null). Для ANIMALS поля cargoType, weightKg, dimensions равны null
 
 
 
@@ -316,7 +316,7 @@ id, name, registeredAt, vehicle ({"id","type","brand"} или null), completedTr
 
 Пример TripResponse (для примеров ниже trip означает полный объект этой формы):
 
-{"id":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","driver":{"id":"2c4e8a91-5b6d-4f20-a7c3-91d2e5f6a8b4","name":"Водитель"},"vehicle":{"id":"9a1c5e72-3d84-4b6f-8e20-c7a9d1f4b563","type":"CAR","brand":"Toyota","model":"Camry","color":"Белый","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"allowsAnimals":false,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
+{"id":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","driver":{"id":"2c4e8a91-5b6d-4f20-a7c3-91d2e5f6a8b4","name":"Водитель"},"vehicle":{"id":"9a1c5e72-3d84-4b6f-8e20-c7a9d1f4b563","type":"CAR","brand":"Toyota","model":"Camry","color":"WHITE","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"allowsAnimals":false,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
 
 Ключи example:* только для примера JSON; не создаются из названий городов. Правила формирования ключей описаны в maps.md.
 
@@ -456,6 +456,24 @@ GET /api/phone-countries
 
 
 
+GET /api/license-plates/rules
+
+
+
+Публично; без тела
+
+
+
+200 regions (коды для 01 123 ABC и 01 123 AB) и legacyRegions (буквы старого образца B 1234 AB). Список задаётся в sapargo.license-plates
+
+
+
+—
+
+
+
+
+
 PATCH /api/account/phone
 
 
@@ -522,7 +540,7 @@ POST /api/account/vehicle
 
 
 
-409 vehicle_already_exists/phone_required
+409 vehicle_already_exists/phone_required/license_plate_taken; 400 validation_failed (licensePlate: required, license_plate_format, license_plate_region)
 
 
 
@@ -612,7 +630,7 @@ PUT /api/account/vehicle
 
 
 
-409 vehicle_required/vehicle_in_use; 400 validation_failed
+409 vehicle_required/vehicle_in_use/license_plate_taken; 400 validation_failed. Неизменённый ранее сохранённый номер повторно не проверяется по формату
 
 
 
@@ -916,7 +934,7 @@ POST /api/cargo-requests/{id}/complete
 
 409 invalid_state/departure_not_reached
 
-Фильтры поездок: mode=passenger|parcel (по умолчанию passenger), fromLocalityKey, toLocalityKey, date, minSeats, maxPrice, vehicleType, allowsAnimals, page, size. Фильтры грузовых заявок: fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size. sort (так же для GET /api/animal-requests): DEPARTURE (по умолчанию: сначала продвигаемые, затем ближайшая перевозка), PUBLISHED (сначала новые), PRICE_ASC, PRICE_DESC (по бюджету). При равных значениях порядок задаёт время перевозки и id, поэтому страницы не пересекаются. Неизвестное значение - 400 invalid_request. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи населённых пунктов кодируются через URLSearchParams. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
+Фильтры поездок: mode=passenger|parcel (по умолчанию passenger), fromLocalityKey, toLocalityKey, date, minSeats, maxPrice, vehicleType, allowsAnimals, page, size. Фильтры грузовых заявок: fromLocalityKey, toLocalityKey, date, vehicleType, serviceCategory, sort, page, size. sort (так же для GET /api/animal-requests): DEPARTURE (по умолчанию: сначала продвигаемые, затем ближайшая перевозка), PUBLISHED (сначала новые), PRICE_ASC, PRICE_DESC (по бюджету). При равных значениях порядок задаёт время перевозки и id, поэтому страницы не пересекаются. Неизвестное значение - 400 invalid_request. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи населённых пунктов кодируются через URLSearchParams. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
 
 Параметры GET /api/trips:
 
@@ -972,7 +990,7 @@ vehicleType
 
 
 
-CAR, MINIVAN, PORTER, GAZELLE, TRUCK
+Код из справочника VEHICLE_TYPE
 
 
 
@@ -992,7 +1010,7 @@ true или false
 
 Только mode=passenger; true - только поездки, в которых водитель разрешил перевозку животных, false - только поездки с запретом. Без параметра показываются оба варианта.
 
-Параметры minSeats, maxPrice и allowsAnimals не поддерживаются в режиме parcel; передача этих параметров в режиме parcel возвращает 400 invalid_request. Для vehicleType регистр имеет значение. Неверный формат, значение вне допустимого диапазона или неизвестный тип транспорта возвращает 400 invalid_request. Отсутствующий параметр не ограничивает выдачу. Быстрые даты «Сегодня» и «Завтра» в форме вычисляются по часовому поясу Asia/Bishkek (UTC+06:00), а выбор даты вручную остаётся доступен.
+Параметры minSeats, maxPrice и allowsAnimals не поддерживаются в режиме parcel; передача этих параметров в режиме parcel возвращает 400 invalid_request. Для vehicleType регистр имеет значение. Неверный формат или значение вне допустимого диапазона возвращает 400 invalid_request; для vehicleType и serviceCategory проверяется формат кода, а код, которого нет в справочнике, даёт пустую выдачу. Отсутствующий параметр не ограничивает выдачу. Быстрые даты «Сегодня» и «Завтра» в форме вычисляются по часовому поясу Asia/Bishkek (UTC+06:00), а выбор даты вручную остаётся доступен.
 
 Пример запроса с несколькими фильтрами: GET /api/trips?mode=passenger&fromLocalityKey=example%3Ab%3Ag&toLocalityKey=example%3An%3Ag&date=2026-10-15&minSeats=4&maxPrice=600&vehicleType=MINIVAN&allowsAnimals=true. Запрос GET /api/trips?minSeats=abc возвращает 400 и {"status":400,"code":"invalid_request","fieldErrors":{}}. Успешный запрос возвращает страницу с TripResponse выше; пустой результат - 200 {"items":[],"page":0,"size":20,"totalElements":0}.
 
@@ -1656,11 +1674,11 @@ GET /api/maps/places
 
 
 
-Все; q: 2-200 символов, language: ru/ky (по умолчанию ru)
+Все; q: 2-200 символов, language: ru/ky/en (по умолчанию ru)
 
 
 
-200 {"items":[LocationResponse]}, максимум 10; пустой список, если нет совпадений
+200 {"items":[PlaceResponse]}, максимум 10: поля LocationResponse плюс name, type (CITY, VILLAGE, AIRPORT, STATION, BUS_STATION, DISTRICT, PLACE) и area; пустой список, если нет совпадений
 
 
 
@@ -3473,7 +3491,7 @@ fromLocalityKey = населённый пункт назначения заве�
 
 
 
-GET /api/ride-requests, GET /api/parcel-orders и GET /api/cargo-requests с vehicleType = тип автомобиля водителя; для легкового автомобиля и минивэна грузовые заявки не запрашиваются
+GET /api/ride-requests, GET /api/parcel-orders и GET /api/cargo-requests с vehicleType = тип автомобиля водителя; для пассажирского типа транспорта грузовые заявки не запрашиваются
 
 
 
@@ -3783,7 +3801,7 @@ FreeTransportResponse: id, driver (UserSummaryResponse: id/name), vehicle (Publi
 
 
 
-Все фильтры необязательны и сочетаются по AND. mode - ROUTE/AREA; vehicleType - существующий тип автомобиля: CAR, MINIVAN, PORTER, GAZELLE или TRUCK.
+Все фильтры необязательны и сочетаются по AND. mode - ROUTE/AREA; vehicleType - код типа транспорта из справочника VEHICLE_TYPE.
 
 
 
@@ -4297,7 +4315,7 @@ GET /api/animal-requests
 
 
 
-Публичный поиск с необязательными fromLocalityKey, toLocalityKey, date=YYYY-MM-DD, vehicleType, page, size; фильтры действуют совместно
+Публичный поиск с необязательными fromLocalityKey, toLocalityKey, date=YYYY-MM-DD, vehicleType, serviceCategory, page, size; фильтры действуют совместно
 
 
 
@@ -4578,7 +4596,7 @@ AdminUserSummaryResponse:
 "createdAt": "2026-10-20T10:15:00+06:00"
 }
 
-AdminUserResponse содержит id, name, email, phone (строка или null), roles, language (ru или ky), createdAt, updatedAt и vehicle - VehicleResponse из раздела 5 (тип, марка, модель, госномер, цвет, пассажирские места, грузоподъёмность, тип кузова) или null, если автомобиля нет. Отсутствие автомобиля - обычный ответ 200 с vehicle: null, а не ошибка.
+AdminUserResponse содержит id, name, email, phone (строка или null), roles, language (ru, ky или en), createdAt, updatedAt и vehicle - VehicleResponse из раздела 5 (тип, марка, модель, госномер, цвет, пассажирские места, грузоподъёмность, тип кузова) или null, если автомобиля нет. Отсутствие автомобиля - обычный ответ 200 с vehicle: null, а не ошибка.
 
 В ответах нет хеша пароля, идентификаторов сессии, CSRF-токенов и других служебных данных. Оба адреса только читают данные: записи пользователя и автомобиля не изменяются, updatedAt остаётся прежним.
 
@@ -5632,7 +5650,7 @@ status_history - история статусов, заполняется три�
 
 Компонент frontend/src/publications/RelatedOrders.tsx показывает заказы водителю завершённой поездки или выбранному водителю завершённой грузовой перевозки. Отдельного API нет.
 
-Он запрашивает первую страницу, до 50 записей каждого типа: /api/ride-requests, /api/parcel-orders и /api/cargo-requests. Начало маршрута совпадает с пунктом назначения завершённой перевозки. Грузовые заявки запрашиваются только для PORTER/GAZELLE/TRUCK с соответствующим vehicleType.
+Он запрашивает первую страницу, до 50 записей каждого типа: /api/ride-requests, /api/parcel-orders и /api/cargo-requests. Начало маршрута совпадает с пунктом назначения завершённой перевозки. Грузовые заявки запрашиваются только для грузового типа транспорта с соответствующим vehicleType.
 
 Из полученных записей выбираются чужие заказы на сегодня, завтра и послезавтра по Бишкеку. Сначала идут направления обратно в пункт отправления, затем остальные; внутри групп ближайшие по времени. Карточка открывает подробности заказа. При ошибке доступен повтор запроса.
 
@@ -6799,9 +6817,9 @@ publication_closed
 
 Комиссии хранятся в commission_settings (миграция 024-commission-settings), и меняются без правки кода. Они только рассчитываются, списаний денег, штрафов, платёжного шлюза и изменения баланса водителя в этом модуле нет. Процент от суммы применяется один раз с округлением до сотых (HALF_UP).
 
-Настройки имеют три scope: VEHICLE - один тип vehicleType из VehicleType (CAR, MINIVAN, PORTER, GAZELLE, TRUCK); SERVICE - один serviceType из OrderType (PASSENGER, PARCEL, CARGO, ANIMALS, PARCEL_ORDER, RIDE, FREE_TRANSPORT); GENERAL - без обоих типов. Указывать два типа одновременно либо тип не соответствующий уровню нельзя. На каждый ключ существует максимум одна запись. enabled=true требует percent от 0 до 100 с максимум двумя знаками после точки. 0% считается заданной комиссией. Для enabled=false следует передать percent: null: отключённый уровень останавливает поиск и даёт комиссию 0. Отсутствующая строка в таблице означает переход к более общему уровню.
+Настройки имеют три scope: VEHICLE - один vehicleType из справочника VEHICLE_TYPE (неизвестный код - vehicleType: invalid); SERVICE - либо один serviceType из OrderType (PASSENGER, PARCEL, CARGO, ANIMALS, PARCEL_ORDER, RIDE, FREE_TRANSPORT), либо одна serviceCategory из справочника SERVICE_CATEGORY (неизвестный код - serviceCategory: invalid), но не оба сразу; GENERAL - без обоих типов. Указывать два типа одновременно либо тип не соответствующий уровню нельзя. На каждый ключ существует максимум одна запись. enabled=true требует percent от 0 до 100 с максимум двумя знаками после точки. 0% считается заданной комиссией. Для enabled=false следует передать percent: null: отключённый уровень останавливает поиск и даёт комиссию 0. Отсутствующая строка в таблице означает переход к более общему уровню.
 
-Правило поиска: VEHICLE → SERVICE → GENERAL → комиссия отсутствует (0). Проценты не суммируются; результат не кэшируется, каждый новый расчёт читает актуальные настройки из БД.
+Правило поиска: VEHICLE → SERVICE по категории услуги заказа (только грузовые заявки и перевозка животных с категорией) → SERVICE по виду перевозки → GENERAL → комиссия отсутствует (0). Проценты не суммируются; результат не кэшируется, каждый новый расчёт читает актуальные настройки из БД.
 
 
 
@@ -6851,7 +6869,7 @@ ADMIN + CSRF
 
 
 
-GET /api/admin/commissions/calculate?serviceType=CARGO&vehicleType=PORTER&amount=1000.00
+GET /api/admin/commissions/calculate?serviceType=CARGO&vehicleType=PORTER&serviceCategory=MOVING&amount=1000.00
 
 
 
@@ -6859,13 +6877,13 @@ ADMIN
 
 
 
-Расчёт без изменения БД
+Расчёт без изменения БД; serviceCategory необязателен
 
 Запрос на создание/изменение:
 
 {"scope":"VEHICLE","vehicleType":"PORTER","serviceType":null,"enabled":true,"percent":5.00}
 
-Для GENERAL оба типа должны быть null; для SERVICE необходим serviceType, а vehicleType null; для VEHICLE наоборот. Ответ CommissionSettingResponse: id, scope, serviceType, vehicleType, enabled, percent, updatedBy (UUID администратора), updatedAt (ISO 8601). Обновление сохраняет прежний id, нового значения достаточно для изменения без перезапуска сервера.
+Для GENERAL оба типа должны быть null; для SERVICE необходим serviceType, а vehicleType null; для VEHICLE наоборот. Ответ CommissionSettingResponse: id, scope, serviceType, serviceCategory, vehicleType, enabled, percent, updatedBy (UUID администратора), updatedAt (ISO 8601). Обновление сохраняет прежний id, нового значения достаточно для изменения без перезапуска сервера.
 
 Пример расчёта:
 
@@ -6920,15 +6938,29 @@ SERVICE_TYPE
 
 
 
+SERVICE_CATEGORY
+
+
+
+Категории услуг внутри грузовых заявок и перевозки животных: MOVING (Переезд), COMMERCIAL_CARGO (Коммерческий груз)
+
+
+
+Создание, изменение, отключение, удаление неиспользуемых
+
+
+
+
+
 VEHICLE_TYPE
 
 
 
-Типы транспорта: CAR, MINIVAN, PORTER, GAZELLE, TRUCK
+Типы транспорта: CAR, MINIVAN, TAXI, MINIBUS, BUS (пассажирские); PORTER, GAZELLE, TRUCK, VAN, SEMI_TRUCK, TOW_TRUCK, SPECIAL_EQUIPMENT, OTHER (грузовые)
 
 
 
-Только просмотр
+Создание, изменение, отключение, удаление неиспользуемых
 
 
 
@@ -6972,7 +7004,55 @@ ANIMAL_TYPE
 
 Создание, изменение, отключение, удаление неиспользуемых
 
-Типы перевозок, транспорта и кузова связаны с правилами подбора, вместимостью и проверками сервера, поэтому администратор их только просматривает: любая попытка изменить - 409 catalog_read_only.
+Типы перевозок и кузова связаны со сценариями и проверками сервера, поэтому администратор их только просматривает: любая попытка изменить - 409 catalog_read_only.
+
+У VEHICLE_TYPE и SERVICE_CATEGORY есть применимость appliesTo (миграция 044-service-vehicle-catalogs):
+
+
+
+
+
+
+
+kind
+
+
+
+Значения appliesTo
+
+
+
+Где используется
+
+
+
+
+
+VEHICLE_TYPE
+
+
+
+PASSENGER, CARGO
+
+
+
+PASSENGER: желаемый транспорт в заявке «Мне нужно ехать», фильтр поиска поездок и заявок пассажиров. CARGO: обязательный тип в грузовой заявке и заявке на перевозку животных и их фильтры. Добавление автомобиля, желаемый транспорт посылки, свободный транспорт и комиссии принимают любой активный тип
+
+
+
+
+
+SERVICE_CATEGORY
+
+
+
+CARGO, ANIMALS
+
+
+
+Необязательная категория в грузовой заявке (CARGO) или заявке на перевозку животных (ANIMALS), карточка, подробности и фильтр serviceCategory
+
+Тип, применимый только к CARGO, считается грузовым: при добавлении автомобиля нужны грузоподъёмность и тип кузова, а в поездку такой автомобиль берёт не больше одного пассажира. Применимость можно изменить, пока значение нигде не используется, иначе 409 catalog_applicability_locked.
 
 Значения, которые были в системе до миграции, отмечены system=true: их можно переименовать и отключить, но нельзя удалить (409 catalog_item_system). Код значения после создания не меняется.
 
@@ -7126,7 +7206,7 @@ kind
 
 
 
-Обязательно; PARCEL_CATEGORY или ANIMAL_TYPE, остальные - 409 catalog_read_only
+Обязательно; PARCEL_CATEGORY, ANIMAL_TYPE, SERVICE_CATEGORY или VEHICLE_TYPE, остальные - 409 catalog_read_only
 
 
 
@@ -7168,13 +7248,23 @@ active
 
 Необязательно; по умолчанию true
 
+
+
+
+
+appliesTo
+
+
+
+Для VEHICLE_TYPE и SERVICE_CATEGORY обязательно, хотя бы одно допустимое значение; для остальных видов не передаётся (иначе appliesTo: invalid)
+
 Пример: {"kind":"PARCEL_CATEGORY","code":"GLASS","nameRu":"Стекло и посуда","nameKy":"Айнек жана идиш","sortOrder":80}.
 
-CatalogItemUpdateRequest: nameRu, nameKy, sortOrder, active - все необязательны, переданные поля меняются, остальные сохраняются. Пустое имя - required. active=false отключает значение. Запрос без фактических изменений возвращает запись и не создаёт записи в журнале.
+CatalogItemUpdateRequest: nameRu, nameKy, sortOrder, active, appliesTo - все необязательны, переданные поля меняются, остальные сохраняются. Пустое имя - required. active=false отключает значение. Запрос без фактических изменений возвращает запись и не создаёт записи в журнале.
 
-CatalogItemResponse: kind, code, nameRu, nameKy, sortOrder. Сортировка sortOrder ASC, code ASC.
+CatalogItemResponse: kind, code, nameRu, nameKy, sortOrder, active, appliesTo. Сортировка sortOrder ASC, code ASC.
 
-AdminCatalogItemResponse: id, kind, code, nameRu, nameKy, active, system, editable (вид допускает изменение), sortOrder, usageCount (сколько записей используют значение), deletable (вид допускает изменение, значение не встроенное и не используется), createdAt, updatedAt, updatedBy (id/name администратора или null).
+AdminCatalogItemResponse: id, kind, code, nameRu, nameKy, active, system, editable (вид допускает изменение), sortOrder, appliesTo, usageCount (сколько записей используют значение), deletable (вид допускает изменение, значение не встроенное и не используется), createdAt, updatedAt, updatedBy (id/name администратора или null).
 
 Правила целостности:
 
@@ -7186,6 +7276,10 @@ AdminCatalogItemResponse: id, kind, code, nameRu, nameKy, active, system, editab
 
 
 
+тип транспорта и категория услуги принимаются, только если значение активно и применимо к операции, иначе vehicleType: invalid, type: invalid или serviceCategory: invalid; при изменении заявки или автомобиля уже сохранённое отключённое значение можно оставить;
+
+
+
 отключение не меняет существующие записи: они сохраняют код и показываются как раньше;
 
 
@@ -7194,7 +7288,7 @@ AdminCatalogItemResponse: id, kind, code, nameRu, nameKy, active, system, editab
 
 
 
-в БД колонки parcel_orders.category и cargo_requests.animal_type связаны с catalog_items внешним ключом, поэтому удаление используемого значения невозможно даже при одновременных запросах.
+в БД колонки parcel_orders.category, cargo_requests.animal_type, cargo_requests.service_category и колонки vehicle_type в vehicles, cargo_requests, ride_requests, parcel_orders, commission_settings связаны с catalog_items внешним ключом, поэтому удаление используемого значения невозможно даже при одновременных запросах.
 
 Формы новых заявок берут только активные значения из GET /api/catalog. Для названий в существующих заявках интерфейс передаёт includeInactive=true, чтобы отключение категории не заменяло её название кодом. В обоих случаях показывается nameRu или nameKy по языку. Проверка создания на сервере по-прежнему запрещает отключённые значения.
 
@@ -7736,11 +7830,11 @@ lastActivityAt - время последнего сообщения, а если
 
 lastMessage - null, если сообщений ещё нет; text - первые 200 символов. departureAt или date заполняется в зависимости от вида перевозки. Получение списка не сбрасывает непрочитанные.
 
-ChatResponse (шапка): orderType, orderId, orderStatus, canSend, myRole (CUSTOMER или DRIVER), interlocutor (id, name), conditions (тот же объект условий, что в разделе 23), link (страница заказа), lastMessageId, lastReadMessageId (моя отметка), unreadCount.
+ChatResponse (шапка): orderType, orderId, orderStatus, canSend, myRole (CUSTOMER или DRIVER), interlocutor (id, name), conditions (тот же объект условий, что в разделе 23), link (страница заказа), lastMessageId, lastReadMessageId (моя отметка), unreadCount, interlocutorLastReadMessageId (отметка собеседника: мои сообщения с id не больше неё он прочитал, клиент показывает у них «Прочитано»).
 
 История частями
 
-GET /api/chats/{type}/{orderId}/messages возвращает {"items": [...], "hasMore": true}. Сообщения всегда идут от старых к новым и упорядочены по id: он растёт в порядке сохранения на сервере.
+GET /api/chats/{type}/{orderId}/messages возвращает {"items": [...], "hasMore": true, "interlocutorLastReadMessageId": 41}. Последнее поле — текущая отметка прочтения собеседника; клиент обновляет по нему статус «Прочитано» при каждом опросе новых сообщений. Сообщения всегда идут от старых к новым и упорядочены по id: он растёт в порядке сохранения на сервере.
 
 
 
@@ -7834,7 +7928,7 @@ POST /api/chats/PASSENGER/{orderId}/read
 
 {"lastMessageId": 42}
 
-Отмечает прочитанными все сообщения этого диалога до lastMessageId включительно. Отметка только растёт: старый lastMessageId её не уменьшает. Значение больше последнего сообщения ограничивается последним. Ответ: {"lastReadMessageId": 42, "unreadCount": 0}. Непрочитанными считаются сообщения собеседника после отметки. Отметка и история хранятся в базе и сохраняются после повторного входа и перезапуска.
+Отмечает прочитанными все сообщения этого диалога до lastMessageId включительно. Отметка только растёт: старый lastMessageId её не уменьшает. Значение больше последнего сообщения ограничивается последним. Ответ: {"lastReadMessageId": 42, "unreadCount": 0}. Непрочитанными считаются сообщения собеседника после отметки. Отправка своего сообщения сдвигает только свою отметку, поэтому открытие переписки отправителем не меняет статус его исходящих. Отметка и история хранятся в базе и сохраняются после повторного входа и перезапуска.
 
 Обновление без перезагрузки страницы
 
@@ -9135,3 +9229,118 @@ OrderLifecycleIntegrationTest проверяет:
 
 запрет изменения закрытых публикаций.
 
+34. Транспорт в админ-панели (#271)
+
+Раздел «Транспорт» показывает все автомобили. Миграция 046-vehicle-restrictions добавляет в vehicles поля restricted_at, restricted_by_id, restriction_reason и действия журнала VEHICLE_RESTRICTED, VEHICLE_RESTRICTION_LIFTED с targetType=VEHICLE.
+
+
+
+
+
+
+
+Метод и адрес
+
+
+
+Доступ и запрос
+
+
+
+Ответ
+
+
+
+Особые ошибки
+
+
+
+
+
+GET /api/admin/vehicles
+
+
+
+ADMIN; q (госномер без учёта регистра, пробелов и дефисов, имя, email или телефон владельца, ID), type (код VEHICLE_TYPE), status (ACTIVE/RESTRICTED), page, size
+
+
+
+200 страница AdminVehicleResponse, новые сначала
+
+
+
+400 invalid_request
+
+
+
+
+
+GET /api/admin/vehicles/{id}
+
+
+
+ADMIN
+
+
+
+200 AdminVehicleResponse
+
+
+
+404 not_found
+
+
+
+
+
+POST /api/admin/vehicles/{id}/restriction
+
+
+
+ADMIN + CSRF; ReasonRequest {"reason":"..."} до 1000 символов
+
+
+
+200 AdminVehicleResponse
+
+
+
+400 validation_failed; 404 not_found; 409 vehicle_restriction_active
+
+
+
+
+
+POST /api/admin/vehicles/{id}/restriction/lift
+
+
+
+ADMIN + CSRF; {"reason":"..."}
+
+
+
+200 AdminVehicleResponse
+
+
+
+400 validation_failed; 404 not_found; 409 vehicle_restriction_not_active
+
+AdminVehicleResponse: id, type, brand, model, licensePlate, color, passengerCapacity, loadCapacityKg, bodyType, supportsAnimalTransport, owner (id, name, email, phone), restricted, restrictedAt, restrictionReason, restrictedBy (id, name или null), createdAt, updatedAt.
+
+Пока действует ограничение:
+
+
+
+
+
+водитель не может с этим автомобилем публиковать поездку или свободный транспорт, отправлять предложения по заявкам, подтверждать пассажиров и предлагать цену за посылку - 409 vehicle_restricted; клиент не может принять предложение такого водителя;
+
+
+
+поездки и свободный транспорт с этим автомобилем не показываются в поиске и популярных направлениях, acceptingRequests=false, новые заявки на них - 409 publication_closed;
+
+
+
+согласованные заказы, подробности объявлений и переписка остаются доступны участникам и администратору, их можно завершить.
+
+После снятия ограничения автомобиль снова доступен, объявления возвращаются в поиск. Наложение и снятие пишутся в журнал с причиной, администратором и временем; запись открывается фильтром targetType=VEHICLE&targetId=... в разделе «Журнал действий».

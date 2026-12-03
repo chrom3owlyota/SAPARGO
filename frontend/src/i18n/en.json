@@ -1938,6 +1938,27 @@
         "hintOne": "One photo: JPEG, PNG or WebP, up to 5 MB."
     },
     "favorites": {
+        "count": {
+            "one": "{count} listing",
+            "other": "{count} listings"
+        },
+        "filtersLabel": "Favorites filter",
+        "filters": {
+            "all": "All",
+            "cargo": "Cargo",
+            "passengers": "Passengers",
+            "trips": "Trips",
+            "parcels": "Parcels",
+            "animals": "Animals",
+            "transport": "Free transport"
+        },
+        "emptyCategory": "Nothing in this category",
+        "departure": "Departure",
+        "weight": "cargo up to {weight} kg",
+        "seats": {
+            "one": "{count} seat",
+            "other": "{count} seats"
+        },
         "add": "Add to favorites",
         "remove": "Remove from favorites",
         "empty": "Nothing in favorites yet",
