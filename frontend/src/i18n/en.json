@@ -2420,7 +2420,8 @@
             "GENERAL": "General commission",
             "SERVICE": "Service commissions",
             "VEHICLE": "Vehicle commissions"
-        }
+        },
+        "categoryOption": "Category: {name}"
     },
     "catalogs": {
         "kind": "Catalog",

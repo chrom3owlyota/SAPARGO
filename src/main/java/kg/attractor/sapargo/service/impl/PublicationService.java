@@ -325,7 +325,8 @@ public class PublicationService {
                     .stream().findFirst().orElseThrow(OfferMapper::notFound);
             balances.charge(selected.getVehicle().getOwner(),
                     request.getRequestType() == CargoRequestKind.ANIMALS ? OrderType.ANIMALS : OrderType.CARGO,
-                    id, balances.vehicleType(selected.getVehicleSnapshot(), selected.getVehicle()), selected.getPrice(),
+                    id, balances.vehicleType(selected.getVehicleSnapshot(), selected.getVehicle()),
+                    request.getServiceCategory(), selected.getPrice(),
                     "/details.html?type=" + (request.getRequestType() == CargoRequestKind.ANIMALS ? "animals" : "cargo") + "&id=" + id);
         }
         request.setStatus(target);
