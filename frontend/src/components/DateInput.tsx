@@ -1,6 +1,6 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import { calendarMonth, calendarWeekday, useLanguage } from '../i18n';
-import { Icon, Modal, today } from './ui';
+import { FieldFeedback, Icon, Modal, today } from './ui';
 
 const QUICK_TIMES = ['06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
 const QUICK_DAYS = 5;
@@ -91,11 +91,6 @@ export function TimeInput({
                     onChange={(event) => onChange(event.target.value)}
                 />
             </div>
-            {past && (
-                <p id={`${id}-past`} className="sg-field-error">
-                    {t('calendar.pastTime')}
-                </p>
-            )}
             <div
                 className="sg-date__shortcuts sg-date__times"
                 role="group"
@@ -131,7 +126,16 @@ export function TimeInput({
                     </button>
                 )}
             </div>
-            {notPast && !ready && <p className="sg-hint">{t('calendar.dateFirst')}</p>}
+            {notPast && (
+                <FieldFeedback messages={[t('calendar.pastTime'), t('calendar.dateFirst')]}>
+                    {past && (
+                        <p id={`${id}-past`} className="sg-field-error" role="alert">
+                            {t('calendar.pastTime')}
+                        </p>
+                    )}
+                    {!ready && <p className="sg-hint">{t('calendar.dateFirst')}</p>}
+                </FieldFeedback>
+            )}
         </div>
     );
 }
@@ -254,13 +258,13 @@ export function DateInput({
                     {(compactOnMobile || compact) && (
                         <button
                             type="button"
-                            id={compact ? id : undefined}
+                            id={compact ? id : `${id}-picker`}
                             className={compact ? 'creation-date-more' : 'search-date-more'}
                             aria-label={t(compact ? 'creationUi.otherDate' : 'calendar.choose')}
                             aria-haspopup="dialog"
                             aria-expanded={open}
-                            aria-invalid={compact ? !!error : undefined}
-                            aria-describedby={compact && error ? `${id}-error` : undefined}
+                            aria-invalid={!!error}
+                            aria-describedby={error ? `${id}-error` : undefined}
                             onClick={openCalendar}
                         >
                             <Icon name="calendar" size={18} />

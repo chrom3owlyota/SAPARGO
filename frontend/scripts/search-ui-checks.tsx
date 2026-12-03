@@ -359,6 +359,27 @@ export async function run() {
         await act(async () => {
             document.documentElement.dataset.layout = 'mobile';
         });
+        const fromControl = document.querySelector<HTMLInputElement>('#search-from')!;
+        const fromFeedback = fromControl
+            .closest('.sg-field')!
+            .querySelector('.sg-field__heading .sg-field__feedback');
+        assert.ok(fromFeedback?.querySelector('[data-message]'));
+        await change('#search-from', 'Бишкек');
+        await click('#search-submit');
+        const fromError = document.getElementById('search-from-error')!;
+        assert.equal(fromError.parentElement, fromFeedback);
+        assert.ok(fromError.compareDocumentPosition(fromControl) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+        await change('#search-from', '');
+        assert.equal(document.getElementById('search-from-error'), null);
+
+        await change('#search-date', '31.04.2096');
+        const datePicker = document.getElementById('search-date-picker')!;
+        const dateFeedback = datePicker.closest('.sg-field')!.querySelector('.sg-field__feedback');
+        assert.ok(dateFeedback?.querySelector('[data-message]'));
+        await click('#search-submit');
+        assert.equal(document.getElementById('search-date-error')?.parentElement, dateFeedback);
+        assert.equal(datePicker.getAttribute('aria-describedby'), 'search-date-error');
+        await settle(() => document.activeElement === datePicker);
         await click('.search-date-more');
         assert.ok(document.querySelector('.sg-calendar'), 'The mobile shortcuts retain a full calendar');
         await click('.sg-calendar__month button:last-child');

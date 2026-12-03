@@ -47,9 +47,10 @@ export async function run() {
     let messages = [message(9, 'Начало разговора', false)];
     const after: number[] = [];
     let settings = { enabled: false, text: '' };
+    let settingsGate: Promise<void> | undefined;
+    const settingsWrites: (typeof settings)[] = [];
     let failSend = false;
     let responseGate: Promise<void> | undefined;
-    let autoReplyResponseGate: Promise<void> | undefined;
     let readAttempts = 0;
     const sentIds: string[] = [];
     globalThis.fetch = async (input, options) => {
@@ -60,11 +61,12 @@ export async function run() {
         else if (url.pathname === '/api/photos') data = [];
         else if (url.pathname === '/api/chats/auto-reply') {
             if (method === 'PUT') {
-                const submitted = JSON.parse(String(options?.body));
-                settings = { enabled: submitted.enabled, text: submitted.text.trim() };
+                const next = JSON.parse(String(options?.body));
+                settingsWrites.push(next);
+                if (settingsGate) await settingsGate;
+                settings = next;
             }
             data = settings;
-            if (method === 'PUT' && autoReplyResponseGate) await autoReplyResponseGate;
         } else if (url.pathname === path)
             data = {
                 orderType: 'PASSENGER',
@@ -219,65 +221,82 @@ export async function run() {
         );
 
         await render(<AutoReply />);
-        await settle(() => !!document.querySelector('.chat-auto-reply__state'));
-        await act(async () => {
-            const details = document.querySelector('details')!;
-            details.open = true;
-            details.dispatchEvent(new Event('toggle'));
-        });
+        const replySwitch = document.querySelector<HTMLButtonElement>('.chat-auto-reply__switch')!;
+        const saveReply = () =>
+            act(async () =>
+                document
+                    .querySelector('form')!
+                    .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+            );
+        await settle(() => !replySwitch.disabled);
+        await act(async () => replySwitch.click());
         await settle(() => !!document.querySelector('#auto-reply-text'));
+        assert.equal(replySwitch.getAttribute('aria-checked'), 'false');
+        assert.equal(settingsWrites.length, 0);
+        assert.equal(document.querySelectorAll('.chat-auto-reply [role="switch"]').length, 1);
+        assert.equal(document.querySelector('.chat-auto-reply__form input[type="checkbox"]'), null);
         await type('#auto-reply-text', 'Скоро отвечу');
-        let releaseAutoReplyResponse!: () => void;
-        autoReplyResponseGate = new Promise<void>((resolve) => {
-            releaseAutoReplyResponse = resolve;
+        await saveReply();
+        await settle(() => !!document.querySelector('.chat-auto-reply__saved'));
+        assert.deepEqual(settings, { enabled: false, text: 'Скоро отвечу' });
+        await type('#auto-reply-text', 'Незаконченный текст');
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: ['chat-auto-reply'] });
         });
-        const saveReply = document.querySelector<HTMLButtonElement>('.chat-auto-reply__actions button')!;
-        await act(async () =>
-            document
-                .querySelector('form')!
-                .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
-        );
-        await settle(() => saveReply.disabled && settings.text === 'Скоро отвечу');
-        assert.ok(document.querySelector<HTMLButtonElement>('.chat-auto-reply__switch')!.disabled);
-        await type('#auto-reply-text', ' Незаконченный текст ');
-        await act(async () => releaseAutoReplyResponse());
-        await settle(() => !saveReply.disabled);
-        autoReplyResponseGate = undefined;
         assert.equal(
             document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
-            ' Незаконченный текст ',
+            'Незаконченный текст',
+        );
+        await act(async () => replySwitch.click());
+        await settle(() => settings.enabled && replySwitch.getAttribute('aria-checked') === 'true');
+        assert.equal(settings.text, 'Скоро отвечу', 'The switch must save the configured reply');
+        assert.equal(
+            document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
+            'Незаконченный текст',
+        );
+        await type('#auto-reply-text', '');
+        await saveReply();
+        assert.ok(document.querySelector('#auto-reply-text-error'));
+        assert.equal(settingsWrites.length, 2);
+        await type('#auto-reply-text', 'Готов ответить');
+        let releaseSettings!: () => void;
+        settingsGate = new Promise((resolve) => {
+            releaseSettings = resolve;
+        });
+        await saveReply();
+        await settle(() => settingsWrites.length === 3);
+        assert.ok(replySwitch.disabled);
+        await act(async () => replySwitch.click());
+        assert.equal(settingsWrites.length, 3);
+        await act(async () => releaseSettings());
+        settingsGate = undefined;
+        await settle(() => !replySwitch.disabled && !!document.querySelector('.chat-auto-reply__saved'));
+        assert.deepEqual(settings, { enabled: true, text: 'Готов ответить' });
+        await type('#auto-reply-text', 'Финальный');
+        let releaseDraft!: () => void;
+        settingsGate = new Promise((resolve) => {
+            releaseDraft = resolve;
+        });
+        await saveReply();
+        await settle(() => settingsWrites.length === 4);
+        await type('#auto-reply-text', 'Финальный текст');
+        await act(async () => releaseDraft());
+        settingsGate = undefined;
+        await settle(() => !replySwitch.disabled);
+        assert.equal(
+            document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
+            'Финальный текст',
+            'Text typed while saving must stay in the field',
         );
         assert.equal(
             document.querySelector('.chat-auto-reply__saved'),
             null,
             'The acknowledgement applies to the submitted text, not the draft',
         );
-        await act(async () => {
-            await client.invalidateQueries({ queryKey: ['chat-auto-reply'] });
-        });
-        assert.equal(
-            document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
-            ' Незаконченный текст ',
-        );
-        await act(async () => document.querySelector<HTMLButtonElement>('.chat-auto-reply__switch')!.click());
-        await settle(
-            () =>
-                settings.enabled &&
-                document.querySelector<HTMLInputElement>('.chat-auto-reply__toggle input')!.checked,
-        );
-        assert.equal(settings.text, 'Скоро отвечу', 'The switch must save the configured reply');
-        assert.equal(
-            document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
-            ' Незаконченный текст ',
-        );
-        await act(async () =>
-            document
-                .querySelector('form')!
-                .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
-        );
-        await settle(() => !!document.querySelector('.chat-auto-reply__saved'));
-        assert.equal(settings.text, 'Незаконченный текст');
-        assert.equal(document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value, settings.text);
+        assert.equal(settings.text, 'Финальный');
+        await act(async () => replySwitch.click());
+        await settle(() => !settings.enabled && replySwitch.getAttribute('aria-checked') === 'false');
+        assert.equal(settings.text, 'Финальный');
         await act(async () =>
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
         );
