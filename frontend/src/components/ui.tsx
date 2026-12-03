@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { iconPaths } from '../icon-paths';
 import { ApiError } from '../api';
@@ -136,6 +136,25 @@ export function FormError({ error, fieldErrors }: { error: unknown; fieldErrors?
         </div>
     );
 }
+export const FieldErrorReserve = createContext<Readonly<Record<string, readonly string[]>>>({});
+
+export function FieldFeedback({ messages, children }: { messages: readonly string[]; children?: ReactNode }) {
+    // Use the wrapped, localized messages to size the slot before validation.
+    return (
+        <div className="sg-field__feedback">
+            {[...new Set(messages)].map((message) => (
+                <span
+                    className="sg-field__feedback-placeholder"
+                    key={message}
+                    data-message={message}
+                    aria-hidden="true"
+                />
+            ))}
+            {children}
+        </div>
+    );
+}
+
 export function Field({
     id,
     name = id,
@@ -145,6 +164,8 @@ export function Field({
     params,
     children,
     className = '',
+    errorAbove = false,
+    reserveErrors,
 }: {
     id: string;
     name?: string;
@@ -154,28 +175,49 @@ export function Field({
     params?: Record<string, string | number>;
     children: ReactNode;
     className?: string;
+    errorAbove?: boolean;
+    reserveErrors?: readonly string[];
 }) {
     const { t } = useLanguage();
-    const key =
-        error && hasTranslation(`fieldErrors.${name}.${error}`)
-            ? `fieldErrors.${name}.${error}`
-            : `fieldErrors.${error}`;
+    const fieldErrors = useContext(FieldErrorReserve);
+    const codes = reserveErrors ?? fieldErrors[name];
+    function errorText(code: string) {
+        const specific = `fieldErrors.${name}.${code}`;
+        const key = hasTranslation(specific) ? specific : `fieldErrors.${code}`;
+        return t(hasTranslation(key) ? key : 'fieldErrors.invalid', params);
+    }
+    const message = error && (
+        <p className="sg-field-error" id={`${id}-error`} role="alert">
+            {errorText(error)}
+        </p>
+    );
+    const feedback = codes ? (
+        <FieldFeedback messages={['invalid', ...codes].map(errorText)}>{message}</FieldFeedback>
+    ) : (
+        message
+    );
+    const caption = (
+        <label htmlFor={id} className="sg-label">
+            {t(label)}
+        </label>
+    );
     return (
         <div className={`sg-field ${className}${error ? ' has-error' : ''}`}>
-            <label htmlFor={id} className="sg-label">
-                {t(label)}
-            </label>
+            {errorAbove ? (
+                <div className="sg-field__heading">
+                    {caption}
+                    {feedback}
+                </div>
+            ) : (
+                caption
+            )}
             {children}
             {hint && (
                 <p className="sg-hint" id={`${id}-hint`}>
                     {t(hint, params)}
                 </p>
             )}
-            {error && (
-                <p className="sg-field-error" id={`${id}-error`} role="alert">
-                    {t(hasTranslation(key) ? key : 'fieldErrors.invalid', params)}
-                </p>
-            )}
+            {!errorAbove && feedback}
         </div>
     );
 }
@@ -212,7 +254,7 @@ export function DateTime({
     if (numeric)
         return (
             <time dateTime={value}>
-                {new Intl.DateTimeFormat('ru-RU', {
+                {new Intl.DateTimeFormat(locales[language], {
                     timeZone: 'Asia/Bishkek',
                     day: '2-digit',
                     month: '2-digit',

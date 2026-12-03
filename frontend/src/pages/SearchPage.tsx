@@ -147,7 +147,7 @@ export function PublicationCard({
     mode: Mode;
     effects?: Effect[];
 }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const publicationLink = usePublicationLink();
     if (mode === 'freeTransport') return <FreeTransportCard item={item as FreeTransport} effects={effects} />;
     const trip = item as Trip,
@@ -216,9 +216,12 @@ export function PublicationCard({
                     dateOnly={type === 'parcel' && !parcel.time}
                 />
             </p>
-            {(type === 'cargo' || type === 'parcel') && itemSizeLabel(type === 'parcel' ? parcel : cargo) && (
-                <p className="feed-card__dimensions">{itemSizeLabel(type === 'parcel' ? parcel : cargo)}</p>
-            )}
+            {(type === 'cargo' || type === 'parcel') &&
+                itemSizeLabel(type === 'parcel' ? parcel : cargo, language) && (
+                    <p className="feed-card__dimensions">
+                        {itemSizeLabel(type === 'parcel' ? parcel : cargo, language)}
+                    </p>
+                )}
             {type === 'cargo' && <h4 className="feed-card__cargo-type">{cargo.cargoType}</h4>}
             {(type === 'cargo' || type === 'animals') && cargo.serviceCategory && (
                 <span className="sg-chip feed-card__service">
@@ -312,7 +315,7 @@ export default function SearchPage() {
     const cargoMode = sortable;
     const vehicleOptions = useCatalogOptions(
         'VEHICLE_TYPE',
-        cargoMode ? 'CARGO' : mode === 'passenger' || mode === 'rides' ? 'PASSENGER' : undefined,
+        mode === 'cargo' ? 'CARGO' : mode === 'passenger' || mode === 'rides' ? 'PASSENGER' : undefined,
     ).options;
     const serviceOptions = useCatalogOptions(
         'SERVICE_CATEGORY',
@@ -380,7 +383,13 @@ export default function SearchPage() {
         if (invalid.minSeats || invalid.maxPrice) setMoreFilters(true);
         const invalidField = Object.keys(invalid)[0];
         if (invalidField) {
-            requestAnimationFrame(() => document.getElementById(`search-${invalidField}`)?.focus());
+            requestAnimationFrame(() => {
+                const mobileDate =
+                    invalidField === 'date' && document.documentElement.dataset.layout === 'mobile';
+                document
+                    .getElementById(mobileDate ? 'search-date-picker' : `search-${invalidField}`)
+                    ?.focus();
+            });
             return;
         }
         const next = new URLSearchParams({ view: 'search', mode });
@@ -421,13 +430,18 @@ export default function SearchPage() {
             name={name}
             label={name === 'area' ? 'freeTransport.area' : `search.${name}`}
             error={errors[name]}
+            errorAbove
+            reserveErrors={['choose_place']}
             className={`search-route__${name}`}
         >
             <PlaceInput
                 id={`search-${name}`}
                 value={draft[name]}
                 error={errors[name]}
-                onChange={(value) => setDraft({ ...draft, [name]: value })}
+                onChange={(value) => {
+                    setDraft({ ...draft, [name]: value });
+                    if (errors[name]) setErrors((previous) => ({ ...previous, [name]: '' }));
+                }}
             />
         </Field>
     );
@@ -548,11 +562,7 @@ export default function SearchPage() {
                             {area ? (
                                 placeField('area')
                             ) : (
-                                <div className="search-route__fields">
-                                    <span className="search-route__timeline" aria-hidden="true">
-                                        <i />
-                                        <i />
-                                    </span>
+                                <div className="search-route__fields sg-route-fields">
                                     {placeField('from')}
                                     <button
                                         type="button"
@@ -578,7 +588,13 @@ export default function SearchPage() {
                                 </span>
                                 {t('search.design.when')}
                             </h2>
-                            <Field id="search-date" name="date" label="search.date" error={errors.date}>
+                            <Field
+                                id="search-date"
+                                name="date"
+                                label="search.date"
+                                error={errors.date}
+                                reserveErrors={['invalid_date', 'date_not_past', 'date_out_of_range']}
+                            >
                                 <DateInput
                                     id="search-date"
                                     value={draft.date}
@@ -626,6 +642,9 @@ export default function SearchPage() {
                                                 : `search.${name}`
                                         }
                                         error={errors[name]}
+                                        reserveErrors={
+                                            name === 'minSeats' ? ['out_of_range'] : ['invalid_money']
+                                        }
                                     >
                                         <input
                                             className="sg-input"
@@ -635,6 +654,10 @@ export default function SearchPage() {
                                             min={name === 'minSeats' ? '1' : '0'}
                                             step={name === 'minSeats' ? '1' : '0.01'}
                                             value={draft[name]}
+                                            aria-invalid={!!errors[name]}
+                                            aria-describedby={
+                                                errors[name] ? `search-${name}-error` : undefined
+                                            }
                                             onChange={(event) =>
                                                 setDraft({ ...draft, [name]: event.target.value })
                                             }
@@ -657,7 +680,7 @@ export default function SearchPage() {
                                     >
                                         <option value="">
                                             {t(
-                                                mode === 'cargo' || mode === 'animals'
+                                                mode === 'cargo'
                                                     ? 'search.anyVehicle'
                                                     : 'search.anyTripVehicle',
                                             )}

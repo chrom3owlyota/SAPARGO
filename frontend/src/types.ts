@@ -3,7 +3,7 @@ export interface ItemSize {
     widthCm: string;
     heightCm: string;
 }
-export type Language = 'ru' | 'ky';
+export type Language = 'ru' | 'ky' | 'en';
 export type Role = 'client' | 'driver';
 export type Layout = 'auto' | 'mobile' | 'desktop';
 export type VehicleType = string;
@@ -12,12 +12,16 @@ export interface Person {
     id: string;
     name: string;
 }
+export type PlaceType = 'CITY' | 'VILLAGE' | 'AIRPORT' | 'STATION' | 'BUS_STATION' | 'DISTRICT' | 'PLACE';
 export interface Place {
     label: string;
     localityKey: string;
     localityName: string;
     latitude?: number;
     longitude?: number;
+    name?: string;
+    type?: PlaceType;
+    area?: string;
 }
 export interface Vehicle {
     id: string;

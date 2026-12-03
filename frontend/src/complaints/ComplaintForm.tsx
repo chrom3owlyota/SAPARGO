@@ -3,7 +3,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useSession } from '../session';
-import { useLanguage } from '../i18n';
+import { locales, useLanguage } from '../i18n';
 import { request, allPages } from '../api';
 import { Field, FormError, State } from '../components/ui';
 import { PhotoPicker } from '../components/PhotoPicker';
@@ -84,7 +84,7 @@ export function ComplaintForm() {
                         const key = o.type + ':' + o.id;
                         const person = o.customer.id === account?.id ? o.driver : o.customer;
                         const date = new Date(o.departureAt || o.date || o.createdAt).toLocaleDateString(
-                            language === 'ky' ? 'ky-KG' : 'ru-RU',
+                            locales[language],
                             { timeZone: 'Asia/Bishkek' },
                         );
                         return (

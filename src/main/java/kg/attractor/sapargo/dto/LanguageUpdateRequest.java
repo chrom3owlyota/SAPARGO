@@ -9,5 +9,5 @@ import jakarta.validation.constraints.Pattern;
         {"language": "ky"}
         """)
 public record LanguageUpdateRequest(
-        @NotBlank @Pattern(regexp = "ru|ky") String language
+        @NotBlank @Pattern(regexp = "ru|ky|en") String language
 ) {}

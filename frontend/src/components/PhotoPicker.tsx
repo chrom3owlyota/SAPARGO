@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useLanguage } from '../i18n';
-import { Icon } from './ui';
+import { FieldFeedback, Icon } from './ui';
 
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export type PhotoShape = 'wide' | 'round';
+const photoProblemCodes = ['typeError', 'sizeError', 'countError'];
 
 export function checkPhotos(selected: File[], taken: number, limit: number, known: File[] = []) {
     const accepted: File[] = [];
@@ -36,11 +37,11 @@ export function checkPhotos(selected: File[], taken: number, limit: number, know
     return { accepted, problems: [...problems] };
 }
 
-export function PhotoErrors({ problems, limit }: { problems: string[]; limit: number }) {
+export function PhotoErrors({ problems, limit, id }: { problems: string[]; limit: number; id?: string }) {
     const { t } = useLanguage();
     if (!problems.length) return null;
     return (
-        <p role="alert" className="photo-picker__error">
+        <p role="alert" className="photo-picker__error" id={id}>
             {problems.map((problem) => t(`future.photos.${problem}`, { count: limit })).join(' ')}
         </p>
     );
@@ -188,6 +189,10 @@ export function PhotoPicker({
     const { t } = useLanguage();
     const [files, setFiles] = useState<{ file: File; url: string }[]>([]);
     const [problems, setProblems] = useState<string[]>([]);
+    const hint = t('future.photos.hint', { count: limit });
+    const allProblems = photoProblemCodes
+        .map((code) => t(`future.photos.${code}`, { count: limit }))
+        .join(' ');
     const urls = useRef(new Set<string>());
     useEffect(
         () => () => {
@@ -267,10 +272,19 @@ export function PhotoPicker({
                     />
                 )}
             </div>
-            <p className="account-form__help" id={`${id}-hint`}>
-                {t('future.photos.hint', { count: limit })}
-            </p>
-            <PhotoErrors problems={problems} limit={limit} />
+            <FieldFeedback messages={[hint, allProblems]}>
+                {problems.length ? (
+                    <PhotoErrors
+                        problems={photoProblemCodes.filter((code) => problems.includes(code))}
+                        limit={limit}
+                        id={`${id}-hint`}
+                    />
+                ) : (
+                    <p className="account-form__help" id={`${id}-hint`}>
+                        {hint}
+                    </p>
+                )}
+            </FieldFeedback>
         </div>
     );
 }

@@ -1,7 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import kg.attractor.sapargo.dto.LocationResponse;
+import kg.attractor.sapargo.dto.PlaceResponse;
+import kg.attractor.sapargo.dto.PlaceType;
 import kg.attractor.sapargo.dto.PlacesResponse;
 import kg.attractor.sapargo.dto.RouteResponse;
 import kg.attractor.sapargo.exception.ApiException;
@@ -33,12 +34,24 @@ public class MapServiceImpl implements MapService {
 
     private static final int MAX_RESULTS = 10;
 
+    private static final int PROVIDER_RESULTS = 40;
+
     private static final int CACHE_SIZE = 500;
 
     private static final long NOMINATIM_PAUSE_MILLIS = 1000;
     private static final long PHOTON_PAUSE_NANOS = Duration.ofMillis(250).toNanos();
 
-    private static final Set<String> SETTLEMENT_TYPES = Set.of("city", "town", "village", "hamlet");
+    private static final Set<String> CITY_TYPES = Set.of("city", "town");
+
+    private static final Set<String> VILLAGE_TYPES = Set.of("village", "hamlet");
+
+    private static final Set<String> DISTRICT_TYPES = Set.of("suburb", "neighbourhood", "quarter", "city_district");
+
+    private static final Set<String> AIRPORT_TYPES = Set.of("aerodrome", "airport", "terminal");
+
+    private static final Set<String> STATION_TYPES = Set.of("station", "halt");
+
+    private static final Set<PlaceType> HUB_TYPES = Set.of(PlaceType.AIRPORT, PlaceType.STATION, PlaceType.BUS_STATION);
 
     private static final Set<String> SKIPPED_CATEGORIES = Set.of("highway", "railway", "waterway");
 
@@ -46,14 +59,47 @@ public class MapServiceImpl implements MapService {
                     double latitude, double longitude, double radiusKm) {
 
         String name(String language) {
+            if ("en".equals(language)) return nameEn();
             return "ky".equals(language) ? nameKy : nameRu;
+        }
+
+        String nameEn() {
+            return ENGLISH_NAMES.getOrDefault(key, nameRu);
         }
 
         boolean named(String name) {
             String value = normalize(name);
-            return value.equals(normalize(nameRu)) || value.equals(normalize(nameKy));
+            return value.equals(normalize(nameRu)) || value.equals(normalize(nameKy))
+                    || value.equals(normalize(nameEn()));
         }
     }
+
+    static final Map<String, String> ENGLISH_NAMES = Map.ofEntries(
+            Map.entry("kg:bishkek", "Bishkek"),
+            Map.entry("kg:osh", "Osh"),
+            Map.entry("kg:naryn", "Naryn"),
+            Map.entry("kg:cholpon-ata", "Cholpon-Ata"),
+            Map.entry("kg:bosteri", "Bosteri"),
+            Map.entry("kg:karakol", "Karakol"),
+            Map.entry("kg:balykchy", "Balykchy"),
+            Map.entry("kg:talas", "Talas"),
+            Map.entry("kg:jalal-abad", "Jalal-Abad"),
+            Map.entry("kg:batken", "Batken"),
+            Map.entry("kg:tokmok", "Tokmok"),
+            Map.entry("kg:kant", "Kant"),
+            Map.entry("kg:kara-balta", "Kara-Balta"),
+            Map.entry("kg:sokuluk", "Sokuluk"),
+            Map.entry("kg:kemin", "Kemin"),
+            Map.entry("kg:uzgen", "Uzgen"),
+            Map.entry("kg:kochkor", "Kochkor"),
+            Map.entry("kg:at-bashy", "At-Bashy"),
+            Map.entry("kg:toktogul", "Toktogul"),
+            Map.entry("kg:kyzyl-kiya", "Kyzyl-Kiya"),
+            Map.entry("kg:tash-kumyr", "Tash-Kumyr"),
+            Map.entry("kg:mailuu-suu", "Mailuu-Suu"),
+            Map.entry("kg:bokonbaevo", "Bokonbaevo"),
+            Map.entry("kg:tamchy", "Tamchy")
+    );
 
     static final List<Locality> LOCALITIES = List.of(
             new Locality("kg:bishkek", "Бишкек", "Бишкек", 42.8746, 74.5698, 15),
@@ -84,7 +130,7 @@ public class MapServiceImpl implements MapService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record NominatimPlace(String name, String display_name, String lat, String lon,
-                          String addresstype, String osm_type, Long osm_id, String category) {
+                          String addresstype, String osm_type, Long osm_id, String category, String type) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -143,15 +189,12 @@ public class MapServiceImpl implements MapService {
 
         NominatimPlace[] found = searchInNominatim(text, language);
 
-        List<LocationResponse> items = new ArrayList<>();
+        List<PlaceResponse> items = new ArrayList<>();
         for (NominatimPlace place : found) {
-            LocationResponse location = toLocation(place, language);
-            if (location != null && items.size() < MAX_RESULTS) {
-                items.add(location);
-            }
+            items.add(toLocation(place, language));
         }
 
-        PlacesResponse response = new PlacesResponse(items);
+        PlacesResponse response = new PlacesResponse(select(items));
         placesCache.put(cacheKey, response);
         return response;
     }
@@ -161,7 +204,7 @@ public class MapServiceImpl implements MapService {
         if (text.length() < 2 || text.length() > 200) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
-        if (!"ru".equals(language) && !"ky".equals(language)) {
+        if (!"ru".equals(language) && !"ky".equals(language) && !"en".equals(language)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
 
@@ -182,7 +225,7 @@ public class MapServiceImpl implements MapService {
         try {
             found = photon.get()
                     .uri(builder -> builder.path("/api/").queryParam("q", "{q}")
-                            .queryParam("countrycode", "KG").queryParam("limit", MAX_RESULTS).build(text))
+                            .queryParam("countrycode", "KG").queryParam("limit", PROVIDER_RESULTS).build(text))
                     .header(HttpHeaders.ACCEPT_LANGUAGE, language)
                     .retrieve().body(PhotonResponse.class);
         } catch (HttpClientErrorException.TooManyRequests e) {
@@ -194,15 +237,12 @@ public class MapServiceImpl implements MapService {
         if (found == null || found.features() == null) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "map_unavailable");
         }
-        List<LocationResponse> items = new ArrayList<>();
+        List<PlaceResponse> items = new ArrayList<>();
         for (PhotonFeature feature : found.features()) {
-            LocationResponse location = toLocation(feature, language);
-            if (location != null && !items.contains(location) && items.size() < MAX_RESULTS) {
-                items.add(location);
-            }
+            items.add(toLocation(feature, language));
         }
 
-        PlacesResponse response = new PlacesResponse(items);
+        PlacesResponse response = new PlacesResponse(select(items));
         suggestionsCache.put(cacheKey, response);
         return response;
     }
@@ -215,7 +255,44 @@ public class MapServiceImpl implements MapService {
         nextPhotonCallNanos = now + PHOTON_PAUSE_NANOS;
     }
 
-    private LocationResponse toLocation(PhotonFeature feature, String language) {
+    static List<PlaceResponse> select(List<PlaceResponse> found) {
+        List<PlaceResponse> main = new ArrayList<>();
+        List<PlaceResponse> other = new ArrayList<>();
+        for (PlaceResponse place : found) {
+            if (place == null || repeats(main, place) || repeats(other, place)) continue;
+            boolean settlement = place.type() == PlaceType.CITY || place.type() == PlaceType.VILLAGE;
+            (settlement || HUB_TYPES.contains(place.type()) ? main : other).add(place);
+        }
+        main.addAll(other);
+        return List.copyOf(main.subList(0, Math.min(MAX_RESULTS, main.size())));
+    }
+
+    private static boolean repeats(List<PlaceResponse> items, PlaceResponse place) {
+        return items.stream().anyMatch(item -> item.type() == place.type()
+                && normalize(item.name()).equals(normalize(place.name()))
+                && (item.localityKey().equals(place.localityKey()) || item.area().equals(place.area())));
+    }
+
+    static PlaceType placeType(String category, String value, String addresstype) {
+        String kind = value == null ? "" : value;
+        String address = addresstype == null ? "" : addresstype;
+        if ("aeroway".equals(category) && AIRPORT_TYPES.contains(kind)) return PlaceType.AIRPORT;
+        if ("railway".equals(category) && STATION_TYPES.contains(kind)
+                || "building".equals(category) && "train_station".equals(kind)) return PlaceType.STATION;
+        if ("amenity".equals(category) && "bus_station".equals(kind)) return PlaceType.BUS_STATION;
+        if (CITY_TYPES.contains(address) || "place".equals(category) && CITY_TYPES.contains(kind)) {
+            return PlaceType.CITY;
+        }
+        if (VILLAGE_TYPES.contains(address) || "place".equals(category) && VILLAGE_TYPES.contains(kind)) {
+            return PlaceType.VILLAGE;
+        }
+        if (DISTRICT_TYPES.contains(address) || "place".equals(category) && DISTRICT_TYPES.contains(kind)) {
+            return PlaceType.DISTRICT;
+        }
+        return PlaceType.PLACE;
+    }
+
+    private PlaceResponse toLocation(PhotonFeature feature, String language) {
         if (feature == null || feature.geometry() == null || feature.properties() == null) return null;
         PhotonGeometry geometry = feature.geometry();
         PhotonProperties place = feature.properties();
@@ -239,7 +316,7 @@ public class MapServiceImpl implements MapService {
         }
         return toLocation(new NominatimPlace(place.name(), String.join(", ", parts),
                 latitude.toString(), longitude.toString(), place.osm_value(), osmType, place.osm_id(),
-                place.osm_key()), language);
+                place.osm_key(), place.osm_value()), language);
     }
 
     private NominatimPlace[] searchInNominatim(String text, String language) {
@@ -250,7 +327,7 @@ public class MapServiceImpl implements MapService {
                             .queryParam("q", "{q}")
                             .queryParam("format", "jsonv2")
                             .queryParam("countrycodes", "kg")
-                            .queryParam("limit", MAX_RESULTS)
+                            .queryParam("limit", PROVIDER_RESULTS)
                             .queryParam("accept-language", language)
                             .build(text))
                     .retrieve()
@@ -264,7 +341,7 @@ public class MapServiceImpl implements MapService {
         }
     }
 
-    static LocationResponse toLocation(NominatimPlace place, String language) {
+    static PlaceResponse toLocation(NominatimPlace place, String language) {
         double latitude;
         double longitude;
         try {
@@ -274,9 +351,11 @@ public class MapServiceImpl implements MapService {
             return null;
         }
         if (!isLatitude(latitude) || !isLongitude(longitude)) return null;
-        if (place.category() != null && SKIPPED_CATEGORIES.contains(place.category())) return null;
+        PlaceType type = placeType(place.category(), place.type(), place.addresstype());
+        boolean hub = HUB_TYPES.contains(type);
+        if (!hub && place.category() != null && SKIPPED_CATEGORIES.contains(place.category())) return null;
 
-        boolean settlement = place.addresstype() != null && SETTLEMENT_TYPES.contains(place.addresstype());
+        boolean settlement = type == PlaceType.CITY || type == PlaceType.VILLAGE;
         String localityKey;
         String localityName;
         Locality locality = findNearestLocality(latitude, longitude);
@@ -286,7 +365,7 @@ public class MapServiceImpl implements MapService {
         if (locality != null) {
             localityKey = locality.key();
             localityName = locality.name(language);
-        } else if (settlement && place.osm_type() != null && place.osm_id() != null
+        } else if ((settlement || hub) && place.osm_type() != null && place.osm_id() != null
                 && place.name() != null && !place.name().isBlank()) {
             localityKey = "osm:" + place.osm_type() + ":" + place.osm_id();
             localityName = place.name();
@@ -294,13 +373,25 @@ public class MapServiceImpl implements MapService {
             return null;
         }
 
-        return new LocationResponse(cut(label(place, localityName), 255), latitude, longitude,
-                localityKey, cut(localityName, 100));
+        String label = cut(label(place, localityName), 255);
+        String name = place.name() != null && !place.name().isBlank() ? place.name().trim() : label.split(",")[0];
+        String rest = label.startsWith(name) ? label.substring(name.length()) : label;
+        List<String> parts = new ArrayList<>();
+        for (String part : rest.split(",")) {
+            String clean = part.trim();
+            if (!clean.isEmpty() && !normalize(clean).equals(normalize(name)) && !parts.contains(clean)) {
+                parts.add(clean);
+            }
+        }
+        return new PlaceResponse(label, latitude, longitude, localityKey, cut(localityName, 100),
+                name, type, String.join(", ", parts));
     }
 
     static String label(NominatimPlace place, String localityName) {
         String label = shortLabel(place);
         if (label.isBlank()) return localityName;
+        String joined = "," + label.replaceAll(",\\s*", ",") + ",";
+        if (joined.contains("," + localityName.trim().replaceAll(",\\s*", ",") + ",")) return label;
         for (String part : label.split(",")) {
             if (normalize(part).equals(normalize(localityName))) return label;
         }
