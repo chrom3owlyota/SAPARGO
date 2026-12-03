@@ -176,9 +176,9 @@ class ServiceVehicleCatalogIntegrationTest {
     private ResultActions addVehicle(User owner, String type, String loadCapacity) throws Exception {
         return mvc.perform(post("/api/account/vehicle").with(csrf()).with(as(owner))
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"type":"%s","brand":"Mercedes","model":"Sprinter","licensePlate":"01KG%s",
+                        {"type":"%s","brand":"Mercedes","model":"Sprinter","licensePlate":"%s",
                          "color":"WHITE","passengerCapacity":12,"loadCapacityKg":%s,"bodyType":null}
-                        """.formatted(type, suffix.substring(0, 6), loadCapacity)));
+                        """.formatted(type, TestPlates.random(), loadCapacity)));
     }
 
     private ResultActions create(User admin, String body) throws Exception {
