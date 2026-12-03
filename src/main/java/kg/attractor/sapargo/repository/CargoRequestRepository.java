@@ -3,7 +3,6 @@ package kg.attractor.sapargo.repository;
 import jakarta.persistence.LockModeType;
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -34,19 +33,22 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
           and c.vehicleType = coalesce(:vehicleType, c.vehicleType)
           and c.requestType = :requestType
           and (:maxPrice is null or c.budget <= :maxPrice)
+          and (coalesce(:serviceCategory, '') = '' or c.serviceCategory = :serviceCategory)
           and c.removedAt is null and not exists (select r.id from UserRestriction r where r.user = c.client
             and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))
         """)
     Page<CargoRequest> search(@Param("status") CargoRequestStatus status, @Param("now") OffsetDateTime now,
                               @Param("fromKey") String fromKey, @Param("toKey") String toKey,
                               @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
-                              @Param("dateTo") OffsetDateTime dateTo, @Param("vehicleType") VehicleType vehicleType,
-                              @Param("requestType") CargoRequestKind requestType, @Param("maxPrice") BigDecimal maxPrice, Pageable pageable);
+                              @Param("dateTo") OffsetDateTime dateTo, @Param("vehicleType") String vehicleType,
+                              @Param("requestType") CargoRequestKind requestType, @Param("maxPrice") BigDecimal maxPrice,
+                              @Param("serviceCategory") String serviceCategory, Pageable pageable);
 
     default Page<CargoRequest> search(CargoRequestStatus status, OffsetDateTime now, String fromKey, String toKey,
-            boolean filterDate, OffsetDateTime dateFrom, OffsetDateTime dateTo, VehicleType vehicleType,
+            boolean filterDate, OffsetDateTime dateFrom, OffsetDateTime dateTo, String vehicleType,
             CargoRequestKind requestType, Pageable pageable) {
-        return search(status, now, fromKey, toKey, filterDate, dateFrom, dateTo, vehicleType, requestType, null, pageable);
+        return search(status, now, fromKey, toKey, filterDate, dateFrom, dateTo, vehicleType, requestType, null, null,
+                pageable);
     }
 
     @EntityGraph(attributePaths = "client")
@@ -63,7 +65,7 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
     List<CargoRequest> findTripMatches(@Param("status") CargoRequestStatus status, @Param("now") OffsetDateTime now,
                                        @Param("dateFrom") OffsetDateTime dateFrom, @Param("dateTo") OffsetDateTime dateTo,
                                        @Param("fromKey") String fromKey, @Param("toKey") String toKey,
-                                       @Param("vehicleType") VehicleType vehicleType,
+                                       @Param("vehicleType") String vehicleType,
                                        @Param("requestType") CargoRequestKind requestType,
                                        @Param("driverId") UUID driverId, Pageable pageable);
 

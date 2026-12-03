@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, request, resetCsrf } from './api';
-import { save, saved, useLanguage } from './i18n';
-import type { Account, Role } from './types';
+import { isLanguage, save, saved, useLanguage } from './i18n';
+import type { Account, Language, Role } from './types';
 
 async function loadAccount({ signal }: { signal: AbortSignal }) {
     try {
@@ -22,7 +22,7 @@ const SessionContext = createContext<{
     refresh: () => Promise<void>;
     logout: () => Promise<void>;
     setAccount: (account: Account) => void;
-    saveLanguage: (language: 'ru' | 'ky') => Promise<void>;
+    saveLanguage: (language: Language) => Promise<void>;
     savingLanguage: boolean;
 } | null>(null);
 
@@ -65,7 +65,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                   : 'client'
             : 'client';
     useEffect(() => {
-        if (account?.language === 'ru' || account?.language === 'ky') setLanguage(account.language);
+        if (isLanguage(account?.language)) setLanguage(account.language);
     }, [account?.id, account?.language]);
     useEffect(() => {
         document.documentElement.dataset.role = role;

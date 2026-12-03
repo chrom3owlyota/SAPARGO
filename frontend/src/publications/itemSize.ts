@@ -1,4 +1,5 @@
-import type { ItemSize } from '../types';
+import { translate } from '../i18n';
+import type { ItemSize, Language } from '../types';
 
 export const dimensionFields = ['lengthCm', 'widthCm', 'heightCm'] as const;
 export type DimensionValues = Record<(typeof dimensionFields)[number], string>;
@@ -72,12 +73,19 @@ export function collectSize(values: DimensionValues, cargo = false, legacy = '')
     return { size: given && !Object.keys(errors).length ? size : null, errors };
 }
 
-export function dimensionLabel(size: Partial<DimensionValues> | ItemSize | null | undefined) {
+export function dimensionLabel(
+    size: Partial<DimensionValues> | ItemSize | null | undefined,
+    language: Language = 'ru',
+) {
+    const separator = language === 'en' ? '.' : ',';
     return size && dimensionFields.every((name) => size[name] != null && String(size[name]).trim())
-        ? dimensionFields.map((name) => shiftDecimal(String(size[name]), 0).replace('.', ',')).join(' × ') +
-              ' см'
+        ? dimensionFields
+              .map((name) => shiftDecimal(String(size[name]), 0).replace('.', separator))
+              .join(' × ') +
+              ' ' +
+              translate(language, 'itemSize.unit')
         : '';
 }
-export function itemSizeLabel(item: Parameters<typeof dimensionsFrom>[0]) {
-    return dimensionLabel(dimensionsFrom(item)) || item.dimensions || '';
+export function itemSizeLabel(item: Parameters<typeof dimensionsFrom>[0], language: Language = 'ru') {
+    return dimensionLabel(dimensionsFrom(item), language) || item.dimensions || '';
 }

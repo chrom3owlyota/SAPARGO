@@ -15,6 +15,7 @@ public record ChatResponse(
         String link,
         long lastMessageId,
         long lastReadMessageId,
-        long unreadCount
+        long unreadCount,
+        long interlocutorLastReadMessageId
 ) {
 }

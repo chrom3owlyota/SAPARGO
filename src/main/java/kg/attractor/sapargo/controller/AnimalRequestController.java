@@ -11,7 +11,6 @@ import kg.attractor.sapargo.service.CargoRequestService;
 import kg.attractor.sapargo.dto.CargoRequestResponse;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.models.enums.CargoSort;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -62,18 +61,23 @@ public class AnimalRequestController {
     }
 
     @Operation(summary = "Найти заявки на перевозку животных",
-            description = "Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `maxPrice`, `sort` (DEPARTURE, PUBLISHED, PRICE_ASC, PRICE_DESC), `page`, `size`. фильтры действуют совместно.")
+            description = "Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `serviceCategory`, `maxPrice`, `sort` (DEPARTURE, PUBLISHED, PRICE_ASC, PRICE_DESC), `page`, `size`. фильтры действуют совместно.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/api/animal-requests")
     public PageResponse<CargoRequestResponse> search(
             @RequestParam(required = false) String fromLocalityKey,
             @RequestParam(required = false) String toLocalityKey,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) VehicleType vehicleType,
+            @RequestParam(required = false) String vehicleType,
             @RequestParam(required = false) CargoSort sort,
             @RequestParam(required = false) String maxPrice,
+            @RequestParam(required = false) String serviceCategory,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        vehicleType = SearchFilterValues.code(vehicleType);
+        serviceCategory = SearchFilterValues.code(serviceCategory);
+        if (serviceCategory != null) return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType,
+                sort, maxPrice == null ? null : SearchFilterValues.maxPrice(maxPrice), serviceCategory, page, size);
         if (maxPrice == null) return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
         return publications.searchAnimals(fromLocalityKey, toLocalityKey, date, vehicleType, sort, SearchFilterValues.maxPrice(maxPrice), page, size);
     }

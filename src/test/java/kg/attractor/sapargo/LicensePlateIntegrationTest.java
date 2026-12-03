@@ -3,7 +3,6 @@ package kg.attractor.sapargo;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.UserRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
@@ -160,7 +159,7 @@ class LicensePlateIntegrationTest {
 
     private Map<String, Object> body(String plate, String color) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("type", VehicleType.CAR.name());
+        body.put("type", "CAR");
         body.put("brand", "Toyota");
         body.put("model", "Camry");
         body.put("licensePlate", plate);

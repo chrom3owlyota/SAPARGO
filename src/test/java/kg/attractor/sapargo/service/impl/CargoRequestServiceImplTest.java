@@ -8,8 +8,9 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Role;
 import kg.attractor.sapargo.models.User;
+import kg.attractor.sapargo.models.enums.CatalogKind;
+import kg.attractor.sapargo.models.enums.CatalogUsage;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.service.CatalogService;
 import kg.attractor.sapargo.service.RestrictionService;
@@ -58,6 +59,8 @@ class CargoRequestServiceImplTest {
                 restrictionService,
                 catalogService
         );
+        lenient().when(catalogService.requireApplicable(any(), any(), any(), any()))
+                .thenAnswer(call -> call.getArgument(1));
 
         Role clientRole = new Role();
         clientRole.setId(UUID.randomUUID());
@@ -85,7 +88,7 @@ class CargoRequestServiceImplTest {
                 ),
                 OffsetDateTime.now(java.time.ZoneOffset.ofHours(6)).plusDays(2),
                 "Строительные материалы",
-                VehicleType.PORTER,
+                "PORTER",
                 new BigDecimal("500"),
                 "100 x 50 x 40 см",
                 new BigDecimal("5000"),
@@ -105,7 +108,7 @@ class CargoRequestServiceImplTest {
         assertEquals(client, result.getClient());
         assertEquals("Бишкек", result.getFrom().getLabel());
         assertEquals("Нарын", result.getTo().getLabel());
-        assertEquals(VehicleType.PORTER, result.getVehicleType());
+        assertEquals("PORTER", result.getVehicleType());
         assertEquals(new BigDecimal("500.000"), result.getWeightKg());
         assertEquals(new BigDecimal("5000.00"), result.getBudget());
 
@@ -138,7 +141,7 @@ class CargoRequestServiceImplTest {
         previous.setDimensions("2,5 × 1,2 × 0,8 м — старое описание");
         when(cargoRequestRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
         var unchanged = new CargoRequestCreateRequest(request.from(),request.to(),request.departureAt(),request.cargoType(),request.vehicleType(),
-                request.weightKg(),"",request.budget(),"New comment",0,null,null,null,null,null,new ItemSize(null,null,null),false,null);
+                request.weightKg(),"",request.budget(),"New comment",0,null,null,null,null,null,new ItemSize(null,null,null),false,null,null);
         cargoRequestService.update(previous,unchanged);
         assertEquals(new BigDecimal("2.50"),previous.getLengthM());
         assertEquals("2,5 × 1,2 × 0,8 м — старое описание",previous.getDimensions());
@@ -148,7 +151,7 @@ class CargoRequestServiceImplTest {
     private CargoRequestCreateRequest centimetres(String length,String width,String height) {
         return new CargoRequestCreateRequest(request.from(),request.to(),request.departureAt(),request.cargoType(),request.vehicleType(),
                 request.weightKg(),null,request.budget(),request.comment(),0,null,null,null,null,null,
-                new ItemSize(new BigDecimal(length),new BigDecimal(width),new BigDecimal(height)),true,null);
+                new ItemSize(new BigDecimal(length),new BigDecimal(width),new BigDecimal(height)),true,null,null);
     }
 
     @Test
@@ -290,16 +293,17 @@ class CargoRequestServiceImplTest {
     }
 
     @Test
-    void shouldRejectPassengerVehicleForAnimals() {
+    void shouldAllowPassengerVehicleForAnimals() {
         when(userService.getCurrentUser()).thenReturn(client);
+        when(catalogService.requireApplicable(CatalogKind.VEHICLE_TYPE, "CAR", null, "vehicleType")).thenReturn("CAR");
+        when(cargoRequestRepository.save(any(CargoRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
         AnimalRequestCreateRequest animals = new AnimalRequestCreateRequest(request.from(), request.to(),
-                request.departureAt(), "SHEEP", BigDecimal.ONE, VehicleType.CAR, new BigDecimal("3000"), null);
+                request.departureAt(), "DOG", BigDecimal.ONE, "CAR", new BigDecimal("1500"), null);
 
-        ApiException exception = assertThrows(ApiException.class, () -> cargoRequestService.createAnimals(animals));
+        cargoRequestService.createAnimals(animals);
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
-        assertEquals("invalid", exception.getFieldErrors().get("vehicleType"));
-        verify(cargoRequestRepository, never()).save(any(CargoRequest.class));
-        verifyNoInteractions(catalogService);
+        verify(catalogService).requireApplicable(CatalogKind.VEHICLE_TYPE, "CAR", null, "vehicleType");
+        verify(catalogService, never()).requireApplicable(CatalogKind.VEHICLE_TYPE, "CAR", CatalogUsage.CARGO,
+                "vehicleType");
     }
 }

@@ -212,7 +212,7 @@ export function DateTime({
     if (numeric)
         return (
             <time dateTime={value}>
-                {new Intl.DateTimeFormat('ru-RU', {
+                {new Intl.DateTimeFormat(locales[language], {
                     timeZone: 'Asia/Bishkek',
                     day: '2-digit',
                     month: '2-digit',

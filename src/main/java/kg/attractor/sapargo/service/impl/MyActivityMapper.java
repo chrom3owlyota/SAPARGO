@@ -5,7 +5,6 @@ import kg.attractor.sapargo.dto.MyActivityResponse;
 import kg.attractor.sapargo.dto.PublicVehicleResponse;
 import kg.attractor.sapargo.dto.UserSummaryResponse;
 import kg.attractor.sapargo.models.enums.BodyType;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.MyActivityRepository.Row;
 import tools.jackson.databind.JsonNode;
 
@@ -150,7 +149,7 @@ final class MyActivityMapper {
         String type = text(data, prefix.isEmpty() ? "vehicle_type" : prefix + "type");
         String bodyType = text(data, prefix + "body_type");
         String load = text(data, prefix + "load_capacity_kg");
-        return new PublicVehicleResponse(uuid(data, prefix + "id"), VehicleType.valueOf(type),
+        return new PublicVehicleResponse(uuid(data, prefix + "id"), type,
                 text(data, prefix + "brand"), text(data, prefix + "model"), text(data, prefix + "color"),
                 data.path(prefix + "passenger_capacity").asInt(), load == null ? null : new BigDecimal(load),
                 bodyType == null ? null : BodyType.valueOf(bodyType),

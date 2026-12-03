@@ -13,6 +13,7 @@ import java.time.Duration;
 public class PasswordResetMailer {
     private static final String RU_SUBJECT = "SaparGo: восстановление пароля";
     private static final String KY_SUBJECT = "SaparGo: сырсөздү калыбына келтирүү";
+    private static final String EN_SUBJECT = "SaparGo: password recovery";
 
     private static final String RU_TEXT = """
             Здравствуйте, %s!
@@ -38,6 +39,18 @@ public class PasswordResetMailer {
             Эгер сиз калыбына келтирүүнү сураган эмес болсоңуз, бул катты көңүлгө албаңыз — сырсөзүңүз өзгөрбөйт.
             """;
 
+    private static final String EN_TEXT = """
+            Hello, %s!
+
+            We received a request to reset the password for your SaparGo account. To set a new password, follow the link:
+
+            %s
+
+            The link is valid for %d minutes and can be used only once.
+
+            If you did not request a password reset, just ignore this email — your password will stay the same.
+            """;
+
     private final JavaMailSender mailSender;
     private final String from;
     private final String appUrl;
@@ -52,14 +65,23 @@ public class PasswordResetMailer {
     }
 
     public void send(User user, String token, Duration lifetime) {
-        boolean kyrgyz = user.getLanguage() == Language.KY;
+        Language language = user.getLanguage() == null ? Language.RU : user.getLanguage();
         SimpleMailMessage message = new SimpleMailMessage();
         if (from != null && !from.isBlank()) {
             message.setFrom(from);
         }
         message.setTo(user.getEmail());
-        message.setSubject(kyrgyz ? KY_SUBJECT : RU_SUBJECT);
-        message.setText((kyrgyz ? KY_TEXT : RU_TEXT).formatted(user.getName(), link(token), lifetime.toMinutes()));
+        String text = switch (language) {
+            case KY -> KY_TEXT;
+            case EN -> EN_TEXT;
+            case RU -> RU_TEXT;
+        };
+        message.setSubject(switch (language) {
+            case KY -> KY_SUBJECT;
+            case EN -> EN_SUBJECT;
+            case RU -> RU_SUBJECT;
+        });
+        message.setText(text.formatted(user.getName(), link(token), lifetime.toMinutes()));
         mailSender.send(message);
     }
 

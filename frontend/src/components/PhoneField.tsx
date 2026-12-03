@@ -1,18 +1,19 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useSession } from '../session';
-import { useLanguage } from '../i18n';
+import { localName, useLanguage } from '../i18n';
 import type { Account } from '../types';
 import {
     acceptsPhone,
     compactPhone,
+    formatNationalPhone,
     phoneError,
     splitPhone,
     type PhoneCountry,
     type PhoneValue,
 } from '../phone';
-import { Field } from './ui';
+import { Field, Icon } from './ui';
 import '../styles/phone.css';
 
 // Contact links remain readable for older numbers outside the supported editor catalog.
@@ -114,7 +115,7 @@ export function PhoneInput({
     error,
     optional = false,
     onEdit,
-    label = 'fields.phone',
+    label = 'phone.label',
     name = 'phone',
 }: {
     phone: ReturnType<typeof usePhoneNumber>;
@@ -127,50 +128,107 @@ export function PhoneInput({
 }) {
     const { language, t } = useLanguage();
     const selected = phone.countries.find((entry) => entry.id === phone.value.country);
+    const regions = language === 'en' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
+    const countryName = (entry: { id: string; nameRu: string; nameKy: string }) =>
+        regions?.of(entry.id) ?? localName(entry, language);
+    const national = formatNationalPhone(phone.value.national, selected?.id);
     const invalid = error || phone.error;
+    const numberInput = useRef<HTMLInputElement>(null);
+    const pendingCaret = useRef<number | null>(null);
+    const hint = optional
+        ? t('phone.optionalHint')
+        : selected
+          ? t('phone.lengthHint', { count: selected.nationalLengths.join(', '), code: selected.callingCode })
+          : t('phone.nationalHint');
+
+    useLayoutEffect(() => {
+        const offset = pendingCaret.current;
+        pendingCaret.current = null;
+        const input = numberInput.current;
+        if (offset === null || !input || document.activeElement !== input) return;
+        let remaining = offset;
+        let position = 0;
+        while (remaining > 0 && position < input.value.length) {
+            if (compactPhone(input.value[position])) remaining--;
+            position++;
+        }
+        input.setSelectionRange(position, position);
+    });
+
+    function changeNumber(event: ChangeEvent<HTMLInputElement>) {
+        const input = event.currentTarget;
+        let value = input.value;
+        let offset = compactPhone(value.slice(0, input.selectionStart ?? value.length)).length;
+        const inputType = (event.nativeEvent as InputEvent).inputType;
+        if (
+            national !== phone.value.national &&
+            compactPhone(value) === phone.value.national &&
+            (inputType === 'deleteContentBackward' || inputType === 'deleteContentForward')
+        ) {
+            // A generated space was deleted. Remove the adjacent digit in the same direction.
+            if (inputType === 'deleteContentBackward') offset--;
+            value = phone.value.national.slice(0, offset) + phone.value.national.slice(offset + 1);
+        }
+        pendingCaret.current = offset;
+        phone.setNational(value);
+        onEdit?.();
+    }
+
     return (
-        <Field id={id} name={name} label={label} error={invalid}>
+        <Field id={id} name={name} label={label} error={invalid} className="phone-field">
             <div className="phone-input">
-                <select
-                    className="sg-input sg-select phone-input__country"
-                    aria-label={t('phone.country')}
-                    value={phone.value.country}
-                    disabled={!phone.catalog.data}
-                    onChange={(event) => {
-                        phone.setCountry(event.target.value);
-                        onEdit?.();
-                    }}
-                >
-                    <option value="" disabled>
-                        {t('phone.chooseCountry')}
-                    </option>
-                    {phone.countries.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                            {countryFlag(entry.id)} {language === 'ky' ? entry.nameKy : entry.nameRu}
-                        </option>
-                    ))}
-                </select>
-                <div className="sg-input phone-input__number">
-                    <span className="phone-input__prefix" aria-hidden="true">
-                        {selected?.callingCode}
+                <div className="phone-input__country-row">
+                    {selected && (
+                        <span className="phone-input__flag" aria-hidden="true">
+                            {countryFlag(selected.id)}
+                        </span>
+                    )}
+                    <span className="phone-input__country-text" aria-hidden="true">
+                        <span>{t('phone.country')}</span>
+                        <strong>{selected ? countryName(selected) : t('phone.chooseCountry')}</strong>
                     </span>
+                    <Icon name="chevron-right" size={18} />
+                    <select
+                        className="phone-input__country"
+                        aria-label={t('phone.country')}
+                        value={phone.value.country}
+                        disabled={!phone.catalog.data}
+                        onChange={(event) => {
+                            phone.setCountry(event.target.value);
+                            onEdit?.();
+                        }}
+                    >
+                        <option value="" disabled>
+                            {t('phone.chooseCountry')}
+                        </option>
+                        {phone.countries.map((entry) => (
+                            <option key={entry.id} value={entry.id}>
+                                {countryFlag(entry.id)} {countryName(entry)}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                <label className="phone-input__number" htmlFor={id}>
+                    {selected && (
+                        <span className="phone-input__prefix" id={`${id}-prefix`} aria-hidden="true">
+                            {selected.callingCode}
+                        </span>
+                    )}
                     <input
-                        className="sg-input"
+                        className="phone-input__national"
+                        ref={numberInput}
                         id={id}
                         name={name}
                         type="tel"
                         inputMode="numeric"
                         autoComplete="tel-national"
-                        value={phone.value.national}
-                        placeholder={selected?.example}
+                        value={national}
+                        placeholder={selected && formatNationalPhone(selected.example, selected.id)}
                         disabled={!phone.catalog.data}
                         required={!optional}
                         aria-invalid={!!invalid}
-                        aria-describedby={`${id}-hint${invalid ? ` ${id}-error` : ''}`}
-                        onChange={(event) => {
-                            phone.setNational(event.target.value);
-                            onEdit?.();
-                        }}
+                        aria-describedby={`${selected ? `${id}-prefix ` : ''}${id}-hint${invalid ? ` ${id}-error` : ''}`}
+                        onChange={changeNumber}
                         onPaste={(event) => {
                             const text = event.clipboardData.getData('text');
                             if (/^(\+|00)/.test(compactPhone(text))) {
@@ -180,12 +238,10 @@ export function PhoneInput({
                             }
                         }}
                     />
-                </div>
+                </label>
             </div>
             <p className="sg-hint" id={`${id}-hint`}>
-                {t(optional ? 'phone.optionalHint' : 'phone.nationalHint')}
-                {selected &&
-                    ` ${t('phone.lengthHint', { count: selected.nationalLengths.join(', '), code: selected.callingCode })}`}
+                {hint}
             </p>
             {phone.catalog.isError && (
                 <p role="alert">

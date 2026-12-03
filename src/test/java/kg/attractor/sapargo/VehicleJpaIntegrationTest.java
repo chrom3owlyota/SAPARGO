@@ -5,7 +5,6 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.Language;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.UserRepository;
 import kg.attractor.sapargo.repository.VehicleRepository;
@@ -85,7 +84,7 @@ class VehicleJpaIntegrationTest {
         Vehicle vehicle = new Vehicle();
 
         vehicle.setOwner(owner);
-        vehicle.setType(VehicleType.PORTER);
+        vehicle.setType("PORTER");
         vehicle.setBrand("Test");
         vehicle.setModel("Car");
         vehicle.setLicensePlate(licensePlate);

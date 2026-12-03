@@ -5,5 +5,6 @@ public enum RideOfferStatus {
     ACCEPTED,
     NOT_SELECTED,
     WITHDRAWN,
-    CANCELLED
+    CANCELLED,
+    REJECTED
 }

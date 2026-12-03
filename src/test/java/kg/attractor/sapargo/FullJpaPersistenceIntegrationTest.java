@@ -17,7 +17,6 @@ import kg.attractor.sapargo.models.enums.Language;
 import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.TripStatus;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoOfferRepository;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.ParcelRequestRepository;
@@ -89,7 +88,7 @@ class FullJpaPersistenceIntegrationTest {
 
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(user);
-        vehicle.setType(VehicleType.PORTER);
+        vehicle.setType("PORTER");
         vehicle.setBrand("Hyundai");
         vehicle.setModel("Porter");
         vehicle.setLicensePlate(
@@ -129,7 +128,7 @@ class FullJpaPersistenceIntegrationTest {
         cargoRequest.setTo(createLocation("Osh"));
         cargoRequest.setDepartureAt(OffsetDateTime.now().plusDays(2));
         cargoRequest.setCargoType("Furniture");
-        cargoRequest.setVehicleType(VehicleType.PORTER);
+        cargoRequest.setVehicleType("PORTER");
         cargoRequest.setWeightKg(BigDecimal.valueOf(100.500));
         cargoRequest.setDimensions("2 x 1 x 1 m");
         cargoRequest.setBudget(BigDecimal.valueOf(5000));
@@ -186,7 +185,7 @@ class FullJpaPersistenceIntegrationTest {
                 .anyMatch(role -> role.getRoleName() == RoleName.DRIVER));
 
         assertEquals(userId, foundVehicle.getOwner().getId());
-        assertEquals(VehicleType.PORTER, foundVehicle.getType());
+        assertEquals("PORTER", foundVehicle.getType());
         assertEquals(BodyType.CLOSED, foundVehicle.getBodyType());
         assertEquals(0, BigDecimal.valueOf(1000)
                 .compareTo(foundVehicle.getLoadCapacityKg()));
@@ -207,7 +206,7 @@ class FullJpaPersistenceIntegrationTest {
                 CargoRequestStatus.OPEN,
                 foundCargoRequest.getStatus()
         );
-        assertEquals(VehicleType.PORTER, foundCargoRequest.getVehicleType());
+        assertEquals("PORTER", foundCargoRequest.getVehicleType());
 
         assertEquals(
                 cargoRequestId,
@@ -273,7 +272,7 @@ class FullJpaPersistenceIntegrationTest {
                 "bishkek",
                 "naryn",
                 departureAt,
-                VehicleType.PORTER,
+                "PORTER",
                 CargoRequestStatus.OPEN
         );
 
@@ -282,7 +281,7 @@ class FullJpaPersistenceIntegrationTest {
                 "bishkek",
                 "naryn",
                 departureAt,
-                VehicleType.TRUCK,
+                "TRUCK",
                 CargoRequestStatus.OPEN
         );
 
@@ -291,7 +290,7 @@ class FullJpaPersistenceIntegrationTest {
                 "bishkek",
                 "naryn",
                 departureAt,
-                VehicleType.PORTER,
+                "PORTER",
                 CargoRequestStatus.CANCELLED
         );
 
@@ -317,7 +316,7 @@ class FullJpaPersistenceIntegrationTest {
                         true,
                         fromDate,
                         toDate,
-                        VehicleType.PORTER,
+                        "PORTER",
                         CargoRequestKind.CARGO,
                         Pageable.unpaged()
                 ).getContent();
@@ -351,7 +350,7 @@ class FullJpaPersistenceIntegrationTest {
                 "bishkek",
                 "naryn",
                 departureAt,
-                VehicleType.PORTER,
+                "PORTER",
                 CargoRequestStatus.OPEN
         );
 
@@ -360,7 +359,7 @@ class FullJpaPersistenceIntegrationTest {
                 "bishkek",
                 "osh",
                 departureAt.plusHours(1),
-                VehicleType.PORTER,
+                "PORTER",
                 CargoRequestStatus.OPEN
         );
 
@@ -387,7 +386,7 @@ class FullJpaPersistenceIntegrationTest {
             String fromKey,
             String toKey,
             OffsetDateTime departureAt,
-            VehicleType vehicleType,
+            String vehicleType,
             CargoRequestStatus status
     ) {
         CargoRequest request = new CargoRequest();

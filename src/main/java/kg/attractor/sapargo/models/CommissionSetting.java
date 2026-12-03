@@ -3,7 +3,6 @@ package kg.attractor.sapargo.models;
 import jakarta.persistence.*;
 import kg.attractor.sapargo.models.enums.CommissionScope;
 import kg.attractor.sapargo.models.enums.OrderType;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -30,9 +29,8 @@ public class CommissionSetting {
     @Column(name = "service_type", length = 30)
     private OrderType serviceType;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "vehicle_type", length = 30)
-    private VehicleType vehicleType;
+    private String vehicleType;
 
     @Column(nullable = false)
     private boolean enabled;

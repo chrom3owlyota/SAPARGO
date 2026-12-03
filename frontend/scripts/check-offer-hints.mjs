@@ -20,6 +20,12 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
 globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+dom.window.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+};
+dom.window.HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+};
 const server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' });
 try {
     const checks = await server.ssrLoadModule('/scripts/offer-hints-checks.tsx');

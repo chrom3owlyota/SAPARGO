@@ -64,18 +64,18 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                 method: 'POST',
                 body: register
                     ? {
-                        ...values,
-                        name: normalizeName(values.name),
-                        email: values.email.trim().toLowerCase(),
-                        language,
-                        phone: phone.value.national ? phone.body.phone : null,
-                        phoneCountry: phone.value.national ? phone.body.phoneCountry : null,
-                        vehicle: null,
-                    }
+                          ...values,
+                          name: normalizeName(values.name),
+                          email: values.email.trim().toLowerCase(),
+                          language,
+                          phone: phone.value.national ? phone.body.phone : null,
+                          phoneCountry: phone.value.national ? phone.body.phoneCountry : null,
+                          vehicle: null,
+                      }
                     : new URLSearchParams({
-                        email: values.email.trim().toLowerCase(),
-                        password: values.password,
-                    }),
+                          email: values.email.trim().toLowerCase(),
+                          password: values.password,
+                      }),
             });
             await refresh();
             navigate(next, { replace: true });
@@ -140,8 +140,8 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                                 )}
                             <FormError error={error} />
                             {(register
-                                    ? (['name', 'email', 'password', 'passwordConfirmation'] as const)
-                                    : (['email', 'password'] as const)
+                                ? (['name', 'email', 'password', 'passwordConfirmation'] as const)
+                                : (['email', 'password'] as const)
                             ).map((name) => {
                                 const password = name.startsWith('password');
                                 const input = (
@@ -155,8 +155,8 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                                                     ? 'text'
                                                     : 'password'
                                                 : name === 'email'
-                                                    ? 'email'
-                                                    : 'text'
+                                                  ? 'email'
+                                                  : 'text'
                                         }
                                         autoComplete={
                                             password
@@ -164,8 +164,8 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                                                     ? 'new-password'
                                                     : 'current-password'
                                                 : name === 'email'
-                                                    ? 'username'
-                                                    : 'name'
+                                                  ? 'username'
+                                                  : 'name'
                                         }
                                         required
                                         value={values[name]}

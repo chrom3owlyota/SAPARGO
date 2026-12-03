@@ -32,7 +32,17 @@ databaseChangeLog:
             encoding: UTF-8
 
   - changeSet:
-      id: mentor-demo-004-license-plates
+      id: mentor-demo-004-vehicle-colors
+      author: Argen
+      dbms: postgresql
+      changes:
+        - sqlFile:
+            path: demo-vehicle-colors.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+
+  - changeSet:
+      id: mentor-demo-005-license-plates
       author: sapargo
       dbms: postgresql
       changes:

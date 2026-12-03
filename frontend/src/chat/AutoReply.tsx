@@ -11,41 +11,41 @@ interface AutoReplySettings {
 }
 const LIMIT = 500;
 
-function AutoReplyForm({ value }: { value: AutoReplySettings }) {
+function AutoReplyForm({
+    value,
+    busy,
+    onSave,
+}: {
+    value: AutoReplySettings;
+    busy: boolean;
+    onSave: (value: AutoReplySettings) => Promise<AutoReplySettings | undefined>;
+}) {
     const { t } = useLanguage();
-    const { account } = useSession();
-    const client = useQueryClient();
     const [enabled, setEnabled] = useState(value.enabled);
     const [text, setText] = useState(value.text);
-    const [busy, setBusy] = useState(false);
     const [error, setError] = useState<unknown>();
     const [fieldError, setFieldError] = useState('');
-    const [saved, setSaved] = useState(false);
+    const [saved, setSaved] = useState<AutoReplySettings>();
     useEffect(() => setEnabled(value.enabled), [value.enabled]);
     async function save(event: FormEvent) {
         event.preventDefault();
         if (busy) return;
-        setSaved(false);
+        setSaved(undefined);
         setError(undefined);
         if (enabled && !text.trim()) {
             setFieldError('required');
             return;
         }
         setFieldError('');
-        setBusy(true);
+        const submitted = { enabled, text };
         try {
-            const result = await request<AutoReplySettings>('/api/chats/auto-reply', {
-                method: 'PUT',
-                body: { enabled, text },
-            });
-            client.setQueryData(['chat-auto-reply', account?.id], result);
-            setText(result.text);
-            setSaved(true);
+            const result = await onSave(submitted);
+            if (!result) return;
+            setText((draft) => (draft === submitted.text ? result.text : draft));
+            setSaved(result);
         } catch (caught) {
             if (caught instanceof ApiError && caught.fieldErrors.text) setFieldError(caught.fieldErrors.text);
             else setError(caught);
-        } finally {
-            setBusy(false);
         }
     }
     return (
@@ -54,9 +54,10 @@ function AutoReplyForm({ value }: { value: AutoReplySettings }) {
                 <input
                     type="checkbox"
                     checked={enabled}
+                    disabled={busy}
                     onChange={(event) => {
                         setEnabled(event.target.checked);
-                        setSaved(false);
+                        setSaved(undefined);
                     }}
                 />
                 <span>{t('chat.autoReply.enabled')}</span>
@@ -71,7 +72,7 @@ function AutoReplyForm({ value }: { value: AutoReplySettings }) {
                     placeholder={t('chat.autoReply.placeholder')}
                     onChange={(event) => {
                         setText(event.target.value);
-                        setSaved(false);
+                        setSaved(undefined);
                     }}
                 />
             </Field>
@@ -83,7 +84,7 @@ function AutoReplyForm({ value }: { value: AutoReplySettings }) {
                 <button className="sg-btn sg-btn--primary" disabled={busy} aria-busy={busy}>
                     {t('chat.autoReply.save')}
                 </button>
-                {saved && (
+                {saved && saved.enabled === enabled && saved.text === text && (
                     <span className="chat-auto-reply__saved" role="status">
                         {t('chat.autoReply.saved')}
                     </span>
@@ -100,9 +101,11 @@ export function AutoReply() {
     const [error, setError] = useState<unknown>();
     const details = useRef<HTMLDetailsElement>(null);
     const card = useRef<HTMLDivElement>(null);
+    const saving = useRef(false);
     const client = useQueryClient();
+    const settingsKey = ['chat-auto-reply', account?.id] as const;
     const settings = useQuery({
-        queryKey: ['chat-auto-reply', account?.id],
+        queryKey: settingsKey,
         enabled: !!account,
         queryFn: ({ signal }) => request<AutoReplySettings>('/api/chats/auto-reply', { signal }),
     });
@@ -132,24 +135,34 @@ export function AutoReply() {
             document.removeEventListener('keydown', escape);
         };
     }, [open]);
+    async function saveSettings(next: AutoReplySettings) {
+        if (saving.current) return;
+        saving.current = true;
+        setBusy(true);
+        try {
+            const result = await request<AutoReplySettings>('/api/chats/auto-reply', {
+                method: 'PUT',
+                body: next,
+            });
+            await client.cancelQueries({ queryKey: settingsKey, exact: true });
+            client.setQueryData(settingsKey, result);
+            return result;
+        } finally {
+            saving.current = false;
+            setBusy(false);
+        }
+    }
     async function toggle() {
         if (!settings.data || busy) return;
         if (!settings.data.enabled && !settings.data.text.trim()) {
             if (details.current) details.current.open = true;
             return;
         }
-        setBusy(true);
         setError(undefined);
         try {
-            const result = await request<AutoReplySettings>('/api/chats/auto-reply', {
-                method: 'PUT',
-                body: { ...settings.data, enabled: !settings.data.enabled },
-            });
-            client.setQueryData(['chat-auto-reply', account?.id], result);
+            await saveSettings({ ...settings.data, enabled: !settings.data.enabled });
         } catch (caught) {
             setError(caught);
-        } finally {
-            setBusy(false);
         }
     }
     return (
@@ -189,12 +202,17 @@ export function AutoReply() {
                 <summary className="chat-outline-button">{t('chat.autoReply.configure')}</summary>
                 {open && (
                     <div className="chat-auto-reply__panel">
-                        {settings.isPending ? (
-                            <State />
+                        {settings.data ? (
+                            <AutoReplyForm
+                                key={account?.id}
+                                value={settings.data}
+                                busy={busy}
+                                onSave={saveSettings}
+                            />
                         ) : settings.isError ? (
                             <State state="error" retry={() => void settings.refetch()} />
                         ) : (
-                            <AutoReplyForm key={account?.id} value={settings.data} />
+                            <State />
                         )}
                     </div>
                 )}

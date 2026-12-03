@@ -5,7 +5,6 @@ import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.UserRepository;
@@ -395,7 +394,7 @@ class AdminDriverBalanceIntegrationTest {
         request.setTo(location("to"));
         request.setDepartureAt(OffsetDateTime.now(ZoneOffset.ofHours(6)).plusDays(2));
         request.setCargoType("Мебель");
-        request.setVehicleType(VehicleType.PORTER);
+        request.setVehicleType("PORTER");
         request.setWeightKg(new BigDecimal("150.000"));
         request.setDimensions("Диван");
         request.setBudget(new BigDecimal("2500.00"));
@@ -415,7 +414,7 @@ class AdminDriverBalanceIntegrationTest {
     private void vehicle(User owner) {
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
-        vehicle.setType(VehicleType.PORTER);
+        vehicle.setType("PORTER");
         vehicle.setBrand("Hyundai");
         vehicle.setModel("Porter");
         vehicle.setColor("White");

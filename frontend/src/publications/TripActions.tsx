@@ -28,7 +28,7 @@ import { PublicationEditing } from './PublicationEditing';
 
 export function TripActions({ trip }: { trip: Trip }) {
     const { account, role } = useSession();
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const act = useOrderAction();
     const owner = account?.id === trip.driver.id;
     const cargo = cargoVehicle(trip.vehicle.type);
@@ -264,8 +264,8 @@ export function TripActions({ trip }: { trip: Trip }) {
                                 <Status kind="parcel" status={entry.status} />
                             </div>
                             <p className="details-item__text">{entry.description}</p>
-                            {dimensionLabel(entry.size) && (
-                                <p className="details-comment">{dimensionLabel(entry.size)}</p>
+                            {dimensionLabel(entry.size, language) && (
+                                <p className="details-comment">{dimensionLabel(entry.size, language)}</p>
                             )}
                             {(!owner || ['CONFIRMED', 'COMPLETED'].includes(entry.status)) && (
                                 <AnimalRecipientPanel

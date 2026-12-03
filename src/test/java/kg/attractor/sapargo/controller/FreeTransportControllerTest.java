@@ -129,7 +129,7 @@ class FreeTransportControllerTest {
 
     @Test
     void invalidQueryValuesAndScopeDoNotReachService() throws Exception {
-        for (String query : List.of("mode=OTHER", "vehicleType=OTHER", "date=bad", "page=abc")) {
+        for (String query : List.of("mode=OTHER", "vehicleType=other", "date=bad", "page=abc")) {
             mvc.perform(get("/api/free-transports?" + query)).andExpect(status().isBadRequest());
         }
         mvc.perform(get("/api/free-transports/not-a-uuid")).andExpect(status().isBadRequest());
@@ -150,7 +150,7 @@ class FreeTransportControllerTest {
     private static FreeTransportResponse response() {
         var start = OffsetDateTime.parse("2030-01-03T01:30:00+06:00");
         var point = new LocationResponse("Бишкек", new BigDecimal("42.87"), new BigDecimal("74.59"), "kg:bishkek", "Бишкек");
-        var vehicle = new PublicVehicleResponse(UUID.randomUUID(), VehicleType.PORTER, "Hyundai", "Porter", "White", 2,
+        var vehicle = new PublicVehicleResponse(UUID.randomUUID(), "PORTER", "Hyundai", "Porter", "White", 2,
                 new BigDecimal("1000.000"), BodyType.CLOSED);
         return new FreeTransportResponse(UUID.randomUUID(), "SGO00000001", new UserSummaryResponse(UUID.randomUUID(), "Driver"), vehicle,
                 FreeTransportMode.AREA, null, null, point, start, start.plusHours(5), "Мебель",

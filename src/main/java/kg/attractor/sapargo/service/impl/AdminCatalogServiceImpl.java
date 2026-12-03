@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,6 +77,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         item.setNameKy(request.nameKy().trim());
         item.setSortOrder(request.sortOrder() == null ? 0 : request.sortOrder());
         item.setActive(request.active() == null || request.active());
+        item.setAppliesTo(applicability(request.kind(), request.appliesTo()));
         item.setUpdatedBy(admin);
         try {
             items.saveAndFlush(item);
@@ -89,6 +91,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         changes.put("nameKy", item.getNameKy());
         changes.put("sortOrder", item.getSortOrder());
         changes.put("active", item.isActive());
+        if (!item.getAppliesTo().isEmpty()) changes.put("appliesTo", item.getAppliesTo());
         actions.record(admin, AdminActionType.CATALOG_ITEM_CREATED, AdminTargetType.CATALOG_ITEM,
                 item.getKind().name(), item.getId(), null, null, changes);
         return response(item, 0);
@@ -117,6 +120,16 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         if (request.sortOrder() != null && request.sortOrder() != item.getSortOrder()) {
             changes.put("sortOrder", change(item.getSortOrder(), request.sortOrder()));
             item.setSortOrder(request.sortOrder());
+        }
+        if (request.appliesTo() != null) {
+            List<String> appliesTo = applicability(item.getKind(), request.appliesTo());
+            if (!appliesTo.equals(item.getAppliesTo())) {
+                if (usage.usage(item.getKind()).getOrDefault(item.getCode(), 0L) > 0) {
+                    throw conflict("catalog_applicability_locked");
+                }
+                changes.put("appliesTo", change(List.copyOf(item.getAppliesTo()), appliesTo));
+                item.setAppliesTo(appliesTo);
+            }
         }
         if (request.active() != null && request.active() != item.isActive()) {
             changes.put("active", change(item.isActive(), request.active()));
@@ -150,6 +163,17 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
                 Map.of("code", item.getCode(), "nameRu", item.getNameRu(), "nameKy", item.getNameKy()));
     }
 
+    private static List<String> applicability(CatalogKind kind, List<String> requested) {
+        List<String> allowed = kind.applicability();
+        List<String> values = requested == null ? List.of() : requested.stream().map(String::trim).distinct().toList();
+        boolean invalid = allowed.isEmpty() ? !values.isEmpty()
+                : values.isEmpty() || !allowed.containsAll(values);
+        if (invalid) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("appliesTo", "invalid"));
+        }
+        return new ArrayList<>(allowed.stream().filter(values::contains).toList());
+    }
+
     private static void requireEditable(CatalogKind kind) {
         if (!kind.isEditable()) throw conflict("catalog_read_only");
     }
@@ -164,7 +188,8 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
     private static AdminCatalogItemResponse response(CatalogItem item, long used) {
         boolean editable = item.getKind().isEditable();
         return new AdminCatalogItemResponse(item.getId(), item.getKind(), item.getCode(), item.getNameRu(),
-                item.getNameKy(), item.isActive(), item.isSystem(), editable, item.getSortOrder(), used,
+                item.getNameKy(), item.isActive(), item.isSystem(), editable, item.getSortOrder(),
+                List.copyOf(item.getAppliesTo()), used,
                 editable && !item.isSystem() && used == 0, toBishkek(item.getCreatedAt()),
                 toBishkek(item.getUpdatedAt()), item.getUpdatedBy() == null ? null : toSummary(item.getUpdatedBy()));
     }

@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.UUID;
 import java.util.List;
+import java.util.Objects;
 
 import static kg.attractor.sapargo.service.impl.OfferMapper.conflict;
 import static kg.attractor.sapargo.service.impl.OfferMapper.forbidden;
@@ -101,7 +102,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         if (!acceptsOffers(cargo) || restrictionService.isRestricted(cargo.getClient().getId())) {
             throw conflict("publication_closed");
         }
-        if (vehicle.getType() != cargo.getVehicleType()) {
+        if (!Objects.equals(vehicle.getType(), cargo.getVehicleType())) {
             throw conflict("vehicle_type_mismatch");
         }
         if (cargo.getRequestType() == CargoRequestKind.ANIMALS && !vehicle.isSupportsAnimalTransport()) {
@@ -111,6 +112,10 @@ public class CargoOfferServiceImpl implements CargoOfferService {
                 cargoRequestId, driver.getId(), EnumSet.of(CargoOfferStatus.PENDING, CargoOfferStatus.ACCEPTED));
         if (hasActiveOffer) {
             throw conflict("duplicate_offer");
+        }
+        if (cargoOfferRepository.existsByCargoRequest_IdAndVehicle_Owner_IdAndStatusIn(
+                cargoRequestId, driver.getId(), EnumSet.of(CargoOfferStatus.REJECTED))) {
+            throw conflict("offer_rejected");
         }
 
         restrictionService.requireDriverAvailable(driver);
@@ -197,7 +202,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         }
         restrictionService.requireAvailable(offer.getVehicle().getOwner());
         Vehicle currentVehicle = vehicles.findByOwnerIdForUpdate(offer.getVehicle().getOwner().getId());
-        if (currentVehicle.getType() != cargo.getVehicleType()) {
+        if (!Objects.equals(currentVehicle.getType(), cargo.getVehicleType())) {
             throw conflict("vehicle_type_mismatch");
         }
         if (cargo.getRequestType() == CargoRequestKind.ANIMALS && !currentVehicle.isSupportsAnimalTransport()) {
@@ -239,6 +244,35 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         }
         offer.setStatus(CargoOfferStatus.WITHDRAWN);
         return response(cargoOfferRepository.saveAndFlush(offer));
+    }
+
+    @Override
+    @Transactional(noRollbackFor = ApiException.class)
+    public CargoOfferResponse reject(UUID id) {
+        User user = userService.getCurrentUser();
+        CargoOffer offer = loadForChange(id, user);
+        CargoRequest cargo = offer.getCargoRequest();
+        if (!isAuthor(cargo, user)) {
+            throw forbidden();
+        }
+        if (offer.getStatus() == CargoOfferStatus.REJECTED) {
+            return response(offer);
+        }
+        markNotSelectedIfExpired(offer);
+        cargoOfferRepository.flush();
+        if (offer.getStatus() != CargoOfferStatus.PENDING) {
+            throw conflict("invalid_state");
+        }
+        if (!acceptsOffers(cargo)) {
+            throw conflict("publication_closed");
+        }
+        offer.setStatus(CargoOfferStatus.REJECTED);
+        cargoOfferRepository.flush();
+        notificationService.send(offer.getVehicle().getOwner(), user,
+                kg.attractor.sapargo.models.enums.NotificationType.OFFER_REJECTED,
+                "CARGO_OFFER", offer.getId(),
+                "/details.html?type=cargo&id=" + cargo.getId(), null);
+        return response(offer);
     }
 
     @Override

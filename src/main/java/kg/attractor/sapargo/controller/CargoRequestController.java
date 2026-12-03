@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.models.enums.CargoSort;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -35,7 +34,7 @@ public class CargoRequestController {
         return publications.updateCargo(id, request);
     }
     @Operation(summary = "Найти грузовые заявки",
-            description = "Все. фильтры поиска, maxPrice и sort: DEPARTURE (по умолчанию), PUBLISHED, PRICE_ASC, PRICE_DESC. 200 страница CargoRequestResponse.")
+            description = "Все. фильтры поиска, serviceCategory, maxPrice и sort: DEPARTURE (по умолчанию), PUBLISHED, PRICE_ASC, PRICE_DESC. 200 страница CargoRequestResponse.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @GetMapping("/api/cargo-requests")
@@ -43,9 +42,14 @@ public class CargoRequestController {
             @RequestParam(required = false) String fromLocalityKey,
             @RequestParam(required = false) String toLocalityKey,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) VehicleType vehicleType, @RequestParam(required = false) CargoSort sort,
+            @RequestParam(required = false) String vehicleType, @RequestParam(required = false) CargoSort sort,
             @RequestParam(required = false) String maxPrice,
+            @RequestParam(required = false) String serviceCategory,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        vehicleType = SearchFilterValues.code(vehicleType);
+        serviceCategory = SearchFilterValues.code(serviceCategory);
+        if (serviceCategory != null) return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType,
+                sort, maxPrice == null ? null : SearchFilterValues.maxPrice(maxPrice), serviceCategory, page, size);
         if (maxPrice == null) return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType, sort, page, size);
         return publications.searchCargo(fromLocalityKey, toLocalityKey, date, vehicleType, sort, SearchFilterValues.maxPrice(maxPrice), page, size);
     }

@@ -10,6 +10,29 @@ export type PhoneCountry = {
 export type PhoneValue = { country: string; national: string };
 export const compactPhone = (value: string) => value.replace(/[ ()\-\t\r\n]/g, '');
 
+const nationalDisplayGroups: Record<string, number[]> = {
+    AM: [2, 3, 3],
+    AZ: [2, 3, 2, 2],
+    BY: [2, 3, 2, 2],
+    KZ: [3, 3, 2, 2],
+    MD: [2, 3, 3],
+    RU: [3, 3, 2, 2],
+    TM: [2, 3, 3],
+    UZ: [2, 3, 2, 2],
+};
+
+export function formatNationalPhone(value: string, country?: string) {
+    if (!country || !/^\d+$/.test(value)) return value;
+    const parts: string[] = [];
+    let offset = 0;
+    for (const size of nationalDisplayGroups[country] || [3, 3, 3]) {
+        parts.push(value.slice(offset, offset + size));
+        offset += size;
+    }
+    parts.push(value.slice(offset));
+    return parts.filter(Boolean).join(' ');
+}
+
 export function acceptsPhone(country: PhoneCountry, national: string) {
     return (
         /^[0-9]+$/.test(national) &&

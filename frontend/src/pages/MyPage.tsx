@@ -1,7 +1,9 @@
+import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
-import { Orders } from '../orders/Orders';
+import { Orders, useOrders } from '../orders/Orders';
+import { listPage } from '../navigation/publicationReturn';
 import { Icon } from '../components/ui';
 
 export default function MyPage() {
@@ -10,6 +12,29 @@ export default function MyPage() {
     const publications = (params.get('tab') || params.get('section')) === 'publications';
     const { account, role, isAdmin, setRole } = useSession();
     const { t } = useLanguage();
+    const orders = useOrders(scope, publications, listPage(params.get('page')));
+    const heading = useRef<HTMLDivElement>(null);
+    const shownRole = useRef(role);
+    const scrollPending = useRef(false);
+    useEffect(() => {
+        if (shownRole.current === role) return;
+        shownRole.current = role;
+        scrollPending.current = true;
+        if (params.has('page'))
+            setParams(
+                (current) => {
+                    const next = new URLSearchParams(current);
+                    next.delete('page');
+                    return next;
+                },
+                { replace: true },
+            );
+    }, [role, params, setParams]);
+    useEffect(() => {
+        if (!scrollPending.current || orders.isPending || params.has('page')) return;
+        scrollPending.current = false;
+        heading.current?.scrollIntoView({ block: 'start' });
+    }, [role, orders.isPending, params]);
     const title = publications ? 'my.tabs.publications' : 'dashboard.ordersTitle';
     const scopeLink = new URLSearchParams(params);
     scopeLink.set('view', 'my');
@@ -25,7 +50,7 @@ export default function MyPage() {
     return (
         <div className="feed-app">
             <section className="sg-container my-page">
-                <div className="page-heading">
+                <div className="page-heading" ref={heading}>
                     <p className="page-heading__eyebrow">{t(`dashboard.context.${role}`)}</p>
                     <h1>{scope === 'history' ? t('my.archiveTitle', { section: t(title) }) : t(title)}</h1>
                 </div>

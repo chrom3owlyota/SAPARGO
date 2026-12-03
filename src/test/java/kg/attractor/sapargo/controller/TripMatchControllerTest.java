@@ -14,7 +14,6 @@ import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.service.TripMatchService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -113,7 +112,7 @@ class TripMatchControllerTest {
                 "Коробка", new BigDecimal("2.000"), null, LocalDate.of(2026, 10, 27), new BigDecimal("300.00"),
                 ParcelOrderStatus.OPEN, true, time, time);
         CargoRequestResponse cargo = new CargoRequestResponse(UUID.randomUUID(), "SGO00000001", author, from, to, time,
-                VehicleType.PORTER, "Мебель", new BigDecimal("150.000"), "Диван", new BigDecimal("2000.00"),
+                "PORTER", "Мебель", new BigDecimal("150.000"), "Диван", new BigDecimal("2000.00"),
                 null, 0, CargoRequestStatus.OPEN, true, time, time);
         return new TripMatchesResponse(tripId, LocalDate.of(2026, 10, 26), LocalDate.of(2026, 10, 28), 3,
                 List.of(ride), List.of(parcel), List.of(cargo));

@@ -13,7 +13,6 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.OffsetDateTime;
 import java.math.BigDecimal;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,7 +47,7 @@ public interface RideRequestRepository extends JpaRepository<RideRequest, UUID> 
             @Param("fromKey") String fromKey, @Param("toKey") String toKey,
             @Param("filterDate") boolean filterDate, @Param("dateFrom") OffsetDateTime dateFrom,
             @Param("dateTo") OffsetDateTime dateTo, @Param("minSeats") Integer minSeats,
-            @Param("maxPrice") BigDecimal maxPrice, @Param("vehicleType") VehicleType vehicleType, Pageable pageable);
+            @Param("maxPrice") BigDecimal maxPrice, @Param("vehicleType") String vehicleType, Pageable pageable);
 
     default Page<RideRequest> search(RideRequestStatus status, OffsetDateTime now, String fromKey, String toKey,
             boolean filterDate, OffsetDateTime dateFrom, OffsetDateTime dateTo, Pageable pageable) {

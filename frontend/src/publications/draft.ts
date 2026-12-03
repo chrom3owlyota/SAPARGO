@@ -1,7 +1,8 @@
 import { collectSize, dimensionsFrom, dimensionLabel } from './itemSize';
 import { normalizeTelegram, validAnimalCount } from './contactFields';
 import { dateError, validDate } from '../components/DateInput';
-import type { Account, Place, Publication, PublicationType, VehicleType } from '../types';
+import type { Account, Place, Publication, PublicationType } from '../types';
+import { cargoVehicle } from '../components/Catalog';
 import { bishkekDateTime, today } from '../components/ui';
 import type { PlaceValue } from '../components/PlaceInput';
 
@@ -29,6 +30,7 @@ export interface PublicationDraft {
     pickupArea: string;
     comment: string;
     vehicleType: string;
+    serviceCategory: string;
     cargoType: string;
     animalType: string;
     animalCount: string;
@@ -76,6 +78,7 @@ export const newDraft = (): PublicationDraft => ({
     pickupArea: '',
     comment: '',
     vehicleType: '',
+    serviceCategory: '',
     cargoType: '',
     animalType: '',
     animalCount: '1',
@@ -129,14 +132,11 @@ export function prefillDraft(
     const seats = params.get('minSeats');
     if (type === 'ride' && seats && /^[1-8]$/.test(seats)) result.passengers = seats;
     const vehicle = params.get('vehicleType');
-    if ((type === 'cargo' || type === 'animals') && vehicle && cargoVehicle(vehicle))
+    if (['cargo', 'animals', 'ride', 'parcel'].includes(type) && vehicle && catalogCode.test(vehicle))
         result.vehicleType = vehicle;
-    if (
-        (type === 'ride' || type === 'parcel') &&
-        vehicle &&
-        ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].includes(vehicle)
-    )
-        result.vehicleType = vehicle;
+    const serviceCategory = params.get('serviceCategory');
+    if ((type === 'cargo' || type === 'animals') && serviceCategory && catalogCode.test(serviceCategory))
+        result.serviceCategory = serviceCategory;
     if (type === 'trip' && params.get('mode') === 'parcelOrders') result.allowsParcels = true;
     const date = params.get('date');
     if (date && validDate(date) && date >= today()) {
@@ -220,12 +220,14 @@ export function draftFromPublication(
             animalType: item.animalType ?? '',
             animalCount: String(item.animalCount ?? 1),
             vehicleType: item.vehicleType,
+            serviceCategory: item.serviceCategory ?? '',
             budget: item.budget,
             comment: item.comment ?? '',
         };
     return {
         ...result,
         vehicleType: item.vehicleType,
+        serviceCategory: item.serviceCategory ?? '',
         cargoType: item.cargoType,
         ...dimensionsFrom(item),
         lengthM: item.lengthM ?? '',
@@ -238,10 +240,10 @@ export function draftFromPublication(
         comment: item.comment ?? '',
     };
 }
-export const cargoVehicle = (type?: VehicleType | string | null) =>
-    type === 'PORTER' || type === 'GAZELLE' || type === 'TRUCK';
+export { cargoVehicle };
 export const draftSeats = (draft: PublicationDraft, account?: Account | null) =>
     cargoVehicle(account?.vehicle?.type) ? (draft.onePassenger ? 1 : 0) : Number(draft.offeredSeats);
+const catalogCode = /^[A-Z][A-Z0-9_]{1,29}$/;
 const money = (value: string) => /^\d{1,10}(\.\d{1,2})?$/.test(value);
 export const sizeLabel = dimensionLabel;
 export function collectPublication(
@@ -338,8 +340,9 @@ export function collectPublication(
         } else if (type === 'animals') {
             if (!/^[A-Z][A-Z0-9_]{1,29}$/.test(draft.animalType)) errors.animalType = 'required';
             if (!validAnimalCount(draft.animalCount)) errors.animalCount = 'out_of_range';
-            if (!['PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType)) errors.vehicleType = 'required';
+            if (!catalogCode.test(draft.vehicleType)) errors.vehicleType = 'required';
             Object.assign(body, {
+                serviceCategory: draft.serviceCategory || null,
                 animalType: draft.animalType,
                 animalCount: Number(draft.animalCount),
                 vehicleType: draft.vehicleType,
@@ -353,9 +356,9 @@ export function collectPublication(
                 budget: amount('budget'),
             });
             if (type === 'cargo') {
-                if (!['PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType))
-                    errors.vehicleType = 'required';
+                if (!catalogCode.test(draft.vehicleType)) errors.vehicleType = 'required';
                 Object.assign(body, {
+                    serviceCategory: draft.serviceCategory || null,
                     vehicleType: draft.vehicleType,
                     cargoType: text('cargoType', 200, true),
                     loaders: Number(draft.loaders) > 0 ? 1 : 0,
@@ -388,11 +391,7 @@ export function collectPublication(
         }
     }
     if (type === 'ride' || type === 'parcel') {
-        if (
-            draft.vehicleType &&
-            !['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'].includes(draft.vehicleType)
-        )
-            errors.vehicleType = 'invalid';
+        if (draft.vehicleType && !catalogCode.test(draft.vehicleType)) errors.vehicleType = 'invalid';
         body.vehicleType = draft.vehicleType || null;
     }
     if (!['CALL', 'WHATSAPP', 'TELEGRAM'].includes(draft.contactMethod)) errors.contactMethod = 'required';

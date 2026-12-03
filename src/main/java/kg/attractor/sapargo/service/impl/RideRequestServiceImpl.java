@@ -1,6 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
-import kg.attractor.sapargo.models.enums.VehicleType;
+import kg.attractor.sapargo.models.enums.CatalogUsage;
+import kg.attractor.sapargo.models.enums.CatalogKind;
+import kg.attractor.sapargo.service.CatalogService;
 import kg.attractor.sapargo.models.enums.RoleName;
 import java.math.BigDecimal;
 
@@ -71,21 +73,25 @@ public class RideRequestServiceImpl implements RideRequestService {
     private final DriverBalanceService balances;
     private final RestrictionService restrictions;
     private final Clock clock;
+    private final CatalogService catalog;
 
     @Autowired
     public RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users,
-                                  RestrictionService restrictions, DriverBalanceService balances) {
-        this(rideRequests,rideOffers, users, restrictions, balances, Clock.systemUTC());
+                                  RestrictionService restrictions, DriverBalanceService balances,
+                                  CatalogService catalog) {
+        this(rideRequests,rideOffers, users, restrictions, balances, Clock.systemUTC(), catalog);
     }
 
     RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users,
-                           RestrictionService restrictions, DriverBalanceService balances, Clock clock) {
+                           RestrictionService restrictions, DriverBalanceService balances, Clock clock,
+                           CatalogService catalog) {
         this.rideRequests = rideRequests;
         this.rideOffers = rideOffers;
         this.users = users;
         this.balances = balances;
         this.restrictions = restrictions;
         this.clock = clock;
+        this.catalog = catalog;
     }
 
     @Override
@@ -123,7 +129,12 @@ public class RideRequestServiceImpl implements RideRequestService {
         ride.setDepartureAt(departureAt);
         ride.setPassengers(request.passengers());
         ride.setBaggage(request.baggage());
-        ride.setVehicleType(request.vehicleType());
+        String vehicleType = request.vehicleType() == null || request.vehicleType().isBlank() ? null
+                : request.vehicleType().trim();
+        if (vehicleType != null && !vehicleType.equals(ride.getVehicleType())) {
+            catalog.requireApplicable(CatalogKind.VEHICLE_TYPE, vehicleType, CatalogUsage.PASSENGER, "vehicleType");
+        }
+        ride.setVehicleType(vehicleType);
         ride.setDesiredPrice(request.desiredPrice());
         ride.setComment(trimToNull(request.comment()));
         ride.setContactMethod(request.contactMethod());
@@ -142,7 +153,7 @@ public class RideRequestServiceImpl implements RideRequestService {
 
     @Override
     public PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
-            Integer minSeats, BigDecimal maxPrice, VehicleType vehicleType, int page, int size) {
+            Integer minSeats, BigDecimal maxPrice, String vehicleType, int page, int size) {
         pageRequest(page, size);
         String fromKey = key(fromLocalityKey);
         String toKey = key(toLocalityKey);

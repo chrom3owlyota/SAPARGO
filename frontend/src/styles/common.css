@@ -273,21 +273,6 @@ a {
     margin-left: auto;
     flex-shrink: 0;
 }
-.sg-header__role:has(.sg-role[hidden]) {
-    display: none;
-}
-.sg-header__role {
-    display: flex;
-    justify-content: flex-end;
-    padding-bottom: 10px;
-}
-.sg-role__options {
-    width: 260px;
-}
-.sg-role .sg-segmented__option {
-    min-height: 44px;
-    font-size: 0.85rem;
-}
 .sg-lang {
     display: inline-flex;
     align-items: center;
@@ -471,9 +456,6 @@ a {
     }
     .sg-nav__link {
         flex: 1;
-    }
-    .sg-header__role {
-        justify-content: center;
     }
 }
 
@@ -1177,6 +1159,22 @@ body:not(.is-ready) main {
 .sg-place-choice[aria-selected='true'] {
     background: var(--sg-peach-gradient);
 }
+.sg-place-choice__title,
+.sg-place-choice__area {
+    display: block;
+}
+.sg-place-choice__name {
+    font-weight: 600;
+}
+.sg-place-choice__type {
+    color: var(--sg-muted);
+    white-space: nowrap;
+}
+.sg-place-choice__area {
+    margin-top: 2px;
+    font-size: 0.82rem;
+    color: var(--sg-muted);
+}
 .sg-place-credit {
     display: block;
     padding: 5px 8px 2px;
@@ -1320,4 +1318,57 @@ body:not(.is-ready) main {
 }
 .public-id__error {
     flex-basis: 100%;
+}
+.color-select {
+    position: relative;
+    width: 100%;
+}
+.color-select__button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+.color-select__placeholder {
+    color: var(--sg-muted);
+}
+.color-select__dot {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+}
+.color-select__list {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    max-height: 264px;
+    margin: 0;
+    padding: 6px;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--sg-border-strong);
+    border-radius: var(--sg-radius-sm);
+    background: var(--sg-surface);
+    box-shadow: 0 12px 28px rgba(23, 48, 47, 0.16);
+}
+.color-select__option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.color-select__option.is-active {
+    background: var(--sg-sand);
+}
+.color-select__option[aria-selected='true'] {
+    font-weight: 600;
 }

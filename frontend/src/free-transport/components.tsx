@@ -7,14 +7,17 @@ import { RatingBadge } from '../components/RatingBadge';
 import { Link } from 'react-router';
 import { usePublicationLink } from '../navigation/publicationReturn';
 import { useLanguage } from '../i18n';
+import { useColorName } from '../components/ColorSelect';
+import { CatalogLabel } from '../components/Catalog';
 import { Avatar, DateTime, Money, RouteTitle, Status } from '../components/ui';
 import type { FreeTransport, Vehicle } from '../types';
 
 export function VehicleLabel({ vehicle }: { vehicle: Vehicle }) {
-    const { t } = useLanguage();
+    const colorName = useColorName();
     return (
         <span>
-            {t(`vehicleType.${vehicle.type}`)} · {vehicle.brand} {vehicle.model}, {vehicle.color}
+            <CatalogLabel kind="VEHICLE_TYPE" code={vehicle.type} /> · {vehicle.brand} {vehicle.model},{' '}
+            {colorName(vehicle.color)}
         </span>
     );
 }

@@ -26,6 +26,8 @@ public interface CatalogItemRepository extends JpaRepository<CatalogItem, UUID> 
 
     boolean existsByKindAndCode(CatalogKind kind, String code);
 
+    Optional<CatalogItem> findByKindAndCode(CatalogKind kind, String code);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CatalogItem c where c.id = :id")
     Optional<CatalogItem> findByIdForUpdate(@Param("id") UUID id);

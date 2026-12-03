@@ -175,11 +175,31 @@ export async function run(countries: PhoneCountry[]) {
         phoneCountry: 'KG',
         handoverComment: 'Gate 3',
     });
-    await click(document.querySelector('[role="combobox"]')!.textContent!);
-    await click('Я — отправитель');
-    await click('Collect');
-    assert.equal(JSON.parse(document.querySelector('output')!.textContent!).phone, null);
+    for (const name of ['Айгүл', 'Анна-Мария', 'Анна‑Мария', 'O’Connor', "O'Connor", 'А'.repeat(100)]) {
+        await change('[name="recipient.name"]', ' ' + name + ' ');
+        await click('Collect');
+        assert.equal(JSON.parse(document.querySelector('output')!.textContent!).name, name);
+        assert.equal(document.querySelector('.sg-field-error'), null);
+    }
+    const lastValidBody = document.querySelector('output')!.textContent;
+    for (const name of ['', '   ', 'Айгүл2', 'Анна@Мария', 'O’']) {
+        await change('[name="recipient.name"]', name);
+        await click('Collect');
+        assert.equal(document.querySelector('output')!.textContent, lastValidBody);
+        const field = document.querySelector('[name="recipient.name"]')!;
+        assert.equal(field.getAttribute('aria-invalid'), 'true');
+        assert.match(
+            field.parentElement?.querySelector('.sg-field-error')?.textContent ?? '',
+            name.trim() ? /Введите имя буквами/ : /Укажите имя получателя/,
+        );
+    }
     await click('KY');
+    assert.match(document.querySelector('.has-error .sg-field-error')!.textContent!, /Атын тамгалар менен/);
+    await click(document.querySelector('[role="combobox"]')!.textContent!);
+    await click(translate('ky', 'animalRecipient.senderOption'));
+    await click('Collect');
+    assert.equal(JSON.parse(document.querySelector('output')!.textContent!).name, null);
+    assert.equal(JSON.parse(document.querySelector('output')!.textContent!).phone, null);
     assert.ok(document.body.textContent!.includes('Жаныбарды алуучу'));
     language = 'ru';
     await mount('panel');
@@ -196,7 +216,7 @@ export async function run(countries: PhoneCountry[]) {
         document.querySelector<HTMLInputElement>('[name="recipient.name"]')!.value,
         'Changed recipient',
     );
-    assert.equal(document.querySelector<HTMLInputElement>('[name="recipient.phone"]')!.value, '755999888');
+    assert.equal(document.querySelector<HTMLInputElement>('[name="recipient.phone"]')!.value, '755 999 888');
     assert.equal(document.querySelector<HTMLSelectElement>('.phone-input__country')!.value, 'KG');
     assert.equal(submitted.recipient.phone, '+996755999888');
     fail = false;

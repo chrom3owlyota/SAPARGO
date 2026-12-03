@@ -120,6 +120,11 @@ public class RideOfferServiceImpl implements RideOfferService {
             throw conflict("duplicate_offer");
         }
 
+        if (offers.existsByRideRequest_IdAndDriver_IdAndStatusIn(
+                rideRequestId, driver.getId(), EnumSet.of(RideOfferStatus.REJECTED))) {
+            throw conflict("offer_rejected");
+        }
+
         restrictions.requireDriverAvailable(driver);
         RideOffer offer = new RideOffer();
         offer.setRideRequest(ride);
@@ -189,7 +194,8 @@ public class RideOfferServiceImpl implements RideOfferService {
                     EnumSet.of(
                             RideOfferStatus.NOT_SELECTED,
                             RideOfferStatus.WITHDRAWN,
-                            RideOfferStatus.CANCELLED
+                            RideOfferStatus.CANCELLED,
+                            RideOfferStatus.REJECTED
                     ),
                     EnumSet.of(
                             RideRequestStatus.CANCELLED,
@@ -299,6 +305,39 @@ public class RideOfferServiceImpl implements RideOfferService {
 
         offer.setStatus(RideOfferStatus.WITHDRAWN);
         return response(offers.saveAndFlush(offer));
+    }
+
+    @Override
+    @Transactional
+    public RideOfferResponse reject(UUID id) {
+        User user = users.getCurrentUser();
+        RideOffer offer = loadForChange(id);
+        RideRequest ride = offer.getRideRequest();
+
+        if (!ride.getPassenger().getId().equals(user.getId())) {
+            throw forbidden();
+        }
+
+        if (offer.getStatus() == RideOfferStatus.REJECTED) {
+            return response(offer);
+        }
+
+        if (offer.getStatus() != RideOfferStatus.PENDING) {
+            throw conflict("invalid_state");
+        }
+
+        if (ride.getStatus() != RideRequestStatus.OPEN
+                || !ride.getDepartureAt().isAfter(OffsetDateTime.now(clock))
+                || ride.getRemovedAt() != null) {
+            throw conflict("publication_closed");
+        }
+
+        offer.setStatus(RideOfferStatus.REJECTED);
+        offers.flush();
+        if (eventNotifications != null) eventNotifications.send(offer.getDriver(), user,
+                NotificationType.OFFER_REJECTED, "RIDE_OFFER", offer.getId(),
+                "/details.html?type=ride&id=" + ride.getId(), null);
+        return response(offer);
     }
 
     @Override

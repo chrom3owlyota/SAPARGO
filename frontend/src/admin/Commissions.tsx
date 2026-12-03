@@ -5,12 +5,12 @@ import { useLocation, useNavigate } from 'react-router';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { Action, DateTime, Field, FormError, State } from '../components/ui';
+import { useCatalogLabel, useCatalogOptions } from '../components/Catalog';
 import { Results, useAdmin, useAdminNotice, useListParams } from './common';
 
 import { FilterTabs, RecordWorkspace } from './Workspace';
 const scopes = ['GENERAL', 'SERVICE', 'VEHICLE'] as const;
 const services = ['PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'];
-const vehicles = ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'];
 type Scope = (typeof scopes)[number];
 interface Setting {
     id: string;
@@ -24,6 +24,7 @@ interface Setting {
 
 export function Commissions() {
     const { t } = useLanguage();
+    const vehicleLabel = useCatalogLabel('VEHICLE_TYPE');
     const client = useQueryClient();
     const result = useAdmin<Setting[]>('commissions');
     const { params, update } = useListParams('', ['id']);
@@ -36,13 +37,8 @@ export function Commissions() {
         notice();
     }
     function title(item: Setting) {
-        return t(
-            item.vehicleType
-                ? 'vehicleType.' + item.vehicleType
-                : item.serviceType
-                  ? 'admin.kinds.' + item.serviceType
-                  : 'commissions.scopes.GENERAL',
-        );
+        if (item.vehicleType) return vehicleLabel(item.vehicleType);
+        return t(item.serviceType ? 'admin.kinds.' + item.serviceType : 'commissions.scopes.GENERAL');
     }
     return (
         <RecordWorkspace
@@ -152,7 +148,15 @@ function CommissionEditor({
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
     const lock = useRef(false);
-    const options = scope === 'SERVICE' ? services : vehicles;
+    const vehicleOptions = useCatalogOptions(
+        'VEHICLE_TYPE',
+        undefined,
+        item?.vehicleType ?? undefined,
+    ).options;
+    const options =
+        scope === 'SERVICE'
+            ? services.map((value) => [value, t('admin.kinds.' + value)] as [string, string])
+            : vehicleOptions.map((option) => [option.value, option.label] as [string, string]);
     const existing = settings.find(
         (value) =>
             value.scope === scope &&
@@ -163,7 +167,7 @@ function CommissionEditor({
         event.preventDefault();
         if (lock.current) return;
         const invalid: Record<string, string> = {};
-        if (scope !== 'GENERAL' && !options.includes(target)) invalid.target = 'required';
+        if (scope !== 'GENERAL' && !options.some(([value]) => value === target)) invalid.target = 'required';
         const amount = percent.trim().replace(',', '.');
         if (enabled && (!/^\d{1,3}(\.\d{1,2})?$/.test(amount) || Number(amount) > 100))
             invalid.percent = 'commission_percent';
@@ -220,10 +224,7 @@ function CommissionEditor({
                         disabled={busy}
                         error={errors.target || errors.serviceType || errors.vehicleType}
                         onChange={setTarget}
-                        options={options.map((v) => [
-                            v,
-                            t((scope === 'SERVICE' ? 'admin.kinds.' : 'vehicleType.') + v),
-                        ])}
+                        options={options}
                     />
                 )}
                 {duplicate && (

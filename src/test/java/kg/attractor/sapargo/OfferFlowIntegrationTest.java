@@ -18,7 +18,6 @@ import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.TripStatus;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.CargoOfferRepository;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
@@ -72,7 +71,7 @@ class OfferFlowIntegrationTest {
     @Test
     void offer1SenderAcceptsDriverPriceAndSeatsStayTheSame() {
         User driver = user("+996700000001");
-        Vehicle car = vehicle(driver, VehicleType.CAR);
+        Vehicle car = vehicle(driver, "CAR");
         Trip trip = trip(driver, car, OffsetDateTime.now().plusDays(1));
         User sender = user("+996700000002");
 
@@ -96,7 +95,7 @@ class OfferFlowIntegrationTest {
     @Test
     void offer2RejectedPriceIsNotConfirmedForBothSides() {
         User driver = user("+996700000011");
-        Trip trip = trip(driver, vehicle(driver, VehicleType.CAR), OffsetDateTime.now().plusDays(1));
+        Trip trip = trip(driver, vehicle(driver, "CAR"), OffsetDateTime.now().plusDays(1));
         User sender = user("+996700000012");
 
         UUID parcelId = as(sender, () ->
@@ -112,9 +111,9 @@ class OfferFlowIntegrationTest {
     @Test
     void offer3AcceptedPriceIsKeptAboveClientBudget() {
         User client = user("+996700000021");
-        CargoRequest cargo = cargo(client, VehicleType.PORTER, new BigDecimal("2000.00"));
+        CargoRequest cargo = cargo(client, "PORTER", new BigDecimal("2000.00"));
         User driver = user("+996700000022");
-        vehicle(driver, VehicleType.PORTER);
+        vehicle(driver, "PORTER");
 
         UUID offerId = as(driver, () -> cargoOfferService.create(cargo.getId(),
                 new CargoOfferCreateRequest(new BigDecimal("2300"), "Могу завтра утром"))).id();
@@ -130,11 +129,11 @@ class OfferFlowIntegrationTest {
     @Test
     void offer4OnlyOneOfTwoSimultaneousSelectionsWins() throws Exception {
         User client = user("+996700000031");
-        CargoRequest cargo = cargo(client, VehicleType.GAZELLE, new BigDecimal("3000.00"));
+        CargoRequest cargo = cargo(client, "GAZELLE", new BigDecimal("3000.00"));
         User firstDriver = user("+996700000032");
         User secondDriver = user("+996700000033");
-        vehicle(firstDriver, VehicleType.GAZELLE);
-        vehicle(secondDriver, VehicleType.GAZELLE);
+        vehicle(firstDriver, "GAZELLE");
+        vehicle(secondDriver, "GAZELLE");
 
         UUID firstOffer = as(firstDriver, () -> cargoOfferService.create(cargo.getId(),
                 new CargoOfferCreateRequest(new BigDecimal("3000"), null))).id();
@@ -166,9 +165,9 @@ class OfferFlowIntegrationTest {
     @Test
     void offer5WithdrawnOfferCannotBeAccepted() {
         User client = user("+996700000041");
-        CargoRequest cargo = cargo(client, VehicleType.TRUCK, new BigDecimal("10000.00"));
+        CargoRequest cargo = cargo(client, "TRUCK", new BigDecimal("10000.00"));
         User driver = user("+996700000042");
-        vehicle(driver, VehicleType.TRUCK);
+        vehicle(driver, "TRUCK");
 
         UUID offerId = as(driver, () -> cargoOfferService.create(cargo.getId(),
                 new CargoOfferCreateRequest(new BigDecimal("9000"), null))).id();
@@ -181,7 +180,7 @@ class OfferFlowIntegrationTest {
     @Test
     void animalOfferRequiresSuitableVehicleAndIsRecheckedBeforeAcceptance() {
         User client = user("+996700000081");
-        CargoRequest animals = cargo(client, VehicleType.TRUCK, new BigDecimal("8000.00"));
+        CargoRequest animals = cargo(client, "TRUCK", new BigDecimal("8000.00"));
         animals.setRequestType(CargoRequestKind.ANIMALS);
         animals.setCargoType(null);
         animals.setWeightKg(null);
@@ -191,7 +190,7 @@ class OfferFlowIntegrationTest {
         cargoRequestRepository.saveAndFlush(animals);
 
         User driver = user("+996700000082");
-        Vehicle vehicle = vehicle(driver, VehicleType.TRUCK);
+        Vehicle vehicle = vehicle(driver, "TRUCK");
         expectCode("vehicle_not_suitable_for_animals", () -> as(driver, () -> cargoOfferService.create(animals.getId(),
                 new CargoOfferCreateRequest(new BigDecimal("7500"), null))));
 
@@ -219,7 +218,7 @@ class OfferFlowIntegrationTest {
     @Test
     void offer6StrangersCannotChangePriceOrChooseDriver() {
         User driver = user("+996700000051");
-        Trip trip = trip(driver, vehicle(driver, VehicleType.CAR), OffsetDateTime.now().plusDays(1));
+        Trip trip = trip(driver, vehicle(driver, "CAR"), OffsetDateTime.now().plusDays(1));
         User sender = user("+996700000052");
         User stranger = user("+996700000053");
         UUID parcelId = as(sender, () ->
@@ -234,9 +233,9 @@ class OfferFlowIntegrationTest {
         assertEquals(new BigDecimal("200.00"), as(sender, () -> parcelRequestService.findById(parcelId)).price());
 
         User client = user("+996700000054");
-        CargoRequest cargo = cargo(client, VehicleType.PORTER, new BigDecimal("1500.00"));
+        CargoRequest cargo = cargo(client, "PORTER", new BigDecimal("1500.00"));
         User cargoDriver = user("+996700000055");
-        vehicle(cargoDriver, VehicleType.PORTER);
+        vehicle(cargoDriver, "PORTER");
         UUID offerId = as(cargoDriver, () -> cargoOfferService.create(cargo.getId(),
                 new CargoOfferCreateRequest(new BigDecimal("1500"), null))).id();
 
@@ -248,16 +247,16 @@ class OfferFlowIntegrationTest {
     @Test
     void ownPublicationAndWrongVehicleAreRejected() {
         User driver = user("+996700000061");
-        Trip trip = trip(driver, vehicle(driver, VehicleType.PORTER), OffsetDateTime.now().plusDays(1));
+        Trip trip = trip(driver, vehicle(driver, "PORTER"), OffsetDateTime.now().plusDays(1));
         expectCode("self_request", () -> as(driver, () ->
                 parcelRequestService.create(trip.getId(), new ParcelCreateRequest("Своя посылка"))));
 
-        CargoRequest ownCargo = cargo(driver, VehicleType.PORTER, new BigDecimal("1000.00"));
+        CargoRequest ownCargo = cargo(driver, "PORTER", new BigDecimal("1000.00"));
         expectCode("self_request", () -> as(driver, () -> cargoOfferService.create(ownCargo.getId(),
                 new CargoOfferCreateRequest(new BigDecimal("1000"), null))));
 
         User client = user("+996700000062");
-        CargoRequest truckCargo = cargo(client, VehicleType.TRUCK, new BigDecimal("5000.00"));
+        CargoRequest truckCargo = cargo(client, "TRUCK", new BigDecimal("5000.00"));
         expectCode("vehicle_type_mismatch", () -> as(driver, () -> cargoOfferService.create(truckCargo.getId(),
                 new CargoOfferCreateRequest(new BigDecimal("5000"), null))));
 
@@ -269,7 +268,7 @@ class OfferFlowIntegrationTest {
     @Test
     void expiredTripClosesWaitingParcelAndBlocksNewOnes() {
         User driver = user("+996700000071");
-        Trip trip = trip(driver, vehicle(driver, VehicleType.CAR), OffsetDateTime.now().plusDays(1));
+        Trip trip = trip(driver, vehicle(driver, "CAR"), OffsetDateTime.now().plusDays(1));
         User sender = user("+996700000072");
         UUID parcelId = as(sender, () ->
                 parcelRequestService.create(trip.getId(), new ParcelCreateRequest("Пакет"))).id();
@@ -324,7 +323,7 @@ class OfferFlowIntegrationTest {
         return userRepository.saveAndFlush(user);
     }
 
-    private Vehicle vehicle(User owner, VehicleType type) {
+    private Vehicle vehicle(User owner, String type) {
         owner.addRole(roleRepository.findByRoleName(RoleName.DRIVER).orElseThrow());
         userRepository.saveAndFlush(owner);
         Vehicle vehicle = new Vehicle();
@@ -334,8 +333,8 @@ class OfferFlowIntegrationTest {
         vehicle.setModel("Model");
         vehicle.setColor("White");
         vehicle.setLicensePlate("T" + UUID.randomUUID().toString().substring(0, 8));
-        vehicle.setPassengerCapacity(type == VehicleType.CAR ? 4 : 2);
-        if (type != VehicleType.CAR && type != VehicleType.MINIVAN) {
+        vehicle.setPassengerCapacity("CAR".equals(type) ? 4 : 2);
+        if (!"CAR".equals(type) && !"MINIVAN".equals(type)) {
             vehicle.setLoadCapacityKg(new BigDecimal("1500.000"));
         }
         return vehicleRepository.saveAndFlush(vehicle);
@@ -355,7 +354,7 @@ class OfferFlowIntegrationTest {
         return tripRepository.saveAndFlush(trip);
     }
 
-    private CargoRequest cargo(User client, VehicleType vehicleType, BigDecimal budget) {
+    private CargoRequest cargo(User client, String vehicleType, BigDecimal budget) {
         CargoRequest cargo = new CargoRequest();
         cargo.setClient(client);
         cargo.setFrom(location("Асанбай, Бишкек", "kg:bishkek", "42.8195", "74.6230"));
