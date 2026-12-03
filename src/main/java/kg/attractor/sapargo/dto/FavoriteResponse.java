@@ -3,6 +3,8 @@ package kg.attractor.sapargo.dto;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.FavoriteListingType;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -19,7 +21,12 @@ public record FavoriteResponse(
         String to,
         String price,
         String priceUnit,
-        String state
+        String state,
+        OffsetDateTime departureAt,
+        LocalDate date,
+        BigDecimal weightKg,
+        Integer passengers,
+        Integer offeredSeats
 ) {
     public static FavoriteResponse unavailable(
             UUID id,
@@ -40,7 +47,12 @@ public record FavoriteResponse(
                 null,
                 null,
                 null,
-                "DELETED"
+                "DELETED",
+                null,
+                null,
+                null,
+                null,
+                null
         );
     }
 }

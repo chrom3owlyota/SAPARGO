@@ -1964,6 +1964,31 @@
         "hintOne": "Одно фото: JPEG, PNG или WebP, до 5 МБ."
     },
     "favorites": {
+        "count": {
+            "one": "{count} объявление",
+            "few": "{count} объявления",
+            "many": "{count} объявлений",
+            "other": "{count} объявления"
+        },
+        "filtersLabel": "Фильтр избранного",
+        "filters": {
+            "all": "Все",
+            "cargo": "Грузы",
+            "passengers": "Пассажиры",
+            "trips": "Поездки",
+            "parcels": "Посылки",
+            "animals": "Животные",
+            "transport": "Свободный транспорт"
+        },
+        "emptyCategory": "В этой категории ничего нет",
+        "departure": "Выезд",
+        "weight": "груз до {weight} кг",
+        "seats": {
+            "one": "{count} место",
+            "few": "{count} места",
+            "many": "{count} мест",
+            "other": "{count} места"
+        },
         "add": "В избранное",
         "remove": "Из избранного",
         "empty": "В избранном пока ничего нет",

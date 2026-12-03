@@ -1,0 +1,194 @@
+.favorites-page {
+    background: linear-gradient(180deg, #fdeee4 0, #fbf6f2 280px, transparent 520px);
+}
+.favorites-page .account-section {
+    max-width: 1040px;
+}
+.favorites-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    margin-bottom: 18px;
+}
+.favorites-head h1 {
+    margin: 0;
+}
+.favorites-head__count {
+    color: var(--sg-muted);
+    font-size: 0.9rem;
+}
+.favorites-head__short {
+    display: none;
+}
+html[data-layout='mobile'] .favorites-head__full {
+    display: none;
+}
+html[data-layout='mobile'] .favorites-head__short {
+    display: inline;
+}
+.favorites-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+.favorites-filter {
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid #ece2da;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--sg-ink);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+.favorites-filter:hover {
+    border-color: #d9c8bb;
+}
+.favorites-filter.is-active {
+    border-color: #2a221e;
+    background: #2a221e;
+    color: #fff;
+}
+.favorites-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 14px;
+}
+html[data-layout='mobile'] .favorites-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+@media (max-width: 720px) {
+    html[data-layout='desktop'] .favorites-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.favorite-card {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+        'icon title heart'
+        'meta meta meta'
+        'foot foot foot';
+    gap: 12px;
+    min-width: 0;
+    padding: 18px 18px 16px;
+    border-radius: 22px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(64, 40, 20, 0.07);
+    overflow-wrap: anywhere;
+}
+.favorite-card__icon {
+    display: grid;
+    grid-area: icon;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+}
+.favorite-card__icon--warm {
+    background: #fde9dd;
+    color: #c8562b;
+}
+.favorite-card__icon--cool {
+    background: #e8edfb;
+    color: #4a62c8;
+}
+.favorite-card__title {
+    grid-area: title;
+    min-width: 0;
+}
+.favorite-card__type {
+    display: block;
+    color: var(--sg-muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+}
+.favorite-card__route {
+    display: -webkit-box;
+    margin: 2px 0 0;
+    overflow: hidden;
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+.favorite-card__route .sg-icon {
+    display: inline-block;
+    margin: 0 6px;
+    color: var(--sg-muted);
+    vertical-align: -2px;
+}
+.favorite-card .favorite-control {
+    display: contents;
+}
+.favorite-card .favorite-button {
+    grid-area: heart;
+    align-self: start;
+}
+.favorite-card .favorite-button.is-active {
+    color: #b0452a;
+}
+.favorite-card .favorite-control .sg-alert {
+    grid-column: 1 / -1;
+    max-width: none;
+    margin: 0;
+}
+.favorite-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: meta;
+    align-items: center;
+    gap: 6px 8px;
+    min-width: 0;
+}
+.favorite-card__details {
+    color: var(--sg-muted);
+    font-size: 0.82rem;
+}
+.favorite-card__details > span + span::before {
+    content: '·';
+    margin: 0 6px;
+}
+.favorite-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: foot;
+    align-items: center;
+    align-self: end;
+    justify-content: space-between;
+    gap: 10px 12px;
+    min-width: 0;
+}
+.favorite-card__price {
+    min-width: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+.favorite-card.is-muted .favorite-card__price {
+    color: var(--sg-muted);
+}
+.favorite-card__open {
+    flex: 0 0 auto;
+    min-height: 40px;
+    margin-left: auto;
+    padding: 8px 20px;
+    border-radius: 999px;
+}
+html[data-layout='mobile'] .favorite-card {
+    padding: 16px 14px 14px;
+}
+html[data-layout='mobile'] .favorite-card__route {
+    font-size: 1.02rem;
+}
+html[data-layout='mobile'] .favorite-card__price {
+    font-size: 1.15rem;
+}

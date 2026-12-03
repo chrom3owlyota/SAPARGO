@@ -1959,6 +1959,21 @@
         "hintOne": "Бир сүрөт: JPEG, PNG же WebP, 5 МБ чейин."
     },
     "favorites": {
+        "count": "{count} жарыя",
+        "filtersLabel": "Тандалмаларды чыпкалоо",
+        "filters": {
+            "all": "Баары",
+            "cargo": "Жүктөр",
+            "passengers": "Жүргүнчүлөр",
+            "trips": "Сапарлар",
+            "parcels": "Жөнөтмөлөр",
+            "animals": "Жаныбарлар",
+            "transport": "Бош транспорт"
+        },
+        "emptyCategory": "Бул категорияда эч нерсе жок",
+        "departure": "Жөнөө",
+        "weight": "{weight} кг чейин жүк",
+        "seats": "{count} орун",
         "add": "Тандалмаларга кошуу",
         "remove": "Тандалмалардан алып салуу",
         "empty": "Тандалмалар азырынча бош",

@@ -415,7 +415,9 @@ Email, телефон, госномер, язык и роли в публичн�
 | GET `/api/favorites` | Без параметров | 200 массив своих FavoriteResponse, новые первыми | 401 `authentication_required` |
 | DELETE `/api/favorites/{id}` | UUID записи избранного | 204 без тела | 404 `favorite_not_found` для чужой или уже удалённой записи |
 
-Типы — `TRIP`, `CARGO_REQUEST`, `PARCEL_ORDER`, `PARCEL_REQUEST`, `RIDE_REQUEST`, `FREE_TRANSPORT`. Ответ содержит `id`, `listingType`, `listingId`, `requestType`, `addedAt`, `available`, `title`, `status`, `from`, `to`, `price`, `priceUnit`, `state`.
+Типы — `TRIP`, `CARGO_REQUEST`, `PARCEL_ORDER`, `PARCEL_REQUEST`, `RIDE_REQUEST`, `FREE_TRANSPORT`. Ответ содержит `id`, `listingType`, `listingId`, `requestType`, `addedAt`, `available`, `title`, `status`, `from`, `to`, `price`, `priceUnit`, `state`, `departureAt`, `date`, `weightKg`, `passengers`, `offeredSeats`.
+
+Поля для карточки на странице «Избранное» берутся из текущего объявления. `departureAt` - время выезда с +06:00: у поездки, груза, заявки пассажира и посылки в поездке это время отправления, у свободного транспорта - начало доступности, у заявки на посылку - дата и время доставки, если время указано. Если у заявки на посылку указана только дата, она приходит в `date`, а `departureAt` равен `null`. `weightKg` заполняется у груза и заявки на посылку, `passengers` - у заявки пассажира, `offeredSeats` - у поездки. У недоступных записей все пять полей равны `null`.
 
 `requestType` заполняется только для `CARGO_REQUEST`: `CARGO` для перевозки груза, `ANIMALS` для перевозки животных. Значение берётся из текущей заявки, поэтому ранее сохранённые записи получают его без повторного добавления. У остальных типов и у недоступных записей `requestType` равен `null`.
 
