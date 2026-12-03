@@ -256,6 +256,13 @@
         "invalid_precision": "Too many decimal places.",
         "must_be_future": "Choose a date and time in the future.",
         "invalid": "Check the value.",
+        "recipient": {
+            "name": {
+                "required": "Enter the recipient’s name.",
+                "invalid": "Use letters. Spaces, hyphens and apostrophes are allowed between parts of the name.",
+                "too_long": "Enter no more than 100 characters."
+            }
+        },
         "invalid_phone": "Check the length and format of the number for the selected country.",
         "invalid_money": "Enter an amount in som with no more than two decimal places.",
         "requires_parcels": "Allow parcels first.",

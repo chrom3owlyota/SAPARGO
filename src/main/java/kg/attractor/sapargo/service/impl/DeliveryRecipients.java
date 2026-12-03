@@ -6,12 +6,17 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.DeliveryRecipient;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.AnimalRecipientType;
+import kg.attractor.sapargo.validation.AccountRules;
 import kg.attractor.sapargo.validation.PhoneNumbers;
 import org.springframework.http.HttpStatus;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public final class DeliveryRecipients {
+    private static final Pattern RECIPIENT_NAME = Pattern.compile(
+            "\\p{L}[\\p{L}\\p{M}]*(?:(?:\\p{Zs}+|[-'’\\u2010\\u2011])\\p{L}[\\p{L}\\p{M}]*)*");
+
     private DeliveryRecipients() {}
 
     public static DeliveryRecipient create(User sender, AnimalRecipientRequest input) {
@@ -26,9 +31,10 @@ public final class DeliveryRecipients {
             recipient.setName(sender.getName());
             recipient.setPhone(sender.getPhone());
         } else {
-            String name = OfferMapper.trimToNull(value.name());
-            if (name == null) throw invalid("recipient.name", "required");
+            String name = AccountRules.normalizeName(value.name());
+            if (name == null || name.isEmpty()) throw invalid("recipient.name", "required");
             if (name.length() > 100) throw invalid("recipient.name", "too_long");
+            if (!RECIPIENT_NAME.matcher(name).matches()) throw invalid("recipient.name", "invalid");
             recipient.setName(name);
             try { recipient.setPhone(PhoneNumbers.normalize(value.phoneCountry(), value.phone(), false)); }
             catch (ApiException exception) {
