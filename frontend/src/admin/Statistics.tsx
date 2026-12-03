@@ -184,11 +184,15 @@ export function Statistics() {
                                         <XAxis
                                             dataKey="day"
                                             minTickGap={24}
-                                            tickFormatter={(day) => statisticsDate(day)}
+                                            tickFormatter={(day) =>
+                                                statisticsDate(day, false, locales[language])
+                                            }
                                         />
                                         <YAxis allowDecimals={false} width="auto" tickFormatter={axisLabel} />
                                         <Tooltip
-                                            labelFormatter={(day) => statisticsDate(String(day), true)}
+                                            labelFormatter={(day) =>
+                                                statisticsDate(String(day), true, locales[language])
+                                            }
                                         />
                                         <Line
                                             dataKey="created"
@@ -223,12 +227,16 @@ export function Statistics() {
                                         <XAxis
                                             dataKey="day"
                                             minTickGap={24}
-                                            tickFormatter={(day) => statisticsDate(day)}
+                                            tickFormatter={(day) =>
+                                                statisticsDate(day, false, locales[language])
+                                            }
                                         />
                                         <YAxis width="auto" tickFormatter={axisLabel} />
                                         <Tooltip
                                             formatter={(value) => format(Number(value), 'commissions')}
-                                            labelFormatter={(day) => statisticsDate(String(day), true)}
+                                            labelFormatter={(day) =>
+                                                statisticsDate(String(day), true, locales[language])
+                                            }
                                         />
                                         <Bar
                                             dataKey="commission"
@@ -305,13 +313,17 @@ export function Statistics() {
                                     <BarChart data={data.daily}>
                                         <XAxis
                                             dataKey="day"
-                                            tickFormatter={(day) => statisticsDate(day)}
+                                            tickFormatter={(day) =>
+                                                statisticsDate(day, false, locales[language])
+                                            }
                                             minTickGap={24}
                                         />
                                         <YAxis width="auto" tickFormatter={axisLabel} />
                                         <Tooltip
                                             formatter={(value) => format(Number(value), chosen)}
-                                            labelFormatter={(day) => statisticsDate(String(day), true)}
+                                            labelFormatter={(day) =>
+                                                statisticsDate(String(day), true, locales[language])
+                                            }
                                         />
                                         <Bar
                                             dataKey={dayKey}

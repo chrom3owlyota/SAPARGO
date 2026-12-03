@@ -3,7 +3,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { ApiError, request } from '../api';
-import { useLanguage } from '../i18n';
+import { localName, useLanguage } from '../i18n';
 import { Action, DateTime, Field, FormError, Modal, State } from '../components/ui';
 import type { Person } from '../types';
 import { FilterTabs, RecordWorkspace } from './Workspace';
@@ -21,6 +21,13 @@ const editableKinds = ['PARCEL_CATEGORY', 'ANIMAL_TYPE', 'SERVICE_CATEGORY', 'VE
 const applicability: Record<string, string[]> = {
     VEHICLE_TYPE: ['PASSENGER', 'CARGO'],
     SERVICE_CATEGORY: ['CARGO', 'ANIMALS'],
+};
+const labelKeys: Record<string, string> = {
+    PARCEL_CATEGORY: 'parcelCategory',
+    ANIMAL_TYPE: 'animalType',
+    VEHICLE_TYPE: 'vehicleType',
+    BODY_TYPE: 'bodyType',
+    SERVICE_CATEGORY: 'serviceCategory',
 };
 interface Item {
     id: string;
@@ -84,7 +91,11 @@ export function Catalogs() {
                 }
                 row={(item) => ({
                     id: item.id,
-                    title: language === 'ky' ? item.nameKy : item.nameRu,
+                    title: localName(
+                        item,
+                        language,
+                        labelKeys[item.kind] && `${labelKeys[item.kind]}.${item.code}`,
+                    ),
                     meta: item.code,
                     value: t(item.active ? 'catalogs.active' : 'catalogs.inactive'),
                     icon: 'catalog',
@@ -97,7 +108,11 @@ export function Catalogs() {
                                 kind="catalog"
                                 icon="catalog"
                                 reference={t('catalogs.codeValue') + ' · ' + item.code}
-                                title={language === 'ky' ? item.nameKy : item.nameRu}
+                                title={localName(
+                                    item,
+                                    language,
+                                    labelKeys[item.kind] && `${labelKeys[item.kind]}.${item.code}`,
+                                )}
                             />
                             <p>
                                 <span className="sg-chip">
@@ -129,7 +144,14 @@ export function Catalogs() {
                                             label="adminSettings.delete"
                                             confirm="catalogs.deleteTitle"
                                             confirmDetails={
-                                                <p>{language === 'ky' ? item.nameKy : item.nameRu}</p>
+                                                <p>
+                                                    {localName(
+                                                        item,
+                                                        language,
+                                                        labelKeys[item.kind] &&
+                                                            `${labelKeys[item.kind]}.${item.code}`,
+                                                    )}
+                                                </p>
                                             }
                                             action={async () => {
                                                 await request(`/api/admin/catalog/${item.id}`, {

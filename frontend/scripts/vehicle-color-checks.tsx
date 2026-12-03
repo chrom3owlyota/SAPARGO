@@ -157,11 +157,16 @@ export async function run() {
         await act(async () => document.querySelector<HTMLButtonElement>('#to-ky')!.click());
         assert.equal(button().textContent, kg.vehicleColor.LIGHT_BLUE, 'Selection survives language switch');
 
+        const animals = document.querySelector<HTMLInputElement>('#vehicle-form input[type="checkbox"]');
+        assert.ok(animals, 'Passenger car can be marked as ready for animals');
+        await act(async () => animals!.click());
+
         await act(async () =>
             document.querySelector<HTMLButtonElement>('#vehicle-form .sg-btn--primary')!.click(),
         );
         await settle(() => closed);
         assert.equal(sent!.color, 'LIGHT_BLUE');
+        assert.equal(sent!.supportsAnimalTransport, true);
     } finally {
         await act(async () => root.unmount());
         client.clear();

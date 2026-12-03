@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type ChangeEvent } from 'reac
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useSession } from '../session';
-import { useLanguage } from '../i18n';
+import { localName, useLanguage } from '../i18n';
 import type { Account } from '../types';
 import {
     acceptsPhone,
@@ -128,7 +128,9 @@ export function PhoneInput({
 }) {
     const { language, t } = useLanguage();
     const selected = phone.countries.find((entry) => entry.id === phone.value.country);
-    const countryNameKey = language === 'ky' ? 'nameKy' : 'nameRu';
+    const regions = language === 'en' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
+    const countryName = (entry: { id: string; nameRu: string; nameKy: string }) =>
+        regions?.of(entry.id) ?? localName(entry, language);
     const national = formatNationalPhone(phone.value.national, selected?.id);
     const invalid = error || phone.error;
     const numberInput = useRef<HTMLInputElement>(null);
@@ -183,7 +185,7 @@ export function PhoneInput({
                     )}
                     <span className="phone-input__country-text" aria-hidden="true">
                         <span>{t('phone.country')}</span>
-                        <strong>{selected?.[countryNameKey] ?? t('phone.chooseCountry')}</strong>
+                        <strong>{selected ? countryName(selected) : t('phone.chooseCountry')}</strong>
                     </span>
                     <Icon name="chevron-right" size={18} />
                     <select
@@ -201,7 +203,7 @@ export function PhoneInput({
                         </option>
                         {phone.countries.map((entry) => (
                             <option key={entry.id} value={entry.id}>
-                                {countryFlag(entry.id)} {entry[countryNameKey]}
+                                {countryFlag(entry.id)} {countryName(entry)}
                             </option>
                         ))}
                     </select>

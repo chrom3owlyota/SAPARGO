@@ -70,7 +70,7 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                 method: vehicle ? 'PUT' : 'POST',
                 body: {
                     ...values,
-                    supportsAnimalTransport: cargo && supportsAnimalTransport,
+                    supportsAnimalTransport,
                     brand: values.brand.trim(),
                     model: values.model.trim(),
                     color: values.color,
@@ -163,16 +163,14 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                         </Field>
                     ))}
             </div>
-            {cargo && (
-                <label className="sg-check">
-                    <input
-                        type="checkbox"
-                        checked={supportsAnimalTransport}
-                        onChange={(event) => setSupportsAnimalTransport(event.target.checked)}
-                    />
-                    <span>{t('vehicle.supportsAnimals')}</span>
-                </label>
-            )}
+            <label className="sg-check">
+                <input
+                    type="checkbox"
+                    checked={supportsAnimalTransport}
+                    onChange={(event) => setSupportsAnimalTransport(event.target.checked)}
+                />
+                <span>{t('vehicle.supportsAnimals')}</span>
+            </label>
             {vehicle && (
                 <details className="profile-photo-preview">
                     <summary className="sg-inline-action">{t('profileUi.vehiclePhotos')}</summary>

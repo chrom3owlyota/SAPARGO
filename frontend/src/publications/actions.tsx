@@ -112,7 +112,7 @@ export function ActionForm({
     shipment?: boolean;
     needsPhone?: boolean;
 }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const [values, setValues] = useState<Record<string, string>>(() =>
         Object.fromEntries(fields.map((field) => [field.name, field.initial || ''])),
     );
@@ -216,7 +216,9 @@ export function ActionForm({
                             });
                         }}
                     />
-                    {dimensionLabel(size) && <p className="sg-hint">{dimensionLabel(size)}</p>}
+                    {dimensionLabel(size, language) && (
+                        <p className="sg-hint">{dimensionLabel(size, language)}</p>
+                    )}
                     <AnimalRecipientFields
                         recipient={recipient}
                         errors={errors}

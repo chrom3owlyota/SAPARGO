@@ -36,7 +36,7 @@
 }
 .promo-services {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
     gap: 20px;
 }
 .promo-service-card {
@@ -271,11 +271,7 @@
 }
 @container (max-width: 640px) {
     .promo-services {
-        grid-template-columns: minmax(0, 1fr);
         gap: 16px;
-    }
-    .promo-service-card {
-        padding: 24px;
     }
     .promo-service-hint {
         min-height: 0;
@@ -295,6 +291,9 @@
     .sg-card.promo-panel.promo-plans {
         padding: 20px 16px;
         gap: 22px;
+    }
+    .promo-services {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
