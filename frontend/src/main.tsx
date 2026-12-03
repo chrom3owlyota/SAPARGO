@@ -27,8 +27,7 @@ import './styles/ui-fixes.css';
 import './styles/notifications.css';
 import './styles/search.css';
 import './styles/creation.css';
-import './styles/home-cards.css';
-import './styles/profile-hero.css';
+import './styles/favorites.css';
 
 const client = new QueryClient({
     defaultOptions: { queries: { staleTime: 15_000, retry: false, refetchOnWindowFocus: true } },
