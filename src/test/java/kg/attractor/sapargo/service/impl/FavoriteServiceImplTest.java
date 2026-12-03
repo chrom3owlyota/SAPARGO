@@ -7,6 +7,8 @@ import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Favorite;
 import kg.attractor.sapargo.models.FreeTransport;
 import kg.attractor.sapargo.models.Location;
+import kg.attractor.sapargo.models.ParcelOrder;
+import kg.attractor.sapargo.models.RideRequest;
 import kg.attractor.sapargo.models.Trip;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
@@ -30,6 +32,8 @@ import org.springframework.http.HttpStatus;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -530,5 +534,100 @@ class FavoriteServiceImplTest {
         location.setLabel(name);
         location.setLocalityName(name);
         return location;
+    }
+
+    @Test
+    void rideRequestShowsDepartureAndPassengers() {
+        Favorite existing = favoriteOf(FavoriteListingType.RIDE_REQUEST);
+        RideRequest ride = new RideRequest();
+        ride.setId(listingId);
+        ride.setFrom(place("Бишкек"));
+        ride.setTo(place("Кант"));
+        ride.setDesiredPrice(new BigDecimal("600"));
+        ride.setDepartureAt(now.plusDays(2));
+        ride.setPassengers(2);
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner)).thenReturn(List.of(existing));
+        when(rideRequests.findById(listingId)).thenReturn(Optional.of(ride));
+
+        FavoriteResponse result = service.getMine().get(0);
+
+        assertEquals(now.plusDays(2), result.departureAt());
+        assertEquals(Integer.valueOf(2), result.passengers());
+        assertNull(result.weightKg());
+        assertNull(result.offeredSeats());
+    }
+
+    @Test
+    void cargoRequestShowsWeight() {
+        Favorite existing = cargoFavoriteEntry();
+        CargoRequest request = new CargoRequest();
+        request.setId(listingId);
+        request.setRequestType(CargoRequestKind.CARGO);
+        request.setStatus(CargoRequestStatus.OPEN);
+        request.setDepartureAt(now.plusDays(1));
+        request.setWeightKg(new BigDecimal("1000.000"));
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner)).thenReturn(List.of(existing));
+        when(cargoRequests.findById(listingId)).thenReturn(Optional.of(request));
+
+        FavoriteResponse result = service.getMine().get(0);
+
+        assertEquals(now.plusDays(1), result.departureAt());
+        assertEquals(new BigDecimal("1000.000"), result.weightKg());
+        assertNull(result.passengers());
+    }
+
+    @Test
+    void parcelOrderWithoutTimeShowsOnlyDate() {
+        FavoriteResponse result = parcelOrderFavorite(LocalDate.of(2026, 11, 27), null);
+
+        assertNull(result.departureAt());
+        assertEquals(LocalDate.of(2026, 11, 27), result.date());
+        assertEquals(new BigDecimal("5"), result.weightKg());
+    }
+
+    @Test
+    void parcelOrderWithTimeShowsBishkekMoment() {
+        FavoriteResponse result = parcelOrderFavorite(LocalDate.of(2026, 11, 27), LocalTime.of(9, 0));
+
+        assertEquals(OffsetDateTime.parse("2026-11-27T09:00:00+06:00"), result.departureAt());
+        assertNull(result.date());
+    }
+
+    @Test
+    void unavailableFavoriteHasNoDetails() {
+        Favorite existing = favorite(owner, listingId);
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner)).thenReturn(List.of(existing));
+        when(trips.findById(listingId)).thenReturn(Optional.empty());
+
+        FavoriteResponse result = service.getMine().get(0);
+
+        assertNull(result.departureAt());
+        assertNull(result.date());
+        assertNull(result.weightKg());
+        assertNull(result.passengers());
+        assertNull(result.offeredSeats());
+    }
+
+    private FavoriteResponse parcelOrderFavorite(LocalDate date, LocalTime time) {
+        Favorite existing = favoriteOf(FavoriteListingType.PARCEL_ORDER);
+        ParcelOrder order = new ParcelOrder();
+        order.setId(listingId);
+        order.setFrom(place("Бишкек"));
+        order.setTo(place("Ош"));
+        order.setDeliveryDate(date);
+        order.setDeliveryTime(time);
+        order.setWeightKg(new BigDecimal("5"));
+        when(favorites.findAllByUserOrderByCreatedAtDesc(owner)).thenReturn(List.of(existing));
+        when(parcelOrders.findById(listingId)).thenReturn(Optional.of(order));
+        return service.getMine().get(0);
+    }
+
+    private Favorite favoriteOf(FavoriteListingType type) {
+        Favorite favorite = mock(Favorite.class);
+        when(favorite.getId()).thenReturn(favoriteId);
+        when(favorite.getUser()).thenReturn(owner);
+        when(favorite.getListingType()).thenReturn(type);
+        when(favorite.getListingId()).thenReturn(listingId);
+        return favorite;
     }
 }
