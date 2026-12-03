@@ -7,7 +7,6 @@ import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.exception.ApiException;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -141,13 +140,10 @@ public class TripController {
         }
     }
 
-    private static VehicleType parseVehicleType(String value) {
+    private static String parseVehicleType(String value) {
         if (value == null) return null;
-        try {
-            return VehicleType.valueOf(value);
-        } catch (IllegalArgumentException exception) {
-            throw invalidFilter();
-        }
+        if (!value.matches("[A-Z][A-Z0-9_]{1,29}")) throw invalidFilter();
+        return value;
     }
 
     private static Boolean parseAllowsAnimals(String value) {

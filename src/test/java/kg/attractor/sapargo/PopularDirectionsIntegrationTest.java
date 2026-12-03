@@ -135,7 +135,7 @@ class PopularDirectionsIntegrationTest {
 
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(driver);
-        vehicle.setType(VehicleType.CAR);
+        vehicle.setType("CAR");
         vehicle.setBrand("Test");
         vehicle.setModel("Popular route");
         vehicle.setLicensePlate("POP-" + UUID.randomUUID().toString().substring(0, 8));
@@ -173,7 +173,7 @@ class PopularDirectionsIntegrationTest {
         request.setTo(location(toName, toKey));
         request.setDepartureAt(OffsetDateTime.now(BISHKEK).plusDays(3));
         request.setCargoType("Test cargo");
-        request.setVehicleType(VehicleType.PORTER);
+        request.setVehicleType("PORTER");
         request.setWeightKg(new BigDecimal("100.000"));
         request.setDimensions("100x100x100");
         request.setBudget(new BigDecimal("1000.00"));

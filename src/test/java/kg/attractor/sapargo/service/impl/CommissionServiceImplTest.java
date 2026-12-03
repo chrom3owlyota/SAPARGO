@@ -6,6 +6,7 @@ import kg.attractor.sapargo.models.CommissionSetting;
 import kg.attractor.sapargo.models.Role;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.*;
+import kg.attractor.sapargo.repository.CatalogItemRepository;
 import kg.attractor.sapargo.repository.CommissionSettingRepository;
 import kg.attractor.sapargo.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,14 +29,14 @@ class CommissionServiceImplTest {
     void setup() {
         repository = mock(CommissionSettingRepository.class);
         users = mock(UserService.class);
-        commissions = new CommissionServiceImpl(repository, users);
+        commissions = new CommissionServiceImpl(repository, users, mock(CatalogItemRepository.class));
     }
 
     @Test
     void transportOverridesServiceAndGlobal() {
-        when(repository.findByScopeAndVehicleType(CommissionScope.VEHICLE, VehicleType.PORTER))
+        when(repository.findByScopeAndVehicleType(CommissionScope.VEHICLE, "PORTER"))
                 .thenReturn(Optional.of(rate(CommissionScope.VEHICLE, true, "5")));
-        var result = commissions.calculate(OrderType.CARGO, VehicleType.PORTER, new BigDecimal("1000"));
+        var result = commissions.calculate(OrderType.CARGO, "PORTER", new BigDecimal("1000"));
         assertEquals(new BigDecimal("5"), result.percent());
         assertEquals(new BigDecimal("50.00"), result.commission());
         assertEquals(CommissionScope.VEHICLE, result.appliedScope());
@@ -46,7 +47,7 @@ class CommissionServiceImplTest {
     void absentTransportFallsBackToService() {
         when(repository.findByScopeAndServiceType(CommissionScope.SERVICE, OrderType.CARGO))
                 .thenReturn(Optional.of(rate(CommissionScope.SERVICE, true, "4")));
-        var result = commissions.calculate(OrderType.CARGO, VehicleType.TRUCK, new BigDecimal("1000"));
+        var result = commissions.calculate(OrderType.CARGO, "TRUCK", new BigDecimal("1000"));
         assertEquals(new BigDecimal("40.00"), result.commission());
         assertEquals(CommissionScope.SERVICE, result.appliedScope());
     }
@@ -55,16 +56,16 @@ class CommissionServiceImplTest {
     void absentSpecificSettingsUseGlobal() {
         when(repository.findByScopeAndVehicleTypeIsNullAndServiceTypeIsNull(CommissionScope.GENERAL))
                 .thenReturn(Optional.of(rate(CommissionScope.GENERAL, true, "3")));
-        var result = commissions.calculate(OrderType.CARGO, VehicleType.TRUCK, new BigDecimal("1000"));
+        var result = commissions.calculate(OrderType.CARGO, "TRUCK", new BigDecimal("1000"));
         assertEquals(new BigDecimal("30.00"), result.commission());
         assertEquals(CommissionScope.GENERAL, result.appliedScope());
     }
 
     @Test
     void explicitZeroPercentIsNotAbsence() {
-        when(repository.findByScopeAndVehicleType(CommissionScope.VEHICLE, VehicleType.PORTER))
+        when(repository.findByScopeAndVehicleType(CommissionScope.VEHICLE, "PORTER"))
                 .thenReturn(Optional.of(rate(CommissionScope.VEHICLE, true, "0")));
-        var result = commissions.calculate(OrderType.CARGO, VehicleType.PORTER, new BigDecimal("1000"));
+        var result = commissions.calculate(OrderType.CARGO, "PORTER", new BigDecimal("1000"));
         assertTrue(result.enabled());
         assertEquals(BigDecimal.ZERO, result.percent());
         assertEquals(new BigDecimal("0.00"), result.commission());
@@ -73,9 +74,9 @@ class CommissionServiceImplTest {
 
     @Test
     void disabledSpecificCommissionDoesNotFallThrough() {
-        when(repository.findByScopeAndVehicleType(CommissionScope.VEHICLE, VehicleType.PORTER))
+        when(repository.findByScopeAndVehicleType(CommissionScope.VEHICLE, "PORTER"))
                 .thenReturn(Optional.of(rate(CommissionScope.VEHICLE, false, null)));
-        var result = commissions.calculate(OrderType.CARGO, VehicleType.PORTER, new BigDecimal("1000"));
+        var result = commissions.calculate(OrderType.CARGO, "PORTER", new BigDecimal("1000"));
         assertFalse(result.enabled());
         assertEquals(new BigDecimal("0.00"), result.commission());
         verify(repository, never()).findByScopeAndServiceType(any(), any());
@@ -83,7 +84,7 @@ class CommissionServiceImplTest {
 
     @Test
     void absentEverythingMeansNoCommission() {
-        var result = commissions.calculate(OrderType.CARGO, VehicleType.TRUCK, new BigDecimal("1000"));
+        var result = commissions.calculate(OrderType.CARGO, "TRUCK", new BigDecimal("1000"));
         assertNull(result.appliedScope());
         assertFalse(result.enabled());
         assertEquals(new BigDecimal("0.00"), result.commission());

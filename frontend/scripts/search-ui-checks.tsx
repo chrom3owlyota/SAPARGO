@@ -178,6 +178,13 @@ function backHref() {
     return document.querySelector<HTMLAnchorElement>('.search-back')?.getAttribute('href');
 }
 
+const catalogVehicles = [
+    ['CAR', 'PASSENGER'],
+    ['MINIVAN', 'PASSENGER'],
+    ['PORTER', 'CARGO'],
+    ['GAZELLE', 'CARGO'],
+    ['TRUCK', 'CARGO'],
+].map(([code, usage]) => ({ code, nameRu: code, nameKy: code, active: true, appliesTo: [usage] }));
 export async function run() {
     for (const unsafe of [
         null,
@@ -227,6 +234,8 @@ export async function run() {
             };
         else if (url.pathname.includes('unread-count')) data = { count: 0, dialogs: 0 };
         else if (url.pathname === '/api/favorites' || url.pathname === '/api/promotions/active') data = [];
+        else if (url.pathname === '/api/catalog')
+            data = url.searchParams.get('kind') === 'VEHICLE_TYPE' ? catalogVehicles : [];
         return new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
     };
     let root: Root | null = null;
@@ -943,7 +952,7 @@ export async function run() {
                 null,
             );
             assert.equal(
-                collectPublication(type, { ...form, vehicleType: 'PLANE' }, account).errors.vehicleType,
+                collectPublication(type, { ...form, vehicleType: 'plane' }, account).errors.vehicleType,
                 'invalid',
             );
         }

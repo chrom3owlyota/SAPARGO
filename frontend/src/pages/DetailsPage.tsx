@@ -23,6 +23,7 @@ import { FavoriteButton } from '../components/Favorites';
 import { TripCapabilities } from '../components/TripCapabilities';
 import { cargoVehicle } from '../publications/draft';
 import { publicationBackPath } from '../navigation/publicationReturn';
+import { useColorName } from '../components/ColorSelect';
 
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
@@ -40,7 +41,8 @@ export default function DetailsPage() {
     const location = useLocation();
     const requestedType = (params.get('type') || 'trip') as PublicationType;
     const id = params.get('id') || '';
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
+    const colorName = useColorName();
     const backPath = publicationBackPath(params, location.state);
     const backLink = <BackLink className="sg-inline-action" to={backPath} replace />;
     const { account } = useSession();
@@ -186,7 +188,7 @@ export default function DetailsPage() {
                                     <>
                                         {row(
                                             'freeTransport.vehicle',
-                                            `${item.vehicle.brand} ${item.vehicle.model}, ${item.vehicle.color}`,
+                                            `${item.vehicle.brand} ${item.vehicle.model}, ${colorName(item.vehicle.color)}`,
                                         )}
                                         {cargoVehicle(item.vehicle.type) &&
                                             item.offeredSeats <= 1 &&
@@ -203,17 +205,28 @@ export default function DetailsPage() {
                                 {'weightKg' in item && type !== 'animals' && (
                                     <>
                                         {row('fields.weightKg', item.weightKg)}
-                                        {row('fields.dimensions', itemSizeLabel(item) || '—')}
+                                        {row('fields.dimensions', itemSizeLabel(item, language) || '—')}
                                     </>
                                 )}
                                 {'vehicleType' in item && (
                                     <>
                                         {row(
                                             'vehicle.fields.type',
-                                            item.vehicleType
-                                                ? t(`vehicleType.${item.vehicleType}`)
-                                                : t('search.anyTripVehicle'),
+                                            item.vehicleType ? (
+                                                <CatalogLabel kind="VEHICLE_TYPE" code={item.vehicleType} />
+                                            ) : (
+                                                t('search.anyTripVehicle')
+                                            ),
                                         )}
+                                        {'serviceCategory' in item &&
+                                            item.serviceCategory &&
+                                            row(
+                                                'fields.serviceCategory',
+                                                <CatalogLabel
+                                                    kind="SERVICE_CATEGORY"
+                                                    code={item.serviceCategory}
+                                                />,
+                                            )}
                                         {'loaders' in item &&
                                             type !== 'animals' &&
                                             row('fields.needsLoaders', yesNo(item.loaders > 0))}

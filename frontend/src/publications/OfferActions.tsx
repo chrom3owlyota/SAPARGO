@@ -6,6 +6,7 @@ import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { Cargo, Offer, Parcel, Ride } from '../types';
 import { Action, bishkekDateTime, DateTime, Guest, Money, State, Status } from '../components/ui';
+import { CatalogLabel } from '../components/Catalog';
 import { Contacts } from '../components/Contacts';
 import { ChatLink } from '../chat/ChatLink';
 import { OrderHistory } from '../components/OrderHistory';
@@ -55,6 +56,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
     if (offers.isPending) return <State />;
     if (offers.isError) return <State state="error" retry={() => void offers.refetch()} />;
     const active = offers.data.find((offer) => ['PENDING', 'ACCEPTED'].includes(offer.status));
+    const rejected = !owner && offers.data.some((offer) => offer.status === 'REJECTED');
     const selected =
         !owner &&
         offers.data.some(
@@ -91,7 +93,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
         !!account.vehicle &&
         !(animals && !account.vehicle.supportsAnimalTransport) &&
         !mismatch;
-    const canOffer = !owner && !active && open && suitable;
+    const canOffer = !owner && !active && !rejected && open && suitable;
     const emptyHint = offers.data.length
         ? null
         : owner
@@ -216,7 +218,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                             {offer.vehicle && (
                                 <p className="sg-muted">
                                     {offer.vehicle.brand} {offer.vehicle.model} ·{' '}
-                                    {t(`vehicleType.${offer.vehicle.type}`)}
+                                    <CatalogLabel kind="VEHICLE_TYPE" code={offer.vehicle.type} />
                                 </p>
                             )}
                             {offer.pickupAt && (
@@ -249,6 +251,24 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                                     variant="primary"
                                     action={() => act(`/api/${type}-offers/${offer.id}/accept`)}
                                 />
+                            )}
+                            {owner && open && offer.status === 'PENDING' && (
+                                <Action
+                                    label="details.offers.reject"
+                                    confirm="details.offers.rejectConfirm"
+                                    confirmDetails={
+                                        <>
+                                            <p>
+                                                {offer.driver.name} · <Money value={offer.price} />
+                                            </p>
+                                            <p className="sg-muted">{t('details.offers.rejectNote')}</p>
+                                        </>
+                                    }
+                                    action={() => act(`/api/${type}-offers/${offer.id}/reject`)}
+                                />
+                            )}
+                            {!owner && offer.status === 'REJECTED' && (
+                                <p className="details-hint">{t('details.offers.rejectedHint')}</p>
                             )}
                             {!owner && open && offer.status === 'PENDING' && (
                                 <Action
@@ -300,6 +320,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                 {emptyHint && <p className="details-hint details-offers__empty">{t(emptyHint)}</p>}
                 {!owner &&
                     !active &&
+                    !rejected &&
                     open &&
                     (role !== 'driver' || !account.vehicle ? (
                         <RolePrompt driver />

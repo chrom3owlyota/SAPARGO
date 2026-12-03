@@ -272,9 +272,31 @@ export async function run() {
         settingsGate = undefined;
         await settle(() => !replySwitch.disabled && !!document.querySelector('.chat-auto-reply__saved'));
         assert.deepEqual(settings, { enabled: true, text: 'Готов ответить' });
+        await type('#auto-reply-text', 'Финальный');
+        let releaseDraft!: () => void;
+        settingsGate = new Promise((resolve) => {
+            releaseDraft = resolve;
+        });
+        await saveReply();
+        await settle(() => settingsWrites.length === 4);
+        await type('#auto-reply-text', 'Финальный текст');
+        await act(async () => releaseDraft());
+        settingsGate = undefined;
+        await settle(() => !replySwitch.disabled);
+        assert.equal(
+            document.querySelector<HTMLTextAreaElement>('#auto-reply-text')!.value,
+            'Финальный текст',
+            'Text typed while saving must stay in the field',
+        );
+        assert.equal(
+            document.querySelector('.chat-auto-reply__saved'),
+            null,
+            'The acknowledgement applies to the submitted text, not the draft',
+        );
+        assert.equal(settings.text, 'Финальный');
         await act(async () => replySwitch.click());
         await settle(() => !settings.enabled && replySwitch.getAttribute('aria-checked') === 'false');
-        assert.equal(settings.text, 'Готов ответить');
+        assert.equal(settings.text, 'Финальный');
         await act(async () =>
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
         );

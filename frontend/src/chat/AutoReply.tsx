@@ -24,11 +24,11 @@ function AutoReplyForm({
     const [text, setText] = useState(value.text);
     const [error, setError] = useState<unknown>();
     const [fieldError, setFieldError] = useState('');
-    const [saved, setSaved] = useState(false);
+    const [saved, setSaved] = useState<string>();
     async function save(event: FormEvent) {
         event.preventDefault();
         if (busy) return;
-        setSaved(false);
+        setSaved(undefined);
         setError(undefined);
         if (value.enabled && !text.trim()) {
             setFieldError('required');
@@ -36,10 +36,11 @@ function AutoReplyForm({
         }
         setFieldError('');
         try {
-            const result = await saveText(text);
+            const submitted = text;
+            const result = await saveText(submitted);
             if (!result) return;
-            setText(result.text);
-            setSaved(true);
+            setText((draft) => (draft === submitted ? result.text : draft));
+            setSaved(result.text);
         } catch (caught) {
             if (caught instanceof ApiError && caught.fieldErrors.text) setFieldError(caught.fieldErrors.text);
             else setError(caught);
@@ -57,7 +58,6 @@ function AutoReplyForm({
                     placeholder={t('chat.autoReply.placeholder')}
                     onChange={(event) => {
                         setText(event.target.value);
-                        setSaved(false);
                     }}
                 />
             </Field>
@@ -69,7 +69,7 @@ function AutoReplyForm({
                 <button className="sg-btn sg-btn--primary" disabled={busy} aria-busy={busy}>
                     {t('chat.autoReply.save')}
                 </button>
-                {saved && (
+                {saved !== undefined && saved === text && (
                     <span className="chat-auto-reply__saved" role="status">
                         {t('chat.autoReply.saved')}
                     </span>

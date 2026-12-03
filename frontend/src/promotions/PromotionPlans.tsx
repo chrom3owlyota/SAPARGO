@@ -130,7 +130,7 @@ export function PromotionPlans({
                                 <span>{t('promotion.status.ACTIVE')}</span>
                                 {active.endsAt && (
                                     <span className="promo-service-until">
-                                        {language === 'ru' && <>{t('promotion.until')} </>}
+                                        {language !== 'ky' && <>{t('promotion.until')} </>}
                                         <DateTime value={active.endsAt} />
                                         {language === 'ky' && <> {t('promotion.until')}</>}
                                     </span>

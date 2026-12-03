@@ -30,7 +30,7 @@
 
 `GET /api/auth/rules` доступен без входа и возвращает действующие ограничения для интерфейса: `{"nameMinLength":1,"nameMaxLength":100,"passwordMinLength":8,"passwordMaxLength":64,"passwordMaxUtf8Bytes":72}`. Регистрация, смена и восстановление используют одну серверную проверку нового пароля; интерфейс получает её пределы через этот API. Новая политика не применяется к текущему паролю при его проверке. Новый пароль с любым пробельным символом недопустим: `fieldErrors.password = password_whitespace`. Длина считается одинаково в Java и JavaScript (единицы UTF-16), предел байт — по UTF-8. Проверка длины не является защитой от перебора; требования к регистру, цифрам и специальным символам текущей политикой не заданы.
 
-Язык - `ru`/`ky` (код кыргызского - `ky`, не `kg`). Для гостя по умолчанию `ru`, затем выбор браузера. При регистрации сохраняется текущий выбор; после входа `/api/account` возвращает язык аккаунта. `PATCH /api/account/language` сохраняет смену для следующих входов. По стабильным кодам ошибок фронт выбирает текст RU/KY; текст пользователя автоматически не переводится.
+Язык - `ru`/`ky`/`en` (код кыргызского - `ky`, не `kg`). Эти значения принимают регистрация, смена языка аккаунта и параметр `language` поиска мест. Для гостя по умолчанию `ru`, выбор сохраняется в браузере. При регистрации сохраняется текущий выбор; после входа `/api/account` возвращает язык аккаунта. `PATCH /api/account/language` сохраняет смену для следующих входов. По стабильным кодам ошибок фронт выбирает текст RU/KY/EN; письмо восстановления пароля отправляется на языке аккаунта; текст пользователя автоматически не переводится.
 
 ## 3. Входные DTO
 
@@ -39,14 +39,14 @@
 | DTO | Поля и ограничения |
 | --- | --- |
 | `LocationRequest` | `label`: 1-255; `latitude`, `longitude`: координаты; `localityKey`: 1-100, стабильный ключ населённого пункта; `localityName`: 1-100, название для отображения. Поля берутся из выбранного результата карты, а не только из набранного текста |
-| `VehicleRequest` | `type`: CAR/MINIVAN/PORTER/GAZELLE/TRUCK; `brand`, `model`, `color`: 1-100; `licensePlate`: 1-20; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для PORTER/GAZELLE/TRUCK, иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
-| `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky; `phone`: необязательно для клиента, обязательно при автомобиле; `phoneCountry`: ISO страны, правила — [phone-numbers.md](phone-numbers.md); `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
+| `VehicleRequest` | `type`: активный код из справочника `VEHICLE_TYPE` (иначе `type: invalid`); `brand`, `model`: 1-100; `color`: обязательный код цвета WHITE/BLACK/GRAY/SILVER/RED/BLUE/LIGHT_BLUE/GREEN/BEIGE/BROWN/YELLOW/ORANGE/PURPLE/BURGUNDY/GOLD, другое значение — 400 `validation_failed` с `fieldErrors.color = invalid_color` (`vehicle.color` при регистрации); `licensePlate`: 1-20; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для грузового типа (применимость только CARGO), иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
+| `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky/en; `phone`: необязательно для клиента, обязательно при автомобиле; `phoneCountry`: ISO страны, правила — [phone-numbers.md](phone-numbers.md); `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
 | `PhoneUpdateRequest` | `phone`: национальная часть или полный международный номер; `phoneCountry`: ISO из GET `/api/phone-countries`; запись в E.164, проверка длины и диапазона страны; совместимость старых запросов описана в [phone-numbers.md](phone-numbers.md) |
-| `LanguageUpdateRequest` | `language`: ru/ky |
+| `LanguageUpdateRequest` | `language`: ru/ky/en |
 | `NameUpdateRequest` | `name`: 1-100, как при регистрации |
 | `TripCreateRequest` | `from`, `to`: LocationRequest; `departureAt`; `offeredSeats`: целое 0..passengerCapacity автомобиля, для грузового автомобиля (PORTER, GAZELLE, TRUCK) только 0 или 1, дробное количество мест отклоняется; `pricePerPassenger`: деньги, обязательно при offeredSeats > 0, иначе null; `allowsParcels`, `allowsBaggage`, `allowsAnimals`: boolean; `allowsAnimals` необязательно и по умолчанию false; `comment`: необязательно ≤1000. Есть хотя бы место или allowsParcels=true. Ошибки мест возвращаются в `fieldErrors.offeredSeats`: `out_of_range`, `cargo_one_passenger`, `passenger_capacity`, `trip_needs_capability`, для дробного числа `invalid_precision` |
-| `CargoRequestCreateRequest` | `from`, `to`, `departureAt`; `vehicleType`: PORTER/GAZELLE/TRUCK; `cargoType`: 1-200; `weightKg`; `lengthM`, `widthM`, `heightM`: габариты в метрах, от 0,01 до 30, до двух знаков после запятой, указываются все три; `dimensions`: до 1000 символов, только для старых клиентов без отдельных габаритов; `budget`: деньги; `comment`: необязательно ≤1000 |
-| `AnimalRequestCreateRequest` | `from`, `to`, `departureAt`; `animalType`: HORSES/COWS/SHEEP/GOATS/OTHER; `animalCount`: целое 1–10 000; `vehicleType`: PORTER/GAZELLE/TRUCK, иначе `fieldErrors.vehicleType=invalid`; `budget`: деньги; `comment`: необязательно ≤1000; `recipient`: AnimalRecipientRequest, необязателен для совместимости (по умолчанию SENDER), см. [animal-recipient.md](animal-recipient.md). Вес, габариты, грузчики и `cargoType` не передаются |
+| `CargoRequestCreateRequest` | `from`, `to`, `departureAt`; `vehicleType`: активный тип транспорта с применимостью CARGO; `serviceCategory`: необязательно, активная категория услуги с применимостью CARGO; `cargoType`: 1-200; `weightKg`; `lengthM`, `widthM`, `heightM`: габариты в метрах, от 0,01 до 30, до двух знаков после запятой, указываются все три; `dimensions`: до 1000 символов, только для старых клиентов без отдельных габаритов; `budget`: деньги; `comment`: необязательно ≤1000 |
+| `AnimalRequestCreateRequest` | `from`, `to`, `departureAt`; `animalType`: HORSES/COWS/SHEEP/GOATS/OTHER; `animalCount`: целое 1–10 000; `vehicleType`: активный тип транспорта с применимостью CARGO, иначе `fieldErrors.vehicleType=invalid`; `serviceCategory`: необязательно, активная категория с применимостью ANIMALS; `budget`: деньги; `comment`: необязательно ≤1000; `recipient`: AnimalRecipientRequest, необязателен для совместимости (по умолчанию SENDER), см. [animal-recipient.md](animal-recipient.md). Вес, габариты, грузчики и `cargoType` не передаются |
 | `SeatsUpdateRequest` | `offeredSeats`: целое 0..вместимость авто, для грузового автомобиля не больше 1, не ниже числа подтверждённых пассажиров; вместимость и тип берутся на момент публикации. Для старых грузовых поездок ранее указанные места и подтверждённые пассажиры сохраняются, новое значение ограничено одним местом. Коды ошибок те же, что при создании поездки; если offeredSeats > 0, в поездке уже должна быть цена за место |
 | `ParcelCreateRequest` | `description`: 1-1000; подсказка формы просит указать тип, вес и размеры |
 | `PriceRequest` | `price`: деньги, общая стоимость перевозки |
@@ -56,13 +56,13 @@
 
 ## 4. Ответы
 
-`LocationResponse` повторяет поля LocationRequest. `VehicleResponse` содержит `id` и все поля VehicleRequest; полный ответ доступен владельцу. `PublicVehicleResponse` содержит `id`, `type`, `brand`, `model`, `color`, `passengerCapacity`, `loadCapacityKg`, `bodyType`, `supportsAnimalTransport`, без госномера. `UserSummaryResponse`: только `id`, `name`.
+`LocationResponse` повторяет поля LocationRequest. `VehicleResponse` содержит `id` и все поля VehicleRequest; полный ответ доступен владельцу. `PublicVehicleResponse` содержит `id`, `type`, `brand`, `model`, `color`, `passengerCapacity`, `loadCapacityKg`, `bodyType`, `supportsAnimalTransport`, без госномера. `UserSummaryResponse`: только `id`, `name`. `color` в ответах — код цвета; у автомобилей, добавленных до появления списка, может остаться прежний текст, если миграция 041 не распознала его.
 
 | DTO | Поля |
 | --- | --- |
 | `AccountResponse` | `id`, `name`, `email`, `phone` (null допустим), `roles` (массив CLIENT/DRIVER/ADMIN), `language`, `vehicle` (VehicleResponse или null), `restriction` (действующее ограничение аккаунта или null, раздел 23) |
 | `TripResponse` | `id`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `from`, `to`, `departureAt`, `offeredSeats`, `availableSeats`, `pricePerPassenger`, `allowsParcels`, `allowsBaggage`, `allowsAnimals`, `comment`, `status`, `acceptingRequests` (boolean), `createdAt`, `updatedAt` |
-| `CargoRequestResponse` | `id`, `client` (UserSummaryResponse), `from`, `to`, `departureAt`, `vehicleType`, `cargoType`, `weightKg`, `dimensions`, `budget`, `comment`, `status`, `acceptingOffers` (boolean), `createdAt`, `updatedAt`, `requestType` (CARGO/ANIMALS), `animalType`, `animalCount`. Для ANIMALS поля `cargoType`, `weightKg`, `dimensions` равны null |
+| `CargoRequestResponse` | `id`, `client` (UserSummaryResponse), `from`, `to`, `departureAt`, `vehicleType`, `cargoType`, `weightKg`, `dimensions`, `budget`, `comment`, `status`, `acceptingOffers` (boolean), `createdAt`, `updatedAt`, `requestType` (CARGO/ANIMALS), `animalType`, `animalCount`, `serviceCategory` (код или null). Для ANIMALS поля `cargoType`, `weightKg`, `dimensions` равны null |
 | `PassengerRequestResponse` | `id`, `tripId`, `passenger` (UserSummaryResponse), `status`, `agreedPrice` (null до подтверждения), `createdAt`, `updatedAt` |
 | `ParcelRequestResponse` | `id`, `tripId`, `sender` (UserSummaryResponse), `description`, `price` (null до цены), `status`, `createdAt`, `updatedAt` |
 | `CargoOfferResponse` | `id`, `cargoRequestId`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `price`, `comment`, `status`, `createdAt`, `updatedAt` |
@@ -76,7 +76,7 @@
 Пример TripResponse (для примеров ниже `trip` означает полный объект этой формы):
 
 ```json
-{"id":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","driver":{"id":"2c4e8a91-5b6d-4f20-a7c3-91d2e5f6a8b4","name":"Водитель"},"vehicle":{"id":"9a1c5e72-3d84-4b6f-8e20-c7a9d1f4b563","type":"CAR","brand":"Toyota","model":"Camry","color":"Белый","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"allowsAnimals":false,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
+{"id":"7b7f3d4a-7b0e-4c2a-9f5d-1e8a6b3c4d21","driver":{"id":"2c4e8a91-5b6d-4f20-a7c3-91d2e5f6a8b4","name":"Водитель"},"vehicle":{"id":"9a1c5e72-3d84-4b6f-8e20-c7a9d1f4b563","type":"CAR","brand":"Toyota","model":"Camry","color":"WHITE","passengerCapacity":4,"loadCapacityKg":null,"bodyType":null},"from":{"label":"Бишкек","latitude":42.8746,"longitude":74.5698,"localityKey":"example:b:g","localityName":"Бишкек"},"to":{"label":"Нарын","latitude":41.4287,"longitude":75.9911,"localityKey":"example:n:g","localityName":"Нарын"},"departureAt":"2026-10-08T11:00:00+06:00","offeredSeats":3,"availableSeats":3,"pricePerPassenger":"700.00","allowsParcels":true,"allowsBaggage":true,"allowsAnimals":false,"comment":null,"status":"PUBLISHED","acceptingRequests":true,"createdAt":"2026-10-04T12:00:00+06:00","updatedAt":"2026-10-04T12:00:00+06:00"}
 ```
 
 Ключи `example:*` только для примера JSON; не создаются из названий городов. Правила формирования ключей описаны в [maps.md](maps.md).
@@ -133,7 +133,7 @@
 | POST `/api/cargo-requests/{id}/cancel` | Автор либо выбранный водитель; без тела | 200 CargoRequestResponse, status=CANCELLED | 409 invalid_state |
 | POST `/api/cargo-requests/{id}/complete` | Только выбранный водитель; без тела; не раньше `departureAt` | 200 CargoRequestResponse, status=COMPLETED | 409 invalid_state/departure_not_reached |
 
-Фильтры поездок: `mode=passenger|parcel` (по умолчанию `passenger`), `fromLocalityKey`, `toLocalityKey`, `date`, `minSeats`, `maxPrice`, `vehicleType`, `allowsAnimals`, `page`, `size`. Фильтры грузовых заявок: `fromLocalityKey`, `toLocalityKey`, `date`, `vehicleType`, `sort`, `page`, `size`. `sort` (так же для `GET /api/animal-requests`): `DEPARTURE` (по умолчанию: сначала продвигаемые, затем ближайшая перевозка), `PUBLISHED` (сначала новые), `PRICE_ASC`, `PRICE_DESC` (по бюджету). При равных значениях порядок задаёт время перевозки и `id`, поэтому страницы не пересекаются. Неизвестное значение - 400 invalid_request. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи населённых пунктов кодируются через `URLSearchParams`. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
+Фильтры поездок: `mode=passenger|parcel` (по умолчанию `passenger`), `fromLocalityKey`, `toLocalityKey`, `date`, `minSeats`, `maxPrice`, `vehicleType`, `allowsAnimals`, `page`, `size`. Фильтры грузовых заявок: `fromLocalityKey`, `toLocalityKey`, `date`, `vehicleType`, `serviceCategory`, `sort`, `page`, `size`. `sort` (так же для `GET /api/animal-requests`): `DEPARTURE` (по умолчанию: сначала продвигаемые, затем ближайшая перевозка), `PUBLISHED` (сначала новые), `PRICE_ASC`, `PRICE_DESC` (по бюджету). При равных значениях порядок задаёт время перевозки и `id`, поэтому страницы не пересекаются. Неизвестное значение - 400 invalid_request. Фильтры необязательны для начальной ленты, заданные применяются совместно. Форма поиска просит обе точки и дату. Ключи населённых пунктов кодируются через `URLSearchParams`. Груз ищется по населённым пунктам, а не точным адресам; тип транспорта совпадает с фильтром.
 
 Параметры `GET /api/trips`:
 
@@ -141,10 +141,10 @@
 | --- | --- | --- |
 | `minSeats` | Целое число от `1` и выше | Только `mode=passenger`; выбирает поездки, где свободных мест не меньше значения. Свободные места вычисляются как `offeredSeats` минус подтверждённые заявки пассажиров. |
 | `maxPrice` | Неотрицательное десятичное число, максимум 2 знака после точки, например `600`, `600.5`, `600.00` | Только `mode=passenger`; цена за одного пассажира должна быть не выше значения. |
-| `vehicleType` | `CAR`, `MINIVAN`, `PORTER`, `GAZELLE`, `TRUCK` | `mode=passenger` и `mode=parcel`; фильтрует по типу автомобиля поездки. |
+| `vehicleType` | Код из справочника `VEHICLE_TYPE` | `mode=passenger` и `mode=parcel`; фильтрует по типу автомобиля поездки. |
 | `allowsAnimals` | `true` или `false` | Только `mode=passenger`; `true` - только поездки, в которых водитель разрешил перевозку животных, `false` - только поездки с запретом. Без параметра показываются оба варианта. |
 
-Параметры `minSeats`, `maxPrice` и `allowsAnimals` не поддерживаются в режиме `parcel`; передача этих параметров в режиме `parcel` возвращает `400 invalid_request`. Для `vehicleType` регистр имеет значение. Неверный формат, значение вне допустимого диапазона или неизвестный тип транспорта возвращает `400 invalid_request`. Отсутствующий параметр не ограничивает выдачу. Быстрые даты «Сегодня» и «Завтра» в форме вычисляются по часовому поясу `Asia/Bishkek` (UTC+06:00), а выбор даты вручную остаётся доступен.
+Параметры `minSeats`, `maxPrice` и `allowsAnimals` не поддерживаются в режиме `parcel`; передача этих параметров в режиме `parcel` возвращает `400 invalid_request`. Для `vehicleType` регистр имеет значение. Неверный формат или значение вне допустимого диапазона возвращает `400 invalid_request`; для `vehicleType` и `serviceCategory` проверяется формат кода, а код, которого нет в справочнике, даёт пустую выдачу. Отсутствующий параметр не ограничивает выдачу. Быстрые даты «Сегодня» и «Завтра» в форме вычисляются по часовому поясу `Asia/Bishkek` (UTC+06:00), а выбор даты вручную остаётся доступен.
 
 Пример запроса с несколькими фильтрами: `GET /api/trips?mode=passenger&fromLocalityKey=example%3Ab%3Ag&toLocalityKey=example%3An%3Ag&date=2026-10-15&minSeats=4&maxPrice=600&vehicleType=MINIVAN&allowsAnimals=true`. Запрос `GET /api/trips?minSeats=abc` возвращает `400` и `{"status":400,"code":"invalid_request","fieldErrors":{}}`. Успешный запрос возвращает страницу с `TripResponse` выше; пустой результат - 200 `{"items":[],"page":0,"size":20,"totalElements":0}`.
 
@@ -197,12 +197,13 @@
 | POST `/api/parcel-requests/{id}/reject` | Водитель до цены или отправитель после цены; без тела | 200 ParcelRequestResponse, REJECTED | 409 invalid_state |
 | POST `/api/parcel-requests/{id}/cancel` | Участники; без тела | 200 ParcelRequestResponse, CANCELLED | 409 invalid_state |
 | GET `/api/parcel-requests/{id}/contacts` | Участники после подтверждения; без тела | 200 TransportContactsResponse | 409 contacts_unavailable |
-| POST `/api/cargo-requests/{cargoRequestId}/offers` | Водитель с телефоном/авто, не автор; CargoOfferCreateRequest | 201 CargoOfferResponse, PENDING | 409 duplicate_offer/publication_closed/vehicle_required/phone_required/vehicle_type_mismatch; 403 self_request |
+| POST `/api/cargo-requests/{cargoRequestId}/offers` | Водитель с телефоном/авто, не автор; CargoOfferCreateRequest | 201 CargoOfferResponse, PENDING | 409 duplicate_offer/offer_rejected/publication_closed/vehicle_required/phone_required/vehicle_type_mismatch; 403 self_request |
 | GET `/api/cargo-requests/{cargoRequestId}/offers` | Автор заявки; page/size | 200 страница CargoOfferResponse | 403 forbidden |
 | GET `/api/my/cargo-offers` | Водитель; scope/page/size | 200 страница своих CargoOfferResponse | 401 authentication_required; 400 invalid_request |
 | GET `/api/cargo-offers/{id}` | Водитель предложения или автор заявки; без тела | 200 CargoOfferResponse | 404 not_found |
 | POST `/api/cargo-offers/{id}/accept` | Автор заявки; без тела | 200 CargoOfferResponse, ACCEPTED; родитель DRIVER_SELECTED | 409 driver_already_selected/publication_closed/invalid_state |
 | POST `/api/cargo-offers/{id}/withdraw` | Водитель предложения; без тела | 200 CargoOfferResponse, WITHDRAWN | 409 invalid_state |
+| POST `/api/cargo-offers/{id}/reject` | Автор заявки; без тела; только PENDING в открытой заявке | 200 CargoOfferResponse, REJECTED; заявка остаётся OPEN | 403 водителю предложения, 404 постороннему, 409 invalid_state/publication_closed |
 | GET `/api/cargo-offers/{id}/contacts` | Участники принятого предложения; без тела | 200 TransportContactsResponse | 409 contacts_unavailable |
 
 После изменения заявки интерфейс обновляет её и родительскую публикацию, получая актуальные места и статус с сервера.
@@ -225,7 +226,7 @@
 | PassengerRequest | PENDING → CONFIRMED/REJECTED/CANCELLED/CLOSED; CONFIRMED → COMPLETED/CANCELLED |
 | ParcelRequest | WAITING_PRICE → PRICE_OFFERED/REJECTED/CANCELLED/CLOSED; PRICE_OFFERED → CONFIRMED/REJECTED/CANCELLED/CLOSED; CONFIRMED → COMPLETED/CANCELLED |
 | CargoRequest | OPEN → DRIVER_SELECTED/CANCELLED; DRIVER_SELECTED → COMPLETED/CANCELLED |
-| CargoOffer | PENDING → ACCEPTED/NOT_SELECTED/WITHDRAWN; ACCEPTED сохраняется как результат выбора, дальнейшее состояние перевозки читается из CargoRequest |
+| CargoOffer | PENDING → ACCEPTED/NOT_SELECTED/WITHDRAWN/REJECTED; ACCEPTED сохраняется как результат выбора, дальнейшее состояние перевозки читается из CargoRequest |
 
 Коды неизменны между языками. Переводы пользовательских статусов берутся из прототипа.
 
@@ -234,7 +235,7 @@
 - Повторная отмена CANCELLED - 200 без изменений. REJECTED/CLOSED/COMPLETED не превращаются в CANCELLED. В транзакции отмены поездки PENDING/CONFIRMED и незавершённые посылки отменяются; закрытые ранее сохраняются. При завершении подтверждённые получают COMPLETED, ожидающие - CLOSED.
 - До departureAt разрешены создание и подтверждение. После времени PENDING пассажиры и WAITING_PRICE/PRICE_OFFERED посылки получают CLOSED. Проверка выполняется при каждом действии и чтении; плановая очистка может дополнять её, но не заменяет. Подтверждённые остаются до отмены/завершения.
 - У груза нет дополнительного enum CLOSED: после departureAt `acceptingOffers=false`, ожидающие предложения получают NOT_SELECTED. OPEN может сохраняться как историческое состояние «исполнитель не выбран», но не попадает в активную ленту.
-- Один водитель имеет не более одного PENDING/ACCEPTED предложения на грузовую заявку. При выборе одного предложения атомарно меняются оно, CargoRequest и остальные PENDING → NOT_SELECTED. Одновременный второй выбор - 409 driver_already_selected. Повторный выбор того же принятого предложения - 200 без изменений. Отзыв только PENDING, повтор WITHDRAWN - 200. Для выбранного водителя отмена выполняется через родительскую грузовую заявку.
+- Один водитель имеет не более одного PENDING/ACCEPTED предложения на грузовую заявку. При выборе одного предложения атомарно меняются оно, CargoRequest и остальные PENDING → NOT_SELECTED. Одновременный второй выбор - 409 driver_already_selected. Повторный выбор того же принятого предложения - 200 без изменений. Отзыв только PENDING, повтор WITHDRAWN - 200. Автор заявки может отклонить одно PENDING предложение (REJECTED): заявка остаётся OPEN, остальные предложения и приём новых сохраняются, отказ не считается отменой заказа. Повторное отклонение - 200 без изменений, принять отклонённое предложение нельзя (409 invalid_state). Водитель отклонённого предложения не может отправить новое по этой заявке (409 offer_rejected). Для выбранного водителя отмена выполняется через родительскую грузовую заявку.
 - Автомобиль предложения должен совпадать с требуемым типом. Вес/габариты/кузов видны водителю; автоматического расчёта размещения нет.
 - Посылка не меняет пассажирские места. Цену можно предложить один раз в WAITING_PRICE; затем отправитель принимает или отклоняет её. После согласования цена сохраняется неизменной.
 - Изменение мест или исполнителя выполняется в транзакции. Порядок блокировок: сначала родительская поездка или грузовая заявка, затем зависимая запись.
@@ -267,7 +268,7 @@
 
 | Метод и адрес | Запрос | Успех | Ошибки |
 | --- | --- | --- | --- |
-| GET `/api/maps/places` | Все; `q`: 2-200 символов, `language`: ru/ky (по умолчанию ru) | 200 `{"items":[LocationResponse]}`, максимум 10; пустой список, если нет совпадений | 400 invalid_request; 503 map_unavailable; 429 map_rate_limited |
+| GET `/api/maps/places` | Все; `q`: 2-200 символов, `language`: ru/ky/en (по умолчанию ru) | 200 `{"items":[PlaceResponse]}`, максимум 10: поля LocationResponse плюс `name`, `type` (CITY, VILLAGE, AIRPORT, STATION, BUS_STATION, DISTRICT, PLACE) и `area`; пустой список, если нет совпадений | 400 invalid_request; 503 map_unavailable; 429 map_rate_limited |
 | GET `/api/maps/route` | Все; `fromLatitude`, `fromLongitude`, `toLatitude`, `toLongitude`: координаты | 200 `{"geometry":{"type":"LineString","coordinates":[[74.5698,42.8746],[75.9911,41.4287]]},"distanceMeters":310000,"durationSeconds":18000}` | 422 route_not_found; 503 map_unavailable; 429 map_rate_limited |
 
 Пример geometry показывает только формат: реальный ответ содержит все точки автомобильного маршрута поставщика, а не две точки прямой линии. В GeoJSON сначала долгота, затем широта. Distance/duration - неотрицательные числа. Карту отображает `frontend/src/components/RouteMap.tsx`. Лимиты запросов, таймауты и кеш описаны в [maps.md](maps.md). Произвольные URL поставщика из браузера сервер не принимает.
@@ -399,7 +400,7 @@ Email, телефон, госномер, язык и роли в публичн�
 | CargoRequest | OPEN с departureAt позже текущего времени; DRIVER_SELECTED | COMPLETED, CANCELLED; OPEN с прошедшим departureAt (исполнитель не выбран) |
 | PassengerRequest | PENDING, CONFIRMED | COMPLETED, CANCELLED, REJECTED, CLOSED |
 | ParcelRequest | WAITING_PRICE, PRICE_OFFERED, CONFIRMED | COMPLETED, CANCELLED, REJECTED, CLOSED |
-| CargoOffer | PENDING; ACCEPTED, если родительская заявка DRIVER_SELECTED | NOT_SELECTED, WITHDRAWN; ACCEPTED, если родительская заявка COMPLETED или CANCELLED |
+| CargoOffer | PENDING; ACCEPTED, если родительская заявка DRIVER_SELECTED | NOT_SELECTED, WITHDRAWN, REJECTED; ACCEPTED, если родительская заявка COMPLETED или CANCELLED |
 
 Прошедшая поездка без подтверждённых пассажиров и посылок переходит в history, в `/api/my/activity` она получает статус `EXPIRED`. Статус поездки и заявок при этом не меняется, заказ не завершается, комиссия не начисляется. Прошедшая поездка с подтверждённым пассажиром или посылкой остаётся в active, пока водитель не завершит или не отменит её по обычным правилам. Одна поездка всегда попадает только в один из двух списков. Перед фильтрацией выполняется та же проверка времени, что и при чтении: ожидающие заявки прошедших поездок получают CLOSED и попадают в history.
 
@@ -488,12 +489,13 @@ ParcelOrderResponse содержит `id`, `sender: {id, name}`, `from`, `to`, `
 
 | Метод и URL | Кто и что передаёт | Успех | Ошибки сценария |
 | --- | --- | --- | --- |
-| POST `/api/parcel-orders/{parcelOrderId}/offers` | Водитель с телефоном и авто, JSON `{price, pickupAt, comment?}` | 201 ParcelOfferResponse, `PENDING` | 400 `validation_failed`, 403 `self_request`, 409 `duplicate_offer` или `publication_closed` |
+| POST `/api/parcel-orders/{parcelOrderId}/offers` | Водитель с телефоном и авто, JSON `{price, pickupAt, comment?}` | 201 ParcelOfferResponse, `PENDING` | 400 `validation_failed`, 403 `self_request`, 409 `duplicate_offer`, `offer_rejected` или `publication_closed` |
 | GET `/api/parcel-orders/{parcelOrderId}/offers` | Автор публикации, `page` и `size` | 200 страница ParcelOfferResponse | 403 для другого пользователя |
 | GET `/api/my/parcel-offers` | Свои предложения, `scope=active/history` или без фильтра, `page` и `size` | 200 страница ParcelOfferResponse | 400 `invalid_request` |
 | GET `/api/parcel-offers/{id}` | Водитель предложения или отправитель | 200 ParcelOfferResponse | 404 для постороннего |
 | POST `/api/parcel-offers/{id}/accept` | Автор публикации выбирает водителя | 200 ParcelOfferResponse, `ACCEPTED` | 403 для другого пользователя, 409 при выборе другого водителя или закрытии |
 | POST `/api/parcel-offers/{id}/withdraw` | Водитель отзывает своё ожидающее предложение | 200 ParcelOfferResponse, `WITHDRAWN` | 403 для другого водителя, 409 при недопустимом переходе |
+| POST `/api/parcel-offers/{id}/reject` | Отправитель отклоняет одно ожидающее предложение, публикация остаётся `OPEN` | 200 ParcelOfferResponse, `REJECTED` | 403 не отправителю, 409 `invalid_state` или `publication_closed` |
 | GET `/api/parcel-offers/{id}/contacts` | Два участника после выбора и после завершения | 200 TransportContactsResponse | 409 `contacts_unavailable` до согласования; 404 для постороннего при действующем соглашении |
 | POST `/api/parcel-orders/{parcelOrderId}/complete` | Выбранный водитель завершает перевозку не раньше `pickupAt` выбранного предложения | 200 ParcelOfferResponse выбранного предложения | 403 при отсутствии права, 404 для неизвестного ID, 409 departure_not_reached |
 
@@ -557,12 +559,13 @@ RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`
 
 | Метод и URL | Кто и что передаёт | Успех | Ошибки сценария |
 | --- | --- | --- | --- |
-| POST `/api/ride-requests/{rideRequestId}/offers` | Водитель с телефоном и авто, JSON `{price, comment?}` | 201 RideOfferResponse, `PENDING` | 400 `validation_failed`, 403 `self_request`, 409 `duplicate_offer` или `publication_closed` |
+| POST `/api/ride-requests/{rideRequestId}/offers` | Водитель с телефоном и авто, JSON `{price, comment?}` | 201 RideOfferResponse, `PENDING` | 400 `validation_failed`, 403 `self_request`, 409 `duplicate_offer`, `offer_rejected` или `publication_closed` |
 | GET `/api/ride-requests/{rideRequestId}/offers` | Автор публикации, `page` и `size` | 200 страница RideOfferResponse | 403 для другого пользователя |
 | GET `/api/my/ride-offers` | Свои предложения, `scope=active/history` или без фильтра, `page` и `size` | 200 страница RideOfferResponse | 400 `invalid_request` |
 | GET `/api/ride-offers/{id}` | Водитель предложения или пассажир | 200 RideOfferResponse | 404 для постороннего |
 | POST `/api/ride-offers/{id}/accept` | Автор публикации выбирает водителя | 200 RideOfferResponse, `ACCEPTED` | 403 для другого пользователя, 409 при выборе другого водителя или закрытии |
 | POST `/api/ride-offers/{id}/withdraw` | Водитель отзывает своё ожидающее предложение | 200 RideOfferResponse, `WITHDRAWN` | 403 для другого водителя, 409 при недопустимом переходе |
+| POST `/api/ride-offers/{id}/reject` | Пассажир отклоняет одно ожидающее предложение, публикация остаётся `OPEN` | 200 RideOfferResponse, `REJECTED` | 403 не пассажиру, 409 `invalid_state` или `publication_closed` |
 | GET `/api/ride-requests/{rideRequestId}/contacts` | Два участника после выбора и после завершения | 200 TransportContactsResponse | 409 `contacts_unavailable` до согласования; 403 для постороннего при действующем соглашении |
 | POST `/api/ride-requests/{id}/complete` | Выбранный водитель завершает перевозку не раньше `departureAt` | 200 RideRequestResponse со статусом COMPLETED | 403 при отсутствии права, 404 для неизвестного ID, 409 departure_not_reached |
 
@@ -625,7 +628,7 @@ RideRequestResponse содержит `id`, `passenger: {id, name}`, `from`, `to`
 | Что | Правило |
 | --- | --- |
 | Откуда | `fromLocalityKey` = населённый пункт назначения завершённой перевозки |
-| Источники | `GET /api/ride-requests`, `GET /api/parcel-orders` и `GET /api/cargo-requests` с `vehicleType` = тип автомобиля водителя; для легкового автомобиля и минивэна грузовые заявки не запрашиваются |
+| Источники | `GET /api/ride-requests`, `GET /api/parcel-orders` и `GET /api/cargo-requests` с `vehicleType` = тип автомобиля водителя; для пассажирского типа транспорта грузовые заявки не запрашиваются |
 | Запрос | `page=0`, `size=50`; адреса поиска уже возвращают только действующие записи, ближайшие сначала |
 | Окно дат | 3 дня по времени Бишкека: сегодня, завтра, послезавтра. Для заявок «Мне нужно ехать» и грузов - дата `departureAt`, для посылок - `date` |
 | Исключения | Свои заказы водителя (автор совпадает с текущим аккаунтом) |
@@ -714,7 +717,7 @@ API для [задачи #47](https://github.com/chrom3owlyota/SAPARGO/issues/47
 
 ### Поиск и «Мои»
 
-- Все фильтры необязательны и сочетаются по AND. `mode` - ROUTE/AREA; `vehicleType` - существующий тип автомобиля: CAR, MINIVAN, PORTER, GAZELLE или TRUCK.
+- Все фильтры необязательны и сочетаются по AND. `mode` - ROUTE/AREA; `vehicleType` - код типа транспорта из справочника `VEHICLE_TYPE`.
 - `fromLocalityKey` и/или `toLocalityKey` ищут только ROUTE с точным совпадением переданных ключей. `areaLocalityKey` ищет только AREA с совпадением ключа населённого пункта.
 - Смешение areaLocalityKey с fromLocalityKey/toLocalityKey или несовместимый mode - 400 invalid_request. Пустые строки ключей считаются отсутствием фильтра, непустые ограничены 100 символами.
 - Поиск всегда возвращает только active=true. Без mode и географических фильтров допускаются оба вида публикаций.
@@ -862,7 +865,7 @@ TripMatchesResponse:
 | Метод и путь | Доступ и назначение |
 | --- | --- |
 | `POST /api/animal-requests` | Клиент с телефоном; создание заявки |
-| `GET /api/animal-requests` | Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `page`, `size`; фильтры действуют совместно |
+| `GET /api/animal-requests` | Публичный поиск с необязательными `fromLocalityKey`, `toLocalityKey`, `date=YYYY-MM-DD`, `vehicleType`, `serviceCategory`, `page`, `size`; фильтры действуют совместно |
 | `GET /api/animal-requests/{id}` | Публичные подробности заявки типа ANIMALS; другой тип возвращает 404 |
 | `GET /api/animal-requests/{id}/recipient` | Закрытые данные; отправитель или выбранный водитель по правилам раскрытия контактов; 200 AnimalRecipientResponse, постороннему 404 |
 | `PATCH /api/animal-requests/{id}/recipient` | Только отправитель до выбора водителя и времени отправления; тело `{recipient: AnimalRecipientRequest}`, сессия + CSRF; 200 AnimalRecipientResponse, при закрытом редактировании 409 recipient_edit_closed |
@@ -947,7 +950,7 @@ AdminUserSummaryResponse:
 }
 ```
 
-AdminUserResponse содержит `id`, `name`, `email`, `phone` (строка или null), `roles`, `language` (`ru` или `ky`), `createdAt`, `updatedAt` и `vehicle` - VehicleResponse из раздела 5 (тип, марка, модель, госномер, цвет, пассажирские места, грузоподъёмность, тип кузова) или null, если автомобиля нет. Отсутствие автомобиля - обычный ответ 200 с `vehicle: null`, а не ошибка.
+AdminUserResponse содержит `id`, `name`, `email`, `phone` (строка или null), `roles`, `language` (`ru`, `ky` или `en`), `createdAt`, `updatedAt` и `vehicle` - VehicleResponse из раздела 5 (тип, марка, модель, госномер, цвет, пассажирские места, грузоподъёмность, тип кузова) или null, если автомобиля нет. Отсутствие автомобиля - обычный ответ 200 с `vehicle: null`, а не ошибка.
 
 В ответах нет хеша пароля, идентификаторов сессии, CSRF-токенов и других служебных данных. Оба адреса только читают данные: записи пользователя и автомобиля не изменяются, `updatedAt` остаётся прежним.
 
@@ -1184,7 +1187,7 @@ NotificationResponse дополнен полями `reason`, `restrictionType`, 
 
 Компонент `frontend/src/publications/RelatedOrders.tsx` показывает заказы водителю завершённой поездки или выбранному водителю завершённой грузовой перевозки. Отдельного API нет.
 
-Он запрашивает первую страницу, до 50 записей каждого типа: `/api/ride-requests`, `/api/parcel-orders` и `/api/cargo-requests`. Начало маршрута совпадает с пунктом назначения завершённой перевозки. Грузовые заявки запрашиваются только для PORTER/GAZELLE/TRUCK с соответствующим `vehicleType`.
+Он запрашивает первую страницу, до 50 записей каждого типа: `/api/ride-requests`, `/api/parcel-orders` и `/api/cargo-requests`. Начало маршрута совпадает с пунктом назначения завершённой перевозки. Грузовые заявки запрашиваются только для грузового типа транспорта с соответствующим `vehicleType`.
 
 Из полученных записей выбираются чужие заказы на сегодня, завтра и послезавтра по Бишкеку. Сначала идут направления обратно в пункт отправления, затем остальные; внутри групп ближайшие по времени. Карточка открывает подробности заказа. При ошибке доступен повтор запроса.
 
@@ -1380,6 +1383,7 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 | `OFFER_RECEIVED` | Новое предложение на самостоятельный пассажирский заказ либо самостоятельную посылку | Автор объявления | `RIDE_OFFER`, `PARCEL_OFFER` |
 | `OFFER_ACCEPTED` | Автор выбрал исполнителя | Выбранный водитель | `RIDE_OFFER`, `PARCEL_OFFER` |
 | `OFFER_NOT_SELECTED` | Выбран другой исполнитель; публикация закрыта; срок истёк | Водитель ожидающего предложения | `RIDE_OFFER`, `PARCEL_OFFER`, `CARGO_OFFER` |
+| `OFFER_REJECTED` | Автор заявки отклонил предложение | Водитель отклонённого предложения | `RIDE_OFFER`, `PARCEL_OFFER`, `CARGO_OFFER` |
 | `ORDER_CANCELLED` | Отмена уже принятого заказа | Второй участник | `PASSENGER_REQUEST`, `PARCEL_REQUEST`, `FREE_TRANSPORT_REQUEST`, `RIDE_OFFER`, `PARCEL_ORDER`, `CARGO_REQUEST` |
 | `ORDER_COMPLETED` | Завершение принятого заказа | Второй участник | `PASSENGER_REQUEST`, `PARCEL_REQUEST`, `FREE_TRANSPORT_REQUEST`, `RIDE_REQUEST`, `PARCEL_ORDER`, `CARGO_REQUEST` |
 | `REQUEST_CLOSED` | Ожидающий запрос закрыт без принятия | Автор ожидающего запроса | `PASSENGER_REQUEST`, `PARCEL_REQUEST`, `FREE_TRANSPORT_REQUEST` |
@@ -1399,6 +1403,7 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 | `OFFER_RECEIVED` | Получено новое предложение | Жаңы сунуш түштү |
 | `OFFER_ACCEPTED` | Ваше предложение принято | Сунушуңуз кабыл алынды |
 | `OFFER_NOT_SELECTED` | Предложение закрыто | Сунуш жабылды |
+| `OFFER_REJECTED` | Ваше предложение отклонено | Сунушуңуз четке кагылды |
 | `ORDER_CANCELLED` | Заказ отменён | Буйрутма жокко чыгарылды |
 | `ORDER_COMPLETED` | Заказ завершён | Буйрутма аяктады |
 | `REQUEST_CLOSED` | Запрос закрыт | Суроо-талап жабылды |
@@ -1429,7 +1434,7 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 
 Комиссии хранятся в `commission_settings` (миграция `024-commission-settings`), и меняются без правки кода. Они **только рассчитываются**, списаний денег, штрафов, платёжного шлюза и изменения баланса водителя в этом модуле нет. Процент от суммы применяется один раз с округлением до сотых (HALF_UP).
 
-Настройки имеют три `scope`: `VEHICLE` - один тип `vehicleType` из `VehicleType` (`CAR`, `MINIVAN`, `PORTER`, `GAZELLE`, `TRUCK`); `SERVICE` - один `serviceType` из `OrderType` (`PASSENGER`, `PARCEL`, `CARGO`, `ANIMALS`, `PARCEL_ORDER`, `RIDE`, `FREE_TRANSPORT`); `GENERAL` - без обоих типов. Указывать два типа одновременно либо тип не соответствующий уровню нельзя. На каждый ключ существует максимум одна запись. `enabled=true` требует `percent` от `0` до `100` с максимум двумя знаками после точки. `0%` считается **заданной комиссией**. Для `enabled=false` следует передать `percent: null`: отключённый уровень останавливает поиск и даёт комиссию 0. **Отсутствующая строка** в таблице означает переход к более общему уровню.
+Настройки имеют три `scope`: `VEHICLE` - один `vehicleType` из справочника `VEHICLE_TYPE` (неизвестный код - `vehicleType: invalid`); `SERVICE` - один `serviceType` из `OrderType` (`PASSENGER`, `PARCEL`, `CARGO`, `ANIMALS`, `PARCEL_ORDER`, `RIDE`, `FREE_TRANSPORT`); `GENERAL` - без обоих типов. Указывать два типа одновременно либо тип не соответствующий уровню нельзя. На каждый ключ существует максимум одна запись. `enabled=true` требует `percent` от `0` до `100` с максимум двумя знаками после точки. `0%` считается **заданной комиссией**. Для `enabled=false` следует передать `percent: null`: отключённый уровень останавливает поиск и даёт комиссию 0. **Отсутствующая строка** в таблице означает переход к более общему уровню.
 
 Правило поиска: VEHICLE → SERVICE → GENERAL → комиссия отсутствует (0). Проценты не суммируются; результат не кэшируется, каждый новый расчёт читает актуальные настройки из БД.
 
@@ -1471,12 +1476,22 @@ DELETE `/api/admin/commissions/{id}` удаляет настройку и воз
 | kind | Что содержит | Изменение |
 | --- | --- | --- |
 | `SERVICE_TYPE` | Типы перевозок: TRIP, CARGO, ANIMALS, PARCEL_ORDER, RIDE_REQUEST, FREE_TRANSPORT | Только просмотр |
-| `VEHICLE_TYPE` | Типы транспорта: CAR, MINIVAN, PORTER, GAZELLE, TRUCK | Только просмотр |
+| `SERVICE_CATEGORY` | Категории услуг внутри грузовых заявок и перевозки животных: MOVING (Переезд), COMMERCIAL_CARGO (Коммерческий груз) | Создание, изменение, отключение, удаление неиспользуемых |
+| `VEHICLE_TYPE` | Типы транспорта: CAR, MINIVAN, TAXI, MINIBUS, BUS (пассажирские); PORTER, GAZELLE, TRUCK, VAN, SEMI_TRUCK, TOW_TRUCK, SPECIAL_EQUIPMENT, OTHER (грузовые) | Создание, изменение, отключение, удаление неиспользуемых |
 | `BODY_TYPE` | Типы кузова: OPEN, CLOSED, TENT, REFRIGERATED, OTHER | Только просмотр |
 | `PARCEL_CATEGORY` | Категории заявок на посылку | Создание, изменение, отключение, удаление неиспользуемых |
 | `ANIMAL_TYPE` | Виды животных в заявках на перевозку животных | Создание, изменение, отключение, удаление неиспользуемых |
 
-Типы перевозок, транспорта и кузова связаны с правилами подбора, вместимостью и проверками сервера, поэтому администратор их только просматривает: любая попытка изменить - `409 catalog_read_only`.
+Типы перевозок и кузова связаны со сценариями и проверками сервера, поэтому администратор их только просматривает: любая попытка изменить - `409 catalog_read_only`.
+
+У `VEHICLE_TYPE` и `SERVICE_CATEGORY` есть применимость `appliesTo` (миграция `044-service-vehicle-catalogs`):
+
+| kind | Значения `appliesTo` | Где используется |
+| --- | --- | --- |
+| `VEHICLE_TYPE` | `PASSENGER`, `CARGO` | `PASSENGER`: желаемый транспорт в заявке «Мне нужно ехать», фильтр поиска поездок и заявок пассажиров. `CARGO`: обязательный тип в грузовой заявке и заявке на перевозку животных и их фильтры. Добавление автомобиля, желаемый транспорт посылки, свободный транспорт и комиссии принимают любой активный тип |
+| `SERVICE_CATEGORY` | `CARGO`, `ANIMALS` | Необязательная категория в грузовой заявке (`CARGO`) или заявке на перевозку животных (`ANIMALS`), карточка, подробности и фильтр `serviceCategory` |
+
+Тип, применимый только к `CARGO`, считается грузовым: при добавлении автомобиля нужны грузоподъёмность и тип кузова, а в поездку такой автомобиль берёт не больше одного пассажира. Применимость можно изменить, пока значение нигде не используется, иначе `409 catalog_applicability_locked`.
 
 Значения, которые были в системе до миграции, отмечены `system=true`: их можно переименовать и отключить, но нельзя удалить (`409 catalog_item_system`). Код значения после создания не меняется.
 
@@ -1493,26 +1508,28 @@ CatalogItemCreateRequest:
 
 | Поле | Правило |
 | --- | --- |
-| `kind` | Обязательно; PARCEL_CATEGORY или ANIMAL_TYPE, остальные - 409 catalog_read_only |
+| `kind` | Обязательно; PARCEL_CATEGORY, ANIMAL_TYPE, SERVICE_CATEGORY или VEHICLE_TYPE, остальные - 409 catalog_read_only |
 | `code` | Обязательно; пробелы по краям убираются, буквы переводятся в верхний регистр; латиница, цифры и `_`, начинается с буквы, 2-30 символов (иначе `code: invalid`); уникален внутри вида (иначе 409 catalog_code_taken) |
 | `nameRu`, `nameKy` | Обязательно, 1-100 символов после обрезки пробелов |
 | `sortOrder` | Необязательно; целое 0-9999, по умолчанию 0 |
 | `active` | Необязательно; по умолчанию true |
+| `appliesTo` | Для VEHICLE_TYPE и SERVICE_CATEGORY обязательно, хотя бы одно допустимое значение; для остальных видов не передаётся (иначе `appliesTo: invalid`) |
 
 Пример: `{"kind":"PARCEL_CATEGORY","code":"GLASS","nameRu":"Стекло и посуда","nameKy":"Айнек жана идиш","sortOrder":80}`.
 
-CatalogItemUpdateRequest: `nameRu`, `nameKy`, `sortOrder`, `active` - все необязательны, переданные поля меняются, остальные сохраняются. Пустое имя - `required`. `active=false` отключает значение. Запрос без фактических изменений возвращает запись и не создаёт записи в журнале.
+CatalogItemUpdateRequest: `nameRu`, `nameKy`, `sortOrder`, `active`, `appliesTo` - все необязательны, переданные поля меняются, остальные сохраняются. Пустое имя - `required`. `active=false` отключает значение. Запрос без фактических изменений возвращает запись и не создаёт записи в журнале.
 
-CatalogItemResponse: `kind`, `code`, `nameRu`, `nameKy`, `sortOrder`. Сортировка sortOrder ASC, code ASC.
+CatalogItemResponse: `kind`, `code`, `nameRu`, `nameKy`, `sortOrder`, `active`, `appliesTo`. Сортировка sortOrder ASC, code ASC.
 
-AdminCatalogItemResponse: `id`, `kind`, `code`, `nameRu`, `nameKy`, `active`, `system`, `editable` (вид допускает изменение), `sortOrder`, `usageCount` (сколько записей используют значение), `deletable` (вид допускает изменение, значение не встроенное и не используется), `createdAt`, `updatedAt`, `updatedBy` (id/name администратора или null).
+AdminCatalogItemResponse: `id`, `kind`, `code`, `nameRu`, `nameKy`, `active`, `system`, `editable` (вид допускает изменение), `sortOrder`, `appliesTo`, `usageCount` (сколько записей используют значение), `deletable` (вид допускает изменение, значение не встроенное и не используется), `createdAt`, `updatedAt`, `updatedBy` (id/name администратора или null).
 
 Правила целостности:
 
 - создание заявки на посылку и заявки на перевозку животных принимает только активный код своего справочника; неизвестный или отключённый код - 400 validation_failed с `category: invalid` или `animalType: invalid`;
+- тип транспорта и категория услуги принимаются, только если значение активно и применимо к операции, иначе `vehicleType: invalid`, `type: invalid` или `serviceCategory: invalid`; при изменении заявки или автомобиля уже сохранённое отключённое значение можно оставить;
 - отключение не меняет существующие записи: они сохраняют код и показываются как раньше;
 - удалить можно только неиспользуемое и не встроенное значение; используемое - `409 catalog_item_in_use`, вместо удаления его отключают;
-- в БД колонки `parcel_orders.category` и `cargo_requests.animal_type` связаны с `catalog_items` внешним ключом, поэтому удаление используемого значения невозможно даже при одновременных запросах.
+- в БД колонки `parcel_orders.category`, `cargo_requests.animal_type`, `cargo_requests.service_category` и колонки `vehicle_type` в `vehicles`, `cargo_requests`, `ride_requests`, `parcel_orders`, `commission_settings` связаны с `catalog_items` внешним ключом, поэтому удаление используемого значения невозможно даже при одновременных запросах.
 
 Формы новых заявок берут только активные значения из `GET /api/catalog`. Для названий в существующих заявках интерфейс передаёт `includeInactive=true`, чтобы отключение категории не заменяло её название кодом. В обоих случаях показывается `nameRu` или `nameKy` по языку. Проверка создания на сервере по-прежнему запрещает отключённые значения.
 
@@ -1622,11 +1639,11 @@ AdminReviewDetailsResponse: `review` (AdminReviewResponse) и `adminActions` - �
 
 `lastMessage` - `null`, если сообщений ещё нет; `text` - первые 200 символов. `departureAt` или `date` заполняется в зависимости от вида перевозки. Получение списка не сбрасывает непрочитанные.
 
-`ChatResponse` (шапка): `orderType`, `orderId`, `orderStatus`, `canSend`, `myRole` (`CUSTOMER` или `DRIVER`), `interlocutor` (`id`, `name`), `conditions` (тот же объект условий, что в разделе 23), `link` (страница заказа), `lastMessageId`, `lastReadMessageId` (моя отметка), `unreadCount`.
+`ChatResponse` (шапка): `orderType`, `orderId`, `orderStatus`, `canSend`, `myRole` (`CUSTOMER` или `DRIVER`), `interlocutor` (`id`, `name`), `conditions` (тот же объект условий, что в разделе 23), `link` (страница заказа), `lastMessageId`, `lastReadMessageId` (моя отметка), `unreadCount`, `interlocutorLastReadMessageId` (отметка собеседника: мои сообщения с `id` не больше неё он прочитал, клиент показывает у них «Прочитано»).
 
 ### История частями
 
-`GET /api/chats/{type}/{orderId}/messages` возвращает `{"items": [...], "hasMore": true}`. Сообщения всегда идут от старых к новым и упорядочены по `id`: он растёт в порядке сохранения на сервере.
+`GET /api/chats/{type}/{orderId}/messages` возвращает `{"items": [...], "hasMore": true, "interlocutorLastReadMessageId": 41}`. Последнее поле — текущая отметка прочтения собеседника; клиент обновляет по нему статус «Прочитано» при каждом опросе новых сообщений. Сообщения всегда идут от старых к новым и упорядочены по `id`: он растёт в порядке сохранения на сервере.
 
 | Параметры | Что возвращается | `hasMore` |
 | --- | --- | --- |
@@ -1664,7 +1681,7 @@ AdminReviewDetailsResponse: `review` (AdminReviewResponse) и `adminActions` - �
 {"lastMessageId": 42}
 ```
 
-Отмечает прочитанными все сообщения этого диалога до `lastMessageId` включительно. Отметка только растёт: старый `lastMessageId` её не уменьшает. Значение больше последнего сообщения ограничивается последним. Ответ: `{"lastReadMessageId": 42, "unreadCount": 0}`. Непрочитанными считаются сообщения собеседника после отметки. Отметка и история хранятся в базе и сохраняются после повторного входа и перезапуска.
+Отмечает прочитанными все сообщения этого диалога до `lastMessageId` включительно. Отметка только растёт: старый `lastMessageId` её не уменьшает. Значение больше последнего сообщения ограничивается последним. Ответ: `{"lastReadMessageId": 42, "unreadCount": 0}`. Непрочитанными считаются сообщения собеседника после отметки. Отправка своего сообщения сдвигает только свою отметку, поэтому открытие переписки отправителем не меняет статус его исходящих. Отметка и история хранятся в базе и сохраняются после повторного входа и перезапуска.
 
 ### Обновление без перезагрузки страницы
 

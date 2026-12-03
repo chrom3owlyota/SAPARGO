@@ -731,6 +731,26 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         assert.equal(input('#search-to').value, 'Ош');
         assert.equal(input('#search-date').value, '25.11.2099');
         assert.equal(input('#search-minSeats').value, '3');
+        for (const language of ['ru', 'ky'] as const) {
+            await mount('/', false, language);
+            await settle(() => !!document.querySelector('.dashboard-how'));
+            const how = document.querySelector('.dashboard-how')!;
+            assert.equal(how.querySelectorAll('.dashboard-how__step').length, 4, language);
+            assert.match(how.textContent!, language === 'ru' ? /Как это работает/ : /Бул кантип иштейт/);
+            assert.doesNotMatch(how.textContent!, /dashboard\./, language);
+            assert.deepEqual(
+                [...how.querySelectorAll('.dashboard-how__actions a')].map((link) =>
+                    link.getAttribute('href'),
+                ),
+                ['/?view=search', '/create.html?type=trip&back=home'],
+            );
+        }
+        await mount('/', true);
+        assert.equal(
+            document.querySelector('.dashboard-how'),
+            null,
+            'Signed-in users see their orders instead',
+        );
         // Exercise the actual home cards and create chooser with empty browser history.
         for (const type of ['parcel', 'cargo', 'animals']) {
             await mount('/', true);
@@ -803,6 +823,28 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             '/complaints.html',
         );
         assert.ok(document.querySelector('.my-secondary-actions')!.nextElementSibling);
+        const scrollIntoView = HTMLElement.prototype.scrollIntoView;
+        let headingScrolls = 0;
+        HTMLElement.prototype.scrollIntoView = function () {
+            if (this.classList.contains('page-heading')) headingScrolls++;
+        };
+        try {
+            await mount('/?view=my&page=1', true, 'ru', true);
+            await settle(() => !!document.querySelector('.my-role-action'));
+            assert.equal(headingScrolls, 0, 'Opening My must keep the restored position');
+            await act(async () => document.querySelector<HTMLButtonElement>('.my-role-action')!.click());
+            await settle(() => headingScrolls === 1);
+            assert.equal(document.querySelector('.page-heading__eyebrow')!.textContent, 'Режим клиента');
+            await act(async () => document.querySelector<HTMLButtonElement>('.my-role-action')!.click());
+            await settle(() => headingScrolls === 2);
+            await act(async () =>
+                document.querySelectorAll<HTMLButtonElement>('.my-section-tabs button')[1].click(),
+            );
+            await settle(() => !!document.querySelector('.my-section-tabs button.is-active:last-child'));
+            assert.equal(headingScrolls, 2, 'Changing the list without a role switch must not scroll');
+        } finally {
+            HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        }
 
         await mount('/trip-actions-test', true, 'ru', true);
         await settle(() => document.querySelectorAll('.details-request-panel').length === 2);

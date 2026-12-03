@@ -25,6 +25,12 @@ final class SearchFilterValues {
         return new BigDecimal(value);
     }
 
+    static String code(String value) {
+        if (value == null) return null;
+        if (!value.matches("[A-Z][A-Z0-9_]{1,29}")) throw invalid();
+        return value;
+    }
+
     private static ApiException invalid() {
         return new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
     }

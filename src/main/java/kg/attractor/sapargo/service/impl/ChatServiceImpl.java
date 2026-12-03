@@ -141,9 +141,11 @@ public class ChatServiceImpl implements ChatService {
         long lastMessageId = conversation.map(value -> messages.maxId(value.getId())).orElse(0L);
         long lastRead = conversation.map(value -> queries.lastRead(value.getId(), user.getId())).orElse(0L);
         long unread = conversation.map(value -> queries.unread(value.getId(), user.getId())).orElse(0L);
+        long interlocutorRead = conversation.map(value -> queries.lastRead(value.getId(), interlocutor.getId()))
+                .orElse(0L);
         return new ChatResponse(type, orderId, order.status(), order.agreed(), customer ? CUSTOMER : DRIVER,
                 new UserSummaryResponse(interlocutor.getId(), interlocutor.getName()), order.conditions(),
-                order.link(), lastMessageId, lastRead, unread);
+                order.link(), lastMessageId, lastRead, unread, interlocutorRead);
     }
 
     @Override
@@ -152,7 +154,12 @@ public class ChatServiceImpl implements ChatService {
         ModeratedOrder order = participantOrder(type, orderId, user, false);
         Optional<ChatConversation> conversation = conversations.findByOrderTypeAndOrderId(type, orderId);
         requireReadable(order, conversation);
-        return page(conversation, order.customer().getId(), user.getId(), before, after, limit);
+        ChatMessagePageResponse page = page(conversation, order.customer().getId(), user.getId(), before, after, limit);
+        UUID interlocutorId = order.customer().getId().equals(user.getId())
+                ? order.driver().getId()
+                : order.customer().getId();
+        long interlocutorRead = conversation.map(value -> queries.lastRead(value.getId(), interlocutorId)).orElse(0L);
+        return new ChatMessagePageResponse(page.items(), page.hasMore(), interlocutorRead);
     }
 
     @Override

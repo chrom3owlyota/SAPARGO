@@ -93,3 +93,15 @@
 [data-layout='mobile'] .admin-balance-filters {
     grid-template-columns: minmax(0, 1fr);
 }
+.admin-settings-form .sg-fieldset {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+.admin-settings-form .sg-fieldset .sg-hint,
+.admin-settings-form .sg-fieldset .sg-field-error {
+    margin: 0;
+}

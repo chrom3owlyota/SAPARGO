@@ -68,7 +68,7 @@ class AuthAccountIntegrationTest {
                 case "missing" -> request.remove("language");
                 case "null" -> request.put("language", null);
                 case "empty" -> request.put("language", "");
-                default -> request.put("language", "en");
+                default -> request.put("language", "de");
             }
             MockHttpSession session = new MockHttpSession();
             json(post("/api/auth/register"), session, request)
@@ -81,8 +81,8 @@ class AuthAccountIntegrationTest {
     }
 
     @Test
-    void registrationCreatesClientAndAuthenticatedSessionForBothLanguages() throws Exception {
-        for (String language : List.of("ru", "ky")) {
+    void registrationCreatesClientAndAuthenticatedSessionForEveryLanguage() throws Exception {
+        for (String language : List.of("ru", "ky", "en")) {
             String email = email();
             MockHttpSession session = new MockHttpSession();
             json(post("/api/auth/register"), session, registration(email, language))
@@ -100,6 +100,21 @@ class AuthAccountIntegrationTest {
             assertFalse(vehicles.existsByOwner_Id(user.getId()));
             assertAuthority(session, "ROLE_CLIENT");
         }
+    }
+
+    @Test
+    void englishLanguageIsSavedInAccount() throws Exception {
+        String email = email();
+        MockHttpSession session = new MockHttpSession();
+        json(post("/api/auth/register"), session, registration(email, "ru")).andExpect(status().isCreated());
+        json(patch("/api/account/language"), session, Map.of("language", "en"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.language").value("en"));
+        assertEquals(Language.EN, users.findByEmailIgnoreCase(email).orElseThrow().getLanguage());
+        mvc.perform(get("/api/account").session(session))
+                .andExpect(jsonPath("$.language").value("en"));
+        json(patch("/api/account/language"), session, Map.of("language", "de"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -126,6 +141,27 @@ class AuthAccountIntegrationTest {
         var user = users.findByEmailIgnoreCase(email).orElseThrow();
         assertTrue(vehicles.existsByOwner_Id(user.getId()));
         assertAuthority(session, "ROLE_DRIVER");
+    }
+
+    @Test
+    void driverRegistrationRejectsUnknownVehicleColor() throws Exception {
+        String email = email();
+        MockHttpSession session = new MockHttpSession();
+        Map<String, Object> request = registration(email, "ru");
+        Map<String, Object> vehicle = vehicle("CAR");
+        vehicle.put("color", "Белый");
+        request.put("phone", "+996700123454");
+        request.put("vehicle", vehicle);
+
+        json(post("/api/auth/register"), session, request)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['vehicle.color']").value("invalid_color"));
+        assertFalse(users.existsByEmailIgnoreCase(email));
+
+        vehicle.put("color", "SILVER");
+        json(post("/api/auth/register"), session, request)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vehicle.color").value("SILVER"));
     }
 
     @Test
@@ -229,7 +265,7 @@ class AuthAccountIntegrationTest {
     }
 
     private MockHttpServletRequestBuilder secured(MockHttpServletRequestBuilder request,
-                                                   MockHttpSession session) throws Exception {
+                                                  MockHttpSession session) throws Exception {
         var result = mvc.perform(get("/api/csrf").session(session))
                 .andExpect(status().isOk()).andReturn();
         JsonNode csrf = mapper.readTree(result.getResponse().getContentAsString());
@@ -284,7 +320,7 @@ class AuthAccountIntegrationTest {
         vehicle.put("brand", "Test");
         vehicle.put("model", "Model");
         vehicle.put("licensePlate", "A" + UUID.randomUUID().toString().substring(0, 8));
-        vehicle.put("color", "White");
+        vehicle.put("color", "WHITE");
         vehicle.put("passengerCapacity", 2);
         return vehicle;
     }

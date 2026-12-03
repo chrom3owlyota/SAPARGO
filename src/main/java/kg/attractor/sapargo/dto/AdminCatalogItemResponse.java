@@ -3,6 +3,7 @@ package kg.attractor.sapargo.dto;
 import kg.attractor.sapargo.models.enums.CatalogKind;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public record AdminCatalogItemResponse(
@@ -15,6 +16,7 @@ public record AdminCatalogItemResponse(
         boolean system,
         boolean editable,
         int sortOrder,
+        List<String> appliesTo,
         long usageCount,
         boolean deletable,
         OffsetDateTime createdAt,

@@ -7,7 +7,6 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.RoleName;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.RideRequestRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.TripRepository;
@@ -88,7 +87,7 @@ class ChatIntegrationTest {
 
     @Test
     void chatIsClosedBeforeAcceptance() throws Exception {
-        User driver = driver("Водитель", VehicleType.CAR);
+        User driver = driver("Водитель", "CAR");
         User passenger = account("Пассажир", RoleName.CLIENT);
         String request = requestSeat(trip(driver), passenger);
 
@@ -106,7 +105,7 @@ class ChatIntegrationTest {
 
     @Test
     void expiryNotifiesOnceAndCannotOverwriteAnAcceptedRequest() throws Exception {
-        User driver = driver("Водитель", VehicleType.CAR);
+        User driver = driver("Водитель", "CAR");
         User passenger = account("Пассажир", RoleName.CLIENT);
         User other = account("Другой пассажир", RoleName.CLIENT);
         Trip trip = trip(driver);
@@ -127,7 +126,7 @@ class ChatIntegrationTest {
 
     @Test
     void eachPassengerHasPrivateChatWithDriver() throws Exception {
-        User driver = driver("Водитель", VehicleType.CAR);
+        User driver = driver("Водитель", "CAR");
         User first = account("Первый", RoleName.CLIENT);
         User second = account("Второй", RoleName.CLIENT);
         User outsider = account("Чужой", RoleName.CLIENT);
@@ -174,7 +173,7 @@ class ChatIntegrationTest {
 
     @Test
     void repeatedSendDoesNotDuplicateAndTextIsValidated() throws Exception {
-        User driver = driver("Водитель", VehicleType.CAR);
+        User driver = driver("Водитель", "CAR");
         User passenger = account("Пассажир", RoleName.CLIENT);
         String request = confirmed(trip(driver), driver, passenger);
         UUID clientId = UUID.randomUUID();
@@ -196,7 +195,7 @@ class ChatIntegrationTest {
 
     @Test
     void historyPagesAreStableAndReadStateIsKept() throws Exception {
-        User driver = driver("Водитель", VehicleType.CAR);
+        User driver = driver("Водитель", "CAR");
         User passenger = account("Пассажир", RoleName.CLIENT);
         String request = confirmed(trip(driver), driver, passenger);
         List<Long> ids = new ArrayList<>();
@@ -248,8 +247,46 @@ class ChatIntegrationTest {
     }
 
     @Test
+    void senderSeesWhenInterlocutorReadMessages() throws Exception {
+        User driver = driver("Водитель", "CAR");
+        User passenger = account("Пассажир", RoleName.CLIENT);
+        String request = confirmed(trip(driver), driver, passenger);
+        long first = id(send(passenger, "PASSENGER", request, UUID.randomUUID(), "Здравствуйте"));
+        long second = id(send(passenger, "PASSENGER", request, UUID.randomUUID(), "Во сколько выезд?"));
+
+        mvc.perform(get("/api/chats/PASSENGER/{id}", request).with(as(passenger)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(0));
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", request).with(as(passenger)))
+                .andExpect(jsonPath("$.items[1].createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(0));
+        mvc.perform(get("/api/chats/PASSENGER/{id}", request).with(as(passenger)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(0));
+
+        read(driver, request, first);
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", request)
+                        .param("after", String.valueOf(second)).with(as(passenger)))
+                .andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(first));
+
+        read(driver, request, second);
+        mvc.perform(get("/api/chats/PASSENGER/{id}", request).with(as(passenger)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(second));
+        mvc.perform(get("/api/chats/PASSENGER/{id}", request).with(as(driver)))
+                .andExpect(jsonPath("$.lastReadMessageId").value(second));
+
+        long answer = id(send(driver, "PASSENGER", request, UUID.randomUUID(), "В 9:00"));
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", request).with(as(driver)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(second));
+        mvc.perform(get("/api/chats/PASSENGER/{id}", request).with(as(driver)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(second));
+        read(passenger, request, answer);
+        mvc.perform(get("/api/chats/PASSENGER/{id}/messages", request).with(as(driver)))
+                .andExpect(jsonPath("$.interlocutorLastReadMessageId").value(answer));
+    }
+
+    @Test
     void sendingIsClosedAfterCompletionOrCancellationButHistoryRemains() throws Exception {
-        User driver = driver("Водитель", VehicleType.CAR);
+        User driver = driver("Водитель", "CAR");
         User first = account("Первый", RoleName.CLIENT);
         User second = account("Второй", RoleName.CLIENT);
         Trip trip = trip(driver);
@@ -286,7 +323,7 @@ class ChatIntegrationTest {
     void rideChatWorksForRestrictedDriverAndAdminViewIsLogged() throws Exception {
         User admin = account("Админ", RoleName.ADMIN);
         User passenger = account("Пассажир", RoleName.CLIENT);
-        User driver = driver("Водитель", VehicleType.MINIVAN);
+        User driver = driver("Водитель", "MINIVAN");
         RideRequest ride = ride(passenger);
         String offer = text(mvc.perform(post("/api/ride-requests/{id}/offers", ride.getId()).with(csrf()).with(as(driver))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"price\":\"700\",\"comment\":null}"))
@@ -357,7 +394,7 @@ class ChatIntegrationTest {
 
     @Test
     void autoReplyIsSentOnceAndMarkedAsAutomatic() throws Exception {
-        User driver = driver("Водитель", VehicleType.CAR);
+        User driver = driver("Водитель", "CAR");
         User first = account("Первый", RoleName.CLIENT);
         User second = account("Второй", RoleName.CLIENT);
         Trip trip = trip(driver);
@@ -488,7 +525,7 @@ class ChatIntegrationTest {
         return rideRequests.saveAndFlush(ride);
     }
 
-    private User driver(String name, VehicleType type) {
+    private User driver(String name, String type) {
         User user = account(name, RoleName.DRIVER);
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(user);

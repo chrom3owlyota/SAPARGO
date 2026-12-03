@@ -1,0 +1,2 @@
+UPDATE vehicles SET color = 'WHITE' WHERE id = 'c30c5640-2a82-55f1-88ca-dd6d7daf3fab' AND color = 'Белый';
+UPDATE vehicles SET color = 'BLUE' WHERE id = 'bd780f3f-a575-5cb7-b393-cf1e1a0810db' AND color = 'Синий';

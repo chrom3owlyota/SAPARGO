@@ -1,6 +1,5 @@
 package kg.attractor.sapargo.service.impl;
 
-import kg.attractor.sapargo.models.enums.VehicleType;
 import java.math.BigDecimal;
 import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.models.enums.RoleName;
@@ -125,7 +124,12 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         order.setDeliveryDate(request.date());
         order.setDeliveryTime(request.time());
         order.setBudget(OfferMapper.money(request.budget()));
-        order.setVehicleType(request.vehicleType());
+        String vehicleType = request.vehicleType() == null || request.vehicleType().isBlank() ? null
+                : request.vehicleType().trim();
+        if (vehicleType != null && !vehicleType.equals(order.getVehicleType())) {
+            catalog.requireActive(CatalogKind.VEHICLE_TYPE, vehicleType, "vehicleType");
+        }
+        order.setVehicleType(vehicleType);
     }
 
     @Override
@@ -141,7 +145,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
 
     @Override
     public PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date,
-            VehicleType vehicleType, BigDecimal maxPrice, int page, int size) {
+            String vehicleType, BigDecimal maxPrice, int page, int size) {
         OfferMapper.pageRequest(page, size);
         LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("deliveryDate"), Sort.Order.asc("id")));

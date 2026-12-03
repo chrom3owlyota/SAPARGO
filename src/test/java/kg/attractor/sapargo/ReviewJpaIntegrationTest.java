@@ -77,7 +77,7 @@ class ReviewJpaIntegrationTest {
         User driver = createUser("+996700222121");
         User first = createUser("+996700222122");
         User second = createUser("+996700222123");
-        Trip trip = trip(driver, vehicle(driver, VehicleType.CAR), OffsetDateTime.now().minusDays(1));
+        Trip trip = trip(driver, vehicle(driver, "CAR"), OffsetDateTime.now().minusDays(1));
         trip.setStatus(TripStatus.COMPLETED);
         tripRepository.saveAndFlush(trip);
         UUID firstId = passenger(first, trip).getId();
@@ -234,10 +234,10 @@ class ReviewJpaIntegrationTest {
 
     private UUID target(ReviewType type, User client, User driver) {
         Vehicle vehicle = vehicle(driver,
-                type == ReviewType.CARGO ? VehicleType.PORTER : VehicleType.CAR);
+                type == ReviewType.CARGO ? "PORTER" : "CAR");
 
         if (type == ReviewType.CARGO) {
-            CargoRequest request = cargo(client, VehicleType.PORTER, BigDecimal.valueOf(1000));
+            CargoRequest request = cargo(client, "PORTER", BigDecimal.valueOf(1000));
             request.setStatus(CargoRequestStatus.COMPLETED);
             cargoRequestRepository.saveAndFlush(request);
 
@@ -380,7 +380,7 @@ class ReviewJpaIntegrationTest {
         return userRepository.saveAndFlush(user);
     }
 
-    private Vehicle vehicle(User owner, VehicleType type) {
+    private Vehicle vehicle(User owner, String type) {
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(owner);
         vehicle.setType(type);
@@ -388,8 +388,8 @@ class ReviewJpaIntegrationTest {
         vehicle.setModel("Model");
         vehicle.setColor("White");
         vehicle.setLicensePlate("T" + UUID.randomUUID().toString().substring(0, 8));
-        vehicle.setPassengerCapacity(type == VehicleType.CAR ? 4 : 2);
-        if (type != VehicleType.CAR && type != VehicleType.MINIVAN) {
+        vehicle.setPassengerCapacity("CAR".equals(type) ? 4 : 2);
+        if (!"CAR".equals(type) && !"MINIVAN".equals(type)) {
             vehicle.setLoadCapacityKg(new BigDecimal("1500.000"));
         }
         return vehicleRepository.saveAndFlush(vehicle);
@@ -409,7 +409,7 @@ class ReviewJpaIntegrationTest {
         return tripRepository.saveAndFlush(trip);
     }
 
-    private CargoRequest cargo(User client, VehicleType vehicleType, BigDecimal budget) {
+    private CargoRequest cargo(User client, String vehicleType, BigDecimal budget) {
         CargoRequest cargo = new CargoRequest();
         cargo.setClient(client);
         cargo.setFrom(location("Асанбай, Бишкек", "kg:bishkek", "42.8195", "74.6230"));

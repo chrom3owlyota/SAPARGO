@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import kg.attractor.sapargo.models.enums.CommissionScope;
 import kg.attractor.sapargo.models.enums.OrderType;
-import kg.attractor.sapargo.models.enums.VehicleType;
 
 import java.math.BigDecimal;
 
@@ -12,6 +11,6 @@ import java.math.BigDecimal;
         example = """
                 {"scope": "GENERAL","enabled": true,"percent": 8}
                 """)
-public record CommissionSettingRequest(CommissionScope scope, OrderType serviceType, VehicleType vehicleType,
+public record CommissionSettingRequest(CommissionScope scope, OrderType serviceType, String vehicleType,
                                        boolean enabled, BigDecimal percent) {
 }

@@ -22,8 +22,8 @@ export interface Listing {
     type: string;
     status: string;
     author: Person;
-    from: string;
-    to: string;
+    from: string | null;
+    to: string | null;
     removed: boolean;
     removalReason: string | null;
     authorRestricted: boolean;
@@ -142,4 +142,7 @@ export interface CancellationReviewDetail {
     cancellations: CancellationRow[];
     previousReviews: CancellationReviewRow[];
     activeRestrictions: RestrictionRow[];
+}
+export function listingPlace(item: Pick<Listing, 'from' | 'to'>) {
+    return [item.from, item.to].filter(Boolean).join(' → ');
 }

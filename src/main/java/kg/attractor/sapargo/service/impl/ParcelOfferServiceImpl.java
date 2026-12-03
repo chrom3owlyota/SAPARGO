@@ -94,6 +94,10 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         if (offers.existsByParcelOrder_IdAndVehicle_Owner_IdAndStatusIn(parcelOrderId, driver.getId(), ACTIVE_STATUSES)) {
             throw conflict("duplicate_offer");
         }
+        if (offers.existsByParcelOrder_IdAndVehicle_Owner_IdAndStatusIn(parcelOrderId, driver.getId(),
+                EnumSet.of(ParcelOfferStatus.REJECTED))) {
+            throw conflict("offer_rejected");
+        }
 
         restrictions.requireDriverAvailable(driver);
         ParcelOffer offer = new ParcelOffer();
@@ -201,6 +205,27 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         }
         offer.setStatus(ParcelOfferStatus.WITHDRAWN);
         return response(offers.saveAndFlush(offer));
+    }
+
+    @Override
+    @Transactional(noRollbackFor = ApiException.class)
+    public ParcelOfferResponse reject(UUID id) {
+        User sender = users.getCurrentUser();
+        ParcelOffer offer = loadForChange(id);
+        ParcelOrder order = offer.getParcelOrder();
+        if (!isAuthor(order, sender)) throw forbidden();
+        if (offer.getStatus() == ParcelOfferStatus.REJECTED) return response(offer);
+        if (offer.getStatus() != ParcelOfferStatus.PENDING) throw conflict("invalid_state");
+        if (!acceptsOffers(order)) {
+            closePendingForExpiredOrder(order, offer);
+            throw conflict("publication_closed");
+        }
+        offer.setStatus(ParcelOfferStatus.REJECTED);
+        offers.flush();
+        if (eventNotifications != null) eventNotifications.send(offer.getVehicle().getOwner(), sender,
+                NotificationType.OFFER_REJECTED, "PARCEL_OFFER", offer.getId(),
+                "/details.html?type=parcel&id=" + order.getId(), null);
+        return response(offer);
     }
 
     @Override

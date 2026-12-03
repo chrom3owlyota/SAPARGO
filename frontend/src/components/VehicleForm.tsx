@@ -6,8 +6,9 @@ import type { Vehicle } from '../types';
 import { Photos } from './Photos';
 import { Field, FormError } from './ui';
 import { PhoneField, usePhone } from './PhoneField';
+import { ColorSelect, isVehicleColor } from './ColorSelect';
+import { cargoVehicle, useCatalogOptions } from './Catalog';
 
-const vehicleTypes = ['CAR', 'MINIVAN', 'PORTER', 'GAZELLE', 'TRUCK'];
 const bodyTypes = ['OPEN', 'CLOSED', 'TENT', 'REFRIGERATED', 'OTHER'];
 export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
     const { account, setAccount } = useSession();
@@ -18,12 +19,13 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
         type: vehicle?.type || '',
         brand: vehicle?.brand || '',
         model: vehicle?.model || '',
-        color: vehicle?.color || '',
+        color: vehicle && isVehicleColor(vehicle.color) ? vehicle.color : '',
         licensePlate: vehicle?.licensePlate || '',
         passengerCapacity: String(vehicle?.passengerCapacity ?? ''),
         loadCapacityKg: String(vehicle?.loadCapacityKg ?? ''),
         bodyType: vehicle?.bodyType || '',
     });
+    const legacyColor = vehicle?.color && !isVehicleColor(vehicle.color) ? vehicle.color : '';
     const [supportsAnimalTransport, setSupportsAnimalTransport] = useState(
         vehicle?.supportsAnimalTransport || false,
     );
@@ -31,23 +33,18 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
     const [error, setError] = useState<unknown>();
     const [busy, setBusy] = useState(false);
     const lock = useRef(false);
-    const cargo = ['PORTER', 'GAZELLE', 'TRUCK'].includes(values.type);
+    const vehicleTypes = useCatalogOptions('VEHICLE_TYPE', undefined, vehicle?.type).options;
+    const cargo = cargoVehicle(values.type);
     async function submit(event: FormEvent) {
         event.preventDefault();
         if (lock.current || !account) return;
         const invalid: Record<string, string> = {};
-        for (const name of [
-            'type',
-            'brand',
-            'model',
-            'color',
-            'licensePlate',
-            'passengerCapacity',
-        ] as const) {
+        for (const name of ['type', 'brand', 'model', 'licensePlate', 'passengerCapacity'] as const) {
             if (!values[name].trim()) invalid[name] = 'required';
             else if (values[name].trim().length > (name === 'licensePlate' ? 20 : 100))
                 invalid[name] = 'too_long';
         }
+        if (!isVehicleColor(values.color)) invalid.color = 'required';
         if (
             values.passengerCapacity &&
             (!/^\d+$/.test(values.passengerCapacity) || Number(values.passengerCapacity) > 60)
@@ -73,10 +70,10 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                 method: vehicle ? 'PUT' : 'POST',
                 body: {
                     ...values,
-                    supportsAnimalTransport: cargo && supportsAnimalTransport,
+                    supportsAnimalTransport,
                     brand: values.brand.trim(),
                     model: values.model.trim(),
-                    color: values.color.trim(),
+                    color: values.color,
                     licensePlate: values.licensePlate.trim().toUpperCase(),
                     passengerCapacity: Number(values.passengerCapacity),
                     loadCapacityKg: cargo ? values.loadCapacityKg : null,
@@ -112,7 +109,21 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                             error={errors[name]}
                             className={name === 'type' ? 'sg-field--wide' : ''}
                         >
-                            {name === 'type' || name === 'bodyType' ? (
+                            {name === 'color' ? (
+                                <>
+                                    <ColorSelect
+                                        id="vehicle-color"
+                                        value={values.color}
+                                        invalid={!!errors.color}
+                                        onChange={(color) => setValues({ ...values, color })}
+                                    />
+                                    {legacyColor && (
+                                        <p className="sg-hint">
+                                            {t('vehicle.colorLegacy', { color: legacyColor })}
+                                        </p>
+                                    )}
+                                </>
+                            ) : name === 'type' || name === 'bodyType' ? (
                                 <select
                                     className="sg-select"
                                     id={`vehicle-${name}`}
@@ -122,9 +133,12 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                                     <option value="">
                                         {t(name === 'type' ? 'vehicle.chooseType' : 'vehicle.chooseBody')}
                                     </option>
-                                    {(name === 'type' ? vehicleTypes : bodyTypes).map((value) => (
-                                        <option key={value} value={value}>
-                                            {t(`${name === 'type' ? 'vehicleType' : 'bodyType'}.${value}`)}
+                                    {(name === 'type'
+                                        ? vehicleTypes
+                                        : bodyTypes.map((value) => ({ value, label: t(`bodyType.${value}`) }))
+                                    ).map((option) => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
                                         </option>
                                     ))}
                                 </select>
@@ -149,16 +163,14 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                         </Field>
                     ))}
             </div>
-            {cargo && (
-                <label className="sg-check">
-                    <input
-                        type="checkbox"
-                        checked={supportsAnimalTransport}
-                        onChange={(event) => setSupportsAnimalTransport(event.target.checked)}
-                    />
-                    <span>{t('vehicle.supportsAnimals')}</span>
-                </label>
-            )}
+            <label className="sg-check">
+                <input
+                    type="checkbox"
+                    checked={supportsAnimalTransport}
+                    onChange={(event) => setSupportsAnimalTransport(event.target.checked)}
+                />
+                <span>{t('vehicle.supportsAnimals')}</span>
+            </label>
             {vehicle && (
                 <details className="profile-photo-preview">
                     <summary className="sg-inline-action">{t('profileUi.vehiclePhotos')}</summary>

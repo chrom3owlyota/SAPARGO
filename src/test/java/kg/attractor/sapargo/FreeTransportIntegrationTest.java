@@ -98,7 +98,7 @@ class FreeTransportIntegrationTest {
             assertEquals(day(3), loaded.availableFrom());
             assertEquals(day(5), loaded.availableUntil());
             assertEquals("Мебель", loaded.conditions());
-            assertEquals(VehicleType.PORTER, loaded.vehicle().type());
+            assertEquals("PORTER", loaded.vehicle().type());
             assertTrue(loaded.active());
             assertNotNull(loaded.createdAt());
             if (mode == FreeTransportMode.AREA) {
@@ -128,7 +128,7 @@ class FreeTransportIntegrationTest {
         var route = create(driver, FreeTransportMode.ROUTE, day(3).plusHours(23), day(5));
         var area = create(driver, FreeTransportMode.AREA, day(3), day(5));
         var result = transports.search(null, " " + key + " ", key + ":to", null,
-                day(4).toLocalDate(), VehicleType.PORTER, 0, 20);
+                day(4).toLocalDate(), "PORTER", 0, 20);
         assertEquals(1, result.totalElements());
         assertEquals(route.id(), result.items().get(0).id());
         assertEquals(2, transports.search(null, key, null, null, day(3).toLocalDate(), null, 0, 20).totalElements());
@@ -141,7 +141,7 @@ class FreeTransportIntegrationTest {
         assertEquals(0, transports.search(null, key, null, null, day(5).toLocalDate(), null, 0, 20).totalElements());
         assertEquals(0, transports.search(null, key, null, null, day(2).toLocalDate(), null, 0, 20).totalElements());
         assertEquals(0, transports.search(null, key, "other", null, null, null, 0, 20).totalElements());
-        assertEquals(0, transports.search(null, key, null, null, null, VehicleType.CAR, 0, 20).totalElements());
+        assertEquals(0, transports.search(null, key, null, null, null, "CAR", 0, 20).totalElements());
         var areas = transports.search(FreeTransportMode.AREA, null, null, key, day(4).toLocalDate(), null, 0, 20);
         assertEquals(1, areas.totalElements());
         assertEquals(area.id(), areas.items().get(0).id());
@@ -198,7 +198,7 @@ class FreeTransportIntegrationTest {
         expire(created.id());
         assertEquals(first.updatedAt(), as(driver, () -> transports.withdraw(created.id())).updatedAt());
         mvc.perform(post("/api/free-transports/" + created.id() + "/withdraw")
-                        .with(user(other.getEmail())).with(csrf())).andExpect(status().isForbidden());
+                .with(user(other.getEmail())).with(csrf())).andExpect(status().isForbidden());
         assertEquals("WITHDRAWN", jdbc.queryForObject("select status from free_transports where id = ?", String.class, created.id()));
     }
 
@@ -257,7 +257,7 @@ class FreeTransportIntegrationTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.availableFrom").value("invalid"));
         assertEquals(0, as(driver, () -> transports.findMine(null, 0, 20)).totalElements());
         mvc.perform(post("/api/free-transports").with(user(driver.getEmail())).with(csrf())
-                        .contentType("application/json").content(valid)).andExpect(status().isCreated());
+                .contentType("application/json").content(valid)).andExpect(status().isCreated());
         mvc.perform(get("/api/free-transports/" + UUID.randomUUID()))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("not_found"));
     }
@@ -612,10 +612,10 @@ class FreeTransportIntegrationTest {
         if (withVehicle) {
             Vehicle vehicle = new Vehicle();
             vehicle.setOwner(user);
-            vehicle.setType(VehicleType.PORTER);
+            vehicle.setType("PORTER");
             vehicle.setBrand("Hyundai");
             vehicle.setModel("Porter");
-            vehicle.setColor("White");
+            vehicle.setColor("WHITE");
             vehicle.setLicensePlate("FREE-" + UUID.randomUUID().toString().substring(0, 8));
             vehicle.setPassengerCapacity(2);
             vehicle.setLoadCapacityKg(new BigDecimal("1000"));

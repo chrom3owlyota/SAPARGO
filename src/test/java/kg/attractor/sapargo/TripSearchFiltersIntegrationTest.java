@@ -10,7 +10,6 @@ import kg.attractor.sapargo.models.enums.Language;
 import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.TripStatus;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.PassengerRequestRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.TripRepository;
@@ -57,8 +56,8 @@ class TripSearchFiltersIntegrationTest {
     void setUp() {
         departureDate = LocalDate.now(BISHKEK).plusDays(2);
         Role driverRole = roleRepository.findByRoleName(RoleName.DRIVER).orElseThrow();
-        carTrip = createTrip(VehicleType.CAR, 4, "700.00", driverRole);
-        minivanTrip = createTrip(VehicleType.MINIVAN, 6, "500.00", driverRole);
+        carTrip = createTrip("CAR", 4, "700.00", driverRole);
+        minivanTrip = createTrip("MINIVAN", 6, "500.00", driverRole);
         passengerRequestRepository.saveAndFlush(confirmedPassenger(carTrip));
         tripRepository.flush();
     }
@@ -80,19 +79,19 @@ class TripSearchFiltersIntegrationTest {
 
     @Test
     void vehicleTypeFiltersTheTripVehicle() {
-        assertEquals(Set.of(carTrip.getId()), ids(search(null, null, VehicleType.CAR, false)));
+        assertEquals(Set.of(carTrip.getId()), ids(search(null, null, "CAR", false)));
     }
 
     @Test
     void combinedFiltersAreAppliedTogether() {
-        assertEquals(Set.of(minivanTrip.getId()), ids(search(4, new BigDecimal("600.00"), VehicleType.MINIVAN, false)));
+        assertEquals(Set.of(minivanTrip.getId()), ids(search(4, new BigDecimal("600.00"), "MINIVAN", false)));
         assertEquals(Set.of(), ids(search(4, new BigDecimal("400.00"), null, false)));
-        assertEquals(Set.of(), ids(search(4, new BigDecimal("600.00"), VehicleType.CAR, false)));
+        assertEquals(Set.of(), ids(search(4, new BigDecimal("600.00"), "CAR", false)));
     }
 
     @Test
     void vehicleTypeAlsoWorksForParcelMode() {
-        assertEquals(Set.of(minivanTrip.getId()), ids(search(null, null, VehicleType.MINIVAN, true)));
+        assertEquals(Set.of(minivanTrip.getId()), ids(search(null, null, "MINIVAN", true)));
     }
 
     @Test
@@ -104,8 +103,8 @@ class TripSearchFiltersIntegrationTest {
 
         assertEquals(Set.of(carTrip.getId()), ids(search(null, null, null, false, true)));
         assertEquals(Set.of(minivanTrip.getId()), ids(search(null, null, null, false, false)));
-        assertEquals(Set.of(carTrip.getId()), ids(search(2, new BigDecimal("800.00"), VehicleType.CAR, false, true)));
-        assertEquals(Set.of(), ids(search(2, new BigDecimal("800.00"), VehicleType.MINIVAN, false, true)));
+        assertEquals(Set.of(carTrip.getId()), ids(search(2, new BigDecimal("800.00"), "CAR", false, true)));
+        assertEquals(Set.of(), ids(search(2, new BigDecimal("800.00"), "MINIVAN", false, true)));
     }
 
     @Test
@@ -144,7 +143,7 @@ class TripSearchFiltersIntegrationTest {
         return request;
     }
 
-    private Trip createTrip(VehicleType type, int offeredSeats, String price, Role driverRole) {
+    private Trip createTrip(String type, int offeredSeats, String price, Role driverRole) {
         User driver = new User();
         driver.setName("Search Test Driver");
         driver.setEmail("search-filter-" + UUID.randomUUID() + "@example.com");
@@ -157,10 +156,10 @@ class TripSearchFiltersIntegrationTest {
         vehicle.setOwner(driver);
         vehicle.setType(type);
         vehicle.setBrand("Test");
-        vehicle.setModel(type.name());
+        vehicle.setModel(type);
         vehicle.setLicensePlate("TEST-" + UUID.randomUUID().toString().substring(0, 8));
         vehicle.setColor("White");
-        vehicle.setPassengerCapacity(type == VehicleType.CAR ? 4 : 8);
+        vehicle.setPassengerCapacity("CAR".equals(type) ? 4 : 8);
         vehicle = vehicleRepository.saveAndFlush(vehicle);
 
         Trip trip = new Trip();
@@ -187,11 +186,11 @@ class TripSearchFiltersIntegrationTest {
         return location;
     }
 
-    private Page<Trip> search(Integer minSeats, BigDecimal maxPrice, VehicleType vehicleType, boolean parcelsOnly) {
+    private Page<Trip> search(Integer minSeats, BigDecimal maxPrice, String vehicleType, boolean parcelsOnly) {
         return search(minSeats, maxPrice, vehicleType, parcelsOnly, null);
     }
 
-    private Page<Trip> search(Integer minSeats, BigDecimal maxPrice, VehicleType vehicleType, boolean parcelsOnly,
+    private Page<Trip> search(Integer minSeats, BigDecimal maxPrice, String vehicleType, boolean parcelsOnly,
                               Boolean allowsAnimals) {
         OffsetDateTime start = departureDate.atStartOfDay(BISHKEK).toOffsetDateTime();
         return tripRepository.search(

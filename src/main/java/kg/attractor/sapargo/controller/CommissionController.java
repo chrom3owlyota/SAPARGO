@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.models.enums.OrderType;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.service.CommissionService;
 import org.springframework.web.bind.annotation.*;
 
@@ -44,7 +43,7 @@ public class CommissionController {
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @GetMapping("/calculate")
     public CommissionCalculationResponse calculate(@RequestParam OrderType serviceType,
-                                                    @RequestParam(required = false) VehicleType vehicleType,
+                                                    @RequestParam(required = false) String vehicleType,
                                                     @RequestParam BigDecimal amount) {
         return commissions.calculate(serviceType, vehicleType, amount);
     }

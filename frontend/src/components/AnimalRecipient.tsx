@@ -4,11 +4,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
+import { normalizeName } from '../accountRules';
 import type { AnimalRecipient, AnimalRecipientType } from '../types';
 import { Field, FormError, State } from './ui';
 import { PhoneInput, usePhoneNumber } from './PhoneField';
 import { Panel } from '../publications/actions';
 import '../styles/animal-recipient.css';
+
+const recipientNamePattern = /^\p{L}[\p{L}\p{M}]*(?:(?:\p{Zs}+|[-'’\u2010\u2011])\p{L}[\p{L}\p{M}]*)*$/u;
 
 export function useAnimalRecipient(initial?: AnimalRecipient) {
     const [type, setType] = useState<AnimalRecipientType>(initial?.type || 'SENDER');
@@ -18,9 +21,11 @@ export function useAnimalRecipient(initial?: AnimalRecipient) {
     const [dirty, setDirty] = useState(false);
     function collect() {
         const errors: Record<string, string> = {};
+        const normalizedName = normalizeName(name);
         if (type === 'OTHER') {
-            if (!name.trim()) errors['recipient.name'] = 'required';
-            else if (name.trim().length > 100) errors['recipient.name'] = 'too_long';
+            if (!normalizedName) errors['recipient.name'] = 'required';
+            else if (normalizedName.length > 100) errors['recipient.name'] = 'too_long';
+            else if (!recipientNamePattern.test(normalizedName)) errors['recipient.name'] = 'invalid';
             const invalid = phone.validationError();
             if (invalid) errors['recipient.phone'] = invalid;
         }
@@ -29,7 +34,7 @@ export function useAnimalRecipient(initial?: AnimalRecipient) {
             errors,
             body: {
                 type,
-                name: type === 'OTHER' ? name.trim() : null,
+                name: type === 'OTHER' ? normalizedName : null,
                 phone: type === 'OTHER' ? phone.body.phone : null,
                 phoneCountry: type === 'OTHER' ? phone.body.phoneCountry : null,
                 handoverComment: handoverComment.trim() || null,
@@ -123,9 +128,9 @@ export function AnimalRecipientFields({
                             type="text"
                             autoComplete="off"
                             value={recipient.name}
-                            maxLength={100}
                             required
                             aria-invalid={!!errors['recipient.name']}
+                            aria-describedby={errors['recipient.name'] ? `${id}-name-error` : undefined}
                             onChange={(event) => {
                                 recipient.setName(event.target.value);
                                 clearErrors('recipient.name');

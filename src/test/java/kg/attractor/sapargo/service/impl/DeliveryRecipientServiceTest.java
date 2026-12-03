@@ -83,6 +83,22 @@ class DeliveryRecipientServiceTest {
         assertEquals(phone,service.get(kind,id).phone(),"Sender contacts are snapshots");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"Айгүл", "Анна-Мария", "Анна‑Мария", "O’Connor", "O'Connor", "Айгүл Асанова"})
+    void acceptsRecipientNamesAndTrimsSpaces(String name) {
+        var input = new AnimalRecipientRequest(AnimalRecipientType.OTHER, " " + name + " ",
+                "755123456", "KG", null);
+        assertEquals(name, DeliveryRecipients.create(sender, input).getName());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Айгүл2", "Анна@Мария", "O’", "Анна--Мария"})
+    void rejectsInvalidRecipientNames(String name) {
+        var input = new AnimalRecipientRequest(AnimalRecipientType.OTHER, name, "755123456", "KG", null);
+        var exception = assertThrows(ApiException.class, () -> DeliveryRecipients.create(sender, input));
+        assertEquals("invalid", exception.getFieldErrors().get("recipient.name"));
+    }
+
     private void confirm() { c.setStatus(CargoRequestStatus.DRIVER_SELECTED);p.setStatus(ParcelOrderStatus.DRIVER_SELECTED);pr.setStatus(ParcelRequestStatus.CONFIRMED);fr.setStatus(FreeTransportRequestStatus.ACCEPTED); }
     private AnimalRecipientRequest other() { return new AnimalRecipientRequest(AnimalRecipientType.OTHER," Лейла ","+996755123456","KG"," Gate 3 "); }
     private User user(String name) { var value=new User();value.setId(UUID.randomUUID());value.setName(name);value.setPhone("+996700123456");return value; }

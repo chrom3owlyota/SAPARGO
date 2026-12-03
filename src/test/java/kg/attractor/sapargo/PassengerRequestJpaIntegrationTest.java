@@ -10,7 +10,6 @@ import kg.attractor.sapargo.models.enums.Language;
 import kg.attractor.sapargo.models.enums.PassengerRequestStatus;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.TripStatus;
-import kg.attractor.sapargo.models.enums.VehicleType;
 import kg.attractor.sapargo.repository.PassengerRequestRepository;
 import kg.attractor.sapargo.repository.RoleRepository;
 import kg.attractor.sapargo.repository.TripRepository;
@@ -152,7 +151,7 @@ class PassengerRequestJpaIntegrationTest {
         Vehicle vehicle = new Vehicle();
 
         vehicle.setOwner(owner);
-        vehicle.setType(VehicleType.CAR);
+        vehicle.setType("CAR");
         vehicle.setBrand("Test");
         vehicle.setModel("Car");
         vehicle.setLicensePlate(
