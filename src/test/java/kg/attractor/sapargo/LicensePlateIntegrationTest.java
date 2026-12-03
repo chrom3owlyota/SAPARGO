@@ -113,18 +113,18 @@ class LicensePlateIntegrationTest {
         create(owner, first).andExpect(status().isCreated());
 
         String next = TestPlates.random();
-        update(owner, next.toLowerCase(), "Синий").andExpect(status().isOk())
+        update(owner, next.toLowerCase(), "BLUE").andExpect(status().isOk())
                 .andExpect(jsonPath("$.licensePlate").value(next));
-        update(owner, "99 123 ABC", "Синий").andExpect(status().isBadRequest())
+        update(owner, "99 123 ABC", "BLUE").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.licensePlate").value("license_plate_region"));
         assertEquals(next, vehicle(owner).getLicensePlate());
 
         User other = account();
         create(other, first).andExpect(status().isCreated());
-        update(owner, first, "Синий").andExpect(status().isConflict())
+        update(owner, first, "BLUE").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("license_plate_taken"));
-        update(owner, next, "Зелёный").andExpect(status().isOk())
-                .andExpect(jsonPath("$.color").value("Зелёный"));
+        update(owner, next, "GREEN").andExpect(status().isOk())
+                .andExpect(jsonPath("$.color").value("GREEN"));
     }
 
     @Test
@@ -134,15 +134,15 @@ class LicensePlateIntegrationTest {
         String legacy = "LEGACY" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         jdbc.update("update vehicles set license_plate = ? where owner_id = ?", legacy, owner.getId());
 
-        update(owner, legacy.toLowerCase(), "Синий").andExpect(status().isOk())
+        update(owner, legacy.toLowerCase(), "BLUE").andExpect(status().isOk())
                 .andExpect(jsonPath("$.licensePlate").value(legacy))
-                .andExpect(jsonPath("$.color").value("Синий"));
-        update(owner, legacy + "1", "Синий").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.color").value("BLUE"));
+        update(owner, legacy + "1", "BLUE").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.licensePlate").value("license_plate_format"));
     }
 
     private ResultActions create(User owner, String plate) throws Exception {
-        return mvc.perform(json(post("/api/account/vehicle"), body(plate, "Белый")).with(user(owner.getEmail())));
+        return mvc.perform(json(post("/api/account/vehicle"), body(plate, "WHITE")).with(user(owner.getEmail())));
     }
 
     private ResultActions update(User owner, String plate, String color) throws Exception {
