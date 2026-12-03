@@ -9,6 +9,7 @@ import { PromotionPayment } from '../src/promotions/PromotionPayment';
 import { OwnerPromotions } from '../src/promotions/PromotionPanels';
 import type { Payment, PaymentIntent, BatchPaymentIntent, Promotion } from '../src/promotions/api';
 
+const listingPublicId = 'SGOTEST0001';
 const item: Promotion = {
     id: 'promotion-1',
     listingType: 'RIDE_REQUEST',
@@ -253,7 +254,11 @@ export async function run() {
                         <LanguageProvider>
                             <SessionProvider>
                                 {panel ? (
-                                    <OwnerPromotions type="ride" id="listing-1" />
+                                    <OwnerPromotions
+                                        type="ride"
+                                        id={item.listingId}
+                                        listingPublicId={listingPublicId}
+                                    />
                                 ) : (
                                     <PromotionPayment
                                         item={item}
@@ -304,10 +309,11 @@ export async function run() {
                 false,
             );
             assert.equal(/демо|демонстр|тестов|тесттик/i.test(document.body.textContent!), false);
-            assert.equal(
-                document.querySelector('.promotion-checkout .public-id__value')!.textContent,
-                item.listingId.slice(0, 5),
-            );
+            const listingLink = document.querySelector<HTMLAnchorElement>(
+                '.promotion-checkout .public-id__value',
+            )!;
+            assert.equal(listingLink.textContent, `#${listingPublicId}`);
+            assert.equal(listingLink.getAttribute('href'), `/details.html?type=ride&id=${item.listingId}`);
             await click('.promotion-checkout .public-id__copy');
             assert.equal(copied, item.listingId, 'Copy must use the entire raw listing ID');
             const before = posts.length;
@@ -454,6 +460,14 @@ export async function run() {
             'An unpaid request keeps its saved price after a tariff change',
         );
         assert.equal(/демо|демонстр|тестов|тесттик/i.test(document.body.textContent!), false);
+        await click('dialog button[type="button"].sg-btn--outline');
+        await click('.promo-history-toggle');
+        await click('.promo-history-record:last-child .promo-history-details-button');
+        await click('.promo-history-pay');
+        assert.equal(
+            document.querySelector('.promotion-checkout .public-id__value')!.textContent,
+            `#${listingPublicId}`,
+        );
         sessionStorage.clear();
         ownerRequests = [];
         amount = 300;
@@ -469,6 +483,10 @@ export async function run() {
         await click('.promo-paybar button');
         await settle(() => !!document.querySelector('dialog[open]'));
         assert.equal(document.querySelectorAll('.promotion-checkout-services li').length, 2);
+        assert.equal(
+            document.querySelector('.promotion-checkout .public-id__value')!.textContent,
+            `#${listingPublicId}`,
+        );
         await click(balance);
         const beforeBatch = batchCalls.length;
         lost = true;

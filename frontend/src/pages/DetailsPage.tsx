@@ -269,7 +269,9 @@ export default function DetailsPage() {
                             </Panel>
                         )}
 
-                        {owner && <OwnerPromotions type={type} id={item.id} />}
+                        {owner && (
+                            <OwnerPromotions type={type} id={item.id} listingPublicId={item.publicId} />
+                        )}
                         {(type === 'cargo' || type === 'animals' || type === 'parcel') && (
                             <Panel title="photos.title">
                                 <Photos
