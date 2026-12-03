@@ -44,7 +44,9 @@ export default function DetailsPage() {
     const { t, language } = useLanguage();
     const colorName = useColorName();
     const backPath = publicationBackPath(params, location.state);
-    const backLink = <BackLink className="sg-inline-action" to={backPath} replace />;
+    const backLink = (
+        <BackLink className="sg-inline-action" to={backPath} replace state={{ restoreScroll: true }} />
+    );
     const { account } = useSession();
     const result = useQuery({
         queryKey: ['publication', requestedType, id],
