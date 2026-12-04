@@ -1,3 +1,6 @@
+[data-layout='desktop'] #sg-main:has(> .notifications-page) {
+    background: var(--sg-peach-surface);
+}
 .notifications-page,
 [data-layout='mobile'] .notifications-page {
     padding-top: 0;
@@ -75,6 +78,7 @@
 .notifications__groups {
     display: grid;
     gap: 24px;
+    padding-block-start: 16px;
 }
 .notification-group {
     min-width: 0;
