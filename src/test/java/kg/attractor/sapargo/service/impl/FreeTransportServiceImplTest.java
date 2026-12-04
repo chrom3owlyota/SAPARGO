@@ -112,6 +112,23 @@ class FreeTransportServiceImplTest {
         assertTrue(result.active());
     }
 
+    @Test
+    void lastAllowedDayIsAccepted() {
+        authenticatedDriver();
+        when(transports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        var result = service.create(request(FreeTransportMode.AREA, null, null, point(),
+                NOW.plusDays(1), NOW.plusMonths(6), FreeTransportPriceUnit.NEGOTIABLE, null));
+        assertEquals(NOW.plusMonths(6).toInstant(), result.availableUntil().toInstant());
+    }
+
+    @Test
+    void searchRejectsDateLaterThanSixMonths() {
+        ApiException error = assertThrows(ApiException.class, () -> service.search(null, null, null, null,
+                NOW.toLocalDate().plusMonths(6).plusDays(1), null, 0, 20));
+        assertEquals("date_too_far", error.getFieldErrors().get("date"));
+        verifyNoInteractions(transports);
+    }
+
     @ParameterizedTest
     @EnumSource(value = FreeTransportPriceUnit.class, names = {"PER_TRIP", "PER_HOUR"})
     void fixedUnitsAcceptZeroAndMaximumPrice(FreeTransportPriceUnit unit) {
@@ -151,13 +168,15 @@ class FreeTransportServiceImplTest {
                 invalid(FreeTransportMode.AREA, null, null, point(), NOW, NOW.plusHours(1), FreeTransportPriceUnit.PER_TRIP, new BigDecimal("-0.01"), "price", "out_of_range"),
                 invalid(FreeTransportMode.AREA, null, null, point(), NOW, NOW.plusHours(1), FreeTransportPriceUnit.PER_TRIP, new BigDecimal("10000000000"), "price", "out_of_range"),
                 invalid(FreeTransportMode.AREA, null, null, point(), NOW, NOW.plusHours(1), FreeTransportPriceUnit.PER_TRIP, new BigDecimal("0.001"), "price", "invalid_precision"),
-                invalid(FreeTransportMode.AREA, null, null, point(), NOW, NOW.plusHours(1), FreeTransportPriceUnit.NEGOTIABLE, BigDecimal.ZERO, "price", "invalid")
+                invalid(FreeTransportMode.AREA, null, null, point(), NOW, NOW.plusHours(1), FreeTransportPriceUnit.NEGOTIABLE, BigDecimal.ZERO, "price", "invalid"),
+                invalid(FreeTransportMode.AREA, null, null, point(), NOW, NOW.plusMonths(6).plusDays(1), FreeTransportPriceUnit.NEGOTIABLE, null, "availableUntil", "date_too_far"),
+                invalid(FreeTransportMode.AREA, null, null, point(), NOW.plusMonths(6).plusDays(1), NOW.plusMonths(6).plusDays(2), FreeTransportPriceUnit.NEGOTIABLE, null, "availableFrom", "date_too_far")
         );
     }
 
     private static Arguments invalid(FreeTransportMode mode, LocationRequest from, LocationRequest to,
-            LocationRequest area, OffsetDateTime start, OffsetDateTime end, FreeTransportPriceUnit unit,
-            BigDecimal price, String field, String code) {
+                                     LocationRequest area, OffsetDateTime start, OffsetDateTime end, FreeTransportPriceUnit unit,
+                                     BigDecimal price, String field, String code) {
         return Arguments.of(request(mode, from, to, area, start, end, unit, price), field, code);
     }
 
@@ -249,8 +268,8 @@ class FreeTransportServiceImplTest {
     }
 
     private static FreeTransportCreateRequest request(FreeTransportMode mode, LocationRequest from,
-            LocationRequest to, LocationRequest area, OffsetDateTime start, OffsetDateTime end,
-            FreeTransportPriceUnit unit, BigDecimal price) {
+                                                      LocationRequest to, LocationRequest area, OffsetDateTime start, OffsetDateTime end,
+                                                      FreeTransportPriceUnit unit, BigDecimal price) {
         return new FreeTransportCreateRequest(mode, from, to, area, start, end, "  ", unit, price);
     }
 

@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
@@ -66,14 +68,15 @@ class PublicIdIntegrationTest {
 
     @Test
     void apiCreationReturnsGeneratedIdAndWithdrawalKeepsIt() throws Exception {
+        OffsetDateTime from = OffsetDateTime.now(ZoneOffset.ofHours(6)).plusDays(1).withSecond(0).withNano(0);
         String request = """
                 {"mode":"AREA","area":{"label":"Бишкек","latitude":42.87,"longitude":74.59,
                  "localityKey":"kg:bishkek","localityName":"Бишкек"},
-                 "availableFrom":"2030-01-03T01:30:00+06:00","availableUntil":"2030-01-04T00:00:00+06:00",
+                 "availableFrom":"%s","availableUntil":"%s",
                  "conditions":"Мебель","priceUnit":"PER_HOUR","price":"100.00"}
-                """;
+                """.formatted(from, from.plusDays(1));
         JsonNode created = json.readTree(mvc.perform(post("/api/free-transports").with(user(DRIVER)).with(csrf())
-                .contentType("application/json").content(request)).andExpect(status().isCreated())
+                        .contentType("application/json").content(request)).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsByteArray());
         String id = created.get("id").asText();
         String publicId = created.get("publicId").asText();
@@ -97,7 +100,7 @@ class PublicIdIntegrationTest {
         mvc.perform(get("/api/admin/orders").param("q", id).param("status", "CANCELLED")
                 .with(user(ADMIN).roles("ADMIN"))).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get("/api/admin/orders").param("q", id).param("page", "1").param("size", "1")
-                .with(user(ADMIN).roles("ADMIN"))).andExpect(jsonPath("$.totalElements").value(1))
+                        .with(user(ADMIN).roles("ADMIN"))).andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.items.length()").value(0));
         mvc.perform(get("/api/admin/orders").param("q", id.substring(0, 10)).with(user(ADMIN).roles("ADMIN")))
                 .andExpect(jsonPath("$.totalElements").value(0));
@@ -116,8 +119,8 @@ class PublicIdIntegrationTest {
     void complaintKeepsTheIndividualOrderIdAfterCancellationAndCannotBeForged() throws Exception {
         String id = publicId("passenger_requests", PASSENGER);
         JsonNode created = json.readTree(mvc.perform(post("/api/complaints").with(user(CLIENT)).with(csrf())
-                .contentType("application/json").content("{\"orderType\":\"PASSENGER\",\"orderId\":\"" + PASSENGER
-                        + "\",\"reason\":\"OTHER\",\"description\":\"Проверка номера заказа\"}"))
+                        .contentType("application/json").content("{\"orderType\":\"PASSENGER\",\"orderId\":\"" + PASSENGER
+                                + "\",\"reason\":\"OTHER\",\"description\":\"Проверка номера заказа\"}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.orderPublicId").value(id))
                 .andReturn().getResponse().getContentAsByteArray());
         mvc.perform(post("/api/passenger-requests/" + PASSENGER + "/cancel").with(user(CLIENT)).with(csrf()))
@@ -132,15 +135,15 @@ class PublicIdIntegrationTest {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/complaints/" + complaint).with(user("driver1@demo.test"))).andExpect(status().isNotFound());
         mvc.perform(post("/api/complaints").with(user("driver1@demo.test")).with(csrf())
-                .contentType("application/json").content("{\"orderType\":\"PASSENGER\",\"orderId\":\"" + PASSENGER
-                        + "\",\"reason\":\"OTHER\",\"description\":\"Чужая заявка\"}"))
+                        .contentType("application/json").content("{\"orderType\":\"PASSENGER\",\"orderId\":\"" + PASSENGER
+                                + "\",\"reason\":\"OTHER\",\"description\":\"Чужая заявка\"}"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void myActivityUsesRequestIdInsteadOfItsPublicationId() throws Exception {
         JsonNode body = json.readTree(mvc.perform(get("/api/my/activity").param("role", "client")
-                .param("section", "orders").param("size", "50").with(user(CLIENT)))
+                        .param("section", "orders").param("size", "50").with(user(CLIENT)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
         boolean found = false;
         for (JsonNode item : body.get("items")) {
