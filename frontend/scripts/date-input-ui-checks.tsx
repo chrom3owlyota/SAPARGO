@@ -109,6 +109,7 @@ async function submit(id: string) {
 }
 
 export async function run() {
+    Date.now = () => Date.parse('2096-06-01T06:00:00Z');
     localStorage.setItem('sapargo.language', 'ru');
     const root = createRoot(document.getElementById('root')!);
     await act(async () =>

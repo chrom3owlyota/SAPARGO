@@ -39,7 +39,9 @@
         "test:place-types": "node scripts/check-place-types.mjs",
         "test:service-vehicle-catalog": "node scripts/check-service-vehicle-catalog.mjs",
         "test:english-language": "node scripts/check-english-language.mjs",
-        "test:favorites-page": "node scripts/check-favorites-page.mjs"
+        "test:favorites-page": "node scripts/check-favorites-page.mjs",
+        "test:favorites-page": "node scripts/check-favorites-page.mjs",
+        "test:date-limit": "node scripts/check-date-limit.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",
