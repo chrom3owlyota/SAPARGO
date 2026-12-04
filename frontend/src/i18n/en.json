@@ -281,6 +281,7 @@
         "too_long": "Shorten the text to the limit.",
         "invalid_date": "Enter an existing date, for example 25.11.2026",
         "date_out_of_range": "The date is outside the available period.",
+        "date_too_far": "Choose a date no later than 6 months from today.",
         "date_not_past": "Choose today or a future date in Bishkek time.",
         "period_order": "The end of the period must be later than the start.",
         "conditions": {

@@ -593,7 +593,12 @@ export default function SearchPage() {
                                 name="date"
                                 label="search.date"
                                 error={errors.date}
-                                reserveErrors={['invalid_date', 'date_not_past', 'date_out_of_range']}
+                                reserveErrors={[
+                                    'invalid_date',
+                                    'date_not_past',
+                                    'date_out_of_range',
+                                    'date_too_far',
+                                ]}
                             >
                                 <DateInput
                                     id="search-date"

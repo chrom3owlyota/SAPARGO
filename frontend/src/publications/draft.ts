@@ -1,6 +1,6 @@
 import { collectSize, dimensionsFrom, dimensionLabel } from './itemSize';
 import { normalizeTelegram, validAnimalCount } from './contactFields';
-import { dateError, validDate } from '../components/DateInput';
+import { dateError, lastDate, validDate } from '../components/DateInput';
 import type { Account, Place, Publication, PublicationType } from '../types';
 import { cargoVehicle } from '../components/Catalog';
 import { bishkekDateTime, today } from '../components/ui';
@@ -139,7 +139,7 @@ export function prefillDraft(
         result.serviceCategory = serviceCategory;
     if (type === 'trip' && params.get('mode') === 'parcelOrders') result.allowsParcels = true;
     const date = params.get('date');
-    if (date && validDate(date) && date >= today()) {
+    if (date && validDate(date) && date >= today() && date <= lastDate()) {
         if (type === 'free-transport') result.availableFrom = `${date}T09:00`;
         else result.date = date;
     }
