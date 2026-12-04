@@ -4,6 +4,7 @@ import kg.attractor.sapargo.service.DriverBalanceService;
 import kg.attractor.sapargo.models.enums.OrderType;
 
 import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.service.DateLimit;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.*;
@@ -91,6 +92,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed",
                     java.util.Map.of("pickupAt", "invalid"));
         }
+        DateLimit.check("pickupAt", pickupAt, now);
         if (offers.existsByParcelOrder_IdAndVehicle_Owner_IdAndStatusIn(parcelOrderId, driver.getId(), ACTIVE_STATUSES)) {
             throw conflict("duplicate_offer");
         }

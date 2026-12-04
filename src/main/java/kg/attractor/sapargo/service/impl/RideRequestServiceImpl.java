@@ -3,6 +3,7 @@ package kg.attractor.sapargo.service.impl;
 import kg.attractor.sapargo.models.enums.CatalogUsage;
 import kg.attractor.sapargo.models.enums.CatalogKind;
 import kg.attractor.sapargo.service.CatalogService;
+import kg.attractor.sapargo.service.DateLimit;
 import kg.attractor.sapargo.models.enums.RoleName;
 import java.math.BigDecimal;
 
@@ -124,6 +125,7 @@ public class RideRequestServiceImpl implements RideRequestService {
         OffsetDateTime departureAt = request.departureAt();
         if (!departureAt.getOffset().equals(ZoneOffset.ofHours(6))) throw invalid("departureAt", "invalid");
         if (!departureAt.isAfter(now())) throw invalid("departureAt", "must_be_future");
+        DateLimit.check("departureAt", departureAt, now());
         ride.setFrom(location(request.from()));
         ride.setTo(location(request.to()));
         ride.setDepartureAt(departureAt);
@@ -153,11 +155,12 @@ public class RideRequestServiceImpl implements RideRequestService {
 
     @Override
     public PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
-            Integer minSeats, BigDecimal maxPrice, String vehicleType, int page, int size) {
+                                                    Integer minSeats, BigDecimal maxPrice, String vehicleType, int page, int size) {
         pageRequest(page, size);
         String fromKey = key(fromLocalityKey);
         String toKey = key(toLocalityKey);
         OffsetDateTime now = now();
+        DateLimit.check("date", date, now);
         OffsetDateTime dateFrom = date == null ? now : date.atStartOfDay(BISHKEK).toOffsetDateTime();
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
         return toPage(rideRequests.search(RideRequestStatus.OPEN, now, fromKey, toKey, date != null,

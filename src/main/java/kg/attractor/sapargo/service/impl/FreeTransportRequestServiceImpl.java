@@ -8,6 +8,7 @@ import kg.attractor.sapargo.service.DriverBalanceService;
 import kg.attractor.sapargo.models.enums.OrderType;
 
 import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.service.DateLimit;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.*;
@@ -317,6 +318,7 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         Map<String, String> errors = new LinkedHashMap<>();
         if (body.date() == null) errors.put("date", "required");
         else if (body.date().isBefore(today(now))) errors.put("date", "date_not_past");
+        else if (DateLimit.tooFar(body.date(), now)) errors.put("date", DateLimit.TOO_FAR);
         else {
             try {
                 OffsetDateTime start = body.date().atStartOfDay(BISHKEK).toOffsetDateTime();

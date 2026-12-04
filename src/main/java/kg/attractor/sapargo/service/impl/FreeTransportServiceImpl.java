@@ -2,6 +2,7 @@ package kg.attractor.sapargo.service.impl;
 
 import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.service.NotificationService;
+import kg.attractor.sapargo.service.DateLimit;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.persistence.EntityManager;
@@ -148,7 +149,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
 
     @Override
     public PageResponse<FreeTransportResponse> search(FreeTransportMode mode, String fromLocalityKey, String toLocalityKey, String areaLocalityKey,
-            LocalDate date, String vehicleType, Integer minSeats, BigDecimal maxPrice, int page, int size) {
+                                                      LocalDate date, String vehicleType, Integer minSeats, BigDecimal maxPrice, int page, int size) {
         pageRequest(page, size);
         String fromKey = key(fromLocalityKey);
         String toKey = key(toLocalityKey);
@@ -161,6 +162,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         FreeTransportMode filterMode = mode != null ? mode
                 : areaKey != null ? FreeTransportMode.AREA : routeFilter ? FreeTransportMode.ROUTE : null;
         OffsetDateTime now = now();
+        DateLimit.check("date", date, now);
         if (date != null && date.isBefore(now.atZoneSameInstant(BISHKEK).toLocalDate())) {
             return new PageResponse<>(List.of(), page, size, 0);
         }
@@ -275,6 +277,12 @@ public class FreeTransportServiceImpl implements FreeTransportService {
                 && !errors.containsKey("availableUntil")) {
             if (!request.availableUntil().isAfter(request.availableFrom())) errors.put("availableUntil", "invalid");
             else if (!request.availableUntil().isAfter(now)) errors.put("availableUntil", "must_be_future");
+        }
+        if (!errors.containsKey("availableFrom") && DateLimit.tooFar(request.availableFrom(), now)) {
+            errors.put("availableFrom", DateLimit.TOO_FAR);
+        }
+        if (!errors.containsKey("availableUntil") && DateLimit.tooFar(request.availableUntil(), now)) {
+            errors.put("availableUntil", DateLimit.TOO_FAR);
         }
         if (request.conditions() != null && request.conditions().length() > 1000) errors.put("conditions", "invalid_length");
         if (request.priceUnit() == null) errors.put("priceUnit", "required");
