@@ -239,6 +239,47 @@ export function Money({ value }: { value: string | number | null | undefined }) 
 export const today = () => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
 export const bishkekDateTime = (value: string) =>
     value ? `${value.length === 16 ? value + ':00' : value}+06:00` : '';
+export function useDateTime() {
+    const { language, t } = useLanguage();
+    return (value: string, { dateOnly = false, numeric = false } = {}) => {
+        const timestamp = new Date(value.length === 10 ? value + 'T12:00:00+06:00' : value);
+        if (Number.isNaN(timestamp.getTime())) return null;
+        if (numeric)
+            return new Intl.DateTimeFormat(locales[language], {
+                timeZone: 'Asia/Bishkek',
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+            }).format(timestamp);
+        const local = new Date(timestamp.getTime() + 6 * 60 * 60 * 1000);
+        const day = local.toISOString().slice(0, 10);
+        const tomorrow = new Date(Date.now() + 30 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        const formatted =
+            day === today()
+                ? t('date.today')
+                : day === tomorrow
+                  ? t('date.tomorrow')
+                  : language === 'ky'
+                    ? t('calendar.dayLabel', {
+                          weekday: t(`calendar.weekdays.${(local.getUTCDay() + 6) % 7}`),
+                          day: local.getUTCDate(),
+                          month: t(`calendar.monthsShort.${local.getUTCMonth()}`).toLowerCase(),
+                      })
+                    : new Intl.DateTimeFormat(locales[language], {
+                          timeZone: 'Asia/Bishkek',
+                          day: 'numeric',
+                          month: 'short',
+                          weekday: 'short',
+                      }).format(timestamp);
+        if (dateOnly) return formatted;
+        const time = new Intl.DateTimeFormat(locales[language], {
+            timeZone: 'Asia/Bishkek',
+            hour: '2-digit',
+            minute: '2-digit',
+        }).format(timestamp);
+        return t('date.dayAtTime', { day: formatted, time });
+    };
+}
 export function DateTime({
     value,
     dateOnly = false,
@@ -248,48 +289,8 @@ export function DateTime({
     dateOnly?: boolean;
     numeric?: boolean;
 }) {
-    const { language, t } = useLanguage();
-    const timestamp = new Date(value.length === 10 ? value + 'T12:00:00+06:00' : value);
-    if (Number.isNaN(timestamp.getTime())) return null;
-    if (numeric)
-        return (
-            <time dateTime={value}>
-                {new Intl.DateTimeFormat(locales[language], {
-                    timeZone: 'Asia/Bishkek',
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                }).format(timestamp)}
-            </time>
-        );
-    const local = new Date(timestamp.getTime() + 6 * 60 * 60 * 1000);
-    const day = local.toISOString().slice(0, 10);
-    const tomorrow = new Date(Date.now() + 30 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const formatted =
-        day === today()
-            ? t('date.today')
-            : day === tomorrow
-              ? t('date.tomorrow')
-              : language === 'ky'
-                ? t('calendar.dayLabel', {
-                      weekday: t(`calendar.weekdays.${(local.getUTCDay() + 6) % 7}`),
-                      day: local.getUTCDate(),
-                      month: t(`calendar.monthsShort.${local.getUTCMonth()}`).toLowerCase(),
-                  })
-                : new Intl.DateTimeFormat(locales[language], {
-                      timeZone: 'Asia/Bishkek',
-                      day: 'numeric',
-                      month: 'short',
-                      weekday: 'short',
-                  }).format(timestamp);
-    const time = new Intl.DateTimeFormat(locales[language], {
-        timeZone: 'Asia/Bishkek',
-        hour: '2-digit',
-        minute: '2-digit',
-    }).format(timestamp);
-    return (
-        <time dateTime={value}>{dateOnly ? formatted : t('date.dayAtTime', { day: formatted, time })}</time>
-    );
+    const text = useDateTime()(value, { dateOnly, numeric });
+    return text == null ? null : <time dateTime={value}>{text}</time>;
 }
 const tones: Record<string, string> = {
     BOOKED: 'waiting',
