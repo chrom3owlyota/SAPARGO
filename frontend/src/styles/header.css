@@ -1,0 +1,22 @@
+@media (min-width: 1101px) {
+    [data-layout='desktop'] .sg-header__inner {
+        gap: 16px;
+    }
+    [data-layout='desktop'] .sg-logo__image {
+        width: clamp(145px, 12vw, 176px);
+    }
+    [data-layout='desktop'] .sg-nav {
+        gap: 2px;
+    }
+    [data-layout='desktop'] .sg-nav__link {
+        padding: 10px;
+    }
+}
+@media (min-width: 1101px) and (max-width: 1279px) {
+    [data-layout='desktop'] .sg-nav--admin .sg-nav__link {
+        gap: 0;
+    }
+    [data-layout='desktop'] .sg-nav--admin .sg-nav__link .sg-icon {
+        display: none;
+    }
+}

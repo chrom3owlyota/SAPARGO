@@ -30,6 +30,7 @@ import './styles/creation.css';
 import './styles/home-cards.css';
 import './styles/profile-hero.css';
 import './styles/favorites.css';
+import './styles/header.css';
 
 const client = new QueryClient({
     defaultOptions: { queries: { staleTime: 15_000, retry: false, refetchOnWindowFocus: true } },
