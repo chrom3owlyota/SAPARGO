@@ -17,6 +17,7 @@ import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { bishkekDateTime, DateTime, Field, FormError, Icon, Money, State } from '../components/ui';
 import { useCreationBack } from '../navigation/creationReturn';
+import { VehicleRestrictionNotice } from '../components/VehicleRestrictionNotice';
 import { CreationFrame, useCreationMobile } from '../publications/CreationFrame';
 import { PlaceInput, type PlaceValue } from '../components/PlaceInput';
 import { AnimalRecipientFields, useAnimalRecipient } from '../components/AnimalRecipient';
@@ -917,6 +918,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
             onStep={showStep}
             route={routeSection}
             error={<FormError error={error} fieldErrors={errors} />}
+            notice={(type === 'trip' || free) && <VehicleRestrictionNotice action="publish" />}
         >
             <div className="publication-creation__main-column" data-stacked={!detailsFirst && !free}>
                 {!detailsFirst && scheduleSection}

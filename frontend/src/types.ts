@@ -48,6 +48,7 @@ export interface Account extends Person {
     roles: string[];
     vehicle: Vehicle | null;
     restriction?: Restriction | null;
+    vehicleRestriction?: { reason: string; restrictedAt: string } | null;
 }
 export interface Page<T> {
     items: T[];
