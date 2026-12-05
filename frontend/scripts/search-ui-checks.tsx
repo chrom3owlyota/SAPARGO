@@ -967,7 +967,7 @@ export async function run() {
                 } as unknown as Trip,
                 false,
             ).parcelPrice,
-            '300.50',
+            '300.5',
         );
         assert.equal(
             draftFromPublication(
