@@ -208,6 +208,11 @@ export function run() {
             language === 'ru' ? /aria-pressed="true">Комиссии по услугам/ : /aria-pressed="true">Кызмат/,
         );
         assert.match(newServiceRule, /id="commission-target"/);
+        assert.match(
+            newServiceRule,
+            /class="aw-filter aw-filter--wrap"><span[^>]*>[^<]*<\/span><div class="aw-tab-frame"><div id="commission-target"/,
+            'Commission targets wrap instead of hiding behind horizontal scroll',
+        );
         assert.match(commission, language === 'ru' ? /Комиссия отключена/ : /Комиссия өчүрүлгөн/);
         const catalog = render('/admin.html?tab=catalog&id=c', admin, (client) =>
             client.setQueryData(
