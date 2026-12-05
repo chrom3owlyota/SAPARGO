@@ -60,7 +60,7 @@
 
 | DTO | Поля |
 | --- | --- |
-| `AccountResponse` | `id`, `name`, `email`, `phone` (null допустим), `roles` (массив CLIENT/DRIVER/ADMIN), `language`, `vehicle` (VehicleResponse или null), `restriction` (действующее ограничение аккаунта или null, раздел 23) |
+| `AccountResponse` | `id`, `name`, `email`, `phone` (null допустим), `roles` (массив CLIENT/DRIVER/ADMIN), `language`, `vehicle` (VehicleResponse или null), `restriction` (действующее ограничение аккаунта или null, раздел 23), `vehicleRestriction` (`reason`, `restrictedAt` - действующее ограничение своего автомобиля или null) |
 | `TripResponse` | `id`, `driver` (UserSummaryResponse), `vehicle` (PublicVehicleResponse), `from`, `to`, `departureAt`, `offeredSeats`, `availableSeats`, `pricePerPassenger`, `allowsParcels`, `allowsBaggage`, `allowsAnimals`, `comment`, `status`, `acceptingRequests` (boolean), `createdAt`, `updatedAt` |
 | `CargoRequestResponse` | `id`, `client` (UserSummaryResponse), `from`, `to`, `departureAt`, `vehicleType`, `cargoType`, `weightKg`, `dimensions`, `budget`, `comment`, `status`, `acceptingOffers` (boolean), `createdAt`, `updatedAt`, `requestType` (CARGO/ANIMALS), `animalType`, `animalCount`, `serviceCategory` (код или null). Для ANIMALS поля `cargoType`, `weightKg`, `dimensions` равны null |
 | `PassengerRequestResponse` | `id`, `tripId`, `passenger` (UserSummaryResponse), `status`, `agreedPrice` (null до подтверждения), `createdAt`, `updatedAt` |
@@ -1165,6 +1165,8 @@ OrderHistoryResponse для участника: `type`, `id`, `status`, `cancell
 | --- | --- | --- |
 | `ACCOUNT_RESTRICTED` | Пользователь, которому введено ограничение | `/profile.html` |
 | `ACCOUNT_RESTRICTION_LIFTED` | Пользователь после ручного снятия | `/profile.html` |
+| `VEHICLE_RESTRICTED` | Владелец автомобиля, которому введено ограничение | `/profile.html#vehicle` |
+| `VEHICLE_RESTRICTION_LIFTED` | Владелец автомобиля после снятия ограничения | `/profile.html#vehicle` |
 | `LISTING_REMOVED` | Автор снятого объявления | подробности объявления |
 | `ORDER_CANCELLED_BY_ADMIN` | Оба участника заказа | подробности объявления, к которому относится заказ |
 
@@ -2111,3 +2113,5 @@ AdminVehicleResponse: `id`, `type`, `brand`, `model`, `licensePlate`, `color`, `
 - согласованные заказы, подробности объявлений и переписка остаются доступны участникам и администратору, их можно завершить.
 
 После снятия ограничения автомобиль снова доступен, объявления возвращаются в поиск. Наложение и снятие пишутся в журнал с причиной, администратором и временем; запись открывается фильтром `targetType=VEHICLE&targetId=...` в разделе «Журнал действий».
+
+Водитель узнаёт об ограничении сразу: при наложении и снятии создаются уведомления `VEHICLE_RESTRICTED` и `VEHICLE_RESTRICTION_LIFTED` с причиной из журнала (вкладка водителя, миграция `048-vehicle-restriction-notifications`), а `GET /api/account` возвращает `vehicleRestriction` с причиной и временем. Причина видна только владельцу и администратору, в публичных ответах с автомобилем её нет.

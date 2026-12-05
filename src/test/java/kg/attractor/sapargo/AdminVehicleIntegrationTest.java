@@ -1,5 +1,7 @@
 package kg.attractor.sapargo;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +44,7 @@ class AdminVehicleIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @PersistenceContext EntityManager entities;
 
     @BeforeEach
     void admin() {
@@ -74,6 +77,43 @@ class AdminVehicleIntegrationTest {
         mvc.perform(get("/api/admin/users/{id}", DRIVER_ID).with(user(ADMIN).roles("ADMIN")))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/admin/vehicles").with(user(CLIENT))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void driverSeesVehicleRestrictionInAccountAndNotifications() throws Exception {
+        jdbc.update("delete from notifications where recipient_id = ?::uuid", DRIVER_ID);
+        mvc.perform(get("/api/account").with(user(DRIVER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vehicleRestriction").doesNotExist());
+
+        restrict("Документы на проверке").andExpect(status().isOk());
+        entities.flush();
+        entities.clear();
+        mvc.perform(get("/api/account").with(user(DRIVER)))
+                .andExpect(jsonPath("$.vehicleRestriction.reason").value("Документы на проверке"))
+                .andExpect(jsonPath("$.vehicleRestriction.restrictedAt").exists());
+        mvc.perform(get("/api/notifications").param("role", "DRIVER").with(user(DRIVER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].type").value("VEHICLE_RESTRICTED"))
+                .andExpect(jsonPath("$.items[0].reason").value("Документы на проверке"))
+                .andExpect(jsonPath("$.items[0].link").value("/profile.html#vehicle"));
+        mvc.perform(get("/api/notifications").param("role", "CLIENT").with(user(DRIVER)))
+                .andExpect(jsonPath("$.items[*].type", not(hasItem("VEHICLE_RESTRICTED"))));
+        mvc.perform(get("/api/trips/{id}", TRIP))
+                .andExpect(jsonPath("$.vehicle.restrictionReason").doesNotExist());
+
+        mvc.perform(post("/api/admin/vehicles/{id}/restriction/lift", VEHICLE).with(user(ADMIN).roles("ADMIN"))
+                        .with(csrf()).contentType("application/json").content("{\"reason\":\"Документы проверены\"}"))
+                .andExpect(status().isOk());
+        entities.flush();
+        entities.clear();
+        mvc.perform(get("/api/account").with(user(DRIVER)))
+                .andExpect(jsonPath("$.vehicleRestriction").doesNotExist());
+        mvc.perform(get("/api/notifications").param("role", "DRIVER").with(user(DRIVER)))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.items[0].type").value("VEHICLE_RESTRICTION_LIFTED"))
+                .andExpect(jsonPath("$.items[0].reason").value("Документы проверены"));
     }
 
     @Test
