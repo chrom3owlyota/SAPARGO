@@ -688,6 +688,24 @@ export async function run() {
                 assert.equal(body.allowsPets, true);
             }
         }
+    const restricted = {
+        ...account,
+        vehicleRestriction: { reason: 'Документы на проверке', restrictedAt: '2026-12-01T10:00:00+06:00' },
+    };
+    for (const type of ['trip', 'free-transport'] as const) {
+        await mount(examples[type], `/create.html?type=${type}`, restricted);
+        const notice = document.querySelector('.vehicle-restriction');
+        assert.ok(notice, `${type}: restricted vehicle warning`);
+        assert.match(notice.textContent!, /Документы на проверке/);
+    }
+    await mount(examples.parcel, '/create.html?type=parcel', restricted);
+    assert.equal(
+        document.querySelector('.vehicle-restriction'),
+        null,
+        'Client forms have no vehicle warning',
+    );
+    await mount(examples.trip, '/create.html?type=trip');
+    assert.equal(document.querySelector('.vehicle-restriction'), null);
     // Each type has a desktop return button and only the selected contact editor.
     // Exercise monetary controls with decimal input, zero and the API upper limit.
     for (const type of Object.keys(routes) as PublicationType[]) {
