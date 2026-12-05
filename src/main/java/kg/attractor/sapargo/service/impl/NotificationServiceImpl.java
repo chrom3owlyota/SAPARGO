@@ -39,6 +39,7 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
 @Transactional(readOnly = true)
 public class NotificationServiceImpl implements NotificationService {
     private static final String PROFILE_LINK = "/profile.html";
+    private static final String VEHICLE_LINK = "/profile.html#vehicle";
 
     private final NotificationRepository notifications;
     private final UserService users;
@@ -105,6 +106,18 @@ public class NotificationServiceImpl implements NotificationService {
     public void accountRestrictionLifted(UserRestriction restriction, AdminAction action) {
         createModeration(restriction.getUser(), NotificationType.ACCOUNT_RESTRICTION_LIFTED, action, restriction,
                 PROFILE_LINK);
+    }
+
+    @Override
+    @Transactional
+    public void vehicleRestricted(User owner, AdminAction action) {
+        createModeration(owner, NotificationType.VEHICLE_RESTRICTED, action, null, VEHICLE_LINK);
+    }
+
+    @Override
+    @Transactional
+    public void vehicleRestrictionLifted(User owner, AdminAction action) {
+        createModeration(owner, NotificationType.VEHICLE_RESTRICTION_LIFTED, action, null, VEHICLE_LINK);
     }
 
     @Override

@@ -10,6 +10,7 @@ import kg.attractor.sapargo.models.enums.AdminTargetType;
 import kg.attractor.sapargo.repository.VehicleRepository;
 import kg.attractor.sapargo.service.AdminActionService;
 import kg.attractor.sapargo.service.AdminVehicleService;
+import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.service.UserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -38,11 +39,14 @@ public class AdminVehicleServiceImpl implements AdminVehicleService {
     private final VehicleRepository vehicles;
     private final AdminActionService actions;
     private final UserService users;
+    private final NotificationService notifications;
 
-    public AdminVehicleServiceImpl(VehicleRepository vehicles, AdminActionService actions, UserService users) {
+    public AdminVehicleServiceImpl(VehicleRepository vehicles, AdminActionService actions, UserService users,
+                                   NotificationService notifications) {
         this.vehicles = vehicles;
         this.actions = actions;
         this.users = users;
+        this.notifications = notifications;
     }
 
     @Override
@@ -81,8 +85,8 @@ public class AdminVehicleServiceImpl implements AdminVehicleService {
         vehicle.setRestrictedBy(admin);
         vehicle.setRestrictionReason(text);
         vehicles.saveAndFlush(vehicle);
-        actions.record(admin, AdminActionType.VEHICLE_RESTRICTED, AdminTargetType.VEHICLE, null, vehicle.getId(),
-                vehicle.getOwner().getId(), text, changes(vehicle));
+        notifications.vehicleRestricted(vehicle.getOwner(), actions.record(admin, AdminActionType.VEHICLE_RESTRICTED,
+                AdminTargetType.VEHICLE, null, vehicle.getId(), vehicle.getOwner().getId(), text, changes(vehicle)));
         return response(vehicle);
     }
 
@@ -99,8 +103,9 @@ public class AdminVehicleServiceImpl implements AdminVehicleService {
         vehicle.setRestrictedBy(null);
         vehicle.setRestrictionReason(null);
         vehicles.saveAndFlush(vehicle);
-        actions.record(admin, AdminActionType.VEHICLE_RESTRICTION_LIFTED, AdminTargetType.VEHICLE, null,
-                vehicle.getId(), vehicle.getOwner().getId(), text, changes);
+        notifications.vehicleRestrictionLifted(vehicle.getOwner(), actions.record(admin,
+                AdminActionType.VEHICLE_RESTRICTION_LIFTED, AdminTargetType.VEHICLE, null, vehicle.getId(),
+                vehicle.getOwner().getId(), text, changes));
         return response(vehicle);
     }
 

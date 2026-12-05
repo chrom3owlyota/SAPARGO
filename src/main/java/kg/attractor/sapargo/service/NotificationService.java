@@ -26,6 +26,10 @@ public interface NotificationService {
 
     void accountRestricted(UserRestriction restriction, AdminAction action);
 
+    void vehicleRestricted(User owner, AdminAction action);
+
+    void vehicleRestrictionLifted(User owner, AdminAction action);
+
     void accountRestrictionLifted(UserRestriction restriction, AdminAction action);
 
     void listingRemoved(User author, AdminAction action, String link);
