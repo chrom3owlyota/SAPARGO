@@ -497,7 +497,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                 inputMode="decimal"
                                 autoComplete="off"
                                 maxLength={13}
-                                value={String(draft[name] ?? '')}
+                                value={raw.replace('.', ',')}
                                 aria-invalid={!!errors[name]}
                                 aria-describedby={errors[name] ? `${id}-error` : undefined}
                                 onChange={(event) => update(name, event.target.value.replace(',', '.'))}
