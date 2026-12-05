@@ -17,6 +17,7 @@ npm run test:promotion-ui --prefix frontend
 npm run test:balance-ui --prefix frontend
 npm run test:publication-navigation --prefix frontend
 npm run build --prefix frontend
+npm run test:expired-order --prefix frontend
 bash mvnw -B -ntp clean verify "$@"
 
 mkdir -p target/release
