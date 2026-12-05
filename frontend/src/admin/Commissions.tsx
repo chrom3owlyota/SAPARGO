@@ -240,6 +240,7 @@ function CommissionEditor({
                 {!item && scope !== 'GENERAL' && (
                     <FilterTabs
                         caption
+                        wrap
                         id="commission-target"
                         label={t(scope === 'SERVICE' ? 'commissions.service' : 'vehicle.fields.type')}
                         value={target}
