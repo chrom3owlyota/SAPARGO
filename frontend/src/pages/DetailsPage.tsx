@@ -24,6 +24,7 @@ import { TripCapabilities } from '../components/TripCapabilities';
 import { cargoVehicle } from '../publications/draft';
 import { publicationBackPath } from '../navigation/publicationReturn';
 import { useColorName } from '../components/ColorSelect';
+import { orderStatus } from '../publications/orderStatus';
 
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
@@ -130,7 +131,7 @@ export default function DetailsPage() {
                                                   ? 'cargo'
                                                   : type
                                         }
-                                        status={item.status}
+                                        status={orderStatus(item)}
                                     />
                                     {owner && <span className="sg-chip">{t('details.yours')}</span>}
                                     <ListingBadges type={listingTypes[type]} id={item.id} />
