@@ -365,66 +365,71 @@ function NotificationInbox({ session }: { session: ReturnType<typeof useSession>
     }
     return (
         <div className="sg-page notifications-page">
-            <div className="sg-container notifications">
-                <div className="notifications__head">
-                    <div className="notifications__title">
-                        {mobile && (
-                            <BackLink
-                                className="sg-inline-action"
-                                to={notificationsBackPath(params, location.state)}
-                                replace
-                            />
+            <header className="notifications__toolbar">
+                <div className="sg-container notifications">
+                    <div className="notifications__head">
+                        <div className="notifications__title">
+                            {mobile && (
+                                <BackLink
+                                    className="sg-inline-action"
+                                    aria-label={t('common.back')}
+                                    to={notificationsBackPath(params, location.state)}
+                                    replace
+                                />
+                            )}
+                            <h1>{t('future.notifications.title')}</h1>
+                        </div>
+                        {account && (
+                            <button
+                                type="button"
+                                className="sg-btn sg-btn--outline notifications__read-all"
+                                disabled={
+                                    !!busy ||
+                                    summary.data?.unreadCount === 0 ||
+                                    (!summary.data && !items.some((item) => !item.read))
+                                }
+                                aria-label={t('notifications.readAll')}
+                                aria-busy={busy === 'all'}
+                                title={t('notifications.readAll')}
+                                onClick={() => void markAllRead()}
+                            >
+                                <Icon name="check" size={20} />
+                                <span>
+                                    {t(busy === 'all' ? 'notifications.readingAll' : 'notifications.readAll')}
+                                </span>
+                            </button>
                         )}
-                        <h1>{t('future.notifications.title')}</h1>
                     </div>
                     {account && (
-                        <button
-                            type="button"
-                            className="sg-btn sg-btn--outline notifications__read-all"
-                            disabled={
-                                !!busy ||
-                                summary.data?.unreadCount === 0 ||
-                                (!summary.data && !items.some((item) => !item.read))
-                            }
-                            aria-label={t('notifications.readAll')}
-                            aria-busy={busy === 'all'}
-                            title={t('notifications.readAll')}
-                            onClick={() => void markAllRead()}
+                        <div
+                            className="notifications__filters"
+                            role="group"
+                            aria-label={t('notifications.filterLabel')}
                         >
-                            <Icon name="check" size={20} />
-                            <span>
-                                {t(busy === 'all' ? 'notifications.readingAll' : 'notifications.readAll')}
-                            </span>
-                        </button>
+                            {categories.map((value) => {
+                                const count =
+                                    summary.data?.counts[value] ??
+                                    (value === 'ALL' && category === 'ALL'
+                                        ? results.data?.pages[0]?.totalElements
+                                        : undefined);
+                                return (
+                                    <button
+                                        key={value}
+                                        type="button"
+                                        className={`notifications__filter${value === category ? ' is-active' : ''}`}
+                                        aria-pressed={value === category}
+                                        onClick={() => choose(value)}
+                                    >
+                                        {t(`notifications.categories.${value}`)}
+                                        {count != null && count > 0 ? <span> · {count}</span> : null}
+                                    </button>
+                                );
+                            })}
+                        </div>
                     )}
                 </div>
-                {account && (
-                    <div
-                        className="notifications__filters"
-                        role="group"
-                        aria-label={t('notifications.filterLabel')}
-                    >
-                        {categories.map((value) => {
-                            const count =
-                                summary.data?.counts[value] ??
-                                (value === 'ALL' && category === 'ALL'
-                                    ? results.data?.pages[0]?.totalElements
-                                    : undefined);
-                            return (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    className={`notifications__filter${value === category ? ' is-active' : ''}`}
-                                    aria-pressed={value === category}
-                                    onClick={() => choose(value)}
-                                >
-                                    {t(`notifications.categories.${value}`)}
-                                    {count != null && count > 0 ? <span> · {count}</span> : null}
-                                </button>
-                            );
-                        })}
-                    </div>
-                )}
+            </header>
+            <div className="sg-container notifications">
                 <FormError error={error} />
                 {readAllDone && (
                     <p className="sg-visually-hidden" role="status">
