@@ -25,6 +25,11 @@ export function shiftDecimal(value: string, places: number) {
     return result;
 }
 
+const formNumber = (value: string | number | null | undefined) => {
+    const text = value == null ? '' : String(value).trim();
+    return (shiftDecimal(text, 0) || text).replace('.', ',');
+};
+
 export function dimensionsFrom(item: {
     size?: ItemSize | null;
     lengthM?: string | null;
@@ -34,13 +39,13 @@ export function dimensionsFrom(item: {
 }): DimensionValues {
     if (item.size)
         return Object.fromEntries(
-            dimensionFields.map((name) => [name, String(item.size![name] ?? '')]),
+            dimensionFields.map((name) => [name, formNumber(item.size![name])]),
         ) as DimensionValues;
     if (item.lengthM != null && item.widthM != null && item.heightM != null)
         return {
-            lengthCm: shiftDecimal(item.lengthM, 2),
-            widthCm: shiftDecimal(item.widthM, 2),
-            heightCm: shiftDecimal(item.heightM, 2),
+            lengthCm: formNumber(shiftDecimal(item.lengthM, 2)),
+            widthCm: formNumber(shiftDecimal(item.widthM, 2)),
+            heightCm: formNumber(shiftDecimal(item.heightM, 2)),
         };
     const legacy = item.dimensions?.match(
         /^\s*(\d+(?:[.,]\d+)?)\s*[×xх*]\s*(\d+(?:[.,]\d+)?)\s*[×xх*]\s*(\d+(?:[.,]\d+)?)\s*(см|cm|м|m)\s*$/i,
@@ -49,7 +54,7 @@ export function dimensionsFrom(item: {
         ? (Object.fromEntries(
               dimensionFields.map((name, i) => [
                   name,
-                  shiftDecimal(legacy[i + 1], /^(м|m)$/i.test(legacy[4]) ? 2 : 0),
+                  formNumber(shiftDecimal(legacy[i + 1], /^(м|m)$/i.test(legacy[4]) ? 2 : 0)),
               ]),
           ) as DimensionValues)
         : blankSize();
