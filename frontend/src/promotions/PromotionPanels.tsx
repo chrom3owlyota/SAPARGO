@@ -215,7 +215,15 @@ function nextActiveExpiry(requests: Promotion[] = []) {
     );
 }
 
-export function OwnerPromotions({ type, id }: { type: string; id: string }) {
+export function OwnerPromotions({
+    type,
+    id,
+    listingPublicId,
+}: {
+    type: string;
+    id: string;
+    listingPublicId: string;
+}) {
     const { account } = useSession();
     const tariffs = useTariffs();
     const path = '/api/promotions/listings/' + listingTypes[type] + '/' + id;
@@ -242,10 +250,11 @@ export function OwnerPromotions({ type, id }: { type: string; id: string }) {
             key={`${account?.id}:${type}:${id}`}
             type={type}
             id={id}
+            listingPublicId={listingPublicId}
             available={available}
             requests={requests}
             tariffs={tariffs.data}
-        ></PromotionPlans>
+        />
     );
 }
 

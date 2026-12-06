@@ -122,7 +122,9 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                         </div>
                     </dl>
                 </article>
-                {author && <OwnerPromotions type="free-transport" id={item.id} />}
+                {author && (
+                    <OwnerPromotions type="free-transport" id={item.id} listingPublicId={item.publicId} />
+                )}
                 {item.conditions && (
                     <section className="sg-card details-panel">
                         <h2 className="details-panel__title">{t('freeTransport.conditions')}</h2>
