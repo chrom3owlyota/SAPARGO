@@ -2,7 +2,7 @@
     --chat-ink: #211d19;
     --chat-muted: #756256;
     --chat-border: #eed5c5;
-    --chat-peach: #fff3ea;
+    --chat-peach: var(--sg-peach-surface);
     --chat-paper: #fffaf6;
     --chat-bubble: #f6ede6;
     --chat-accent: #bd4715;

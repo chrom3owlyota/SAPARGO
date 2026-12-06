@@ -320,7 +320,8 @@ export async function run() {
                 departureAt: `${valid().date}T08:00:00+06:00`,
                 offeredSeats: 3,
                 availableSeats: 3,
-                pricePerPassenger: '700',
+                pricePerPassenger: '700.00',
+                parcelPrice: '150.50',
                 allowsParcels: true,
                 allowsBaggage: true,
                 allowsSmallCargo: false,
@@ -339,8 +340,9 @@ export async function run() {
                 time: '12:00',
                 category: 'DOCUMENTS',
                 description: 'Документы',
-                weightKg: '2',
-                budget: '300',
+                weightKg: '2.500',
+                budget: '500.00',
+                size: { lengthCm: '40.50', widthCm: '30.00', heightCm: '20.00' },
                 contactMethod: 'CALL',
                 active: true,
             });
@@ -688,6 +690,12 @@ export async function run() {
                 assert.equal(body.allowsPets, true);
             }
         }
+    for (const type of ['free-transport', 'parcel', 'trip'] as const) {
+        await mount(examples[type], `/create.html?type=${type}`, account, 'ru', 'desktop');
+        const period = document.querySelector('.publication-creation__desktop-review p')!.textContent!;
+        assert.doesNotMatch(period, /\d{4}-\d{2}-\d{2}|T\d{2}:/, `${type}: review date is formatted`);
+        assert.match(period, type === 'free-transport' ? /09:00 — .*20:00/ : /\S/);
+    }
     // Each type has a desktop return button and only the selected contact editor.
     // Exercise monetary controls with decimal input, zero and the API upper limit.
     for (const type of Object.keys(routes) as PublicationType[]) {
@@ -729,9 +737,9 @@ export async function run() {
             const initial = input.value;
             await change(`#${input.id}`, '20,25');
             await act(async () => increase.click());
-            assert.equal(input.value, '70.25', `${type}/${name}: add 50`);
+            assert.equal(input.value, '70,25', `${type}/${name}: add 50`);
             await act(async () => decrease.click());
-            assert.equal(input.value, '20.25');
+            assert.equal(input.value, '20,25');
             await act(async () => decrease.click());
             assert.equal(input.value, '0');
             assert.ok(decrease.disabled, 'No negative prices');
@@ -793,13 +801,33 @@ export async function run() {
     await settle(() => !!document.querySelector('#parcel-time'));
     assert.equal(document.querySelector('.sg-date__times button[aria-pressed="true"]')?.textContent, '12:00');
     await click('.sg-date__times button:first-child');
-    await next();
-    await next();
-    await next();
-    await next();
+    const shown: Record<string, string> = {};
+    const collectShown = () => {
+        for (const input of document.querySelectorAll<HTMLInputElement>('.publication-creation input[id]'))
+            shown[input.id] = input.value;
+    };
+    collectShown();
+    for (let index = 0; index < 4; index++) {
+        await next();
+        collectShown();
+    }
     await settle(() => path.startsWith('/details.html'));
     assert.equal(posts.at(-1)!.__method, 'PUT');
     assert.equal(posts.at(-1)!.time, null, 'Optional time can be cleared when editing');
+    assert.deepEqual(
+        [
+            shown['parcel-size-lengthCm'],
+            shown['parcel-size-widthCm'],
+            shown['parcel-size-heightCm'],
+            shown['parcel-budget'],
+            shown['parcel-weightKg'],
+        ],
+        ['40,5', '30', '20', '500', '2.5'],
+        'Edit form shows numbers without trailing zeros',
+    );
+    assert.equal(posts.at(-1)!.budget, '500');
+    assert.equal(posts.at(-1)!.weightKg, '2.5');
+    assert.equal(posts.at(-1)!.size, undefined, 'Unchanged size is not resent');
 
     await mount(
         { ...valid(), contactMethod: 'TELEGRAM', telegramContact: '@sender_test' },
@@ -817,6 +845,12 @@ export async function run() {
     );
 
     // Editing sends PUT, while repeat uses the same new form and creates a fresh record.
+    await mount(null, '/create.html?type=trip&edit=existing-trip');
+    await settle(() => !!document.querySelector('#trip-time'));
+    await next();
+    await next();
+    assert.equal(document.querySelector<HTMLInputElement>('#trip-pricePerPassenger')?.value, '700');
+    assert.equal(document.querySelector<HTMLInputElement>('#trip-parcelPrice')?.value, '150,5');
     await mount(valid(), '/create.html?type=trip&edit=existing-trip');
     await next();
     await next();
@@ -979,6 +1013,40 @@ export async function run() {
         widthM: '1.2',
         heightM: '0.8',
     } as unknown as Cargo;
+    const savedCargo = draftFromPublication(
+        'cargo',
+        {
+            ...legacySource,
+            size: { lengthCm: '250.00', widthCm: '120.50', heightCm: '80.00' },
+            budget: '2000.00',
+            weightKg: '150.000',
+        } as typeof legacySource,
+        true,
+    );
+    assert.deepEqual(
+        [
+            savedCargo.lengthCm,
+            savedCargo.widthCm,
+            savedCargo.heightCm,
+            savedCargo.budget,
+            savedCargo.weightKg,
+        ],
+        ['250', '120,5', '80', '2000', '150'],
+    );
+    assert.equal(
+        draftFromPublication(
+            'free-transport',
+            {
+                mode: 'ROUTE',
+                priceUnit: 'PER_TRIP',
+                price: '300.00',
+                availableFrom: '2030-01-01T09:00:00+06:00',
+                availableUntil: '2030-01-02T09:00:00+06:00',
+            } as unknown as Parameters<typeof draftFromPublication>[1],
+            true,
+        ).price,
+        '300',
+    );
     const legacyDraft = { ...examples.cargo, ...draftFromPublication('cargo', legacySource, true) };
     assert.equal(legacyDraft.lengthCm, '250');
     const unchanged = collectPublication('cargo', legacyDraft, account, { editing: true });

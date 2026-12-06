@@ -110,6 +110,7 @@ export function AdminLink(props: LinkProps) {
 export function FilterTabs({
     label,
     caption = false,
+    wrap = false,
     id,
     disabled,
     error,
@@ -119,6 +120,7 @@ export function FilterTabs({
 }: {
     label: string;
     caption?: boolean;
+    wrap?: boolean;
     id?: string;
     disabled?: boolean;
     error?: string;
@@ -133,7 +135,7 @@ export function FilterTabs({
         if (node) return bindFilterStrip(node);
     }, [value, options]);
     return (
-        <div className="aw-filter">
+        <div className={wrap ? 'aw-filter aw-filter--wrap' : 'aw-filter'}>
             {caption && <span className="aw-filter-label">{label}</span>}
             <div className="aw-tab-frame">
                 <div

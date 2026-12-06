@@ -465,7 +465,8 @@
             "OPEN": "Ищет водителя",
             "DRIVER_SELECTED": "Водитель выбран",
             "COMPLETED": "Завершена",
-            "CANCELLED": "Отменена"
+            "CANCELLED": "Отменена",
+            "EXPIRED": "Срок истёк"
         },
         "offer": {
             "PENDING": "Ожидает выбора",
@@ -479,13 +480,15 @@
             "OPEN": "Ищет водителя",
             "CANCELLED": "Отменена",
             "DRIVER_SELECTED": "Перевозчик выбран",
-            "COMPLETED": "Завершена"
+            "COMPLETED": "Завершена",
+            "EXPIRED": "Срок истёк"
         },
         "ride": {
             "OPEN": "Ищет водителя",
             "DRIVER_SELECTED": "Водитель выбран",
             "CANCELLED": "Отменена",
-            "COMPLETED": "Завершена"
+            "COMPLETED": "Завершена",
+            "EXPIRED": "Срок истёк"
         },
         "parcelOffer": {
             "PENDING": "Ожидает выбора",

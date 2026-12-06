@@ -65,11 +65,11 @@ function persist(key: string, value: CheckoutIntent | null) {
         /* The in-memory intent still prevents a changed retry while this dialog is open. */
     }
 }
-type CheckoutProps = { onClose: () => void } & (
+type CheckoutProps = { onClose: () => void; listingPublicId?: string } & (
     { item: Promotion; items?: never } | { items: Promotion[]; item?: never }
 );
 
-export function PromotionPayment({ item: single, items, onClose }: CheckoutProps) {
+export function PromotionPayment({ item: single, items, listingPublicId, onClose }: CheckoutProps) {
     const purchases = items ?? (single ? [single] : []);
     const item = purchases[0];
     const ids = purchases.map((value) => value.id).sort();
@@ -212,7 +212,7 @@ export function PromotionPayment({ item: single, items, onClose }: CheckoutProps
                                 <dd>
                                     <PublicId
                                         value={item.listingId}
-                                        displayValue={item.listingId.slice(0, 5)}
+                                        displayValue={listingPublicId ? `#${listingPublicId}` : t('my.open')}
                                         copyValue={item.listingId}
                                         href={`/details.html?type=${type}&id=${item.listingId}`}
                                     />

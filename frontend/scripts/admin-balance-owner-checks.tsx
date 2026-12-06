@@ -34,22 +34,33 @@ export async function run() {
     assert.equal(balanceOwner(unnamed), 'ID driver-3');
     assert.equal(balanceOwner({ ...first, targetType: 'REVIEW' }), null);
 
+    const lifted: AdminAction = {
+        ...topUp('4', 'driver-4', null),
+        action: 'VEHICLE_RESTRICTION_LIFTED',
+        targetType: 'VEHICLE',
+        targetKind: 'VEHICLE',
+        targetId: 'vehicle-4',
+        changes: { restrictedSince: '2025-10-28T13:02:26.780254+06:00' },
+    };
     const root = createRoot(document.getElementById('root')!);
     try {
         await act(async () =>
             root.render(
                 <LanguageProvider>
                     <MemoryRouter>
-                        <ActionRows items={[first, second, unnamed]} />
+                        <ActionRows items={[first, second, unnamed, lifted]} />
                     </MemoryRouter>
                 </LanguageProvider>,
             ),
         );
         const cards = [...document.querySelectorAll('.admin-history')];
-        assert.equal(cards.length, 3);
-        const owners = cards.map((card) => card.querySelector('.aw-owner strong')?.textContent);
+        assert.equal(cards.length, 4);
+        const since = cards[3].querySelector('.aw-fields dd')!.textContent!;
+        assert.doesNotMatch(since, /2025-10-28|T13/, 'Change dates use the interface format');
+        assert.match(since, /28 окт\.?.*13:02/);
+        const owners = cards.slice(0, 3).map((card) => card.querySelector('.aw-owner strong')?.textContent);
         assert.deepEqual(owners, ['Азамат', 'Бакыт', 'ID driver-3']);
-        for (const card of cards) {
+        for (const card of cards.slice(0, 3)) {
             assert.ok(card.querySelector('.aw-actor')!.textContent!.includes(ru.admin.actionAdmin));
             assert.ok(card.querySelector('.aw-actor')!.textContent!.includes('Админ'));
             assert.ok(!card.querySelector('.aw-actor')!.textContent!.includes('Азамат'));

@@ -287,7 +287,7 @@ public class FavoriteServiceImpl implements FavoriteService {
                 favorite.getListingType(),
                 favorite.getListingId(),
                 requestType,
-                favorite.getCreatedAt(),
+                OfferMapper.toBishkek(favorite.getCreatedAt()),
                 true,
                 title,
                 status,
@@ -296,7 +296,7 @@ public class FavoriteServiceImpl implements FavoriteService {
                 price == null ? null : price.toPlainString(),
                 priceUnit,
                 state,
-                departureAt,
+                OfferMapper.toBishkek(departureAt),
                 date,
                 weightKg,
                 passengers,
@@ -309,7 +309,7 @@ public class FavoriteServiceImpl implements FavoriteService {
                 favorite.getId(),
                 favorite.getListingType(),
                 favorite.getListingId(),
-                favorite.getCreatedAt()
+                OfferMapper.toBishkek(favorite.getCreatedAt())
         );
     }
 

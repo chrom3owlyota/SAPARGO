@@ -546,12 +546,16 @@ class FavoriteServiceImplTest {
         ride.setDesiredPrice(new BigDecimal("600"));
         ride.setDepartureAt(now.plusDays(2));
         ride.setPassengers(2);
+        when(existing.getCreatedAt()).thenReturn(now);
         when(favorites.findAllByUserOrderByCreatedAtDesc(owner)).thenReturn(List.of(existing));
         when(rideRequests.findById(listingId)).thenReturn(Optional.of(ride));
 
         FavoriteResponse result = service.getMine().get(0);
 
-        assertEquals(now.plusDays(2), result.departureAt());
+        assertEquals(OffsetDateTime.parse("2026-11-24T15:00:00+06:00"), result.departureAt());
+        assertEquals(ZoneOffset.ofHours(6), result.departureAt().getOffset());
+        assertEquals(OffsetDateTime.parse("2026-11-22T15:00:00+06:00"), result.addedAt());
+        assertEquals(ZoneOffset.ofHours(6), result.addedAt().getOffset());
         assertEquals(Integer.valueOf(2), result.passengers());
         assertNull(result.weightKg());
         assertNull(result.offeredSeats());
@@ -571,7 +575,8 @@ class FavoriteServiceImplTest {
 
         FavoriteResponse result = service.getMine().get(0);
 
-        assertEquals(now.plusDays(1), result.departureAt());
+        assertEquals(OffsetDateTime.parse("2026-11-23T15:00:00+06:00"), result.departureAt());
+        assertEquals(ZoneOffset.ofHours(6), result.departureAt().getOffset());
         assertEquals(new BigDecimal("1000.000"), result.weightKg());
         assertNull(result.passengers());
     }
@@ -596,11 +601,14 @@ class FavoriteServiceImplTest {
     @Test
     void unavailableFavoriteHasNoDetails() {
         Favorite existing = favorite(owner, listingId);
+        when(existing.getCreatedAt()).thenReturn(now);
         when(favorites.findAllByUserOrderByCreatedAtDesc(owner)).thenReturn(List.of(existing));
         when(trips.findById(listingId)).thenReturn(Optional.empty());
 
         FavoriteResponse result = service.getMine().get(0);
 
+        assertEquals(OffsetDateTime.parse("2026-11-22T15:00:00+06:00"), result.addedAt());
+        assertEquals(ZoneOffset.ofHours(6), result.addedAt().getOffset());
         assertNull(result.departureAt());
         assertNull(result.date());
         assertNull(result.weightKg());

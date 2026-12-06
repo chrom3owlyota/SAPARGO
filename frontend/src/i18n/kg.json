@@ -465,7 +465,8 @@
             "OPEN": "Айдоочуну издеп жатат",
             "DRIVER_SELECTED": "Айдоочу тандалды",
             "COMPLETED": "Аяктады",
-            "CANCELLED": "Жокко чыгарылды"
+            "CANCELLED": "Жокко чыгарылды",
+            "EXPIRED": "Мөөнөтү бүттү"
         },
         "offer": {
             "PENDING": "Тандоону күтүүдө",
@@ -479,13 +480,15 @@
             "OPEN": "Айдоочу издейт",
             "CANCELLED": "Жокко чыгарылган",
             "DRIVER_SELECTED": "Ташуучу тандалды",
-            "COMPLETED": "Аяктады"
+            "COMPLETED": "Аяктады",
+            "EXPIRED": "Мөөнөтү бүттү"
         },
         "ride": {
             "OPEN": "Айдоочу издеп жатат",
             "DRIVER_SELECTED": "Айдоочу тандалды",
             "COMPLETED": "Аяктады",
-            "CANCELLED": "Жокко чыгарылды"
+            "CANCELLED": "Жокко чыгарылды",
+            "EXPIRED": "Мөөнөтү бүттү"
         },
         "parcelOffer": {
             "PENDING": "Тандоону күтүүдө",

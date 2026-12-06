@@ -53,3 +53,13 @@ databaseChangeLog:
                 WHEN 'DEMO002' THEN '01888SGB' END
               WHERE license_plate IN ('DEMO001', 'DEMO002')
                 AND NOT EXISTS (SELECT 1 FROM vehicles taken WHERE taken.license_plate IN ('01777SGA', '01888SGB'))
+
+  - changeSet:
+      id: mentor-demo-006-demo-license-plates
+      author: sapargo
+      dbms: postgresql
+      changes:
+        - sqlFile:
+            path: demo-license-plates.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8

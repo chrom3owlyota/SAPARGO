@@ -36,12 +36,14 @@ function ServiceSymbol({ kind }: { kind: Kind }) {
 export function PromotionPlans({
     type,
     id,
+    listingPublicId,
     available,
     requests,
     tariffs,
 }: {
     type: string;
     id: string;
+    listingPublicId: string;
     available: boolean;
     requests: Promotion[];
     tariffs: Tariff[];
@@ -225,7 +227,11 @@ export function PromotionPlans({
             {history && (
                 <div className="promo-plans-history" id={`${uid}-history`}>
                     <h3>{t('promotion.history')}</h3>
-                    <PromotionHistory requests={requests} available={available} />
+                    <PromotionHistory
+                        requests={requests}
+                        available={available}
+                        listingPublicId={listingPublicId}
+                    />
                 </div>
             )}
             {checkout?.length ? (
@@ -235,6 +241,7 @@ export function PromotionPlans({
                         .sort()
                         .join('.')}
                     items={checkout}
+                    listingPublicId={listingPublicId}
                     onClose={() => setCheckout(undefined)}
                 />
             ) : null}

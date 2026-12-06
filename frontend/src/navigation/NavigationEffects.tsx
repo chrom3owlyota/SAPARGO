@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 import { useSession } from '../session';
 import { usePageTitle } from './pageTitle';
@@ -42,10 +42,19 @@ function scrollToPosition(top: number) {
     return Math.abs(window.scrollY - target) <= 1;
 }
 
+const positions = new Map<string, number>();
+const pagePositions = new Map<string, number>();
+const active = { key: '', path: '' };
+
+function remember() {
+    if (!active.key) return;
+    positions.set(active.key, window.scrollY);
+    pagePositions.set(active.path, window.scrollY);
+}
+
 export function NavigationEffects() {
     const location = useLocation();
     const type = useNavigationType();
-    const positions = useRef(new Map<string, number>());
     const { account } = useSession();
     const { restoredScroll } = useSearchReturn();
     const accountId = account?.id;
@@ -64,8 +73,19 @@ export function NavigationEffects() {
             ? chat
             : null;
     const returned = restoredScroll ?? location.state?.searchReturnScroll;
+    const returnToPage = location.state?.restoreScroll === true;
+    useLayoutEffect(() => {
+        active.key = location.key;
+        active.path = path;
+    }, [location.key, path]);
     useEffect(() => {
-        const key = location.key;
+        const listener = () => remember();
+        window.addEventListener('scroll', listener, { passive: true });
+        return () => window.removeEventListener('scroll', listener);
+    }, []);
+    useEffect(() => {
+        const saved =
+            type === 'POP' ? positions.get(location.key) : returnToPage ? pagePositions.get(path) : 0;
         const stop = whenContentFits(() => {
             if (Number.isFinite(returned)) return scrollToPosition(returned);
             if (chatPosition) {
@@ -93,13 +113,10 @@ export function NavigationEffects() {
                 target.scrollIntoView({ block: 'start' });
                 return true;
             }
-            return scrollToPosition(type === 'POP' ? positions.current.get(key) || 0 : 0);
+            return scrollToPosition(saved || 0);
         });
-        return () => {
-            positions.current.set(key, window.scrollY);
-            stop();
-        };
-    }, [location.key, location.hash, type, returned, chatPosition]);
+        return stop;
+    }, [location.key, location.hash, type, returned, chatPosition, returnToPage, path]);
     usePageTitle();
     return null;
 }

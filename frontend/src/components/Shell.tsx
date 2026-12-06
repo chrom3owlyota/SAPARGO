@@ -220,7 +220,10 @@ export function Shell({ children }: { children: ReactNode }) {
                     {active === 'admin' && isAdmin ? (
                         <span className="sg-admin-heading">{t('profileUi.admin')}</span>
                     ) : (
-                        <nav className="sg-nav" aria-label={t('nav.main')}>
+                        <nav
+                            className={`sg-nav${isAdmin ? ' sg-nav--admin' : ''}`}
+                            aria-label={t('nav.main')}
+                        >
                             {navigation('sg-nav__link', topLinks)}
                         </nav>
                     )}
