@@ -24,6 +24,7 @@ import {
     validPrice,
     type ActionField,
 } from './actions';
+import { orderStatus } from './orderStatus';
 
 type OfferType = 'cargo' | 'parcel' | 'ride';
 const endpoints = { cargo: 'cargo-requests', parcel: 'parcel-orders', ride: 'ride-requests' };
@@ -136,7 +137,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                             id={item.id}
                         />
                     )}
-                    <Status kind={type === 'parcel' ? 'parcelOrder' : type} status={item.status} />
+                    <Status kind={type === 'parcel' ? 'parcelOrder' : type} status={orderStatus(item)} />
                     {assigned && item.status === 'DRIVER_SELECTED' && !departed(departure) && (
                         <CompletionWait at={departure} />
                     )}
@@ -159,7 +160,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                             action={() => act(`/api/${endpoints[type]}/${item.id}/complete`)}
                         />
                     )}
-                    {((owner && ['OPEN', 'DRIVER_SELECTED'].includes(item.status)) ||
+                    {((owner && (open || item.status === 'DRIVER_SELECTED')) ||
                         (assigned && item.status === 'DRIVER_SELECTED')) && (
                         <Action
                             label={cancelLabel}

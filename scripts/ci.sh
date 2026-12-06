@@ -41,6 +41,7 @@ npm run test:service-vehicle-catalog --prefix frontend
 npm run test:english-language --prefix frontend
 npm run test:favorites-page --prefix frontend
 npm run build --prefix frontend
+npm run test:expired-order --prefix frontend
 bash mvnw -B -ntp clean verify "$@"
 
 mkdir -p target/release
