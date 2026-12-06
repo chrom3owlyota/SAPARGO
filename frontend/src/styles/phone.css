@@ -125,6 +125,17 @@
     color: var(--sg-muted);
     font-weight: 400;
 }
+@media (max-width: 359px) {
+    .phone-input__number {
+        gap: 6px;
+    }
+    .phone-input__prefix {
+        padding-inline: 8px;
+    }
+    .phone-input .phone-input__national {
+        padding-inline-end: 0;
+    }
+}
 @media (forced-colors: active) {
     .phone-input:focus-within {
         outline: 2px solid Highlight;
