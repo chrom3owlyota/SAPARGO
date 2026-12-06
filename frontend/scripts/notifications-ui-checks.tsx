@@ -252,10 +252,14 @@ export async function run() {
         }
         await mount('/notifications.html', true);
         assert.equal(document.querySelector(back)?.getAttribute('href'), '/');
+        assert.equal(document.querySelector(back)?.getAttribute('aria-label'), 'Назад');
         await mount();
         assert.equal(document.querySelector(back), null);
         await settle(() => document.querySelectorAll('.notification-row').length === 21);
         await settle(() => document.querySelector('.notifications__filter')?.textContent === 'Все · 27');
+        assert.ok(document.querySelector('.notifications__toolbar .notifications__read-all'));
+        assert.ok(document.querySelector('.notifications__toolbar .notifications__filters'));
+        assert.equal(document.querySelector('.notifications__toolbar .notification-row'), null);
         assert.equal(document.querySelectorAll('.notification-group--actions .notification-row').length, 2);
         assert.equal(document.querySelectorAll('[data-notification-id="request-1"]').length, 1);
         assert.ok(document.querySelector('.notification-group--actions [data-notification-id="request-2"]'));
@@ -346,6 +350,7 @@ export async function run() {
         items = [];
         await mount('/notifications.html?category=OFFERS');
         await settle(() => !!document.querySelector('.sg-state--empty'));
+        assert.equal(document.querySelector('.notifications__toolbar .sg-state--empty'), null);
         assert.ok(document.body.textContent?.includes('Бул категорияда азырынча билдирүүлөр жок'));
         guest = true;
         const beforeGuest = calls.length;

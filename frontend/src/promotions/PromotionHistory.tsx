@@ -6,7 +6,15 @@ import { PaymentHistory } from './PaymentHistory';
 import { PromotionPayment } from './PromotionPayment';
 import type { Promotion } from './api';
 
-export function PromotionHistory({ requests, available }: { requests: Promotion[]; available: boolean }) {
+export function PromotionHistory({
+    requests,
+    available,
+    listingPublicId,
+}: {
+    requests: Promotion[];
+    available: boolean;
+    listingPublicId: string;
+}) {
     const { t } = useLanguage();
     const uid = useId();
     const [page, setPage] = useState(0);
@@ -110,7 +118,12 @@ export function PromotionHistory({ requests, available }: { requests: Promotion[
                 setPage={setPage}
             />
             {checkout && (
-                <PromotionPayment key={checkout.id} item={checkout} onClose={() => setCheckout(undefined)} />
+                <PromotionPayment
+                    key={checkout.id}
+                    item={checkout}
+                    listingPublicId={listingPublicId}
+                    onClose={() => setCheckout(undefined)}
+                />
             )}
         </>
     );

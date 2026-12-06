@@ -24,6 +24,7 @@ import { TripCapabilities } from '../components/TripCapabilities';
 import { cargoVehicle } from '../publications/draft';
 import { publicationBackPath } from '../navigation/publicationReturn';
 import { useColorName } from '../components/ColorSelect';
+import { orderStatus } from '../publications/orderStatus';
 
 const RouteMap = lazy(() =>
     import('../components/RouteMap').then((module) => ({ default: module.RouteMap })),
@@ -44,7 +45,9 @@ export default function DetailsPage() {
     const { t, language } = useLanguage();
     const colorName = useColorName();
     const backPath = publicationBackPath(params, location.state);
-    const backLink = <BackLink className="sg-inline-action" to={backPath} replace />;
+    const backLink = (
+        <BackLink className="sg-inline-action" to={backPath} replace state={{ restoreScroll: true }} />
+    );
     const { account } = useSession();
     const result = useQuery({
         queryKey: ['publication', requestedType, id],
@@ -130,7 +133,7 @@ export default function DetailsPage() {
                                                   ? 'cargo'
                                                   : type
                                         }
-                                        status={item.status}
+                                        status={orderStatus(item)}
                                     />
                                     {owner && <span className="sg-chip">{t('details.yours')}</span>}
                                     <ListingBadges type={listingTypes[type]} id={item.id} />
@@ -269,7 +272,9 @@ export default function DetailsPage() {
                             </Panel>
                         )}
 
-                        {owner && <OwnerPromotions type={type} id={item.id} />}
+                        {owner && (
+                            <OwnerPromotions type={type} id={item.id} listingPublicId={item.publicId} />
+                        )}
                         {(type === 'cargo' || type === 'animals' || type === 'parcel') && (
                             <Panel title="photos.title">
                                 <Photos

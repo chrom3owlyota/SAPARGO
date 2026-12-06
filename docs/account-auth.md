@@ -2,6 +2,8 @@
 
 Адреса запросов и ограничения полей находятся в [API](api.md#5-операции-аккаунта). Все запросы фронта проходят через `frontend/src/api.ts`: он передаёт cookie сессии и CSRF-токен для изменяющих операций.
 
+Сессии хранятся в PostgreSQL через Spring Session JDBC (таблицы `spring_session` и `spring_session_attributes`, миграция `047-persistent-sessions`). Поэтому после перезапуска приложения или выкладки вошедший пользователь остаётся в аккаунте, а CSRF-токен из сессии продолжает действовать. Cookie по-прежнему называется `JSESSIONID`, выдаётся с `HttpOnly` и `SameSite=Lax`; `Secure` включается переменной `SERVER_SERVLET_SESSION_COOKIE_SECURE`. Срок бездействия сессии не изменился (30 минут по умолчанию). Выход из аккаунта удаляет запись сессии, просроченные записи Spring Session удаляет по расписанию. В тестах JDBC-сессии отключены в `src/test/resources/application.properties`, кроме `PersistentSessionIntegrationTest`, который проверяет хранение сессии через cookie.
+
 ## Регистрация
 
 `POST /api/auth/register` принимает JSON. Пример регистрации водителя:

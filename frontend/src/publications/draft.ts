@@ -1,4 +1,4 @@
-import { collectSize, dimensionsFrom, dimensionLabel } from './itemSize';
+import { collectSize, dimensionsFrom, dimensionLabel, shiftDecimal } from './itemSize';
 import { normalizeTelegram, validAnimalCount } from './contactFields';
 import { dateError, validDate } from '../components/DateInput';
 import type { Account, Place, Publication, PublicationType } from '../types';
@@ -149,6 +149,8 @@ export function prefillDraft(
 const placeValue = (place: Place | null | undefined) =>
     place ? { text: place.label, place } : { text: '', place: null };
 const localDateTime = (value: string) => value.slice(0, 16);
+const plain = (value: string | number | null | undefined) =>
+    value == null || value === '' ? '' : shiftDecimal(String(value), 0) || String(value);
 export function draftFromPublication(
     type: PublicationType,
     item: Publication,
@@ -167,7 +169,7 @@ export function draftFromPublication(
             availableFrom: keepDates ? localDateTime(item.availableFrom) : '',
             availableUntil: keepDates ? localDateTime(item.availableUntil) : '',
             priceUnit: item.priceUnit,
-            price: item.price ?? '',
+            price: plain(item.price),
             conditions: item.conditions ?? '',
             allowsPets: item.allowsPets ?? false,
         };
@@ -185,10 +187,10 @@ export function draftFromPublication(
             vehicleType: item.vehicleType ?? '',
             category: item.category,
             description: item.description,
-            weightKg: item.weightKg,
+            weightKg: plain(item.weightKg),
             dimensions: item.dimensions ?? '',
             ...dimensionsFrom(item),
-            budget: item.budget,
+            budget: plain(item.budget),
         };
     }
     if ('driver' in item)
@@ -196,8 +198,8 @@ export function draftFromPublication(
             ...result,
             offeredSeats: String(item.offeredSeats),
             onePassenger: item.offeredSeats > 0,
-            pricePerPassenger: item.pricePerPassenger ?? '',
-            parcelPrice: item.parcelPrice ?? '',
+            pricePerPassenger: plain(item.pricePerPassenger),
+            parcelPrice: plain(item.parcelPrice),
             allowsParcels: item.allowsParcels,
             allowsBaggage: item.allowsBaggage,
             allowsSmallCargo: item.allowsSmallCargo,
@@ -211,7 +213,7 @@ export function draftFromPublication(
             vehicleType: item.vehicleType ?? '',
             passengers: String(item.passengers),
             baggage: item.baggage,
-            desiredPrice: item.desiredPrice ?? '',
+            desiredPrice: plain(item.desiredPrice),
             comment: item.comment ?? '',
         };
     if (type === 'animals')
@@ -221,7 +223,7 @@ export function draftFromPublication(
             animalCount: String(item.animalCount ?? 1),
             vehicleType: item.vehicleType,
             serviceCategory: item.serviceCategory ?? '',
-            budget: item.budget,
+            budget: plain(item.budget),
             comment: item.comment ?? '',
         };
     return {
@@ -233,9 +235,9 @@ export function draftFromPublication(
         lengthM: item.lengthM ?? '',
         widthM: item.widthM ?? '',
         heightM: item.heightM ?? '',
-        weightKg: item.weightKg,
+        weightKg: plain(item.weightKg),
         dimensions: item.dimensions ?? '',
-        budget: item.budget,
+        budget: plain(item.budget),
         loaders: String(item.loaders),
         comment: item.comment ?? '',
     };

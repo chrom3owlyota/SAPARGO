@@ -15,7 +15,16 @@ import { useDraft } from '../useDraft';
 import { ApiError, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
-import { bishkekDateTime, DateTime, Field, FormError, Icon, Money, State } from '../components/ui';
+import {
+    bishkekDateTime,
+    DateTime,
+    Field,
+    FormError,
+    Icon,
+    Money,
+    State,
+    useDateTime,
+} from '../components/ui';
 import { useCreationBack } from '../navigation/creationReturn';
 import { VehicleRestrictionNotice } from '../components/VehicleRestrictionNotice';
 import { CreationFrame, useCreationMobile } from '../publications/CreationFrame';
@@ -221,6 +230,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
     const editing = source?.mode === 'edit';
     const { account } = useSession();
     const { t } = useLanguage();
+    const dateTime = useDateTime();
     const navigate = useNavigate();
     const client = useQueryClient();
     const phone = usePhone();
@@ -498,7 +508,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                 inputMode="decimal"
                                 autoComplete="off"
                                 maxLength={13}
-                                value={String(draft[name] ?? '')}
+                                value={raw.replace('.', ',')}
                                 aria-invalid={!!errors[name]}
                                 aria-describedby={errors[name] ? `${id}-error` : undefined}
                                 onChange={(event) => update(name, event.target.value.replace(',', '.'))}
@@ -1252,8 +1262,20 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         </h3>
                         <p>
                             {free
-                                ? [draft.availableFrom, draft.availableUntil].filter(Boolean).join(' — ')
-                                : [draft.date, draft.time].filter(Boolean).join(' · ')}
+                                ? [draft.availableFrom, draft.availableUntil]
+                                      .filter(Boolean)
+                                      .map((value) => dateTime(bishkekDateTime(value)) ?? value)
+                                      .join(' — ')
+                                : draft.date &&
+                                  (dateTime(
+                                      draft.time
+                                          ? bishkekDateTime(`${draft.date}T${draft.time}`)
+                                          : draft.date,
+                                      {
+                                          dateOnly: !draft.time,
+                                      },
+                                  ) ??
+                                      [draft.date, draft.time].filter(Boolean).join(' · '))}
                         </p>
                         <button
                             type="submit"

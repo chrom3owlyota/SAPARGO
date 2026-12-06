@@ -464,7 +464,8 @@
             "OPEN": "Looking for a driver",
             "DRIVER_SELECTED": "Driver selected",
             "COMPLETED": "Completed",
-            "CANCELLED": "Cancelled"
+            "CANCELLED": "Cancelled",
+            "EXPIRED": "Expired"
         },
         "offer": {
             "PENDING": "Awaiting choice",
@@ -478,13 +479,15 @@
             "OPEN": "Looking for a driver",
             "CANCELLED": "Cancelled",
             "DRIVER_SELECTED": "Carrier selected",
-            "COMPLETED": "Completed"
+            "COMPLETED": "Completed",
+            "EXPIRED": "Expired"
         },
         "ride": {
             "OPEN": "Looking for a driver",
             "DRIVER_SELECTED": "Driver selected",
             "CANCELLED": "Cancelled",
-            "COMPLETED": "Completed"
+            "COMPLETED": "Completed",
+            "EXPIRED": "Expired"
         },
         "parcelOffer": {
             "PENDING": "Awaiting choice",

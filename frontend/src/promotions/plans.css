@@ -36,7 +36,8 @@
 }
 .promo-services {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 20px;
 }
 .promo-service-card {
@@ -287,13 +288,15 @@
         font-size: 16px;
     }
 }
+@container (max-width: 519px) {
+    .promo-services {
+        grid-auto-flow: row;
+    }
+}
 @media (max-width: 480px) {
     .sg-card.promo-panel.promo-plans {
         padding: 20px 16px;
         gap: 22px;
-    }
-    .promo-services {
-        grid-template-columns: minmax(0, 1fr);
     }
 }
 
