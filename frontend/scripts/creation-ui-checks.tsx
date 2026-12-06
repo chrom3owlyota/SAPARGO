@@ -393,10 +393,12 @@ export async function run() {
     assert.ok(
         (document.querySelector('[aria-label="Увеличить количество мест"]') as HTMLButtonElement).disabled,
     );
+    const seatsFeedback = document.querySelector('.publication-creation__seats .sg-field__feedback');
+    assert.ok(seatsFeedback);
     await change('#trip-offeredSeats', '0');
     await next();
     assert.equal(step(), '2');
-    assert.ok(document.querySelector('#trip-offeredSeats-error'));
+    assert.equal(document.querySelector('#trip-offeredSeats-error')?.parentElement, seatsFeedback);
     const extra = '.publication-creation__capabilities button';
     assert.ok(document.querySelectorAll<HTMLButtonElement>(extra)[2].disabled);
     await click(`${extra}:nth-child(1)`);
@@ -581,6 +583,56 @@ export async function run() {
             allowsPets: true,
         },
     };
+    const routeCases = [
+        ...(Object.keys(routes) as PublicationType[]).map((type) => ({ type, draft: examples[type] })),
+        { type: 'free-transport', draft: { ...examples['free-transport'], mode: 'ROUTE' } },
+    ] as const;
+    for (const layout of ['mobile', 'desktop'] as const) {
+        const language = layout === 'mobile' ? 'ky' : 'ru';
+        for (const { type, draft } of routeCases) {
+            const area = type === 'free-transport' && draft.mode === 'AREA';
+            await mount(
+                {
+                    ...draft,
+                    from: { text: '', place: null },
+                    to: { text: 'Ош', place: null },
+                    area: { text: '', place: null },
+                },
+                `/create.html?type=${type}`,
+                account,
+                language,
+                layout,
+            );
+            const route = document.querySelector('.publication-creation__route')!;
+            assert.ok(route.closest(layout === 'mobile' ? '#creation-sheet' : '#creation-map'));
+            const controls = (area ? ['area'] : ['from', 'to']).map((name) =>
+                document.getElementById(`${type}-${name}`)!,
+            );
+            const slots = controls.map((control) =>
+                control.closest('.sg-field')!.querySelector('.sg-field__heading .sg-field__feedback'),
+            );
+            slots.forEach((slot) => assert.ok(slot?.querySelector('[data-message]')));
+            assert.equal(route.querySelector('[role="alert"]'), null);
+            if (layout === 'mobile') await next();
+            else {
+                await act(async () => {
+                    document
+                        .getElementById(`${type}-form`)!
+                        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                });
+            }
+            for (const [index, control] of controls.entries()) {
+                const error = document.getElementById(`${control.id}-error`)!;
+                assert.equal(error.parentElement, slots[index]);
+                assert.ok(error.compareDocumentPosition(control) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+                assert.equal(control.getAttribute('aria-describedby'), error.id);
+                assert.equal(
+                    error.textContent,
+                    translate(language, index === 0 ? 'fieldErrors.required' : 'fieldErrors.choose_place'),
+                );
+            }
+        }
+    }
     for (const language of ['ru', 'ky'] as const)
         for (const type of Object.keys(routes) as PublicationType[]) {
             const before: number = posts.length;
@@ -599,6 +651,14 @@ export async function run() {
                 await settle(() => !document.querySelector('select:disabled'));
             await next();
             assert.equal(step(), '2', `${type}: details`);
+            if (type === 'free-transport') {
+                const toggle = '.publication-creation__pet-toggle';
+                assert.equal(document.querySelector(toggle)?.getAttribute('aria-pressed'), 'true');
+                await click(toggle);
+                assert.equal(document.querySelector(toggle)?.getAttribute('aria-pressed'), 'false');
+                await click(toggle);
+                assert.equal(document.querySelector(toggle)?.getAttribute('aria-pressed'), 'true');
+            }
             await next();
             assert.equal(step(), '3', `${type}: price/contact`);
             await next();
@@ -794,14 +854,21 @@ export async function run() {
     const originalRevoke = URL.revokeObjectURL;
     URL.createObjectURL = () => 'blob:creation-test';
     URL.revokeObjectURL = () => {};
-    await act(async () => {
-        const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-        Object.defineProperty(input, 'files', {
-            configurable: true,
-            value: [new window.File(['photo'], 'parcel.png', { type: 'image/png' })],
+    const photoInput = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const photoFeedback = photoInput.closest('.photo-picker')!.querySelector('.sg-field__feedback');
+    assert.ok(photoFeedback);
+    const addPhoto = (file: File) =>
+        act(async () => {
+            Object.defineProperty(photoInput, 'files', {
+                configurable: true,
+                value: [file],
+            });
+            photoInput.dispatchEvent(new Event('change', { bubbles: true }));
         });
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await addPhoto(new window.File(['text'], 'parcel.txt', { type: 'text/plain' }));
+    assert.equal(document.querySelector('.photo-picker__error')?.parentElement, photoFeedback);
+    await addPhoto(new window.File(['photo'], 'parcel.png', { type: 'image/png' }));
+    assert.equal(document.querySelector('.photo-picker__error'), null);
     await next();
     await next();
     failPhotos = true;

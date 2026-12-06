@@ -12,5 +12,9 @@ import java.math.BigDecimal;
                 {"scope": "GENERAL","enabled": true,"percent": 8}
                 """)
 public record CommissionSettingRequest(CommissionScope scope, OrderType serviceType, String vehicleType,
-                                       boolean enabled, BigDecimal percent) {
+                                       boolean enabled, BigDecimal percent, String serviceCategory) {
+    public CommissionSettingRequest(CommissionScope scope, OrderType serviceType, String vehicleType,
+                                    boolean enabled, BigDecimal percent) {
+        this(scope, serviceType, vehicleType, enabled, percent, null);
+    }
 }

@@ -315,15 +315,15 @@ export async function run() {
         await click('.my-section-tabs button');
         assert.equal(new URL(path, 'http://localhost').searchParams.has('page'), false);
 
-        await checkBack('/favorites.html?sort=recent#saved', '.integration-card a.sg-btn');
+        await checkBack('/favorites.html?sort=recent#saved', '.favorite-card a.sg-btn');
         favoriteType = 'PARCEL_REQUEST';
-        await checkBack('/favorites.html', '.integration-card button.sg-btn');
+        await checkBack('/favorites.html', '.favorite-card button.sg-btn');
         favoriteType = 'CARGO_REQUEST';
         await mount('/favorites.html');
-        await settle(() => document.querySelectorAll('.integration-card').length === 3);
-        const cards = [...document.querySelectorAll('.integration-card')];
+        await settle(() => document.querySelectorAll('.favorite-card').length === 3);
+        const cards = [...document.querySelectorAll('.favorite-card')];
         assert.deepEqual(
-            cards.map((card) => card.querySelector('strong')!.textContent),
+            cards.map((card) => card.querySelector('.favorite-card__type')!.textContent),
             ['Перевозка груза', 'Перевозка животных', 'Груз или животные'],
         );
         assert.deepEqual(
@@ -397,7 +397,7 @@ export async function run() {
         await mount(orderFromChat);
         await settle(() => !!document.querySelector('.sg-state--empty'));
         assert.equal(document.querySelector(back)!.getAttribute('href'), chat);
-        await checkBack('/favorites.html', '.integration-card a.sg-btn');
+        await checkBack('/favorites.html', '.favorite-card a.sg-btn');
         await mount('/details.html?type=trip&id=trip-1');
         await settle(() => !!document.querySelector('.sg-state--empty'));
         assert.equal(document.querySelector('.sg-state__title')!.textContent, 'Публикация не найдена');

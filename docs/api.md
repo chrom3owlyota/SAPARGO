@@ -39,7 +39,7 @@
 | DTO | Поля и ограничения |
 | --- | --- |
 | `LocationRequest` | `label`: 1-255; `latitude`, `longitude`: координаты; `localityKey`: 1-100, стабильный ключ населённого пункта; `localityName`: 1-100, название для отображения. Поля берутся из выбранного результата карты, а не только из набранного текста |
-| `VehicleRequest` | `type`: активный код из справочника `VEHICLE_TYPE` (иначе `type: invalid`); `brand`, `model`: 1-100; `color`: обязательный код цвета WHITE/BLACK/GRAY/SILVER/RED/BLUE/LIGHT_BLUE/GREEN/BEIGE/BROWN/YELLOW/ORANGE/PURPLE/BURGUNDY/GOLD, другое значение — 400 `validation_failed` с `fieldErrors.color = invalid_color` (`vehicle.color` при регистрации); `licensePlate`: 1-20; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для грузового типа (применимость только CARGO), иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
+| `VehicleRequest` | `type`: активный код из справочника `VEHICLE_TYPE` (иначе `type: invalid`); `brand`, `model`: 1-100; `color`: обязательный код цвета WHITE/BLACK/GRAY/SILVER/RED/BLUE/LIGHT_BLUE/GREEN/BEIGE/BROWN/YELLOW/ORANGE/PURPLE/BURGUNDY/GOLD, другое значение — 400 `validation_failed` с `fieldErrors.color = invalid_color` (`vehicle.color` при регистрации); `licensePlate`: госномер КР в одном из форматов `01 123 ABC`, `01 123 AB` (юрлица) или `B 1234 AB` (старый образец); регистр, пробелы, `-`, `.` и похожие кириллические буквы допускаются и приводятся к виду `01123ABC`; код региона проверяется по GET `/api/license-plates/rules`; номер уникален среди всех автомобилей; `passengerCapacity`: целое 0-60 без водителя; `loadCapacityKg`, `bodyType`: обязательны для грузового типа (применимость только CARGO), иначе null. Кузов OPEN/CLOSED/TENT/REFRIGERATED/OTHER; `supportsAnimalTransport`: boolean, по умолчанию false; владелец вручную подтверждает пригодность автомобиля для животных |
 | `RegisterRequest` | `name`: 1-100; `email`: корректный адрес ≤254; `password`, `passwordConfirmation`: правило выше; `language`: ru/ky/en; `phone`: необязательно для клиента, обязательно при автомобиле; `phoneCountry`: ISO страны, правила — [phone-numbers.md](phone-numbers.md); `vehicle`: VehicleRequest или null. Клиент получает CLIENT, при автомобиле добавляется DRIVER |
 | `PhoneUpdateRequest` | `phone`: национальная часть или полный международный номер; `phoneCountry`: ISO из GET `/api/phone-countries`; запись в E.164, проверка длины и диапазона страны; совместимость старых запросов описана в [phone-numbers.md](phone-numbers.md) |
 | `LanguageUpdateRequest` | `language`: ru/ky/en |
@@ -93,15 +93,16 @@
 | POST `/api/auth/logout` | Текущая сессия, без полей | 204 | 403 csrf_invalid |
 | GET `/api/account` | Вошедший; без полей | 200 AccountResponse | 401 authentication_required |
 | GET `/api/phone-countries` | Публично; без тела | 200 массив стран и правил: id, nameRu, nameKy, callingCode, nationalPattern, nationalLengths, example | — |
+| GET `/api/license-plates/rules` | Публично; без тела | 200 `regions` (коды для `01 123 ABC` и `01 123 AB`) и `legacyRegions` (буквы старого образца `B 1234 AB`). Список задаётся в `sapargo.license-plates` | — |
 | PATCH `/api/account/phone` | Вошедший; PhoneUpdateRequest | 200 AccountResponse | 400 validation_failed |
 | PATCH `/api/account/language` | Вошедший; LanguageUpdateRequest | 200 AccountResponse | 400 validation_failed |
 | GET `/api/account/vehicle` | Вошедший; без полей | 200 VehicleResponse | 404 not_found, если авто нет |
-| POST `/api/account/vehicle` | Вошедший клиент с телефоном; VehicleRequest | 201 VehicleResponse; добавляется DRIVER | 409 vehicle_already_exists/phone_required |
+| POST `/api/account/vehicle` | Вошедший клиент с телефоном; VehicleRequest | 201 VehicleResponse; добавляется DRIVER | 409 vehicle_already_exists/phone_required/license_plate_taken; 400 validation_failed (`licensePlate`: required, license_plate_format, license_plate_region) |
 | PATCH `/api/account/name` | Вошедший; NameUpdateRequest | 200 AccountResponse | 400 validation_failed |
 | GET `/api/auth/rules` | Все; без полей | 200 AccountRulesResponse, ограничения имени и нового пароля | — |
 | POST `/api/account/password` | Вошедший; PasswordChangeRequest, текущий и новый пароли | 204; текущая сессия сохранена, остальные сессии и старые ссылки завершены | 400 validation_failed/password_mismatch |
 | POST `/api/account/password-reset` | Вошедший; тело не требуется | 204; запрос ссылки на email текущего аккаунта | 429 too_many_requests |
-| PUT `/api/account/vehicle` | Вошедший владелец автомобиля; VehicleRequest | 200 VehicleResponse | 409 vehicle_required/vehicle_in_use; 400 validation_failed |
+| PUT `/api/account/vehicle` | Вошедший владелец автомобиля; VehicleRequest | 200 VehicleResponse | 409 vehicle_required/vehicle_in_use/license_plate_taken; 400 validation_failed. Неизменённый ранее сохранённый номер повторно не проверяется по формату |
 | GET `/api/users/{id}` | Все; ID пользователя | 200 PublicUserResponse | 404 not_found |
 
 Адрес email аккаунта изменить нельзя. Пароль меняется с проверкой текущего пароля либо сбрасывается через одноразовую ссылку (раздел 19). Телефон для подтверждённой перевозки берётся из текущего аккаунта; смена телефона обновляет контакт, но не маршрут или цену. Правила изменения автомобиля и публичного профиля - в разделе 12.
@@ -414,7 +415,9 @@ Email, телефон, госномер, язык и роли в публичн�
 | GET `/api/favorites` | Без параметров | 200 массив своих FavoriteResponse, новые первыми | 401 `authentication_required` |
 | DELETE `/api/favorites/{id}` | UUID записи избранного | 204 без тела | 404 `favorite_not_found` для чужой или уже удалённой записи |
 
-Типы — `TRIP`, `CARGO_REQUEST`, `PARCEL_ORDER`, `PARCEL_REQUEST`, `RIDE_REQUEST`, `FREE_TRANSPORT`. Ответ содержит `id`, `listingType`, `listingId`, `requestType`, `addedAt`, `available`, `title`, `status`, `from`, `to`, `price`, `priceUnit`, `state`.
+Типы — `TRIP`, `CARGO_REQUEST`, `PARCEL_ORDER`, `PARCEL_REQUEST`, `RIDE_REQUEST`, `FREE_TRANSPORT`. Ответ содержит `id`, `listingType`, `listingId`, `requestType`, `addedAt`, `available`, `title`, `status`, `from`, `to`, `price`, `priceUnit`, `state`, `departureAt`, `date`, `weightKg`, `passengers`, `offeredSeats`.
+
+Поля для карточки на странице «Избранное» берутся из текущего объявления. `departureAt` - время выезда с +06:00: у поездки, груза, заявки пассажира и посылки в поездке это время отправления, у свободного транспорта - начало доступности, у заявки на посылку - дата и время доставки, если время указано. Если у заявки на посылку указана только дата, она приходит в `date`, а `departureAt` равен `null`. `weightKg` заполняется у груза и заявки на посылку, `passengers` - у заявки пассажира, `offeredSeats` - у поездки. У недоступных записей все пять полей равны `null`.
 
 `requestType` заполняется только для `CARGO_REQUEST`: `CARGO` для перевозки груза, `ANIMALS` для перевозки животных. Значение берётся из текущей заявки, поэтому ранее сохранённые записи получают его без повторного добавления. У остальных типов и у недоступных записей `requestType` равен `null`.
 
@@ -1434,15 +1437,15 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 
 Комиссии хранятся в `commission_settings` (миграция `024-commission-settings`), и меняются без правки кода. Они **только рассчитываются**, списаний денег, штрафов, платёжного шлюза и изменения баланса водителя в этом модуле нет. Процент от суммы применяется один раз с округлением до сотых (HALF_UP).
 
-Настройки имеют три `scope`: `VEHICLE` - один `vehicleType` из справочника `VEHICLE_TYPE` (неизвестный код - `vehicleType: invalid`); `SERVICE` - один `serviceType` из `OrderType` (`PASSENGER`, `PARCEL`, `CARGO`, `ANIMALS`, `PARCEL_ORDER`, `RIDE`, `FREE_TRANSPORT`); `GENERAL` - без обоих типов. Указывать два типа одновременно либо тип не соответствующий уровню нельзя. На каждый ключ существует максимум одна запись. `enabled=true` требует `percent` от `0` до `100` с максимум двумя знаками после точки. `0%` считается **заданной комиссией**. Для `enabled=false` следует передать `percent: null`: отключённый уровень останавливает поиск и даёт комиссию 0. **Отсутствующая строка** в таблице означает переход к более общему уровню.
+Настройки имеют три `scope`: `VEHICLE` - один `vehicleType` из справочника `VEHICLE_TYPE` (неизвестный код - `vehicleType: invalid`); `SERVICE` - либо один `serviceType` из `OrderType` (`PASSENGER`, `PARCEL`, `CARGO`, `ANIMALS`, `PARCEL_ORDER`, `RIDE`, `FREE_TRANSPORT`), либо одна `serviceCategory` из справочника `SERVICE_CATEGORY` (неизвестный код - `serviceCategory: invalid`), но не оба сразу; `GENERAL` - без обоих типов. Указывать два типа одновременно либо тип не соответствующий уровню нельзя. На каждый ключ существует максимум одна запись. `enabled=true` требует `percent` от `0` до `100` с максимум двумя знаками после точки. `0%` считается **заданной комиссией**. Для `enabled=false` следует передать `percent: null`: отключённый уровень останавливает поиск и даёт комиссию 0. **Отсутствующая строка** в таблице означает переход к более общему уровню.
 
-Правило поиска: VEHICLE → SERVICE → GENERAL → комиссия отсутствует (0). Проценты не суммируются; результат не кэшируется, каждый новый расчёт читает актуальные настройки из БД.
+Правило поиска: VEHICLE → SERVICE по категории услуги заказа (только грузовые заявки и перевозка животных с категорией) → SERVICE по виду перевозки → GENERAL → комиссия отсутствует (0). Проценты не суммируются; результат не кэшируется, каждый новый расчёт читает актуальные настройки из БД.
 
 | Метод | Доступ | Назначение |
 | --- | --- | --- |
 | GET `/api/admin/commissions` | ADMIN | Список сохранённых настроек, включая отключённые |
 | PUT `/api/admin/commissions` | ADMIN + CSRF | Создать или заменить по ключу `(scope, serviceType, vehicleType)` |
-| GET `/api/admin/commissions/calculate?serviceType=CARGO&vehicleType=PORTER&amount=1000.00` | ADMIN | Расчёт без изменения БД |
+| GET `/api/admin/commissions/calculate?serviceType=CARGO&vehicleType=PORTER&serviceCategory=MOVING&amount=1000.00` | ADMIN | Расчёт без изменения БД; `serviceCategory` необязателен |
 
 Запрос на создание/изменение:
 
@@ -1450,7 +1453,7 @@ GET `/api/trips/{id}/matches` доступен водителю этой пое�
 {"scope":"VEHICLE","vehicleType":"PORTER","serviceType":null,"enabled":true,"percent":5.00}
 ```
 
-Для `GENERAL` оба типа должны быть null; для `SERVICE` необходим `serviceType`, а `vehicleType` null; для `VEHICLE` наоборот. Ответ `CommissionSettingResponse`: `id`, `scope`, `serviceType`, `vehicleType`, `enabled`, `percent`, `updatedBy` (UUID администратора), `updatedAt` (ISO 8601). Обновление сохраняет прежний `id`, нового значения достаточно для изменения без перезапуска сервера.
+Для `GENERAL` оба типа должны быть null; для `SERVICE` необходим `serviceType`, а `vehicleType` null; для `VEHICLE` наоборот. Ответ `CommissionSettingResponse`: `id`, `scope`, `serviceType`, `serviceCategory`, `vehicleType`, `enabled`, `percent`, `updatedBy` (UUID администратора), `updatedAt` (ISO 8601). Обновление сохраняет прежний `id`, нового значения достаточно для изменения без перезапуска сервера.
 
 Пример расчёта:
 
@@ -2087,3 +2090,24 @@ AdminBalanceOperationResult: `operation` (AdminBalanceOperationResponse), `balan
 - фиксацию договорной и фиксированной цены, однократную комиссию и отказ считать отсутствие суммы нулём;
 - права на изменение до и после согласования;
 - запрет изменения закрытых публикаций.
+
+## 34. Транспорт в админ-панели (#271)
+
+Раздел «Транспорт» показывает все автомобили. Миграция `046-vehicle-restrictions` добавляет в `vehicles` поля `restricted_at`, `restricted_by_id`, `restriction_reason` и действия журнала `VEHICLE_RESTRICTED`, `VEHICLE_RESTRICTION_LIFTED` с `targetType=VEHICLE`.
+
+| Метод и адрес | Доступ и запрос | Ответ | Особые ошибки |
+| --- | --- | --- | --- |
+| GET `/api/admin/vehicles` | ADMIN; `q` (госномер без учёта регистра, пробелов и дефисов, имя, email или телефон владельца, ID), `type` (код `VEHICLE_TYPE`), `status` (`ACTIVE`/`RESTRICTED`), `page`, `size` | 200 страница AdminVehicleResponse, новые сначала | 400 invalid_request |
+| GET `/api/admin/vehicles/{id}` | ADMIN | 200 AdminVehicleResponse | 404 not_found |
+| POST `/api/admin/vehicles/{id}/restriction` | ADMIN + CSRF; ReasonRequest `{"reason":"..."}` до 1000 символов | 200 AdminVehicleResponse | 400 validation_failed; 404 not_found; 409 vehicle_restriction_active |
+| POST `/api/admin/vehicles/{id}/restriction/lift` | ADMIN + CSRF; `{"reason":"..."}` | 200 AdminVehicleResponse | 400 validation_failed; 404 not_found; 409 vehicle_restriction_not_active |
+
+AdminVehicleResponse: `id`, `type`, `brand`, `model`, `licensePlate`, `color`, `passengerCapacity`, `loadCapacityKg`, `bodyType`, `supportsAnimalTransport`, `owner` (`id`, `name`, `email`, `phone`), `restricted`, `restrictedAt`, `restrictionReason`, `restrictedBy` (`id`, `name` или null), `createdAt`, `updatedAt`.
+
+Пока действует ограничение:
+
+- водитель не может с этим автомобилем публиковать поездку или свободный транспорт, отправлять предложения по заявкам, подтверждать пассажиров и предлагать цену за посылку - 409 `vehicle_restricted`; клиент не может принять предложение такого водителя;
+- поездки и свободный транспорт с этим автомобилем не показываются в поиске и популярных направлениях, `acceptingRequests=false`, новые заявки на них - 409 `publication_closed`;
+- согласованные заказы, подробности объявлений и переписка остаются доступны участникам и администратору, их можно завершить.
+
+После снятия ограничения автомобиль снова доступен, объявления возвращаются в поиск. Наложение и снятие пишутся в журнал с причиной, администратором и временем; запись открывается фильтром `targetType=VEHICLE&targetId=...` в разделе «Журнал действий».

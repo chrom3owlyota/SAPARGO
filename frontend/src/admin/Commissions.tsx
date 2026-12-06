@@ -12,10 +12,16 @@ import { FilterTabs, RecordWorkspace } from './Workspace';
 const scopes = ['GENERAL', 'SERVICE', 'VEHICLE'] as const;
 const services = ['PASSENGER', 'PARCEL', 'CARGO', 'ANIMALS', 'PARCEL_ORDER', 'RIDE', 'FREE_TRANSPORT'];
 type Scope = (typeof scopes)[number];
+const categoryPrefix = 'category:';
+const targetOf = (setting: Setting) =>
+    setting.serviceCategory
+        ? categoryPrefix + setting.serviceCategory
+        : (setting.serviceType ?? setting.vehicleType ?? '');
 interface Setting {
     id: string;
     scope: Scope;
     serviceType: string | null;
+    serviceCategory?: string | null;
     vehicleType: string | null;
     enabled: boolean;
     percent: number | null;
@@ -25,6 +31,7 @@ interface Setting {
 export function Commissions() {
     const { t } = useLanguage();
     const vehicleLabel = useCatalogLabel('VEHICLE_TYPE');
+    const serviceLabel = useCatalogLabel('SERVICE_CATEGORY');
     const client = useQueryClient();
     const result = useAdmin<Setting[]>('commissions');
     const { params, update } = useListParams('', ['id']);
@@ -38,6 +45,7 @@ export function Commissions() {
     }
     function title(item: Setting) {
         if (item.vehicleType) return vehicleLabel(item.vehicleType);
+        if (item.serviceCategory) return serviceLabel(item.serviceCategory);
         return t(item.serviceType ? 'admin.kinds.' + item.serviceType : 'commissions.scopes.GENERAL');
     }
     return (
@@ -141,7 +149,7 @@ function CommissionEditor({
 }) {
     const { t } = useLanguage();
     const [scope, setScope] = useState<Scope>(initialScope);
-    const [target, setTarget] = useState(item?.serviceType ?? item?.vehicleType ?? '');
+    const [target, setTarget] = useState(item ? targetOf(item) : '');
     const [enabled, setEnabled] = useState(item?.enabled ?? true);
     const [percent, setPercent] = useState(String(item?.percent ?? ''));
     const [error, setError] = useState<unknown>();
@@ -153,15 +161,28 @@ function CommissionEditor({
         undefined,
         item?.vehicleType ?? undefined,
     ).options;
+    const categoryOptions = useCatalogOptions(
+        'SERVICE_CATEGORY',
+        undefined,
+        item?.serviceCategory ?? undefined,
+    ).options;
     const options =
         scope === 'SERVICE'
-            ? services.map((value) => [value, t('admin.kinds.' + value)] as [string, string])
+            ? [
+                  ...services.map((value) => [value, t('admin.kinds.' + value)] as [string, string]),
+                  ...categoryOptions.map(
+                      (option) =>
+                          [
+                              categoryPrefix + option.value,
+                              t('commissions.categoryOption', { name: option.label }),
+                          ] as [string, string],
+                  ),
+              ]
             : vehicleOptions.map((option) => [option.value, option.label] as [string, string]);
     const existing = settings.find(
-        (value) =>
-            value.scope === scope &&
-            (scope === 'GENERAL' || (value.serviceType ?? value.vehicleType) === target),
+        (value) => value.scope === scope && (scope === 'GENERAL' || targetOf(value) === target),
     );
+    const category = target.startsWith(categoryPrefix) ? target.slice(categoryPrefix.length) : null;
     const duplicate = !item && !!existing;
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -181,7 +202,8 @@ function CommissionEditor({
                 method: 'PUT',
                 body: {
                     scope,
-                    serviceType: scope === 'SERVICE' ? target : null,
+                    serviceType: scope === 'SERVICE' && !category ? target : null,
+                    serviceCategory: scope === 'SERVICE' ? category : null,
                     vehicleType: scope === 'VEHICLE' ? target : null,
                     enabled,
                     percent: enabled ? amount : null,
@@ -222,7 +244,12 @@ function CommissionEditor({
                         label={t(scope === 'SERVICE' ? 'commissions.service' : 'vehicle.fields.type')}
                         value={target}
                         disabled={busy}
-                        error={errors.target || errors.serviceType || errors.vehicleType}
+                        error={
+                            errors.target ||
+                            errors.serviceType ||
+                            errors.serviceCategory ||
+                            errors.vehicleType
+                        }
                         onChange={setTarget}
                         options={options}
                     />

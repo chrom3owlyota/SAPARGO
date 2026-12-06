@@ -13,4 +13,6 @@ public interface CommissionService {
     CommissionSettingResponse upsert(CommissionSettingRequest request);
     void delete(java.util.UUID id);
     CommissionCalculationResponse calculate(OrderType serviceType, String vehicleType, BigDecimal amount);
+    CommissionCalculationResponse calculate(OrderType serviceType, String vehicleType, String serviceCategory,
+                                            BigDecimal amount);
 }

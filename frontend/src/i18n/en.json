@@ -43,7 +43,8 @@
             "balances": "Balances",
             "promotions": "Promotion",
             "catalog": "Catalogs",
-            "chat": "Messages"
+            "chat": "Messages",
+            "vehicles": "Vehicles"
         },
         "actionButtons": {
             "RESTRICTION_APPLIED": "Applied",
@@ -60,7 +61,9 @@
             "CATALOG_ITEM_CREATED": "Created",
             "CATALOG_ITEM_UPDATED": "Updated",
             "CATALOG_ITEM_DELETED": "Deleted",
-            "CHAT_VIEWED": "Viewed"
+            "CHAT_VIEWED": "Viewed",
+            "VEHICLE_RESTRICTED": "Vehicle restricted",
+            "VEHICLE_RESTRICTION_LIFTED": "Vehicle restriction lifted"
         },
         "records": {
             "users": "User",
@@ -73,7 +76,8 @@
             "commissions": "Commission rule",
             "promotions": "Promotion",
             "catalog": "Catalog entry",
-            "actions": "Log entry"
+            "actions": "Log entry",
+            "vehicles": "Vehicle"
         },
         "clearFilter": "Clear filter “{name}”",
         "term": "Period",
@@ -256,6 +260,13 @@
         "invalid_precision": "Too many decimal places.",
         "must_be_future": "Choose a date and time in the future.",
         "invalid": "Check the value.",
+        "recipient": {
+            "name": {
+                "required": "Enter the recipient’s name.",
+                "invalid": "Use letters. Spaces, hyphens and apostrophes are allowed between parts of the name.",
+                "too_long": "Enter no more than 100 characters."
+            }
+        },
         "invalid_phone": "Check the length and format of the number for the selected country.",
         "invalid_money": "Enter an amount in som with no more than two decimal places.",
         "requires_parcels": "Allow parcels first.",
@@ -327,7 +338,10 @@
             "out_of_range": "Enter from 0.01 to 30 m.",
             "invalid_precision": "No more than two decimal places."
         },
-        "catalog_applies_to": "Choose at least one applicability option."
+        "catalog_applies_to": "Choose at least one applicability option.",
+        "license_plate_format": "Invalid format. Examples: 01 123 ABC, 01 123 AB, B 1234 AB.",
+        "license_plate_region": "This region code does not exist. Check the first characters of the plate.",
+        "license_plate_taken": "This license plate is already registered."
     },
     "errors": {
         "network_error": "No connection to the server. Check your internet and try again.",
@@ -417,7 +431,11 @@
         "promotion_card_invalid": "Check the card number, cardholder name, expiry date and CVC/CVV.",
         "departure_not_reached": "The order can be completed only after the departure time.",
         "publication_locked": "The terms are already agreed with the participant: the route, date and price cannot be changed unilaterally.",
-        "catalog_applicability_locked": "This value is already used in records, so its applicability cannot be changed."
+        "catalog_applicability_locked": "This value is already used in records, so its applicability cannot be changed.",
+        "license_plate_taken": "This license plate is already registered.",
+        "vehicle_restricted": "An administrator has restricted this vehicle. New listings and offers with it are not available.",
+        "vehicle_restriction_active": "The restriction is already active. Refresh the page.",
+        "vehicle_restriction_not_active": "The restriction has already been lifted. Refresh the page."
     },
     "status": {
         "trip": {
@@ -842,6 +860,7 @@
             "passengerCapacity": "For example, 4",
             "loadCapacityKg": "For example, 1000"
         },
+        "licensePlateHint": "For example: 01 123 ABC, 01 123 AB or B 1234 AB. Spaces are added automatically.",
         "supportsAnimals": "The vehicle is equipped to transport animals",
         "chooseColor": "Choose the vehicle color",
         "colorLegacy": "The color “{color}” was specified earlier. Choose a color from the list."
@@ -1919,6 +1938,27 @@
         "hintOne": "One photo: JPEG, PNG or WebP, up to 5 MB."
     },
     "favorites": {
+        "count": {
+            "one": "{count} listing",
+            "other": "{count} listings"
+        },
+        "filtersLabel": "Favorites filter",
+        "filters": {
+            "all": "All",
+            "cargo": "Cargo",
+            "passengers": "Passengers",
+            "trips": "Trips",
+            "parcels": "Parcels",
+            "animals": "Animals",
+            "transport": "Free transport"
+        },
+        "emptyCategory": "Nothing in this category",
+        "departure": "Departure",
+        "weight": "cargo up to {weight} kg",
+        "seats": {
+            "one": "{count} seat",
+            "other": "{count} seats"
+        },
         "add": "Add to favorites",
         "remove": "Remove from favorites",
         "empty": "Nothing in favorites yet",
@@ -2079,7 +2119,8 @@
             "reviews": "Reviews",
             "statistics": "Statistics",
             "cancellations": "Cancellation control",
-            "balances": "Driver balances"
+            "balances": "Driver balances",
+            "vehicles": "Vehicles"
         },
         "search": "Name, email, phone or route",
         "next": "Next",
@@ -2126,7 +2167,9 @@
             "BALANCE_TOPPED_UP": "Balance topped up",
             "BALANCE_ADJUSTED": "Balance adjusted",
             "PROMOTION_TARIFF_CHANGED": "Promotion rate changed",
-            "PROMOTION_DISABLED": "Promotion disabled"
+            "PROMOTION_DISABLED": "Promotion disabled",
+            "VEHICLE_RESTRICTED": "Vehicle use restricted",
+            "VEHICLE_RESTRICTION_LIFTED": "Vehicle restriction lifted"
         },
         "kinds": {
             "RESTRICTION": "User restriction",
@@ -2154,7 +2197,8 @@
             "URGENT": "Urgent",
             "PROMOTION": "Promotion",
             "PROMOTION_TARIFF": "Promotion rate",
-            "SERVICE_CATEGORY": "Service categories"
+            "SERVICE_CATEGORY": "Service categories",
+            "VEHICLE": "Vehicle"
         },
         "changeFields": {
             "removed": "Removed by an administrator",
@@ -2181,7 +2225,10 @@
             "correctsOperationId": "Corrected operation",
             "listingType": "Listing type",
             "listingId": "Listing ID",
-            "price": "Price"
+            "price": "Price",
+            "licensePlate": "License plate",
+            "vehicle": "Vehicle",
+            "restrictedSince": "Restricted since"
         },
         "resetFilters": "Reset filters",
         "total": "Total records: {count}",
@@ -2413,7 +2460,8 @@
             "GENERAL": "General commission",
             "SERVICE": "Service commissions",
             "VEHICLE": "Vehicle commissions"
-        }
+        },
+        "categoryOption": "Category: {name}"
     },
     "catalogs": {
         "kind": "Catalog",
@@ -2821,5 +2869,19 @@
     "serviceCategory": {
         "MOVING": "Moving",
         "COMMERCIAL_CARGO": "Commercial cargo"
+    },
+    "adminVehicles": {
+        "search": "License plate, owner or ID",
+        "statuses": {
+            "ACTIVE": "In use",
+            "RESTRICTED": "Restricted"
+        },
+        "owner": "Owner",
+        "added": "Added",
+        "restrictedTitle": "Use restricted",
+        "restrict": "Restrict use",
+        "lift": "Lift restriction",
+        "restrictHint": "The vehicle cannot be used in new listings and offers, and its open listings will be hidden from search. Agreed orders stay available to participants and the administrator.",
+        "history": "Action history"
     }
 }

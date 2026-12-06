@@ -100,7 +100,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         if (!hasPhone(sender)) {
             throw conflict("phone_required");
         }
-        if (!isOpen(trip) || trip.getRemovedAt() != null
+        if (!isOpen(trip) || trip.getRemovedAt() != null || trip.getVehicle().isRestricted()
                 || restrictionService.isRestricted(trip.getDriver().getId())) {
             throw conflict("publication_closed");
         }
@@ -181,6 +181,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         if (parcel.getTrip().getRemovedAt() != null) {
             throw conflict("publication_closed");
         }
+        if (parcel.getTrip().getVehicle().isRestricted()) throw conflict("vehicle_restricted");
         if (parcel.getStatus() != ParcelRequestStatus.WAITING_PRICE) {
             throw conflict("invalid_state");
         }
@@ -211,6 +212,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         if (parcel.getTrip().getRemovedAt() != null) {
             throw conflict("publication_closed");
         }
+        if (parcel.getTrip().getVehicle().isRestricted()) throw conflict("vehicle_restricted");
         if (parcel.getStatus() != ParcelRequestStatus.PRICE_OFFERED) {
             throw conflict("invalid_state");
         }

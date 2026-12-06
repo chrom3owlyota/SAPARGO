@@ -7,6 +7,7 @@ import { AdminBalances } from '../admin/Balances';
 import { Catalogs } from '../admin/Catalogs';
 import { AdminReviews } from '../admin/Reviews';
 import { CancellationReviews } from '../admin/CancellationReviews';
+import { AdminVehicles } from '../admin/Vehicles';
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
@@ -71,6 +72,7 @@ const actionGroups = [
     ['balances', ['BALANCE_TOPPED_UP', 'BALANCE_ADJUSTED']],
     ['promotions', ['PROMOTION_TARIFF_CHANGED', 'PROMOTION_DISABLED']],
     ['catalog', ['CATALOG_ITEM_CREATED', 'CATALOG_ITEM_UPDATED', 'CATALOG_ITEM_DELETED']],
+    ['vehicles', ['VEHICLE_RESTRICTED', 'VEHICLE_RESTRICTION_LIFTED']],
     ['chat', ['CHAT_VIEWED']],
 ] as const;
 const filterKeys = [
@@ -83,6 +85,8 @@ const filterKeys = [
     'removed',
     'userId',
     'action',
+    'targetType',
+    'targetId',
 ];
 type RecordTab = 'users' | 'listings' | 'orders' | 'actions';
 function AdminContent({ tab }: { tab: AdminTab }) {
@@ -103,6 +107,8 @@ function AdminContent({ tab }: { tab: AdminTab }) {
             return <AdminComplaints />;
         case 'cancellations':
             return <CancellationReviews />;
+        case 'vehicles':
+            return <AdminVehicles />;
         default:
             return <AdminRecords key={tab} tab={tab} />;
     }

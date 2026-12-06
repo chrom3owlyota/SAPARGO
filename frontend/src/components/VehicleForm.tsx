@@ -6,6 +6,13 @@ import type { Vehicle } from '../types';
 import { Photos } from './Photos';
 import { Field, FormError } from './ui';
 import { PhoneField, usePhone } from './PhoneField';
+import {
+    formatPlate,
+    formatPlateInput,
+    normalizePlate,
+    plateError,
+    useLicensePlateRules,
+} from './licensePlate';
 import { ColorSelect, isVehicleColor } from './ColorSelect';
 import { cargoVehicle, useCatalogOptions } from './Catalog';
 
@@ -14,13 +21,14 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
     const { account, setAccount } = useSession();
     const { t } = useLanguage();
     const phone = usePhone();
+    const plateRules = useLicensePlateRules();
     const vehicle = account?.vehicle;
     const [values, setValues] = useState({
         type: vehicle?.type || '',
         brand: vehicle?.brand || '',
         model: vehicle?.model || '',
         color: vehicle && isVehicleColor(vehicle.color) ? vehicle.color : '',
-        licensePlate: vehicle?.licensePlate || '',
+        licensePlate: formatPlate(vehicle?.licensePlate),
         passengerCapacity: String(vehicle?.passengerCapacity ?? ''),
         loadCapacityKg: String(vehicle?.loadCapacityKg ?? ''),
         bodyType: vehicle?.bodyType || '',
@@ -39,11 +47,16 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
         event.preventDefault();
         if (lock.current || !account) return;
         const invalid: Record<string, string> = {};
-        for (const name of ['type', 'brand', 'model', 'licensePlate', 'passengerCapacity'] as const) {
+        for (const name of ['type', 'brand', 'model', 'passengerCapacity'] as const) {
             if (!values[name].trim()) invalid[name] = 'required';
-            else if (values[name].trim().length > (name === 'licensePlate' ? 20 : 100))
-                invalid[name] = 'too_long';
+            else if (values[name].trim().length > 100) invalid[name] = 'too_long';
         }
+        const plate = normalizePlate(values.licensePlate);
+        const plateProblem =
+            vehicle && plate === vehicle.licensePlate
+                ? null
+                : plateError(values.licensePlate, plateRules.data);
+        if (plateProblem) invalid.licensePlate = plateProblem;
         if (!isVehicleColor(values.color)) invalid.color = 'required';
         if (
             values.passengerCapacity &&
@@ -74,7 +87,7 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                     brand: values.brand.trim(),
                     model: values.model.trim(),
                     color: values.color,
-                    licensePlate: values.licensePlate.trim().toUpperCase(),
+                    licensePlate: plate,
                     passengerCapacity: Number(values.passengerCapacity),
                     loadCapacityKg: cargo ? values.loadCapacityKg : null,
                     bodyType: cargo ? values.bodyType : null,
@@ -108,6 +121,7 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                             label={`vehicle.fields.${name}`}
                             error={errors[name]}
                             className={name === 'type' ? 'sg-field--wide' : ''}
+                            hint={name === 'licensePlate' ? 'vehicle.licensePlateHint' : undefined}
                         >
                             {name === 'color' ? (
                                 <>
@@ -156,8 +170,27 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                                     min="0"
                                     value={values[name]}
                                     aria-invalid={!!errors[name]}
+                                    aria-describedby={
+                                        name === 'licensePlate'
+                                            ? `vehicle-licensePlate-hint${errors[name] ? ' vehicle-licensePlate-error' : ''}`
+                                            : undefined
+                                    }
                                     placeholder={t(`vehicle.placeholders.${name}`)}
-                                    onChange={(event) => setValues({ ...values, [name]: event.target.value })}
+                                    {...(name === 'licensePlate' && {
+                                        autoCapitalize: 'characters',
+                                        autoComplete: 'off',
+                                        spellCheck: false,
+                                        maxLength: 16,
+                                    })}
+                                    onChange={(event) =>
+                                        setValues({
+                                            ...values,
+                                            [name]:
+                                                name === 'licensePlate'
+                                                    ? formatPlateInput(event.target.value)
+                                                    : event.target.value,
+                                        })
+                                    }
                                 />
                             )}
                         </Field>

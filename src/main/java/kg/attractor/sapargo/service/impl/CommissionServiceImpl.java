@@ -52,10 +52,14 @@ public class CommissionServiceImpl implements CommissionService {
         if (request.vehicleType() != null && !catalog.existsByKindAndCode(CatalogKind.VEHICLE_TYPE, request.vehicleType())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("vehicleType", "invalid"));
         }
-        CommissionSetting setting = find(request.scope(), request.serviceType(), request.vehicleType())
-                .orElseGet(CommissionSetting::new);
+        if (request.serviceCategory() != null
+                && !catalog.existsByKindAndCode(CatalogKind.SERVICE_CATEGORY, request.serviceCategory())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("serviceCategory", "invalid"));
+        }
+        CommissionSetting setting = find(request).orElseGet(CommissionSetting::new);
         setting.setScope(request.scope());
         setting.setServiceType(request.serviceType());
+        setting.setServiceCategory(request.serviceCategory());
         setting.setVehicleType(request.vehicleType());
         setting.setEnabled(request.enabled());
         setting.setPercent(request.enabled() ? request.percent().setScale(2) : null);
@@ -66,6 +70,12 @@ public class CommissionServiceImpl implements CommissionService {
 
     @Override
     public CommissionCalculationResponse calculate(OrderType serviceType, String vehicleType, BigDecimal amount) {
+        return calculate(serviceType, vehicleType, null, amount);
+    }
+
+    @Override
+    public CommissionCalculationResponse calculate(OrderType serviceType, String vehicleType, String serviceCategory,
+                                                   BigDecimal amount) {
         if (serviceType == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("serviceType", "required"));
         }
@@ -75,6 +85,9 @@ public class CommissionServiceImpl implements CommissionService {
         }
         Optional<CommissionSetting> setting = vehicleType == null ? Optional.empty()
                 : repository.findByScopeAndVehicleType(CommissionScope.VEHICLE, vehicleType);
+        if (setting.isEmpty() && serviceCategory != null) {
+            setting = repository.findByScopeAndServiceCategory(CommissionScope.SERVICE, serviceCategory);
+        }
         if (setting.isEmpty()) setting = repository.findByScopeAndServiceType(CommissionScope.SERVICE, serviceType);
         if (setting.isEmpty()) {
             setting = repository.findByScopeAndVehicleTypeIsNullAndServiceTypeIsNull(CommissionScope.GENERAL);
@@ -84,7 +97,7 @@ public class CommissionServiceImpl implements CommissionService {
         BigDecimal commission = amount.multiply(percent)
                 .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
         return new CommissionCalculationResponse(serviceType, vehicleType, amount, percent, commission,
-                setting.map(CommissionSetting::getScope).orElse(null), enabled);
+                setting.map(CommissionSetting::getScope).orElse(null), enabled, serviceCategory);
     }
 
     @Override
@@ -97,11 +110,14 @@ public class CommissionServiceImpl implements CommissionService {
         repository.findById(id).ifPresent(repository::delete);
     }
 
-    private Optional<CommissionSetting> find(CommissionScope scope, OrderType service, String vehicle) {
+    private Optional<CommissionSetting> find(CommissionSettingRequest request) {
+        CommissionScope scope = request.scope();
         return switch (scope) {
             case GENERAL -> repository.findByScopeAndVehicleTypeIsNullAndServiceTypeIsNull(scope);
-            case SERVICE -> repository.findByScopeAndServiceType(scope, service);
-            case VEHICLE -> repository.findByScopeAndVehicleType(scope, vehicle);
+            case SERVICE -> request.serviceCategory() != null
+                    ? repository.findByScopeAndServiceCategory(scope, request.serviceCategory())
+                    : repository.findByScopeAndServiceType(scope, request.serviceType());
+            case VEHICLE -> repository.findByScopeAndVehicleType(scope, request.vehicleType());
         };
     }
 
@@ -110,9 +126,12 @@ public class CommissionServiceImpl implements CommissionService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("scope", "required"));
         }
         boolean valid = switch (request.scope()) {
-            case GENERAL -> request.serviceType() == null && request.vehicleType() == null;
-            case SERVICE -> request.serviceType() != null && request.vehicleType() == null;
-            case VEHICLE -> request.serviceType() == null && request.vehicleType() != null;
+            case GENERAL -> request.serviceType() == null && request.serviceCategory() == null
+                    && request.vehicleType() == null;
+            case SERVICE -> (request.serviceType() == null) != (request.serviceCategory() == null)
+                    && request.vehicleType() == null;
+            case VEHICLE -> request.serviceType() == null && request.serviceCategory() == null
+                    && request.vehicleType() != null;
         };
         if (!valid) throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("scope", "invalid_combination"));
         if (request.enabled() && (request.percent() == null || request.percent().signum() < 0
@@ -128,6 +147,6 @@ public class CommissionServiceImpl implements CommissionService {
     private static CommissionSettingResponse response(CommissionSetting setting) {
         return new CommissionSettingResponse(setting.getId(), setting.getScope(), setting.getServiceType(),
                 setting.getVehicleType(), setting.isEnabled(), setting.getPercent(),
-                setting.getUpdatedBy().getId(), setting.getUpdatedAt());
+                setting.getUpdatedBy().getId(), setting.getUpdatedAt(), setting.getServiceCategory());
     }
 }

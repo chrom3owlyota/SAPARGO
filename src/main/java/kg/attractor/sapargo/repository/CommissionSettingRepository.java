@@ -12,6 +12,7 @@ import java.util.UUID;
 public interface CommissionSettingRepository extends JpaRepository<CommissionSetting, UUID> {
     Optional<CommissionSetting> findByScopeAndVehicleType(CommissionScope scope, String vehicleType);
     Optional<CommissionSetting> findByScopeAndServiceType(CommissionScope scope, OrderType serviceType);
+    Optional<CommissionSetting> findByScopeAndServiceCategory(CommissionScope scope, String serviceCategory);
     Optional<CommissionSetting> findByScopeAndVehicleTypeIsNullAndServiceTypeIsNull(CommissionScope scope);
     List<CommissionSetting> findAllByOrderByScopeAsc();
 }

@@ -85,7 +85,7 @@ export function run() {
             assert.doesNotMatch(markup, /<select|<summary>/, tab);
             if (tab === 'actions') {
                 assert.match(markup, /class="aw-action-filters" role="group"/);
-                assert.equal((markup.match(/type="button" title="[^"]+" aria-pressed=/g) || []).length, 15);
+                assert.equal((markup.match(/type="button" title="[^"]+" aria-pressed=/g) || []).length, 17);
                 assert.match(markup, language === 'ru' ? /Изменён тариф/ : /Баа өзгөртүлдү/);
                 assert.match(markup, language === 'ru' ? /Отключено/ : /Өчүрүлдү/);
             } else assert.match(markup, /class="aw-tabs" role="group"/, tab);
@@ -338,6 +338,68 @@ export function run() {
             assert.match(journal, /10\s000 сом/);
             assert.match(journal, /9\s938,1 сом/);
         }
+        const vehicle = {
+            id: 'vehicle-1',
+            type: 'SEMI_TRUCK',
+            brand: 'Volvo',
+            model: 'FH',
+            licensePlate: '01777AAA',
+            color: 'WHITE',
+            passengerCapacity: 1,
+            loadCapacityKg: 20000,
+            bodyType: 'TENT',
+            supportsAnimalTransport: false,
+            owner: {
+                id: 'driver-7',
+                name: 'Водитель Фуры',
+                email: 'truck@example.test',
+                phone: '+996700000007',
+            },
+            restricted: true,
+            restrictedAt: date,
+            restrictionReason: 'Документы на проверке',
+            restrictedBy: { id: admin.id, name: admin.name },
+            createdAt: date,
+        };
+        const vehicles = render('/admin.html?tab=vehicles&id=vehicle-1', admin, (client) => {
+            client.setQueryData(['admin', admin.id, 'vehicles', { page: 0, size: 20 }], {
+                items: [vehicle],
+                page: 0,
+                size: 20,
+                totalElements: 1,
+            });
+            client.setQueryData(['admin', admin.id, 'vehicles/vehicle-1', {}], vehicle);
+        });
+        assert.match(vehicles, /01 777 AAA/);
+        assert.match(vehicles, /Volvo FH/);
+        assert.match(vehicles, /href="\/admin\.html\?tab=users&amp;id=driver-7"/);
+        assert.match(vehicles, /Документы на проверке/);
+        assert.match(vehicles, language === 'ru' ? /Снять ограничение/ : /Чектөөнү алуу/);
+        assert.match(vehicles, /targetType=VEHICLE&amp;targetId=vehicle-1/);
+        const vehicleJournal = render('/admin.html?tab=actions', admin, (client) =>
+            client.setQueryData(['admin', admin.id, 'actions', { page: 0, size: 20 }], {
+                items: [
+                    {
+                        ...balanceAction,
+                        id: 'vehicle-action',
+                        action: 'VEHICLE_RESTRICTED',
+                        targetType: 'VEHICLE',
+                        targetKind: null,
+                        targetId: 'vehicle-1',
+                        reason: 'Документы на проверке',
+                        changes: { licensePlate: '01777AAA', vehicle: 'Volvo FH' },
+                    },
+                ],
+                page: 0,
+                size: 20,
+                totalElements: 1,
+            }),
+        );
+        assert.match(
+            vehicleJournal,
+            language === 'ru' ? /Ограничено использование автомобиля/ : /Унааны колдонуу чектелди/,
+        );
+        assert.match(vehicleJournal, /href="\/admin\.html\?tab=vehicles&amp;id=vehicle-1"/);
         const user = {
             id: 'u',
             name: 'Пользователь',

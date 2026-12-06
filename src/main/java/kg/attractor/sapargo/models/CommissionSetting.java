@@ -29,6 +29,9 @@ public class CommissionSetting {
     @Column(name = "service_type", length = 30)
     private OrderType serviceType;
 
+    @Column(name = "service_category", length = 30)
+    private String serviceCategory;
+
     @Column(name = "vehicle_type", length = 30)
     private String vehicleType;
 

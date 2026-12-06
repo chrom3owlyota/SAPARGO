@@ -63,6 +63,9 @@ server:
     mime-types: text/html,text/css,text/javascript,application/javascript,image/svg+xml
 
 sapargo:
+  license-plates:
+    regions: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"]
+    legacy-regions: [A, B, C, D, E, F, H, I, N, O, S, T, Z]
   photos:
     storage-dir: ${SAPARGO_PHOTOS_DIR:./var/photos}
   app-url: ${APP_URL:http://localhost:8080}

@@ -1,3 +1,4 @@
+import { formatPlate } from '../components/licensePlate';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -305,6 +306,8 @@ export default function ProfilePage() {
                                                             />
                                                         ) : name === 'bodyType' ? (
                                                             t(`bodyType.${vehicle.bodyType}`)
+                                                        ) : name === 'licensePlate' ? (
+                                                            formatPlate(vehicle.licensePlate)
                                                         ) : name === 'color' ? (
                                                             colorName(vehicle.color)
                                                         ) : (

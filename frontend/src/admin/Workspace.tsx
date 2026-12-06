@@ -11,6 +11,7 @@ const groups = [
         label: 'work',
         items: [
             ['users', 'users'],
+            ['vehicles', 'truck'],
             ['listings', 'megaphone'],
             ['orders', 'inbox'],
             ['statistics', 'stats'],

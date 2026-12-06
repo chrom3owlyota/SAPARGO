@@ -155,7 +155,8 @@
     }
 }
 
-.complaint-form, .complaint-card {
+.complaint-form,
+.complaint-card {
     min-width: 0;
     overflow-wrap: anywhere;
 }
@@ -166,16 +167,52 @@
     max-width: 100%;
 }
 
-.promo-panel, .promo-row { display: grid; gap: .75rem; min-width: 0; }
-.sg-card.promo-panel { padding: 1rem; }
-.promo-row, .promo-option { border-top: 1px solid #e6e0dc; padding-top: .75rem; }
-.promo-row p, .promo-option p { margin: .2rem 0; }
-.promo-option, .promo-summary, .promo-actions, .promo-badges { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-.promo-option, .promo-summary { justify-content: space-between; }
-.promo-actions .sg-input { width: 7rem; }
-.feed-card.promo-highlight { box-shadow: inset 0 0 0 2px #da783b; background: #fff6e8; }
-.promo-badges .promo-urgent { background: #ffe2de; color: #82291e; }
-.promo-badges .promo-boost { background: #e1f2e7; color: #244f35; }
+.promo-panel,
+.promo-row {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+}
+.sg-card.promo-panel {
+    padding: 1rem;
+}
+.promo-row,
+.promo-option {
+    border-top: 1px solid #e6e0dc;
+    padding-top: 0.75rem;
+}
+.promo-row p,
+.promo-option p {
+    margin: 0.2rem 0;
+}
+.promo-option,
+.promo-summary,
+.promo-actions,
+.promo-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.promo-option,
+.promo-summary {
+    justify-content: space-between;
+}
+.promo-actions .sg-input {
+    width: 7rem;
+}
+.feed-card.promo-highlight {
+    box-shadow: inset 0 0 0 2px #da783b;
+    background: #fff6e8;
+}
+.promo-badges .promo-urgent {
+    background: #ffe2de;
+    color: #82291e;
+}
+.promo-badges .promo-boost {
+    background: #e1f2e7;
+    color: #244f35;
+}
 
 .admin-notice:empty {
     display: none;

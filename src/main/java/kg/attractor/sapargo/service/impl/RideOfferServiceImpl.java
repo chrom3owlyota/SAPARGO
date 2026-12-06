@@ -96,7 +96,7 @@ public class RideOfferServiceImpl implements RideOfferService {
             throw conflict("phone_required");
         }
 
-        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(driver.getId());
+        Vehicle vehicle = vehicles.findUsableByOwnerIdForUpdate(driver.getId());
         requireCapacity(vehicle, ride);
 
         if (ride.getStatus() != RideRequestStatus.OPEN
@@ -256,7 +256,7 @@ public class RideOfferServiceImpl implements RideOfferService {
 
         restrictions.requireAvailable(offer.getDriver());
 
-        Vehicle vehicle = vehicles.findByOwnerIdForUpdate(offer.getDriver().getId());
+        Vehicle vehicle = vehicles.findUsableByOwnerIdForUpdate(offer.getDriver().getId());
         requireCapacity(vehicle, ride);
         offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
 
