@@ -13,5 +13,6 @@ public record AccountResponse(
         List<RoleName> roles,
         String language,
         VehicleResponse vehicle,
-        RestrictionResponse restriction
+        RestrictionResponse restriction,
+        VehicleRestrictionResponse vehicleRestriction
 ) {}

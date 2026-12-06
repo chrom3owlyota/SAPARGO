@@ -690,6 +690,24 @@ export async function run() {
                 assert.equal(body.allowsPets, true);
             }
         }
+    const restricted = {
+        ...account,
+        vehicleRestriction: { reason: 'Документы на проверке', restrictedAt: '2026-12-01T10:00:00+06:00' },
+    };
+    for (const type of ['trip', 'free-transport'] as const) {
+        await mount(examples[type], `/create.html?type=${type}`, restricted);
+        const notice = document.querySelector('.vehicle-restriction');
+        assert.ok(notice, `${type}: restricted vehicle warning`);
+        assert.match(notice.textContent!, /Документы на проверке/);
+    }
+    await mount(examples.parcel, '/create.html?type=parcel', restricted);
+    assert.equal(
+        document.querySelector('.vehicle-restriction'),
+        null,
+        'Client forms have no vehicle warning',
+    );
+    await mount(examples.trip, '/create.html?type=trip');
+    assert.equal(document.querySelector('.vehicle-restriction'), null);
     for (const type of ['free-transport', 'parcel', 'trip'] as const) {
         await mount(examples[type], `/create.html?type=${type}`, account, 'ru', 'desktop');
         const period = document.querySelector('.publication-creation__desktop-review p')!.textContent!;

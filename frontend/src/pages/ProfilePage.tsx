@@ -19,6 +19,7 @@ import { nameError, normalizeName } from '../accountRules';
 import { AccountRulesNotice, useAccountRules } from '../components/AccountRulesFields';
 import { PasswordSettings } from '../components/PasswordSettings';
 import { usePublicProfileLink } from '../navigation/profileReturn';
+import { VehicleRestrictionNotice } from '../components/VehicleRestrictionNotice';
 import { notificationsLink } from '../navigation/notificationsReturn';
 
 function VehiclePicture({ id, type }: { id: string; type: VehicleType }) {
@@ -282,7 +283,13 @@ export default function ProfilePage() {
                                     <VehiclePicture id={vehicle.id} type={vehicle.type} />
                                     <div className="profile-vehicle__name">
                                         {vehicle.brand} {vehicle.model}
+                                        {account?.vehicleRestriction && (
+                                            <span className="sg-status sg-status--danger">
+                                                {t('vehicleRestriction.badge')}
+                                            </span>
+                                        )}
                                     </div>
+                                    <VehicleRestrictionNotice />
                                     <dl className="profile-info">
                                         {(
                                             [

@@ -194,8 +194,14 @@ public class AccountServiceImpl implements AccountService {
 
     private AccountResponse toResponse(User user) {
         VehicleResponse vehicle = null;
+        VehicleRestrictionResponse vehicleRestriction = null;
         if (vehicleService.existsByOwnerId(user.getId())) {
-            vehicle = toVehicleResponse(vehicleService.findByOwnerId(user.getId()));
+            Vehicle owned = vehicleService.findByOwnerId(user.getId());
+            vehicle = toVehicleResponse(owned);
+            if (owned.isRestricted()) {
+                vehicleRestriction = new VehicleRestrictionResponse(owned.getRestrictionReason(),
+                        OfferMapper.toBishkek(owned.getRestrictedAt()));
+            }
         }
         return new AccountResponse(
                 user.getId(),
@@ -205,7 +211,8 @@ public class AccountServiceImpl implements AccountService {
                 user.getRoles().stream().map(role -> role.getRoleName()).toList(),
                 user.getLanguage().name().toLowerCase(Locale.ROOT),
                 vehicle,
-                restrictionService.current(user.getId())
+                restrictionService.current(user.getId()),
+                vehicleRestriction
         );
     }
 

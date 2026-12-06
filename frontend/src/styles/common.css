@@ -1457,3 +1457,13 @@ body:not(.is-ready) main {
 .color-select__option[aria-selected='true'] {
     font-weight: 600;
 }
+
+.vehicle-restriction {
+    margin-block: 0 16px;
+}
+.vehicle-restriction > div {
+    gap: 4px;
+}
+.vehicle-restriction__since {
+    color: var(--sg-muted);
+}

@@ -13,6 +13,7 @@ import { OrderHistory } from '../components/OrderHistory';
 import { OrderReview } from '../components/Reviews';
 import { ReturnOrders } from './RelatedOrders';
 import { PublicationEditing } from './PublicationEditing';
+import { VehicleRestrictionNotice } from '../components/VehicleRestrictionNotice';
 import {
     ActionForm,
     CompletionWait,
@@ -329,6 +330,8 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
                         <p className="details-hint">{t('animals.vehicleRequired')}</p>
                     ) : mismatch ? (
                         <p className="details-hint">{t('details.offers.typeMismatch')}</p>
+                    ) : account.vehicleRestriction ? (
+                        <VehicleRestrictionNotice action="offer" />
                     ) : (
                         <ActionForm
                             fields={fields}

@@ -94,6 +94,7 @@ export function CreationFrame({
     route,
     children,
     error,
+    notice,
 }: {
     type: PublicationType;
     mode?: 'edit' | 'repeat';
@@ -109,6 +110,7 @@ export function CreationFrame({
     route: ReactNode;
     children: ReactNode;
     error: ReactNode;
+    notice?: ReactNode;
 }) {
     const { t } = useLanguage();
     const mobile = useCreationMobile();
@@ -144,6 +146,7 @@ export function CreationFrame({
                 {t('common.back')}
             </button>
             <h1 className="publication-creation__title">{heading}</h1>
+            {!mobile && notice}
             <form
                 className="publication-creation__form"
                 id={formId}
@@ -234,6 +237,7 @@ export function CreationFrame({
                         </div>
                     </div>
                     <div className="publication-creation__panels">
+                        {mobile && notice}
                         <FieldErrorReserve value={publicationFieldErrors}>
                             {mobile && route}
                             {children}

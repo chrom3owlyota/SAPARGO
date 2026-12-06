@@ -2022,6 +2022,8 @@
             "CARGO_OFFER_NOT_SELECTED": "The client chose another driver",
             "ACCOUNT_RESTRICTED": "Account restricted",
             "ACCOUNT_RESTRICTION_LIFTED": "Restriction lifted",
+            "VEHICLE_RESTRICTED": "Vehicle restricted",
+            "VEHICLE_RESTRICTION_LIFTED": "Vehicle restriction lifted",
             "LISTING_REMOVED": "Listing removed by an administrator",
             "ORDER_CANCELLED_BY_ADMIN": "Order cancelled by an administrator",
             "REVIEW_HIDDEN": "Your review was unpublished",
@@ -2886,5 +2888,14 @@
         "lift": "Lift restriction",
         "restrictHint": "The vehicle cannot be used in new listings and offers, and its open listings will be hidden from search. Agreed orders stay available to participants and the administrator.",
         "history": "Action history"
+    },
+    "vehicleRestriction": {
+        "title": "Your vehicle is restricted by an administrator",
+        "text": "While the restriction is active, you cannot publish trips or free transport or respond to orders.",
+        "publish": "You cannot publish with this vehicle until the restriction is lifted.",
+        "offer": "You cannot respond to orders until the vehicle restriction is lifted.",
+        "reason": "Reason",
+        "since": "Restricted:",
+        "badge": "Restricted"
     }
 }
