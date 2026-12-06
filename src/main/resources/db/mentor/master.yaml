@@ -63,3 +63,13 @@ databaseChangeLog:
             path: demo-license-plates.sql
             relativeToChangelogFile: true
             encoding: UTF-8
+
+  - changeSet:
+      id: mentor-demo-007-other-license-plates
+      author: sapargo
+      dbms: postgresql
+      changes:
+        - sqlFile:
+            path: other-license-plates.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
