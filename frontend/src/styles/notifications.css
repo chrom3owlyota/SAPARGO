@@ -25,6 +25,10 @@
     justify-content: space-between;
     gap: 16px;
 }
+/* Same height as the messages head with the auto-reply card, so both titles start on one line. */
+[data-layout='desktop'] .notifications__head {
+    min-height: 69px;
+}
 .notifications__title {
     display: flex;
     align-items: center;
