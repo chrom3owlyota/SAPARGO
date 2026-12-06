@@ -2,7 +2,7 @@ import { RecordHeading } from './RecordHeading';
 import { useLanguage, hasTranslation, locales } from '../i18n';
 import { AdminLink } from './Workspace';
 import { listingTypes } from '../promotions/api';
-import { DateTime } from '../components/ui';
+import { DateTime, useDateTime } from '../components/ui';
 
 import type { AdminAction } from './types';
 
@@ -46,6 +46,7 @@ export function balanceOwner(item: AdminAction): string | null {
 export function ActionRows({ items, record = false }: { items: AdminAction[]; record?: boolean }) {
     const { t, language } = useLanguage();
     const numbers = new Intl.NumberFormat(locales[language], { maximumFractionDigits: 2 });
+    const dateTime = useDateTime();
     return (
         <>
             {items.map((item) => {
@@ -66,6 +67,7 @@ export function ActionRows({ items, record = false }: { items: AdminAction[]; re
                     }
                     if (typeof value === 'boolean') return t(value ? 'common.yes' : 'common.no');
                     if (typeof value !== 'string') return String(value ?? '');
+                    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return dateTime(value) ?? value;
                     const group =
                         key === 'result' && item.targetType === 'COMPLAINT'
                             ? 'complaints.results'

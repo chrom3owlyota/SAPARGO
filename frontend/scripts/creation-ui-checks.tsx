@@ -688,6 +688,12 @@ export async function run() {
                 assert.equal(body.allowsPets, true);
             }
         }
+    for (const type of ['free-transport', 'parcel', 'trip'] as const) {
+        await mount(examples[type], `/create.html?type=${type}`, account, 'ru', 'desktop');
+        const period = document.querySelector('.publication-creation__desktop-review p')!.textContent!;
+        assert.doesNotMatch(period, /\d{4}-\d{2}-\d{2}|T\d{2}:/, `${type}: review date is formatted`);
+        assert.match(period, type === 'free-transport' ? /09:00 — .*20:00/ : /\S/);
+    }
     // Each type has a desktop return button and only the selected contact editor.
     // Exercise monetary controls with decimal input, zero and the API upper limit.
     for (const type of Object.keys(routes) as PublicationType[]) {
