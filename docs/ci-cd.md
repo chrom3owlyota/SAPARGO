@@ -5,8 +5,8 @@
 ## Что запускается
 
 При создании или обновлении PR в `main` и после изменения `main` workflow
-`SAPARGO CI/CD` проверяет скрипты выкладки, запускает существующие проверки
-админки и чата, собирает React и выполняет `mvnw clean verify`.
+`SAPARGO CI/CD` проверяет скрипты выкладки, запускает все проверки интерфейса
+`test:*` из `frontend/package.json`, собирает React и выполняет `mvnw clean verify`.
 Каждый запуск получает отдельную PostgreSQL 18 с пустой тестовой базой.
 Рабочая база на сервере в тестах не используется.
 
@@ -15,6 +15,13 @@ Maven в `.mvn/wrapper/maven-wrapper.properties`. Используется Java 
 В CI вызывается тот же `bash scripts/ci.sh`, который можно запустить локально
 с переменными `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` отдельной тестовой базы.
 Команды для PowerShell остаются в README.
+
+Каждая проверка интерфейса записана в `scripts/ci.sh` отдельной строкой
+`npm run test:<имя> --prefix frontend`. Перед запуском скрипт сверяет этот список
+с `frontend/package.json`: если в `package.json` есть `test:*`, которого нет
+в `scripts/ci.sh`, CI останавливается с сообщением
+`Frontend check test:<имя> is not listed in scripts/ci.sh`. Новую проверку нужно
+добавить в оба файла.
 
 Сборка создаёт `target/release/app.jar` и его контрольную сумму SHA-256.
 Для PR результат проверок виден в журнале запуска. После успешной проверки
