@@ -23,6 +23,7 @@ import kg.attractor.sapargo.repository.ParcelOfferRepository;
 import kg.attractor.sapargo.models.ParcelOffer;
 import kg.attractor.sapargo.models.enums.ParcelOfferStatus;
 import kg.attractor.sapargo.service.CatalogService;
+import kg.attractor.sapargo.service.DateLimit;
 import kg.attractor.sapargo.service.ParcelOrderService;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
@@ -100,6 +101,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         if (request.date() == null || request.date().isBefore(today)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("date", "invalid"));
         }
+        DateLimit.check("date", request.date());
         if (request.time() != null && !request.date().atTime(request.time()).atZone(OfferMapper.BISHKEK)
                 .isAfter(java.time.ZonedDateTime.now(OfferMapper.BISHKEK))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("time", "must_be_future"));
@@ -145,8 +147,9 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
 
     @Override
     public PageResponse<ParcelOrderResponse> search(String fromKey, String toKey, LocalDate date,
-            String vehicleType, BigDecimal maxPrice, int page, int size) {
+                                                    String vehicleType, BigDecimal maxPrice, int page, int size) {
         OfferMapper.pageRequest(page, size);
+        DateLimit.check("date", date);
         LocalDate today = LocalDate.now(OfferMapper.BISHKEK);
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("deliveryDate"), Sort.Order.asc("id")));
         return OfferMapper.toPage(orders.search(ParcelOrderStatus.OPEN, today,

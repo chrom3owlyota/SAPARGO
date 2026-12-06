@@ -7,6 +7,8 @@ import { LanguageProvider, translate } from '../src/i18n';
 import { SessionProvider } from '../src/session';
 import { LayoutProvider } from '../src/layout';
 import { resetCsrf } from '../src/api';
+import { addDays } from '../src/components/DateInput';
+import { today } from '../src/components/ui';
 import { iconPaths } from '../src/icon-paths';
 import { nameError, passwordErrors, type AccountRules } from '../src/accountRules';
 import type { PhoneCountry } from '../src/phone';
@@ -668,10 +670,12 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             assert.equal(dateBox.getAttribute('aria-invalid'), 'true');
         }
         assert.equal(tripDates.length, readsBeforeEdit);
-        await change('#search-date', '29022096');
-        assert.equal(dateBox.value, '29.02.2096');
+        const soon = addDays(today(), 30);
+        const soonText = soon.split('-').reverse().join('.');
+        await change('#search-date', soonText.replace(/\./g, ''));
+        assert.equal(dateBox.value, soonText);
         await submit('#search-form');
-        await settle(() => tripDates.at(-1) === '2096-02-29');
+        await settle(() => tripDates.at(-1) === soon);
         await change('#search-date', '');
         await act(async () => {
             dateBox.focus();
@@ -713,7 +717,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             toLabel: 'Ош',
             toLat: '40.53',
             toLon: '72.80',
-            date: '2099-11-25',
+            date: addDays(today(), 40),
             minSeats: '3',
         });
         await mount('/?' + search, true);
@@ -722,14 +726,15 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         await settle(() => input('#ride-passengers').value === '3');
         assert.equal(input('#ride-from').value, 'Бишкек');
         assert.equal(input('#ride-to').value, 'Ош');
-        assert.equal(document.querySelector('button#ride-date')?.textContent?.trim(), '25.11.2099');
+        const laterText = addDays(today(), 40).split('-').reverse().join('.');
+        assert.equal(document.querySelector('button#ride-date')?.textContent?.trim(), laterText);
         const saved = JSON.parse(sessionStorage.getItem('sapargo.publicationDraft.test-account.ride')!);
         assert.equal(saved.from.place.latitude, 42.87);
         assert.equal(saved.to.place.longitude, 72.8);
         await click('.publication-creation__source-back');
         assert.equal(input('#search-from').value, 'Бишкек');
         assert.equal(input('#search-to').value, 'Ош');
-        assert.equal(input('#search-date').value, '25.11.2099');
+        assert.equal(input('#search-date').value, laterText);
         assert.equal(input('#search-minSeats').value, '3');
         for (const language of ['ru', 'ky'] as const) {
             await mount('/', false, language);

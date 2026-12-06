@@ -25,6 +25,14 @@ export function addDays(value: string, offset: number) {
     return day.toISOString().slice(0, 10);
 }
 
+export function lastDate() {
+    const [year, month, day] = today().split('-').map(Number);
+    const target = new Date(Date.UTC(year, month - 1 + 6, 1, 12));
+    const days = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0, 12)).getUTCDate();
+    target.setUTCDate(Math.min(day, days));
+    return target.toISOString().slice(0, 10);
+}
+
 export function readDate(value: string) {
     const text = value.trim();
     const digits = /^[\d.]+$/.test(text) ? text.replace(/\./g, '') : text;
@@ -45,6 +53,7 @@ export function dateError(date: string, required: boolean, min?: string, max?: s
     if (!date) return required ? 'required' : '';
     if (!validDate(date)) return 'invalid_date';
     if (min && date < min) return min === today() ? 'date_not_past' : 'date_out_of_range';
+    if (date > lastDate()) return 'date_too_far';
     return max && date > max ? 'date_out_of_range' : '';
 }
 
@@ -178,7 +187,8 @@ export function DateInput({
     const date = separator < 0 ? value : value.slice(0, separator);
     const time = separator < 0 ? '' : value.slice(separator + 1);
     const lowest = notPast ? [min || '', today()].sort().at(-1)! : min;
-    const allowed = (day: string) => (!lowest || day >= lowest) && (!max || day <= max);
+    const highest = [max || lastDate(), lastDate()].sort()[0];
+    const allowed = (day: string) => (!lowest || day >= lowest) && day <= highest;
     function changeValue(day: string, clock: string) {
         if (error) onError('');
         onChange(withTime && (day || clock) ? `${day}T${clock}` : day);

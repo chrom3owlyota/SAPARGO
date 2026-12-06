@@ -40,6 +40,7 @@ npm run test:place-types --prefix frontend
 npm run test:service-vehicle-catalog --prefix frontend
 npm run test:english-language --prefix frontend
 npm run test:favorites-page --prefix frontend
+npm run test:date-limit --prefix frontend
 npm run test:my-scroll-return --prefix frontend
 npm run build --prefix frontend
 npm run test:expired-order --prefix frontend

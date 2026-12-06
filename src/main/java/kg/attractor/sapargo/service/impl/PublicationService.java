@@ -125,6 +125,7 @@ public class PublicationService {
                                                   String mode, Integer minSeats, BigDecimal maxPrice,
                                                   String vehicleType, Boolean allowsAnimals, int page, int size) {
         if (!"passenger".equals(mode) && !"parcel".equals(mode)) throw invalid("mode");
+        DateLimit.check("date", date);
         if ("parcel".equals(mode) && (minSeats != null || allowsAnimals != null)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
         }
@@ -148,12 +149,13 @@ public class PublicationService {
     }
 
     public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date,
-            String type, CargoSort sort, BigDecimal maxPrice, int page, int size) {
+                                                          String type, CargoSort sort, BigDecimal maxPrice, int page, int size) {
         return searchCargo(from, to, date, type, sort, maxPrice, null, page, size);
     }
 
     public PageResponse<CargoRequestResponse> searchCargo(String from, String to, LocalDate date, String type,
-            CargoSort sort, BigDecimal maxPrice, String serviceCategory, int page, int size) {
+                                                          CargoSort sort, BigDecimal maxPrice, String serviceCategory, int page, int size) {
+        DateLimit.check("date", date);
         Pageable pageable = cargoPage(page, size, sort);
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime dateFrom = date == null ? now : start(date);
@@ -174,12 +176,13 @@ public class PublicationService {
     }
 
     public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date,
-            String type, CargoSort sort, BigDecimal maxPrice, int page, int size) {
+                                                            String type, CargoSort sort, BigDecimal maxPrice, int page, int size) {
         return searchAnimals(from, to, date, type, sort, maxPrice, null, page, size);
     }
 
     public PageResponse<CargoRequestResponse> searchAnimals(String from, String to, LocalDate date, String type,
-            CargoSort sort, BigDecimal maxPrice, String serviceCategory, int page, int size) {
+                                                            CargoSort sort, BigDecimal maxPrice, String serviceCategory, int page, int size) {
+        DateLimit.check("date", date);
         Pageable pageable = cargoPage(page, size, sort);
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime dateFrom = date == null ? now : start(date);
@@ -208,9 +211,9 @@ public class PublicationService {
         OffsetDateTime now = OffsetDateTime.now();
         return tripPage(scope == MyScope.ACTIVE
                 ? trips.findActiveByDriver(driverId, now, TripStatus.PUBLISHED, PassengerRequestStatus.CONFIRMED,
-                        ParcelRequestStatus.CONFIRMED, pageable)
+                ParcelRequestStatus.CONFIRMED, pageable)
                 : trips.findHistoryByDriver(driverId, now, TripStatus.PUBLISHED, PassengerRequestStatus.CONFIRMED,
-                        ParcelRequestStatus.CONFIRMED, pageable));
+                ParcelRequestStatus.CONFIRMED, pageable));
     }
     public PageResponse<CargoRequestResponse> myCargo(MyScope scope, int page, int size) {
         UUID clientId = users.getCurrentUser().getId();
@@ -405,6 +408,7 @@ public class PublicationService {
     static void validateDeparture(OffsetDateTime value) {
         if (value == null || !value.isAfter(OffsetDateTime.now()) || !value.getOffset().equals(ZoneOffset.ofHours(6)))
             throw invalid("departureAt");
+        DateLimit.check("departureAt", value);
     }
     private static ApiException invalid(String field) {
         return new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of(field, "invalid"));
