@@ -1,5 +1,6 @@
 import { createContext, useContext, useId, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams, type LinkProps } from 'react-router';
+import { query } from '../api';
 import { Icon } from '../components/ui';
 import { BackLink } from '../components/Back';
 import { save, saved, useLanguage } from '../i18n';
@@ -107,6 +108,11 @@ export function AdminLink(props: LinkProps) {
     const origin = useContext(OriginContext);
     return <Link {...props} state={origin ? { adminOrigin: origin } : props.state} />;
 }
+
+export function adminListingUrl(type: string, id: string) {
+    return query('/admin.html', { tab: 'listings', detailType: type, id });
+}
+
 export function FilterTabs({
     label,
     caption = false,

@@ -151,7 +151,7 @@ export function run() {
         }
         for (const roles of [['ADMIN'], ['DRIVER'], ['CLIENT']]) {
             const shell = render(
-                '/',
+                roles.includes('ADMIN') ? '/profile.html' : '/',
                 { ...admin, roles },
                 () => {},
                 <Shell>
@@ -165,6 +165,10 @@ export function run() {
                 /href="\/profile.html" class="sg-account__profile"|class="sg-account__profile"[^>]*href="\/profile.html"/,
             );
             assert.doesNotMatch(shell, /sg-account__toggle|sg-dropdown|nav\.[a-zA-Z]+/);
+            if (roles.includes('ADMIN')) {
+                assert.match(shell, /href="\/profile.html#settings"/);
+                assert.doesNotMatch(shell, /data-nav="(?:home|search|create|my)"|sg-header__bell|sg-bottom/);
+            }
         }
         const deniedStatistics = render(
             '/admin.html?tab=statistics',
@@ -468,6 +472,17 @@ export function run() {
             assert.match(listings, /Бишкек → Ош/, id);
             assert.match(listings, id === 'area' ? /<h2>Бишкек<\/h2>/ : /<h2>Бишкек → Ош<\/h2>/, id);
         }
+        const linkedListing = render(
+            '/admin.html?tab=listings&detailType=FREE_TRANSPORT&id=linked',
+            admin,
+            (client) =>
+                client.setQueryData(
+                    ['admin', admin.id, 'listings/FREE_TRANSPORT/linked', {}],
+                    listing('linked', 'Ош', 'Нарын'),
+                ),
+        );
+        assert.match(linkedListing, /<h2>Ош → Нарын<\/h2>/);
+        assert.doesNotMatch(linkedListing, /href="\/details\.html/);
         const beyond = render('/admin.html?tab=listings&page=9', admin, (client) =>
             client.setQueryData(['admin', admin.id, 'listings', { page: 9, size: 20 }], {
                 items: [],

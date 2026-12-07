@@ -7,12 +7,11 @@ import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { DateTime, Field, FormError, Modal, Money, State } from '../components/ui';
 import { ListEmpty, Pager, useAdmin, useAdminNotice, useListParams } from '../admin/common';
-import { FilterTabs, RecordWorkspace } from '../admin/Workspace';
+import { AdminLink, adminListingUrl, FilterTabs, RecordWorkspace } from '../admin/Workspace';
 import { PromotionPayment } from './PromotionPayment';
 import { PromotionPlans } from './PromotionPlans';
 import { PaymentHistory } from './PaymentHistory';
 import type { Page } from '../types';
-import { usePublicProfileLink } from '../navigation/profileReturn';
 import {
     listingTypes,
     nextExpiry,
@@ -33,11 +32,9 @@ export function PromotionRow({
     available?: boolean;
 }) {
     const { t } = useLanguage();
-    const profileLink = usePublicProfileLink();
     const [checkout, setCheckout] = useState(false);
     const [disabling, setDisabling] = useState(false);
     const [history, setHistory] = useState(false);
-    const type = Object.keys(listingTypes).find((key) => listingTypes[key] === item.listingType);
     const canDisable = ['AWAITING_PAYMENT', 'ACTIVE'].includes(item.status);
     return (
         <article className="promo-row" id={`promotion-${item.id}`}>
@@ -49,10 +46,13 @@ export function PromotionRow({
             </div>
             {admin && (
                 <p>
-                    <Link to={profileLink(item.ownerId)}>{item.ownerName}</Link> ·{' '}
-                    <Link to={'/details.html?type=' + type + '&id=' + item.listingId}>
+                    <AdminLink to={`/admin.html?tab=users&id=${encodeURIComponent(item.ownerId)}`}>
+                        {item.ownerName}
+                    </AdminLink>{' '}
+                    ·{' '}
+                    <AdminLink to={adminListingUrl(item.listingType, item.listingId)}>
                         {t('promotion.openListing')}
-                    </Link>
+                    </AdminLink>
                 </p>
             )}
             <p className="sg-muted">

@@ -8,27 +8,30 @@ import { Action, Field, FormError, Icon, State } from '../components/ui';
 import { nameError, normalizeName, passwordErrors } from '../accountRules';
 import { AccountRulesNotice, useAccountRules } from '../components/AccountRulesFields';
 
-export function safeNext(value: string | null) {
+export function safeNext(value: string | null, isAdmin = false) {
+    const fallback = isAdmin ? '/admin.html' : '/';
     try {
-        if (!value) return '/';
+        if (!value) return fallback;
         const url = new URL(value, window.location.origin);
         if (
             url.origin !== window.location.origin ||
+            (isAdmin && !['/admin.html', '/admin-user.html'].includes(url.pathname)) ||
             /\/(login|register|auth|profile|reset-password|forgot-password)\.html$/.test(url.pathname)
         )
-            return '/';
+            return fallback;
         return url.pathname + url.search + url.hash;
     } catch {
-        return '/';
+        return fallback;
     }
 }
 
 export default function AuthPage({ register = false }: { register?: boolean }) {
-    const { account, pending, error: accountError, refresh, logout } = useSession();
+    const { account, isAdmin, pending, error: accountError, refresh, logout } = useSession();
     const { language, t } = useLanguage();
     const [params] = useSearchParams();
     const navigate = useNavigate();
-    const next = safeNext(params.get('next'));
+    const nextParam = params.get('next');
+    const next = safeNext(nextParam, isAdmin);
     const [values, setValues] = useState({ email: '', name: '', password: '', passwordConfirmation: '' });
     const [visible, setVisible] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -77,8 +80,8 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                           password: values.password,
                       }),
             });
-            await refresh();
-            navigate(next, { replace: true });
+            const signedIn = await refresh();
+            navigate(safeNext(nextParam, signedIn?.roles.includes('ADMIN')), { replace: true });
         } catch (caught) {
             setError(caught);
             if (caught instanceof ApiError) setErrors(caught.fieldErrors);

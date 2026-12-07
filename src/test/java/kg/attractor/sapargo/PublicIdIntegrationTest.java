@@ -116,6 +116,16 @@ class PublicIdIntegrationTest {
     }
 
     @Test
+    void adminCanOpenListingDirectlyByTypeAndId() throws Exception {
+        mvc.perform(get("/api/admin/listings/TRIP/{id}", TRIP).with(user(ADMIN).roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(TRIP))
+                .andExpect(jsonPath("$.publicId").value(publicId("trips", TRIP)));
+        mvc.perform(get("/api/admin/listings/CARGO/{id}", TRIP).with(user(ADMIN).roles("ADMIN")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void complaintKeepsTheIndividualOrderIdAfterCancellationAndCannotBeForged() throws Exception {
         String id = publicId("passenger_requests", PASSENGER);
         JsonNode created = json.readTree(mvc.perform(post("/api/complaints").with(user(CLIENT)).with(csrf())
