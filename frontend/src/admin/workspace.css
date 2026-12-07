@@ -17,7 +17,6 @@ html[data-view='admin'] #sg-main {
     min-height: calc(100vh - 65px);
 }
 html[data-view='admin'] .sg-header__role,
-html[data-view='admin'] .sg-header__admin-mobile,
 html[data-view='admin'] .sg-bottom {
     display: none;
 }
@@ -707,13 +706,6 @@ html[data-view='admin'] .sg-bottom {
         grid-template-columns: minmax(0, 1fr);
     }
 }
-.sg-admin-heading {
-    color: var(--sg-muted);
-    padding-left: 12px;
-    border-left: 1px solid var(--aw-border, #e6e0db);
-    font-size: 14px;
-    margin-right: auto;
-}
 .aw-id {
     font-size: 11px;
     color: var(--aw-muted);
@@ -721,12 +713,6 @@ html[data-view='admin'] .sg-bottom {
 }
 .aw-person-filter {
     justify-self: start;
-}
-@media (max-width: 500px) {
-    .sg-admin-heading {
-        font-size: 12px;
-        padding-left: 7px;
-    }
 }
 
 .admin-workspace .admin-pager__size {

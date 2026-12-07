@@ -149,25 +149,37 @@ export function run() {
             assert.match(completedOnly, /650/);
             assert.equal((completedOnly.match(/class="statistics-legend"/g) || []).length, 2);
         }
-        for (const roles of [['ADMIN'], ['DRIVER'], ['CLIENT']]) {
+        for (const [path, role] of [
+            ['/profile.html', 'ADMIN'],
+            ['/admin.html', 'ADMIN'],
+            ['/', 'DRIVER'],
+            ['/', 'CLIENT'],
+        ]) {
             const shell = render(
-                roles.includes('ADMIN') ? '/profile.html' : '/',
-                { ...admin, roles },
+                path,
+                { ...admin, roles: [role] },
                 () => {},
                 <Shell>
                     <p>Page</p>
                 </Shell>,
             );
-            assert.equal(shell.includes('data-nav="admin"'), roles.includes('ADMIN'));
             assert.match(shell, /<img[^>]*alt="SaparGo"/);
             assert.match(
                 shell,
                 /href="\/profile.html" class="sg-account__profile"|class="sg-account__profile"[^>]*href="\/profile.html"/,
             );
             assert.doesNotMatch(shell, /sg-account__toggle|sg-dropdown|nav\.[a-zA-Z]+/);
-            if (roles.includes('ADMIN')) {
-                assert.match(shell, /href="\/profile.html#settings"/);
-                assert.doesNotMatch(shell, /data-nav="(?:home|search|create|my)"|sg-header__bell|sg-bottom/);
+            if (role === 'ADMIN') {
+                const header = shell.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? '';
+                assert.match(header, /<span class="sg-logo">/);
+                assert.deepEqual(
+                    Array.from(header.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g), ([, href]) => href),
+                    ['/profile.html', '/profile.html#settings'],
+                );
+                assert.doesNotMatch(header, /<button\b|<nav\b|sg-admin-heading/);
+                assert.doesNotMatch(shell, /sg-bottom/);
+            } else {
+                assert.match(shell, /data-nav="home"/);
             }
         }
         const deniedStatistics = render(

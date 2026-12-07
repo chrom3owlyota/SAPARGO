@@ -22,8 +22,6 @@
     flex: 0 0 88px;
     font-size: 2rem;
     font-weight: 600;
-    background: linear-gradient(145deg, #8a5a9e, #4f2d63);
-    color: #fff;
 }
 .profile-hero__camera {
     position: absolute;

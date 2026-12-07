@@ -130,9 +130,7 @@ export function Shell({ children }: { children: ReactNode }) {
         setMenu(false);
         document.documentElement.dataset.view = active;
     }, [location.key]);
-    const topLinks = isAdmin
-        ? [{ key: 'admin', to: '/admin.html', icon: 'shield' }]
-        : links.filter((link) => link.key !== 'profile');
+    const topLinks = links.filter((link) => link.key !== 'profile');
     const navigation = (className: string, items = links) =>
         items.map((link) => (
             <Link
@@ -198,6 +196,12 @@ export function Shell({ children }: { children: ReactNode }) {
             )}
         </ul>
     );
+    const brand = (
+        <picture>
+            <source media="(max-width: 540px)" srcSet={icon} width={1024} height={1024} />
+            <img className="sg-logo__image" src={logo} width={1960} height={520} alt="SaparGo" />
+        </picture>
+    );
     return (
         <>
             <PageScrolling />
@@ -206,25 +210,15 @@ export function Shell({ children }: { children: ReactNode }) {
             </a>
             <header className={`sg-header${creating ? ' sg-header--creating' : ''}`}>
                 <div className="sg-container sg-header__inner">
-                    <Link className="sg-logo" to={isAdmin ? '/admin.html' : '/'}>
-                        <picture>
-                            <source media="(max-width: 540px)" srcSet={icon} width={1024} height={1024} />
-                            <img
-                                className="sg-logo__image"
-                                src={logo}
-                                width={1960}
-                                height={520}
-                                alt="SaparGo"
-                            />
-                        </picture>
-                    </Link>
-                    {active === 'admin' && isAdmin ? (
-                        <span className="sg-admin-heading">{t('profileUi.admin')}</span>
+                    {isAdmin ? (
+                        <span className="sg-logo">{brand}</span>
                     ) : (
-                        <nav
-                            className={`sg-nav${isAdmin ? ' sg-nav--admin' : ''}`}
-                            aria-label={t('nav.main')}
-                        >
+                        <Link className="sg-logo" to="/">
+                            {brand}
+                        </Link>
+                    )}
+                    {!isAdmin && (
+                        <nav className="sg-nav" aria-label={t('nav.main')}>
                             {navigation('sg-nav__link', topLinks)}
                         </nav>
                     )}
@@ -295,18 +289,6 @@ export function Shell({ children }: { children: ReactNode }) {
                         )}
                     </div>
                 </div>
-                {isAdmin && active !== 'admin' && (
-                    <div className="sg-container sg-header__admin-mobile">
-                        <Link
-                            className="sg-nav__link"
-                            to="/admin.html"
-                            aria-current={active === 'admin' ? 'page' : undefined}
-                        >
-                            <Icon name="shield" />
-                            {t('nav.admin')}
-                        </Link>
-                    </div>
-                )}
             </header>
             <main id="sg-main" tabIndex={-1}>
                 {account?.restriction && (

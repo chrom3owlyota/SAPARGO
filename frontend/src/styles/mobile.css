@@ -116,11 +116,6 @@ html[data-layout='mobile'] {
     width: 36px;
     height: 36px;
 }
-[data-layout='mobile'] .sg-header__admin-mobile {
-    display: flex;
-    justify-content: flex-end;
-    padding-bottom: 6px;
-}
 [data-layout='mobile'] .sg-page {
     padding-top: 20px;
     padding-bottom: 32px;
