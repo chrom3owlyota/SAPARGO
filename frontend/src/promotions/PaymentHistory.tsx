@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { query, request } from '../api';
 import { useLanguage } from '../i18n';
@@ -8,9 +8,11 @@ import { DateTime, Money, State } from '../components/ui';
 import { Pager } from '../admin/common';
 import type { Page } from '../types';
 import type { Payment } from './api';
+import { sectionLink } from '../navigation/sectionReturn';
 
 export function PaymentHistory({ id, admin = false }: { id: string; admin?: boolean }) {
     const { t } = useLanguage();
+    const location = useLocation();
     const [page, setPage] = useState(0);
     const result = useQuery({
         queryKey: ['promotions', 'payments', admin, id, page],
@@ -55,7 +57,10 @@ export function PaymentHistory({ id, admin = false }: { id: string; admin?: bool
                                     to={
                                         admin
                                             ? `/admin.html?tab=balances&id=${payment.ownerId}&operation=${payment.balanceOperationId}`
-                                            : `/balance.html?id=${payment.balanceOperationId}`
+                                            : sectionLink(
+                                                  `/balance.html?id=${payment.balanceOperationId}`,
+                                                  location,
+                                              )
                                     }
                                 >
                                     {t('balance.operation')}

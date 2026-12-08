@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { query, request } from '../api';
 import { useSession } from '../session';
@@ -8,6 +8,7 @@ import { Icon, State, today } from '../components/ui';
 import { Orders, useOrders } from '../orders/Orders';
 import { PublicationCard, endpoints, type Mode } from './SearchPage';
 import type { Page, Publication } from '../types';
+import { sectionLink } from '../navigation/sectionReturn';
 
 export function isCurrentOffer(item: Publication, now = Date.now()) {
     if ('availableUntil' in item) return item.active && Date.parse(item.availableUntil) > now;
@@ -69,6 +70,7 @@ const howSteps = [
 export default function HomePage() {
     const { account, role } = useSession();
     const { t } = useLanguage();
+    const location = useLocation();
     const driver = role === 'driver';
     const orders = useOrders('active', false, 0, 3);
     const modes: Mode[] = driver
@@ -133,7 +135,7 @@ export default function HomePage() {
                     <section className="dashboard-orders">
                         <div className="feed-home-section__head">
                             <h2>{t('dashboard.ordersTitle')}</h2>
-                            <Link className="dashboard-all" to="/?view=my">
+                            <Link className="dashboard-all" to={sectionLink('/?view=my', location)}>
                                 {orders.data?.totalElements
                                     ? t('dashboard.allCount', { count: orders.data.totalElements })
                                     : t('dashboard.allOrders')}

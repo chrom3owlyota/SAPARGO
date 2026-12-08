@@ -21,6 +21,7 @@ import { PasswordSettings } from '../components/PasswordSettings';
 import { usePublicProfileLink } from '../navigation/profileReturn';
 import { VehicleRestrictionNotice } from '../components/VehicleRestrictionNotice';
 import { notificationsLink } from '../navigation/notificationsReturn';
+import { sectionLink } from '../navigation/sectionReturn';
 
 function VehiclePicture({ id, type }: { id: string; type: VehicleType }) {
     const { t } = useLanguage();
@@ -150,10 +151,12 @@ export default function ProfilePage() {
           : 'CLIENT';
     const publicUrl = profileLink(account.id);
     const menu = [
-        ['/?view=my', 'inbox', 'profileUi.myOrders'],
-        ['/complaints.html', 'inbox', 'complaints.mine'],
-        ...(account.roles.includes('DRIVER') ? [['/balance.html', 'wallet', 'balance.title']] : []),
-        ['/favorites.html', 'heart', 'profileUi.favorites'],
+        [sectionLink('/?view=my', location), 'inbox', 'profileUi.myOrders'],
+        [sectionLink('/complaints.html', location), 'inbox', 'complaints.mine'],
+        ...(account.roles.includes('DRIVER')
+            ? [[sectionLink('/balance.html', location), 'wallet', 'balance.title']]
+            : []),
+        [sectionLink('/favorites.html', location), 'heart', 'profileUi.favorites'],
         [`${publicUrl}#reviews`, 'star', 'publicProfile.reviewsTitle'],
         [notificationsLink(location).to, 'bell', 'profileUi.notifications'],
         ...(account.roles.includes('ADMIN') ? [['/admin.html', 'settings', 'profileUi.admin']] : []),
