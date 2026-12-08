@@ -1467,3 +1467,21 @@ body:not(.is-ready) main {
 .vehicle-restriction__since {
     color: var(--sg-muted);
 }
+
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.section-title > h1 {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+[data-layout='mobile'] .section-title {
+    padding-inline-start: 4px;
+}
+[data-layout='mobile'] .section-title > h1 {
+    font-size: clamp(24px, 7.5vw, 30px);
+}
