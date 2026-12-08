@@ -11,6 +11,8 @@ import { Pager } from '../admin/common';
 import { useBalance } from '../balance/BalanceNotice';
 import { BalanceTopUp } from '../balance/BalanceTopUp';
 import type { Page } from '../types';
+import { SectionTitle } from '../components/SectionTitle';
+import { withSectionReturn } from '../navigation/sectionReturn';
 
 interface Operation extends ServicePayment {
     id: string;
@@ -38,6 +40,12 @@ export default function BalancePage() {
             ? requestedPage
             : 0;
     const id = params.get('id');
+    const listParams = (values: Record<string, string>) => {
+        const next = new URLSearchParams(values);
+        const origin = params.get('returnTo');
+        if (origin) next.set('returnTo', origin);
+        return next;
+    };
     const allowed = !!account?.roles.includes('DRIVER');
     const balance = useBalance();
     const list = useQuery({
@@ -56,10 +64,7 @@ export default function BalancePage() {
     return (
         <div className="sg-page">
             <section className="sg-container account-section balance-page">
-                <Link className="sg-inline-action" to="/profile.html">
-                    {t('nav.profile')}
-                </Link>
-                <h1>{t('balance.title')}</h1>
+                <SectionTitle fallback="/profile.html">{t('balance.title')}</SectionTitle>
                 {balance.isPending ? (
                     <State />
                 ) : balance.isError ? (
@@ -86,7 +91,10 @@ export default function BalancePage() {
                 <h2>{t(id ? 'balance.operation' : 'balance.history')}</h2>
                 {id ? (
                     <>
-                        <BackLink className="sg-inline-action" to={`/balance.html?page=${page}`} />
+                        <BackLink
+                            className="sg-inline-action"
+                            to={withSectionReturn(`/balance.html?page=${page}`, params)}
+                        />
                         {detail.isPending ? (
                             <State />
                         ) : detail.isError ? (
@@ -112,7 +120,7 @@ export default function BalancePage() {
                         <Pager
                             page={page}
                             data={list.data}
-                            setPage={(next) => setParams({ page: String(next) })}
+                            setPage={(next) => setParams(listParams({ page: String(next) }))}
                         />
                     </>
                 )}
@@ -121,7 +129,7 @@ export default function BalancePage() {
                 <BalanceTopUp
                     key={account?.id}
                     onClose={() => setTopUpOpen(false)}
-                    onCompleted={() => setParams({})}
+                    onCompleted={() => setParams(listParams({}))}
                 />
             )}
         </div>
@@ -138,6 +146,7 @@ function OperationCard({
     details?: boolean;
 }) {
     const { t } = useLanguage();
+    const [params] = useSearchParams();
     return (
         <article className="sg-card balance-operation">
             <div className="balance-operation-heading">
@@ -191,7 +200,10 @@ function OperationCard({
                     </Link>
                 )}
                 {!details && (
-                    <Link className="sg-inline-action" to={`/balance.html?id=${operation.id}&page=${page}`}>
+                    <Link
+                        className="sg-inline-action"
+                        to={withSectionReturn(`/balance.html?id=${operation.id}&page=${page}`, params)}
+                    >
                         {t('balance.details')}
                     </Link>
                 )}
