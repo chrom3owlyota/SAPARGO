@@ -7,6 +7,7 @@ import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.BalanceOperationRepository;
 import kg.attractor.sapargo.repository.DriverBalanceRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -48,10 +49,24 @@ public class DriverBalanceService {
     }
 
     public PageResponse<BalanceOperationResponse> history(User driver, int page, int size) {
+        return history(driver, "ALL", page, size);
+    }
+
+    public PageResponse<BalanceOperationResponse> history(User driver, String direction, int page, int size) {
         requireDriver(driver);
         if (page < 0 || size < 1 || size > 100) throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request");
-        var result = operations.findByDriverId(driver.getId(), PageRequest.of(page, size,
-                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
+        PageRequest pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        Page<BalanceOperation> result;
+        if ("IN".equals(direction)) {
+            result = operations.findByDriverIdAndAmountGreaterThan(driver.getId(), BigDecimal.ZERO, pageable);
+        } else if ("OUT".equals(direction)) {
+            result = operations.findByDriverIdAndAmountLessThan(driver.getId(), BigDecimal.ZERO, pageable);
+        } else if ("ALL".equals(direction)) {
+            result = operations.findByDriverId(driver.getId(), pageable);
+        } else {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("direction", "invalid"));
+        }
         return new PageResponse<>(result.getContent().stream().map(this::response).toList(),
                 page, size, result.getTotalElements());
     }
@@ -62,7 +77,6 @@ public class DriverBalanceService {
                 kg.attractor.sapargo.service.impl.OfferMapper::notFound));
     }
 
-    // The existing checkout simulates card payments; no bank card data reaches this service.
     @Transactional
     public BalanceOperationResponse topUp(User driver, DriverBalanceTopUpRequest request) {
         requireDriver(driver);
@@ -134,7 +148,6 @@ public class DriverBalanceService {
         operations.saveAndFlush(operation);
     }
 
-    // Called within the promotion transaction; the row lock is held through debit and activation.
     @Transactional
     public boolean canPayPromotion(User driver, BigDecimal price) {
         requireDriver(driver);

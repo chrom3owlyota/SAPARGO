@@ -46,12 +46,15 @@ public class DriverBalanceController {
     }
 
     @Operation(summary = "Получить историю своего баланса",
-            description = "Страница `items`, `page`, `size`, `totalElements`. размер 1..100.")
+            description = "Страница `items`, `page`, `size`, `totalElements`. размер 1..100. "
+                    + "`direction`: ALL (все), IN (пополнения, сумма больше 0), OUT (списания, сумма меньше 0).")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Неизвестное значение direction (validation_failed)")
     @GetMapping("/operations")
     public PageResponse<BalanceOperationResponse> history(@RequestParam(defaultValue = "0") int page,
-                                                          @RequestParam(defaultValue = "20") int size) {
-        return balances.history(users.getCurrentUser(), page, size);
+                                                          @RequestParam(defaultValue = "20") int size,
+                                                          @RequestParam(defaultValue = "ALL") String direction) {
+        return balances.history(users.getCurrentUser(), direction, page, size);
     }
 
     @Operation(summary = "Открыть операцию своего баланса",
