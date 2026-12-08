@@ -20,6 +20,7 @@ import CreatePage from '../src/pages/CreatePage';
 import HomePage from '../src/pages/HomePage';
 import SearchPage from '../src/pages/SearchPage';
 import MyPage from '../src/pages/MyPage';
+import { sectionBackPath, sectionLink, withSectionReturn } from '../src/navigation/sectionReturn';
 import { TripActions } from '../src/publications/TripActions';
 import FreeTransportDetails from '../src/free-transport/Details';
 
@@ -825,8 +826,48 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         await mount('/?view=my', true, 'ru', true);
         assert.equal(
             document.querySelector<HTMLAnchorElement>('.my-secondary-actions a')!.getAttribute('href'),
-            '/complaints.html',
+            '/complaints.html?returnTo=%2F%3Fview%3Dmy',
         );
+        assert.equal(
+            document.querySelector<HTMLAnchorElement>('.section-title .sg-back')!.getAttribute('href'),
+            '/',
+            'My orders opened directly go back home',
+        );
+        await mount('/?view=my&returnTo=%2F%3Fview%3Dsearch', true, 'ru', true);
+        assert.equal(
+            document.querySelector<HTMLAnchorElement>('.section-title .sg-back')!.getAttribute('href'),
+            '/?view=search',
+        );
+        const here = (path: string) => {
+            const url = new URL(path, 'http://localhost');
+            return { pathname: url.pathname, search: url.search, hash: url.hash };
+        };
+        assert.equal(
+            sectionLink('/complaints.html', here('/?view=my&returnTo=%2Fprofile.html')),
+            '/complaints.html?returnTo=%2F%3Fview%3Dmy%26returnTo%3D%252Fprofile.html',
+        );
+        assert.equal(
+            sectionLink('/?view=my', here('/?view=my&scope=history&returnTo=%2Fprofile.html')),
+            '/?view=my&returnTo=%2Fprofile.html',
+            'Links inside a section keep its origin',
+        );
+        assert.equal(
+            sectionLink('/balance.html', here('/profile.html')),
+            '/balance.html?returnTo=%2Fprofile.html',
+        );
+        assert.equal(sectionLink('/?view=my', here('/login.html?next=%2F')), '/?view=my');
+        assert.equal(
+            withSectionReturn('/balance.html?page=1', new URLSearchParams('id=1&returnTo=%2Fprofile.html')),
+            '/balance.html?page=1&returnTo=%2Fprofile.html',
+        );
+        for (const [search, current, fallback, expected] of [
+            ['returnTo=%2F%3Fview%3Dmy', '/complaints.html', '/profile.html', '/?view=my'],
+            ['returnTo=https%3A%2F%2Fevil.example', '/favorites.html', '/profile.html', '/profile.html'],
+            ['returnTo=%2F%2Fevil.example', '/balance.html', '/profile.html', '/profile.html'],
+            ['returnTo=%2Ffavorites.html', '/favorites.html', '/profile.html', '/profile.html'],
+            ['', '/?view=my', '/', '/'],
+        ] as const)
+            assert.equal(sectionBackPath(new URLSearchParams(search), current, fallback), expected);
         assert.ok(document.querySelector('.my-secondary-actions')!.nextElementSibling);
         const scrollIntoView = HTMLElement.prototype.scrollIntoView;
         let headingScrolls = 0;
