@@ -131,9 +131,30 @@ class DriverBalanceTopUpIntegrationTest {
         mvc.perform(post("/api/balance/top-ups").with(user(driver.getEmail()))
                 .contentType("application/json").content(body)).andExpect(status().isForbidden());
         mvc.perform(post("/api/balance/top-ups").with(user(driver.getEmail())).with(csrf())
-                .contentType("application/json").content("{\"amount\":500}"))
+                        .contentType("application/json").content("{\"amount\":500}"))
                 .andExpect(status().isBadRequest());
         assertEquals(0, balances.history(driver, 0, 10).totalElements());
+    }
+
+    @Test
+    void filtersHistoryByDirection() throws Exception {
+        topUp(driver, "500", UUID.randomUUID()).andExpect(status().isOk());
+        balances.adminOperation(driver, other, BalanceOperationType.ADJUSTMENT, new BigDecimal("-120"),
+                "Исправление ошибки", UUID.randomUUID(), null);
+        mvc.perform(get("/api/balance/operations").with(user(driver.getEmail())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/balance/operations?direction=IN").with(user(driver.getEmail())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].type").value("TOP_UP"));
+        mvc.perform(get("/api/balance/operations?direction=OUT").with(user(driver.getEmail())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].type").value("ADJUSTMENT"))
+                .andExpect(jsonPath("$.items[0].reason").value("Исправление ошибки"));
+        mvc.perform(get("/api/balance/operations?direction=OUT").with(user(other.getEmail())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/balance/operations?direction=SIDEWAYS").with(user(driver.getEmail())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.direction").value("invalid"));
     }
 
     private User account(RoleName role) {
