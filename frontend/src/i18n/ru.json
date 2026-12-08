@@ -2470,6 +2470,61 @@
         "cardTopUp": "Пополнение картой",
         "promotionPayment": "Оплата продвижения объявления"
     },
+    "balanceUi": {
+        "topUp": "Пополнить",
+        "filtersLabel": "Фильтр операций",
+        "filters": {
+            "all": "Все",
+            "in": "Пополнения",
+            "out": "Списания"
+        },
+        "empty": {
+            "in": "Пополнений пока нет",
+            "out": "Списаний пока нет"
+        },
+        "types": {
+            "TOP_UP": "Пополнение баланса",
+            "COMMISSION": "Комиссия SaparGo",
+            "ADJUSTMENT": "Корректировка",
+            "REFUND": "Возврат",
+            "SERVICE_PAYMENT": "Оплата услуги"
+        },
+        "names": {
+            "BOOST": "Поднять объявление",
+            "HIGHLIGHT": "Выделить объявление",
+            "URGENT": "Срочно",
+            "CARD": "Пополнение картой"
+        },
+        "purposes": {
+            "TOP_UP": "Баланс",
+            "COMMISSION": "Комиссия за заказ",
+            "ADJUSTMENT": "Изменил администратор",
+            "REFUND": "Возврат средств",
+            "SERVICE_PAYMENT": "Продвижение объявления"
+        },
+        "labels": {
+            "card": "Картой",
+            "admin": "Администратор",
+            "commission": "Комиссия"
+        },
+        "statuses": {
+            "debited": "Списано",
+            "credited": "Зачислено",
+            "adjusted": "Скорректировано"
+        },
+        "date": "Дата и время",
+        "purpose": "Назначение",
+        "listingId": "ID объявления",
+        "after": "Баланс после",
+        "number": "Номер операции",
+        "comment": "Комментарий",
+        "goToListing": "Перейти к объявлению",
+        "units": {
+            "som": "сом",
+            "million": "млн сом",
+            "billion": "млрд сом"
+        }
+    },
     "adminVehicles": {
         "search": "Госномер, владелец или ID",
         "statuses": {

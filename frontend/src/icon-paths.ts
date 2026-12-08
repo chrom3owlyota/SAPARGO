@@ -93,4 +93,9 @@ export const iconPaths: Record<string, string[]> = {
     refresh: ['M20 8a9 9 0 1 0 1 8M20 2v6h-6'],
     list: ['M9 6h12M9 12h12M9 18h12M3 6h.1M3 12h.1M3 18h.1'],
     history: ['M3 10a9 9 0 1 1 1 7M3 4v6h6', 'M12 7v5l4 3'],
+    bolt: ['M13 2 4 14h7l-1 8 9-12h-7Z'],
+    sliders: [
+        'M4 8h9M17 8h3M4 16h3M11 16h9',
+        'M13 8a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+    ],
 };
