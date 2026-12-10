@@ -1,10 +1,11 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { DateTime, State } from './ui';
+import { sectionLink } from '../navigation/sectionReturn';
 
 interface History {
     status: string;
@@ -14,6 +15,7 @@ interface History {
 }
 export function OrderHistory({ type, id }: { type: string; id: string }) {
     const { t } = useLanguage();
+    const location = useLocation();
     const { account } = useSession();
     const [open, setOpen] = useState(false);
     const result = useQuery({
@@ -38,7 +40,10 @@ export function OrderHistory({ type, id }: { type: string; id: string }) {
                         {result.data.canComplain && (
                             <Link
                                 className="sg-inline-action"
-                                to={`/complaints.html?new=1&orderType=${type}&orderId=${id}`}
+                                to={sectionLink(
+                                    `/complaints.html?new=1&orderType=${type}&orderId=${id}`,
+                                    location,
+                                )}
                             >
                                 {t('complaints.new')}
                             </Link>

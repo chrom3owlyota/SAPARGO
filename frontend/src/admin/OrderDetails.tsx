@@ -1,13 +1,13 @@
 import { RecordHeading } from './RecordHeading';
 import { PublicId } from '../components/PublicId';
-import { AdminLink } from './Workspace';
-import { Link } from 'react-router';
+import { AdminLink, adminListingUrl } from './Workspace';
 import { useLanguage } from '../i18n';
 import { DateTime, Money } from '../components/ui';
 
 import type { History, OrderDetail } from './types';
 import { AdminStatus, useAdmin, Results, ReasonAction } from './common';
 import { ActionRows } from './ActionRows';
+import { listingTypes } from '../promotions/api';
 
 function StatusHistory({ items }: { items: History[] }) {
     const { t } = useLanguage();
@@ -26,6 +26,10 @@ function StatusHistory({ items }: { items: History[] }) {
 export function OrderDetails({ type, id }: { type: string; id: string }) {
     const { t } = useLanguage();
     const result = useAdmin<OrderDetail>(`orders/${encodeURIComponent(type)}/${encodeURIComponent(id)}`);
+    const listing = new URLSearchParams(result.data?.link.split('?')[1]);
+    const listingType = listingTypes[listing.get('type') || ''];
+    const listingId = listing.get('id');
+    const listingUrl = listingType && listingId ? adminListingUrl(listingType, listingId) : null;
     return (
         <Results result={result}>
             {(order) => (
@@ -76,7 +80,7 @@ export function OrderDetails({ type, id }: { type: string; id: string }) {
                     </section>
                     <section className="sg-card integration-card">
                         <h3>{t('adminWorkspace.recordActions')}</h3>
-                        <Link to={order.link}>{t('my.open')}</Link>
+                        {listingUrl && <AdminLink to={listingUrl}>{t('promotion.openListing')}</AdminLink>}
                         {order.cancellable && (
                             <ReasonAction
                                 label="admin.cancelOrder"

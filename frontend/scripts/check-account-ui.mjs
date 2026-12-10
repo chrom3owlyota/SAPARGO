@@ -16,6 +16,8 @@ for (const key of [
     'HTMLInputElement',
     'HTMLSelectElement',
     'HTMLTextAreaElement',
+    'AbortController',
+    'AbortSignal',
     'Event',
     'MouseEvent',
     'FormData',

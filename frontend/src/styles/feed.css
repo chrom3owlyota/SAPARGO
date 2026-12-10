@@ -238,6 +238,12 @@
     margin: 8px 0 12px;
     font-size: clamp(26px, 4vw, 34px);
 }
+.page-heading .section-title {
+    margin: 8px 0 12px;
+}
+.page-heading .section-title > h1 {
+    margin: 0;
+}
 .page-heading__eyebrow {
     margin: 0;
     font-size: 13px;

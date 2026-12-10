@@ -141,7 +141,7 @@ public class AdminListingServiceImpl implements AdminListingService {
             history.flush();
             notifications.listingRemoved(removal.author(), action, link(type, id));
         }
-        return single(type, id);
+        return findById(type, id);
     }
 
     private void notifyPendingForRemoval(ListingType type, UUID id, User admin) {
@@ -180,7 +180,8 @@ public class AdminListingServiceImpl implements AdminListingService {
         }
     }
 
-    private AdminListingResponse single(ListingType type, UUID id) {
+    @Override
+    public AdminListingResponse findById(ListingType type, UUID id) {
         var filter = new AdminListingQueryRepository.Filter(type, id, null, null, null, null, null);
         List<AdminListingQueryRepository.Row> rows = listings.find(filter, OffsetDateTime.now(), LocalDate.now(BISHKEK), 1, 0);
         if (rows.isEmpty()) throw OfferMapper.notFound();

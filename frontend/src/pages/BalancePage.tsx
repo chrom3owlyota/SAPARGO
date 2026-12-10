@@ -21,6 +21,7 @@ import {
     type Operation,
 } from '../balance/operation';
 import type { Page } from '../types';
+import { SectionTitle } from '../components/SectionTitle';
 
 const filters = ['all', 'in', 'out'];
 
@@ -51,6 +52,8 @@ export default function BalancePage() {
 
     function listParams(next: { page?: number; filter?: string; id?: string }) {
         const result = new URLSearchParams();
+        const origin = params.get('returnTo');
+        if (origin) result.set('returnTo', origin);
         const nextFilter = next.filter ?? filter;
         const nextPage = next.page ?? page;
         if (nextPage > 0) result.set('page', String(nextPage));
@@ -64,10 +67,7 @@ export default function BalancePage() {
     return (
         <div className="sg-page balance-page-wrap">
             <section className="sg-container account-section balance-page">
-                <Link className="sg-inline-action" to="/profile.html">
-                    {t('nav.profile')}
-                </Link>
-                <h1>{t('balance.title')}</h1>
+                <SectionTitle fallback="/profile.html">{t('balance.title')}</SectionTitle>
                 {balance.isPending ? (
                     <State />
                 ) : balance.isError ? (
@@ -160,7 +160,7 @@ export default function BalancePage() {
                 <BalanceTopUp
                     key={account?.id}
                     onClose={() => setTopUpOpen(false)}
-                    onCompleted={() => setParams({})}
+                    onCompleted={() => setParams(listParams({ page: 0, filter: 'all' }))}
                 />
             )}
         </div>

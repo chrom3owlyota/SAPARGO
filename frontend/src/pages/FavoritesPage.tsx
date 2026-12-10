@@ -7,6 +7,7 @@ import { request } from '../api';
 import { DateTime, FormError, Guest, Icon, Money, State } from '../components/ui';
 import { usePublicationLink } from '../navigation/publicationReturn';
 import { Price } from '../free-transport/components';
+import { SectionTitle } from '../components/SectionTitle';
 
 const types: Record<string, string> = {
     TRIP: 'trip',
@@ -228,7 +229,7 @@ export default function FavoritesPage() {
         <div className="sg-page favorites-page">
             <div className="sg-container account-section">
                 <div className="favorites-head">
-                    <h1>{t('future.favorites.title')}</h1>
+                    <SectionTitle fallback="/profile.html">{t('future.favorites.title')}</SectionTitle>
                     {ready && (
                         <span className="favorites-head__count">
                             <span className="favorites-head__full">

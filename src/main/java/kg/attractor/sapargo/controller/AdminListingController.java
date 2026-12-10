@@ -44,6 +44,14 @@ public class AdminListingController {
         return listings.search(type, authorId, status, removed, q, page, size);
     }
 
+    @Operation(summary = "Получить объявление", description = "Только ADMIN.")
+    @ApiResponse(responseCode = "200", description = "Объявление", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Запись не найдена (not_found)")
+    @GetMapping("/api/admin/listings/{type}/{id}")
+    public AdminListingResponse findById(@PathVariable ListingType type, @PathVariable UUID id) {
+        return listings.findById(type, id);
+    }
+
     @Operation(summary = "Снять объявление с публикации",
             description = "Только ADMIN. `{\"reason\":\"...\"}`. 200 AdminListingResponse.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)

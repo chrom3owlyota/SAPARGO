@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LanguageProvider, translate } from '../src/i18n';
 import { SessionProvider } from '../src/session';
@@ -13,6 +13,7 @@ import { iconPaths } from '../src/icon-paths';
 import { nameError, passwordErrors, type AccountRules } from '../src/accountRules';
 import type { PhoneCountry } from '../src/phone';
 import type { Account, Trip, TripRequest, FreeTransport, FreeTransportRequest } from '../src/types';
+import App from '../src/App';
 import AuthPage from '../src/pages/AuthPage';
 import ProfilePage from '../src/pages/ProfilePage';
 import PasswordPage from '../src/pages/PasswordPage';
@@ -20,8 +21,18 @@ import CreatePage from '../src/pages/CreatePage';
 import HomePage from '../src/pages/HomePage';
 import SearchPage from '../src/pages/SearchPage';
 import MyPage from '../src/pages/MyPage';
+import { sectionBackPath, sectionLink, withSectionReturn } from '../src/navigation/sectionReturn';
 import { TripActions } from '../src/publications/TripActions';
 import FreeTransportDetails from '../src/free-transport/Details';
+
+function CurrentLocation() {
+    const { pathname, search, hash } = useLocation();
+    return (
+        <output id="app-location" hidden>
+            {pathname + search + hash}
+        </output>
+    );
+}
 
 function MainPage() {
     const [params] = useSearchParams();
@@ -42,7 +53,8 @@ async function settle(condition: () => boolean, message = 'Expected account UI s
         await act(async () => {
             await new Promise((resolve) => setTimeout(resolve, 10));
         });
-    assert.ok(condition(), message);
+    const path = document.querySelector('#app-location')?.textContent;
+    assert.ok(condition(), path ? `${message} (location: ${path})` : message);
 }
 function input(selector: string) {
     const element = document.querySelector<HTMLInputElement | HTMLSelectElement>(selector);
@@ -201,6 +213,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
               }));
     }
     let current: Account | null = null;
+    let loginAccount = account;
     let failRules = false;
     let failChange = true;
     let failReset = true;
@@ -264,6 +277,8 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
                     '/api/parcel-orders',
                     '/api/cargo-requests',
                     '/api/animal-requests',
+                    '/api/admin/users',
+                    '/api/admin/listings',
                 ].includes(path)
             )
                 return Response.json({ items: [], page: 0, size: 20, totalElements: 0 });
@@ -290,7 +305,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             return Response.json({});
         }
         if (path === '/api/auth/login') {
-            current = { ...account };
+            current = { ...loginAccount };
             return new Response(null, { status: 204 });
         }
         if (path === '/api/auth/logout') {
@@ -330,6 +345,26 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
     const root = createRoot(document.querySelector('#root')!);
     const clients: QueryClient[] = [];
     let renderKey = 0;
+    async function renderEntry(path: string, content: ReactNode, seedAccount = true) {
+        writes.length = 0;
+        resetCsrf();
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+        clients.push(client);
+        if (seedAccount) client.setQueryData(['account'], current);
+        await act(async () =>
+            root.render(
+                <QueryClientProvider key={++renderKey} client={client}>
+                    <LanguageProvider>
+                        <LayoutProvider>
+                            <SessionProvider>
+                                <MemoryRouter initialEntries={[path]}>{content}</MemoryRouter>
+                            </SessionProvider>
+                        </LayoutProvider>
+                    </LanguageProvider>
+                </QueryClientProvider>,
+            ),
+        );
+    }
     async function mount(path: string, signedIn = false, language: 'ru' | 'ky' = 'ru', driver = false) {
         current = signedIn
             ? {
@@ -353,51 +388,42 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
               }
             : null;
         localStorage.setItem('sapargo.role.test-account', driver ? 'driver' : 'client');
-        writes.length = 0;
-        resetCsrf();
         localStorage.setItem('sapargo.language', language);
-        const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-        clients.push(client);
-        client.setQueryData(['account'], current);
-        await act(async () =>
-            root.render(
-                <QueryClientProvider key={++renderKey} client={client}>
-                    <LanguageProvider>
-                        <LayoutProvider>
-                            <SessionProvider>
-                                <MemoryRouter initialEntries={[path]}>
-                                    <Routes>
-                                        <Route path="/" element={<MainPage />} />
-                                        <Route
-                                            path="/create.html"
-                                            element={
-                                                <div data-testid="create">
-                                                    <CreatePage />
-                                                </div>
-                                            }
-                                        />
-                                        <Route
-                                            path="/trip-actions-test"
-                                            element={<TripActions trip={trip} />}
-                                        />
-                                        <Route
-                                            path="/free-details-test"
-                                            element={<FreeTransportDetails item={freeTransport} />}
-                                        />
-                                        <Route path="/register.html" element={<AuthPage register />} />
-                                        <Route path="/login.html" element={<AuthPage />} />
-                                        <Route path="/profile.html" element={<ProfilePage />} />
-                                        <Route path="/forgot-password.html" element={<PasswordPage />} />
-                                        <Route path="/reset-password.html" element={<PasswordPage reset />} />
-                                    </Routes>
-                                </MemoryRouter>
-                            </SessionProvider>
-                        </LayoutProvider>
-                    </LanguageProvider>
-                </QueryClientProvider>,
-            ),
+        await renderEntry(
+            path,
+            <Routes>
+                <Route path="/" element={<MainPage />} />
+                <Route
+                    path="/create.html"
+                    element={
+                        <div data-testid="create">
+                            <CreatePage />
+                        </div>
+                    }
+                />
+                <Route path="/trip-actions-test" element={<TripActions trip={trip} />} />
+                <Route path="/free-details-test" element={<FreeTransportDetails item={freeTransport} />} />
+                <Route path="/register.html" element={<AuthPage register />} />
+                <Route path="/login.html" element={<AuthPage />} />
+                <Route path="/profile.html" element={<ProfilePage />} />
+                <Route path="/forgot-password.html" element={<PasswordPage />} />
+                <Route path="/reset-password.html" element={<PasswordPage reset />} />
+            </Routes>,
         );
     }
+    async function mountApp(path: string, signedIn: Account | null) {
+        current = signedIn;
+        await renderEntry(
+            path,
+            <>
+                <App />
+                <CurrentLocation />
+            </>,
+            false,
+        );
+    }
+    const appPath = () => document.querySelector('#app-location')?.textContent;
+
     try {
         await mount('/register.html');
         await settle(() => !!document.querySelector('#register-password-hint'));
@@ -825,8 +851,48 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         await mount('/?view=my', true, 'ru', true);
         assert.equal(
             document.querySelector<HTMLAnchorElement>('.my-secondary-actions a')!.getAttribute('href'),
-            '/complaints.html',
+            '/complaints.html?returnTo=%2F%3Fview%3Dmy',
         );
+        assert.equal(
+            document.querySelector<HTMLAnchorElement>('.section-title .sg-back')!.getAttribute('href'),
+            '/',
+            'My orders opened directly go back home',
+        );
+        await mount('/?view=my&returnTo=%2F%3Fview%3Dsearch', true, 'ru', true);
+        assert.equal(
+            document.querySelector<HTMLAnchorElement>('.section-title .sg-back')!.getAttribute('href'),
+            '/?view=search',
+        );
+        const here = (path: string) => {
+            const url = new URL(path, 'http://localhost');
+            return { pathname: url.pathname, search: url.search, hash: url.hash };
+        };
+        assert.equal(
+            sectionLink('/complaints.html', here('/?view=my&returnTo=%2Fprofile.html')),
+            '/complaints.html?returnTo=%2F%3Fview%3Dmy%26returnTo%3D%252Fprofile.html',
+        );
+        assert.equal(
+            sectionLink('/?view=my', here('/?view=my&scope=history&returnTo=%2Fprofile.html')),
+            '/?view=my&returnTo=%2Fprofile.html',
+            'Links inside a section keep its origin',
+        );
+        assert.equal(
+            sectionLink('/balance.html', here('/profile.html')),
+            '/balance.html?returnTo=%2Fprofile.html',
+        );
+        assert.equal(sectionLink('/?view=my', here('/login.html?next=%2F')), '/?view=my');
+        assert.equal(
+            withSectionReturn('/balance.html?page=1', new URLSearchParams('id=1&returnTo=%2Fprofile.html')),
+            '/balance.html?page=1&returnTo=%2Fprofile.html',
+        );
+        for (const [search, current, fallback, expected] of [
+            ['returnTo=%2F%3Fview%3Dmy', '/complaints.html', '/profile.html', '/?view=my'],
+            ['returnTo=https%3A%2F%2Fevil.example', '/favorites.html', '/profile.html', '/profile.html'],
+            ['returnTo=%2F%2Fevil.example', '/balance.html', '/profile.html', '/profile.html'],
+            ['returnTo=%2Ffavorites.html', '/favorites.html', '/profile.html', '/profile.html'],
+            ['', '/?view=my', '/', '/'],
+        ] as const)
+            assert.equal(sectionBackPath(new URLSearchParams(search), current, fallback), expected);
         assert.ok(document.querySelector('.my-secondary-actions')!.nextElementSibling);
         const scrollIntoView = HTMLElement.prototype.scrollIntoView;
         let headingScrolls = 0;
@@ -993,6 +1059,76 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             'Client booking form remains visible',
         );
         assert.ok(document.querySelector('.details-aside .free-transport-request-form'));
+
+        const administrator: Account = {
+            ...account,
+            email: 'admin@example.com',
+            roles: ['CLIENT', 'DRIVER', 'ADMIN'],
+            vehicle: trip.vehicle,
+        };
+        loginAccount = administrator;
+        for (const [next, destination] of [
+            ['/messages.html', '/admin.html'],
+            ['/admin.html?tab=listings', '/admin.html?tab=listings'],
+        ]) {
+            await mountApp('/login.html?' + new URLSearchParams({ next }), null);
+            await settle(() => !!document.querySelector('#login-form'));
+            await change('#login-email', administrator.email);
+            await change('#login-password', 'valid-new-123');
+            await submit('#login-form');
+            await settle(
+                () => appPath() === destination && !!document.querySelector('.admin-workspace'),
+                `Expected admin login destination ${destination}`,
+            );
+        }
+        for (const path of [
+            '/',
+            '/?view=search',
+            '/?view=my',
+            '/create.html',
+            '/details.html?type=trip&id=test-trip',
+            '/user.html?id=test-account',
+            '/notifications.html',
+            '/messages.html',
+            '/favorites.html',
+            '/balance.html',
+            '/complaints.html',
+            '/map-demo.html',
+            '/login.html',
+            '/register.html',
+            '/reset-password.html',
+            '/unknown.html',
+        ]) {
+            await mountApp(path, administrator);
+            await settle(() => appPath() === '/admin.html', path);
+        }
+        await mountApp('/admin-user.html?id=test-account', administrator);
+        await settle(() => appPath() === '/admin.html?tab=users&id=test-account');
+
+        await click('.sg-account__profile');
+        await settle(() => appPath() === '/profile.html' && !!document.querySelector('.profile--admin'));
+        assert.equal(document.querySelector('#vehicle, .profile-menu, .profile-hero__public'), null);
+        assert.equal(document.querySelector('.sg-bottom, .sg-header__chat, .sg-header__bell'), null);
+        assert.ok(document.querySelector('#personal-details #name-form'));
+        assert.ok(document.querySelector('#personal-details #phone-form'));
+        assert.ok(document.querySelector('#password-settings'));
+        await click('.profile-hero__camera');
+        await settle(
+            () => !!document.querySelector('.profile-hero__photos input[type=file]'),
+            'Expected photo editor',
+        );
+        await click('.profile-hero__admin');
+        await settle(() => appPath() === '/admin.html');
+        await click('.sg-header__menu');
+        await settle(() => appPath() === '/profile.html#settings');
+        assert.ok(document.querySelector('#settings[open]'));
+        await click('.profile-logout');
+        await settle(
+            () => appPath()?.split('?')[0] === '/login.html' && !!document.querySelector('#login-form'),
+            'Expected login page after admin logout',
+        );
+        assert.equal(current, null);
+
         for (const lang of ['ru', 'ky'] as const)
             for (const key of [
                 'accountRules.passwordHint',

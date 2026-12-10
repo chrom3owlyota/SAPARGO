@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, type ErrorInfo, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
+import { Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { useSession } from './session';
 import { Shell } from './components/Shell';
 import { NotFound, State } from './components/ui';
@@ -8,7 +8,7 @@ import Home from './pages/HomePage';
 import Search from './pages/SearchPage';
 import My from './pages/MyPage';
 import Profile from './pages/ProfilePage';
-import Auth from './pages/AuthPage';
+import Auth, { safeNext } from './pages/AuthPage';
 import { SearchReturnProvider } from './navigation/searchReturn';
 
 const MapDemo = lazy(() => import('./pages/MapDemoPage'));
@@ -38,21 +38,10 @@ function Animals() {
     );
 }
 
-function SessionGate({ children, required = false }: { children: ReactNode; required?: boolean }) {
-    const { account, pending, error, refresh } = useSession();
+function RequireAccount({ children }: { children: ReactNode }) {
+    const { account } = useSession();
     const location = useLocation();
-    if (pending) return <State />;
-    if (error)
-        return (
-            <State
-                state="error"
-                title="accountState.loadError"
-                retry={() => {
-                    void refresh().catch(() => undefined);
-                }}
-            />
-        );
-    if (required && !account)
+    if (!account)
         return (
             <Navigate
                 replace
@@ -61,6 +50,16 @@ function SessionGate({ children, required = false }: { children: ReactNode; requ
         );
     return children;
 }
+
+function NonAdminRoutes() {
+    const { isAdmin } = useSession();
+    const { pathname } = useLocation();
+    const [params] = useSearchParams();
+    if (!isAdmin) return <Outlet />;
+    const next = pathname === '/login.html' || pathname === '/auth.html' ? params.get('next') : null;
+    return <Navigate replace to={safeNext(next, true)} />;
+}
+
 function Feed() {
     const [params] = useSearchParams();
     return params.get('view') === 'search' ? <Search /> : params.get('view') === 'my' ? <My /> : <Home />;
@@ -82,7 +81,17 @@ class PageError extends Component<{ children: ReactNode }, { failed: boolean }> 
     }
 }
 export default function App() {
+    const { pending, error, refresh } = useSession();
     const location = useLocation();
+    if (pending) return <State />;
+    if (error)
+        return (
+            <State
+                state="error"
+                title="accountState.loadError"
+                retry={() => void refresh().catch(() => undefined)}
+            />
+        );
     return (
         <SearchReturnProvider>
             <Shell>
@@ -90,93 +99,15 @@ export default function App() {
                     <Suspense fallback={<State />}>
                         <NavigationEffects />
                         <Routes>
-                            <Route path="/map-demo.html" element={<MapDemo />} />
-                            <Route
-                                path="/"
-                                element={
-                                    <SessionGate>
-                                        <Feed />
-                                    </SessionGate>
-                                }
-                            />
-                            <Route
-                                path="/index.html"
-                                element={<Navigate replace to={`/${location.search}${location.hash}`} />}
-                            />
-                            <Route
-                                path="/create.html"
-                                element={
-                                    <SessionGate required>
-                                        <Create />
-                                    </SessionGate>
-                                }
-                            />
-                            <Route
-                                path="/details.html"
-                                element={
-                                    <SessionGate>
-                                        <Details />
-                                    </SessionGate>
-                                }
-                            />
-                            <Route path="/user.html" element={<PublicProfile />} />
-                            <Route
-                                path="/messages.html"
-                                element={
-                                    <SessionGate required>
-                                        <Messages />
-                                    </SessionGate>
-                                }
-                            />
                             <Route
                                 path="/profile.html"
                                 element={
-                                    <SessionGate required>
+                                    <RequireAccount>
                                         <Profile />
-                                    </SessionGate>
+                                    </RequireAccount>
                                 }
                             />
-                            <Route
-                                path="/complaints.html"
-                                element={
-                                    <SessionGate required>
-                                        <Complaints />
-                                    </SessionGate>
-                                }
-                            />
-                            <Route
-                                path="/balance.html"
-                                element={
-                                    <SessionGate required>
-                                        <Balance />
-                                    </SessionGate>
-                                }
-                            />
-                            <Route path="/login.html" element={<Auth key="login" />} />
-                            <Route path="/register.html" element={<Auth key="register" register />} />
-                            <Route
-                                path="/auth.html"
-                                element={<Navigate replace to={`/login.html${location.search}`} />}
-                            />
-                            {(['notifications', 'favorites', 'admin', 'animals'] as const).map((feature) => (
-                                <Route
-                                    key={feature}
-                                    path={`/${feature}.html`}
-                                    element={
-                                        <SessionGate>
-                                            {feature === 'notifications' ? (
-                                                <Notifications />
-                                            ) : feature === 'favorites' ? (
-                                                <Favorites />
-                                            ) : feature === 'admin' ? (
-                                                <Admin />
-                                            ) : (
-                                                <Animals />
-                                            )}
-                                        </SessionGate>
-                                    }
-                                />
-                            ))}
+                            <Route path="/admin.html" element={<Admin />} />
                             <Route
                                 path="/admin-user.html"
                                 element={
@@ -186,9 +117,60 @@ export default function App() {
                                     />
                                 }
                             />
-                            <Route path="/forgot-password.html" element={<Password key="forgot" />} />
-                            <Route path="/reset-password.html" element={<Password key="reset" reset />} />
-                            <Route path="*" element={<NotFound />} />
+                            <Route element={<NonAdminRoutes />}>
+                                <Route path="/" element={<Feed />} />
+                                <Route
+                                    path="/index.html"
+                                    element={<Navigate replace to={`/${location.search}${location.hash}`} />}
+                                />
+                                <Route path="/map-demo.html" element={<MapDemo />} />
+                                <Route
+                                    path="/create.html"
+                                    element={
+                                        <RequireAccount>
+                                            <Create />
+                                        </RequireAccount>
+                                    }
+                                />
+                                <Route path="/details.html" element={<Details />} />
+                                <Route path="/user.html" element={<PublicProfile />} />
+                                <Route
+                                    path="/messages.html"
+                                    element={
+                                        <RequireAccount>
+                                            <Messages />
+                                        </RequireAccount>
+                                    }
+                                />
+                                <Route
+                                    path="/complaints.html"
+                                    element={
+                                        <RequireAccount>
+                                            <Complaints />
+                                        </RequireAccount>
+                                    }
+                                />
+                                <Route
+                                    path="/balance.html"
+                                    element={
+                                        <RequireAccount>
+                                            <Balance />
+                                        </RequireAccount>
+                                    }
+                                />
+                                <Route path="/login.html" element={<Auth key="login" />} />
+                                <Route path="/register.html" element={<Auth key="register" register />} />
+                                <Route
+                                    path="/auth.html"
+                                    element={<Navigate replace to={`/login.html${location.search}`} />}
+                                />
+                                <Route path="/notifications.html" element={<Notifications />} />
+                                <Route path="/favorites.html" element={<Favorites />} />
+                                <Route path="/animals.html" element={<Animals />} />
+                                <Route path="/forgot-password.html" element={<Password key="forgot" />} />
+                                <Route path="/reset-password.html" element={<Password key="reset" reset />} />
+                                <Route path="*" element={<NotFound />} />
+                            </Route>
                         </Routes>
                     </Suspense>
                 </PageError>

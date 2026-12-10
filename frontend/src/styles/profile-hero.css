@@ -22,8 +22,6 @@
     flex: 0 0 88px;
     font-size: 2rem;
     font-weight: 600;
-    background: linear-gradient(145deg, #8a5a9e, #4f2d63);
-    color: #fff;
 }
 .profile-hero__camera {
     position: absolute;
@@ -72,7 +70,8 @@
     font-weight: 600;
     white-space: nowrap;
 }
-.profile-hero__public {
+.profile-hero__public,
+.profile-hero__admin {
     margin-left: auto;
     border: 1px solid var(--sg-border-strong);
     border-radius: 999px;
@@ -87,6 +86,9 @@
     list-style: none;
     border-top: 1px solid #f1e3d8;
     background: #fdf3ec;
+}
+.profile--admin .profile-hero__facts {
+    grid-template-columns: minmax(0, 1fr);
 }
 .profile-hero__facts > li {
     display: flex;
@@ -159,6 +161,16 @@ html[data-layout='mobile'] .profile-hero.profile-identity {
     text-align: center;
     background: linear-gradient(180deg, #fde3d0 0%, #fff6ef 42%, #fff 100%);
 }
+html[data-layout='mobile'] .profile--admin .profile-hero.profile-identity {
+    grid-template-areas:
+        'avatar avatar avatar avatar'
+        'name name name name'
+        'email email email email'
+        'role role role role'
+        'public public public public'
+        'photo photo photo photo'
+        'photos photos photos photos';
+}
 html[data-layout='mobile'] .profile-hero__top,
 html[data-layout='mobile'] .profile-hero__who,
 html[data-layout='mobile'] .profile-hero__facts {
@@ -206,6 +218,9 @@ html[data-layout='mobile'] .profile-hero__role {
     align-self: center;
     margin-top: 6px;
 }
+html[data-layout='mobile'] .profile--admin .profile-hero__role {
+    justify-self: center;
+}
 html[data-layout='mobile'] .profile-hero__reviews {
     grid-area: reviews;
     margin-top: 10px;
@@ -225,7 +240,8 @@ html[data-layout='mobile'] .profile-hero__reviews a span,
 html[data-layout='mobile'] .profile-hero__reviews button span {
     flex: 1;
 }
-html[data-layout='mobile'] .profile-hero__public {
+html[data-layout='mobile'] .profile-hero__public,
+html[data-layout='mobile'] .profile-hero__admin {
     grid-area: public;
     width: 100%;
     min-height: 52px;
