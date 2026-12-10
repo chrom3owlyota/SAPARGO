@@ -1,13 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { Orders, useOrders } from '../orders/Orders';
 import { listPage } from '../navigation/publicationReturn';
 import { Icon } from '../components/ui';
+import { SectionTitle } from '../components/SectionTitle';
+import { sectionLink } from '../navigation/sectionReturn';
 
 export default function MyPage() {
     const [params, setParams] = useSearchParams();
+    const location = useLocation();
     const scope = params.get('scope') === 'history' ? 'history' : 'active';
     const publications = (params.get('tab') || params.get('section')) === 'publications';
     const { account, role, isAdmin, setRole } = useSession();
@@ -52,7 +55,9 @@ export default function MyPage() {
             <section className="sg-container my-page">
                 <div className="page-heading" ref={heading}>
                     <p className="page-heading__eyebrow">{t(`dashboard.context.${role}`)}</p>
-                    <h1>{scope === 'history' ? t('my.archiveTitle', { section: t(title) }) : t(title)}</h1>
+                    <SectionTitle fallback="/">
+                        {scope === 'history' ? t('my.archiveTitle', { section: t(title) }) : t(title)}
+                    </SectionTitle>
                 </div>
                 <div className="sg-segmented my-section-tabs" role="group" aria-label={t('my.sections')}>
                     {['requests', 'publications'].map((value) => (
@@ -84,7 +89,7 @@ export default function MyPage() {
                 </div>
                 {account && !publications && (
                     <div className="my-secondary-actions">
-                        <Link className="sg-inline-action" to="/complaints.html">
+                        <Link className="sg-inline-action" to={sectionLink('/complaints.html', location)}>
                             {t('complaints.mine')}
                         </Link>
                     </div>

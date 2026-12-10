@@ -14,6 +14,7 @@ import { PageScrolling } from './PageScrolling';
 import { useRememberCreationOrigin } from '../navigation/creationReturn';
 import logo from '../assets/SaparGo-logo-v5.png';
 import icon from '../assets/SaparGo-icon-v5.png';
+import { sectionLink } from '../navigation/sectionReturn';
 
 const links = [
     { key: 'home', to: '/', icon: 'home' },
@@ -138,7 +139,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 data-nav={link.key}
                 className={`${className}${active === link.key ? ' is-active' : ''}`}
                 aria-current={active === link.key ? 'page' : undefined}
-                to={link.to}
+                to={link.key === 'my' ? sectionLink(link.to, location) : link.to}
             >
                 <Icon name={link.icon} />
                 <span>{t(`nav.${link.key}`)}</span>
@@ -156,7 +157,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         </span>
                     </li>
                     <li>
-                        <Link to="/?view=my">
+                        <Link to={sectionLink('/?view=my', location)}>
                             <Icon name="inbox" />
                             {t('nav.my')}
                         </Link>

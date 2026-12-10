@@ -239,7 +239,7 @@ export async function run() {
             await mount(source, mobile);
             await click(bell);
             await settle(() => document.querySelectorAll('.notification-row').length === (mobile ? 20 : 21));
-            assert.equal(document.querySelector(back)?.getAttribute('href'), mobile ? source : undefined);
+            assert.equal(document.querySelector(back)?.getAttribute('href'), source);
             await click('.notifications__filter:nth-child(2)');
             const filtered = path;
             assert.ok(filtered.includes('category=REQUESTS'));
@@ -254,7 +254,11 @@ export async function run() {
         assert.equal(document.querySelector(back)?.getAttribute('href'), '/');
         assert.equal(document.querySelector(back)?.getAttribute('aria-label'), 'Назад');
         await mount();
-        assert.equal(document.querySelector(back), null);
+        assert.equal(
+            document.querySelector(back)?.getAttribute('href'),
+            '/',
+            'Desktop also shows the back button',
+        );
         await settle(() => document.querySelectorAll('.notification-row').length === 21);
         await settle(() => document.querySelector('.notifications__filter')?.textContent === 'Все · 27');
         assert.ok(document.querySelector('.notifications__toolbar .notifications__read-all'));

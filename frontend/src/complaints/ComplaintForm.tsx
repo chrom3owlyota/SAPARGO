@@ -9,6 +9,7 @@ import { Field, FormError, State } from '../components/ui';
 import { PhotoPicker } from '../components/PhotoPicker';
 import { reasons, type Complaint } from './ComplaintDetails';
 import type { OrderRow } from '../admin/types';
+import { withSectionReturn } from '../navigation/sectionReturn';
 
 export function ComplaintForm() {
     const { account } = useSession();
@@ -58,7 +59,7 @@ export function ComplaintForm() {
                 body: files.length ? form : item,
             });
             await cache.invalidateQueries({ queryKey: ['complaints'] });
-            navigate('/complaints.html?id=' + complaint.id, { replace: true });
+            navigate(withSectionReturn('/complaints.html?id=' + complaint.id, params), { replace: true });
         } catch (e) {
             setError(e);
         } finally {

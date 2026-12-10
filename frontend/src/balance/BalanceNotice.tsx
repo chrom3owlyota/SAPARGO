@@ -1,9 +1,10 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { Money } from '../components/ui';
+import { sectionLink } from '../navigation/sectionReturn';
 
 export interface DriverBalance {
     amount: string | number;
@@ -25,6 +26,7 @@ export function BalanceNotice() {
     const { role } = useSession();
     const { t } = useLanguage();
     const balance = useBalance();
+    const location = useLocation();
     if (role !== 'driver' || !balance.data?.restricted) return null;
     return (
         <aside className="sg-container restriction-banner" role="status">
@@ -32,7 +34,7 @@ export function BalanceNotice() {
                 {t('balance.debtTitle')}: <Money value={balance.data.amount} />
             </strong>
             <p>{t('balance.debtText')}</p>
-            <Link className="sg-inline-action" to="/balance.html">
+            <Link className="sg-inline-action" to={sectionLink('/balance.html', location)}>
                 {t('balance.title')}
             </Link>
         </aside>

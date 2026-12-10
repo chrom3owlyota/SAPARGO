@@ -1,6 +1,6 @@
 import { RecordHeading } from '../admin/RecordHeading';
 import { useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useSession } from '../session';
@@ -21,6 +21,7 @@ import {
     type Promotion,
     type Tariff,
 } from './api';
+import { sectionLink } from '../navigation/sectionReturn';
 
 export function PromotionRow({
     item,
@@ -32,6 +33,7 @@ export function PromotionRow({
     available?: boolean;
 }) {
     const { t } = useLanguage();
+    const location = useLocation();
     const [checkout, setCheckout] = useState(false);
     const [disabling, setDisabling] = useState(false);
     const [history, setHistory] = useState(false);
@@ -105,7 +107,7 @@ export function PromotionRow({
                             to={
                                 admin
                                     ? `/admin.html?tab=balances&id=${item.ownerId}&operation=${item.balanceOperationId}`
-                                    : `/balance.html?id=${item.balanceOperationId}`
+                                    : sectionLink(`/balance.html?id=${item.balanceOperationId}`, location)
                             }
                         >
                             {t('balance.operation')}

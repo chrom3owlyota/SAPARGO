@@ -371,14 +371,13 @@ function NotificationInbox({ session }: { session: ReturnType<typeof useSession>
                 <div className="sg-container notifications">
                     <div className="notifications__head">
                         <div className="notifications__title">
-                            {mobile && (
-                                <BackLink
-                                    className="sg-inline-action"
-                                    aria-label={t('common.back')}
-                                    to={notificationsBackPath(params, location.state)}
-                                    replace
-                                />
-                            )}
+                            <BackLink
+                                className="sg-inline-action"
+                                aria-label={t('common.back')}
+                                desktopArrowSize={18}
+                                to={notificationsBackPath(params, location.state)}
+                                replace
+                            />
                             <h1>{t('future.notifications.title')}</h1>
                         </div>
                         {account && (
