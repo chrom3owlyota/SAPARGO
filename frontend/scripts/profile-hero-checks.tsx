@@ -93,19 +93,14 @@ export async function run() {
     const hero = () => document.querySelector('.profile-hero')!;
     const text = (selector: string) => hero().querySelector(selector)?.textContent || '';
     try {
-        await mount();
+        await mount(() => !!document.querySelector('.profile-hero__admin'));
         assert.equal(text('.profile-hero__name'), 'admin');
         assert.equal(text('.profile-hero__role'), ru.profileUi.roleBadge.ADMIN);
         assert.equal(text('.profile-hero__email'), 'admin@demo.test');
-        assert.match(text('.profile-hero__since'), /03\.11\.2026/);
-        assert.equal(text('.profile-hero__reviews'), ru.profileUi.noReviews);
-        const reviews = hero().querySelector('.profile-hero__reviews a')!.getAttribute('href')!;
-        assert.ok(reviews.startsWith('/user.html?id=me') && reviews.endsWith('#reviews'), reviews);
-        assert.ok(
-            hero()
-                .querySelector('.profile-hero__public')!
-                .getAttribute('href')!
-                .startsWith('/user.html?id=me'),
+        assert.equal(hero().querySelector('.profile-hero__admin')!.getAttribute('href'), '/admin.html');
+        assert.equal(
+            hero().querySelector('.profile-hero__public, .profile-hero__since, .profile-hero__reviews'),
+            null,
         );
         assert.equal(
             hero().querySelector('.profile-hero__photos'),
@@ -136,6 +131,16 @@ export async function run() {
         rating = null;
         await mount();
         assert.equal(text('.profile-hero__role'), ru.profileUi.roleBadge.CLIENT);
+        assert.match(text('.profile-hero__since'), /03\.11\.2026/);
+        assert.equal(text('.profile-hero__reviews'), ru.profileUi.noReviews);
+        const reviews = hero().querySelector('.profile-hero__reviews a')!.getAttribute('href')!;
+        assert.ok(reviews.startsWith('/user.html?id=me') && reviews.endsWith('#reviews'), reviews);
+        assert.ok(
+            hero()
+                .querySelector('.profile-hero__public')!
+                .getAttribute('href')!
+                .startsWith('/user.html?id=me'),
+        );
 
         let open = () => {};
         gate = new Promise((resolve) => {
@@ -155,7 +160,9 @@ export async function run() {
         assert.equal(text('.profile-hero__reviews'), ru.profileUi.reviewsFailed);
         assert.ok(!hero().textContent!.includes(ru.profileUi.noReviews), 'Error is not shown as no reviews');
         fail = false;
-        await act(async () => hero().querySelector<HTMLButtonElement>('.profile-hero__reviews button')!.click());
+        await act(async () =>
+            hero().querySelector<HTMLButtonElement>('.profile-hero__reviews button')!.click(),
+        );
         await settle(() => !!document.querySelector('.profile-hero__since time'));
         assert.match(text('.profile-hero__since'), /03\.11\.2026/);
         assert.equal(text('.profile-hero__reviews'), ru.profileUi.noReviews);

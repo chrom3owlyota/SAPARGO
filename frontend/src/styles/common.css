@@ -316,9 +316,6 @@ a {
     background: transparent;
     cursor: pointer;
 }
-.sg-header__admin-mobile {
-    display: none;
-}
 .sg-account__login {
     white-space: nowrap;
 }

@@ -11,5 +11,7 @@ public interface AdminListingService {
     PageResponse<AdminListingResponse> search(ListingType type, UUID authorId, String status, Boolean removed,
                                               String query, int page, int size);
 
+    AdminListingResponse findById(ListingType type, UUID id);
+
     AdminListingResponse remove(ListingType type, UUID id, ReasonRequest request);
 }

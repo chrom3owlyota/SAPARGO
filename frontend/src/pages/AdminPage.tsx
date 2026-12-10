@@ -296,6 +296,8 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                 if (tab === 'users') return <UserDetails id={id} />;
                 if (tab === 'orders' && kind) return <OrderDetails type={kind} id={id} />;
                 if (item && 'author' in item) return <ListingDetails item={item} />;
+                if (tab === 'listings' && listingTypes.includes(kind))
+                    return <ListingRecord type={kind} id={id} />;
                 if (item && 'action' in item) return <ActionRows items={[item]} record />;
                 return <p>{t('adminWorkspace.absent')}</p>;
             }}
@@ -323,6 +325,11 @@ function listingVisibility(item: Listing) {
     if (item.authorRestricted) return 'adminWorkspace.hiddenByRestriction';
     return 'adminWorkspace.hiddenInactive';
 }
+function ListingRecord({ type, id }: { type: string; id: string }) {
+    const result = useAdmin<Listing>(`listings/${type}/${encodeURIComponent(id)}`);
+    return <Results result={result}>{(item) => <ListingDetails item={item} />}</Results>;
+}
+
 function ListingDetails({ item }: { item: Listing }) {
     const { t } = useLanguage();
     return (
@@ -330,7 +337,7 @@ function ListingDetails({ item }: { item: Listing }) {
             <RecordHeading
                 kind="listings"
                 icon="megaphone"
-                reference={<PublicId value={item.publicId} href={item.link} />}
+                reference={<PublicId value={item.publicId} />}
                 title={listingPlace(item)}
                 status={<AdminStatus value={item.status} />}
             />
@@ -341,7 +348,6 @@ function ListingDetails({ item }: { item: Listing }) {
             </p>
             <p>{t(listingVisibility(item))}</p>
             {item.removalReason && <p>{item.removalReason}</p>}
-            <Link to={item.link}>{t('my.open')}</Link>
             {!item.removed && (
                 <ReasonAction
                     label="admin.removeListing"
