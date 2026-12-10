@@ -77,6 +77,7 @@ public class DriverBalanceService {
                 kg.attractor.sapargo.service.impl.OfferMapper::notFound));
     }
 
+    // The existing checkout simulates card payments; no bank card data reaches this service.
     @Transactional
     public BalanceOperationResponse topUp(User driver, DriverBalanceTopUpRequest request) {
         requireDriver(driver);
@@ -148,6 +149,7 @@ public class DriverBalanceService {
         operations.saveAndFlush(operation);
     }
 
+    // Called within the promotion transaction; the row lock is held through debit and activation.
     @Transactional
     public boolean canPayPromotion(User driver, BigDecimal price) {
         requireDriver(driver);
