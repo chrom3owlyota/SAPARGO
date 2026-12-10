@@ -190,7 +190,7 @@ export async function run() {
             await fill('500,25');
             await submit();
             await settle(() => !!document.querySelector('.promotion-payment-success'));
-            await settle(() => !!document.querySelector('.balance-operation'));
+            await settle(() => !!document.querySelector('.balance-row'));
             assert.equal(posts.length, 1);
             assert.equal(posts[0].amount, '500.25');
             assert.equal(amount, 400.25);

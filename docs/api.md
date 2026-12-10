@@ -1771,7 +1771,7 @@ Push-канала нет, интерфейс опрашивает сервер:
 | --- | --- |
 | `GET /api/balance` | `amount`, `currency`, `restricted` (сумма меньше нуля) |
 | `POST /api/balance/top-ups` | Демонстрационное пополнение своего баланса; `amount`, `requestId`; CSRF обязателен |
-| `GET /api/balance/operations?page=0&size=20` | Страница `items`, `page`, `size`, `totalElements`; размер 1..100 |
+| `GET /api/balance/operations?page=0&size=20&direction=ALL` | Страница `items`, `page`, `size`, `totalElements`; размер 1..100. `direction`: `ALL` - все, `IN` - пополнения (сумма больше 0), `OUT` - списания (сумма меньше 0); другое значение - `400 validation_failed` с `fieldErrors.direction = invalid` |
 | `GET /api/balance/operations/{id}` | Операция своего аккаунта; для чужой операции 404 |
 
 Операция содержит `id`, `type`, знаковую `amount`, `balanceAfter`, `reason`, `createdAt`, `orderType`, `orderId`, `orderLink`, `orderAmount`, `commissionPercent`, `commissionEnabled`, `commissionScope`. Списание имеет отрицательную сумму. Типы: `TOP_UP`, `COMMISSION`, `ADJUSTMENT`, `REFUND`, `SERVICE_PAYMENT`. Даты возвращаются в часовом поясе Бишкека. История упорядочена по `createdAt DESC, id DESC`.

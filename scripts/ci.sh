@@ -21,6 +21,7 @@ npm run test:animal-recipient-ui --prefix frontend
 npm run test:account-ui --prefix frontend
 npm run test:promotion-ui --prefix frontend
 npm run test:balance-ui --prefix frontend
+npm run test:balance-history --prefix frontend
 npm run test:publication-navigation --prefix frontend
 npm run test:search-ui --prefix frontend
 npm run test:date-ui --prefix frontend

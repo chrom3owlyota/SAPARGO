@@ -2440,6 +2440,61 @@
         "cardTopUp": "Card top-up",
         "promotionPayment": "Listing promotion payment"
     },
+    "balanceUi": {
+        "topUp": "Top up",
+        "filtersLabel": "Operation filter",
+        "filters": {
+            "all": "All",
+            "in": "Top-ups",
+            "out": "Charges"
+        },
+        "empty": {
+            "in": "No top-ups yet",
+            "out": "No charges yet"
+        },
+        "types": {
+            "TOP_UP": "Balance top-up",
+            "COMMISSION": "SaparGo commission",
+            "ADJUSTMENT": "Adjustment",
+            "REFUND": "Refund",
+            "SERVICE_PAYMENT": "Service payment"
+        },
+        "names": {
+            "BOOST": "Boost listing",
+            "HIGHLIGHT": "Highlight listing",
+            "URGENT": "Urgent",
+            "CARD": "Card top-up"
+        },
+        "purposes": {
+            "TOP_UP": "Balance",
+            "COMMISSION": "Order commission",
+            "ADJUSTMENT": "Changed by administrator",
+            "REFUND": "Money refund",
+            "SERVICE_PAYMENT": "Listing promotion"
+        },
+        "labels": {
+            "card": "By card",
+            "admin": "Administrator",
+            "commission": "Commission"
+        },
+        "statuses": {
+            "debited": "Debited",
+            "credited": "Credited",
+            "adjusted": "Adjusted"
+        },
+        "date": "Date and time",
+        "purpose": "Purpose",
+        "listingId": "Listing ID",
+        "after": "Balance after",
+        "number": "Operation number",
+        "comment": "Comment",
+        "goToListing": "Go to listing",
+        "units": {
+            "som": "som",
+            "million": "mln som",
+            "billion": "bn som"
+        }
+    },
     "adminSettings": {
         "edit": "Edit",
         "delete": "Delete",
