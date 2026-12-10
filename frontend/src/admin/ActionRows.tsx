@@ -1,6 +1,6 @@
 import { RecordHeading } from './RecordHeading';
 import { useLanguage, hasTranslation, locales } from '../i18n';
-import { AdminLink } from './Workspace';
+import { AdminLink, adminListingUrl } from './Workspace';
 import { listingTypes } from '../promotions/api';
 import { DateTime, useDateTime } from '../components/ui';
 
@@ -31,10 +31,10 @@ function targetUrl(item: AdminAction) {
                 : '/admin.html?tab=catalog&kind=' + encodeURIComponent(item.targetKind) + '&id=' + id;
         case 'VEHICLE':
             return '/admin.html?tab=vehicles&id=' + id;
-        case 'LISTING': {
-            const kind = Object.keys(listingTypes).find((key) => listingTypes[key] === item.targetKind);
-            return kind ? '/details.html?type=' + kind + '&id=' + id : null;
-        }
+        case 'LISTING':
+            return Object.values(listingTypes).includes(item.targetKind)
+                ? adminListingUrl(item.targetKind, item.targetId)
+                : null;
         default:
             return null;
     }

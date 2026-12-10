@@ -12,11 +12,3 @@
         padding: 10px;
     }
 }
-@media (min-width: 1101px) and (max-width: 1279px) {
-    [data-layout='desktop'] .sg-nav--admin .sg-nav__link {
-        gap: 0;
-    }
-    [data-layout='desktop'] .sg-nav--admin .sg-nav__link .sg-icon {
-        display: none;
-    }
-}

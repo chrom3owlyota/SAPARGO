@@ -4,7 +4,7 @@ import { DateFilter } from './DateFilter';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiError, request } from '../api';
+import { ApiError, query, request } from '../api';
 import { useLanguage } from '../i18n';
 import { DateTime, Field, FormError, Modal, Money, useMoney } from '../components/ui';
 import type { Page } from '../types';
@@ -54,7 +54,6 @@ interface Operation extends ServicePayment {
     reason: string;
     orderType: string | null;
     orderId: string | null;
-    orderLink: string | null;
     orderAmount: string | null;
     commissionPercent: string | null;
     commissionEnabled: boolean | null;
@@ -366,10 +365,17 @@ function OperationCard({
             </p>
             <ServicePaymentLink operation={operation} admin />
             <div className="balance-links">
-                {operation.orderLink && (
-                    <Link className="sg-inline-action" to={operation.orderLink}>
+                {operation.orderType && operation.orderId && (
+                    <AdminLink
+                        className="sg-inline-action"
+                        to={query('/admin.html', {
+                            tab: 'orders',
+                            detailType: operation.orderType,
+                            id: operation.orderId,
+                        })}
+                    >
                         {t('balance.order')}
-                    </Link>
+                    </AdminLink>
                 )}
                 {onOpen && (
                     <button type="button" className="sg-btn sg-btn--outline" onClick={onOpen}>

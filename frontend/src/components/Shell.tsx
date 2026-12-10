@@ -132,7 +132,6 @@ export function Shell({ children }: { children: ReactNode }) {
         document.documentElement.dataset.view = active;
     }, [location.key]);
     const topLinks = links.filter((link) => link.key !== 'profile');
-    if (isAdmin) topLinks.push({ key: 'admin', to: '/admin.html', icon: 'shield' });
     const navigation = (className: string, items = links) =>
         items.map((link) => (
             <Link
@@ -198,6 +197,12 @@ export function Shell({ children }: { children: ReactNode }) {
             )}
         </ul>
     );
+    const brand = (
+        <picture>
+            <source media="(max-width: 540px)" srcSet={icon} width={1024} height={1024} />
+            <img className="sg-logo__image" src={logo} width={1960} height={520} alt="SaparGo" />
+        </picture>
+    );
     return (
         <>
             <PageScrolling />
@@ -206,48 +211,42 @@ export function Shell({ children }: { children: ReactNode }) {
             </a>
             <header className={`sg-header${creating ? ' sg-header--creating' : ''}`}>
                 <div className="sg-container sg-header__inner">
-                    <Link className="sg-logo" to="/">
-                        <picture>
-                            <source media="(max-width: 540px)" srcSet={icon} width={1024} height={1024} />
-                            <img
-                                className="sg-logo__image"
-                                src={logo}
-                                width={1960}
-                                height={520}
-                                alt="SaparGo"
-                            />
-                        </picture>
-                    </Link>
-                    {active === 'admin' && isAdmin ? (
-                        <span className="sg-admin-heading">{t('profileUi.admin')}</span>
+                    {isAdmin ? (
+                        <span className="sg-logo">{brand}</span>
                     ) : (
-                        <nav
-                            className={`sg-nav${isAdmin ? ' sg-nav--admin' : ''}`}
-                            aria-label={t('nav.main')}
-                        >
+                        <Link className="sg-logo" to="/">
+                            {brand}
+                        </Link>
+                    )}
+                    {!isAdmin && (
+                        <nav className="sg-nav" aria-label={t('nav.main')}>
                             {navigation('sg-nav__link', topLinks)}
                         </nav>
                     )}
                     <div className="sg-header__actions">
-                        <LanguageSwitch className="sg-header__lang" />
-                        {account && (
-                            <Link
-                                className="sg-icon-btn sg-header__bell sg-header__chat"
-                                to={messagesLink}
-                                aria-label={t('chat.title')}
-                            >
-                                <Icon name="message" />
-                                <ChatCount />
-                            </Link>
+                        {!isAdmin && (
+                            <>
+                                <LanguageSwitch className="sg-header__lang" />
+                                {account && (
+                                    <Link
+                                        className="sg-icon-btn sg-header__bell sg-header__chat"
+                                        to={messagesLink}
+                                        aria-label={t('chat.title')}
+                                    >
+                                        <Icon name="message" />
+                                        <ChatCount />
+                                    </Link>
+                                )}
+                                <Link
+                                    className="sg-icon-btn sg-header__bell"
+                                    {...notificationsLink(location)}
+                                    aria-label={t('shell.notifications')}
+                                >
+                                    <Icon name="bell" />
+                                    <NotificationCount />
+                                </Link>
+                            </>
                         )}
-                        <Link
-                            className="sg-icon-btn sg-header__bell"
-                            {...notificationsLink(location)}
-                            aria-label={t('shell.notifications')}
-                        >
-                            <Icon name="bell" />
-                            <NotificationCount />
-                        </Link>
                         <div
                             className={`sg-account${account ? ' sg-account--authenticated' : ''}`}
                             id="sg-account"
@@ -271,28 +270,26 @@ export function Shell({ children }: { children: ReactNode }) {
                                 )
                             )}
                         </div>
-                        <button
-                            className="sg-icon-btn sg-header__menu"
-                            aria-label={t('nav.openMenu')}
-                            aria-haspopup="dialog"
-                            onClick={() => setMenu(true)}
-                        >
-                            <Icon name="gear" />
-                        </button>
+                        {isAdmin ? (
+                            <Link
+                                className="sg-icon-btn sg-header__menu"
+                                to="/profile.html#settings"
+                                aria-label={t('shell.settings')}
+                            >
+                                <Icon name="gear" />
+                            </Link>
+                        ) : (
+                            <button
+                                className="sg-icon-btn sg-header__menu"
+                                aria-label={t('nav.openMenu')}
+                                aria-haspopup="dialog"
+                                onClick={() => setMenu(true)}
+                            >
+                                <Icon name="gear" />
+                            </button>
+                        )}
                     </div>
                 </div>
-                {isAdmin && active !== 'admin' && (
-                    <div className="sg-container sg-header__admin-mobile">
-                        <Link
-                            className="sg-nav__link"
-                            to="/admin.html"
-                            aria-current={active === 'admin' ? 'page' : undefined}
-                        >
-                            <Icon name="shield" />
-                            {t('nav.admin')}
-                        </Link>
-                    </div>
-                )}
             </header>
             <main id="sg-main" tabIndex={-1}>
                 {account?.restriction && (
@@ -308,25 +305,27 @@ export function Shell({ children }: { children: ReactNode }) {
                         </p>
                     </aside>
                 )}
-                <BalanceNotice />
+                {!isAdmin && <BalanceNotice />}
                 {children}
             </main>
-            {active === 'home' && (
+            {!isAdmin && active === 'home' && (
                 <footer className={`sg-footer${creating ? ' sg-footer--creating' : ''}`}>
                     <div className="sg-container sg-footer__inner">
                         <p className="sg-footer__copy">© 2026 SaparGo</p>
                     </div>
                 </footer>
             )}
-            <div className={`sg-bottom${creating ? ' sg-bottom--creating' : ''}`}>
-                <nav className="sg-bottom-nav" aria-label={t('nav.main')}>
-                    {navigation('sg-bottom-nav__link')}
-                </nav>
-            </div>
-            {menu && (
+            {!isAdmin && (
+                <div className={`sg-bottom${creating ? ' sg-bottom--creating' : ''}`}>
+                    <nav className="sg-bottom-nav" aria-label={t('nav.main')}>
+                        {navigation('sg-bottom-nav__link')}
+                    </nav>
+                </div>
+            )}
+            {menu && !isAdmin && (
                 <Modal title="shell.settings" onClose={() => setMenu(false)}>
                     {accountLinks}
-                    {!isAdmin && account?.vehicle && (
+                    {account?.vehicle && (
                         <>
                             <p className="sg-label">{t('shell.role')}</p>
                             <RoleSwitch />

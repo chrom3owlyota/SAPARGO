@@ -19,7 +19,7 @@ const SessionContext = createContext<{
     role: Role;
     isAdmin: boolean;
     setRole: (role: Role) => void;
-    refresh: () => Promise<void>;
+    refresh: () => Promise<Account | null>;
     logout: () => Promise<void>;
     setAccount: (account: Account) => void;
     saveLanguage: (language: Language) => Promise<void>;
@@ -78,7 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             client.removeQueries({ predicate: (entry) => entry.queryKey[0] !== 'account' });
             resetCsrf();
             await client.invalidateQueries({ queryKey: ['account'], refetchType: 'none' });
-            await client.fetchQuery({
+            return await client.fetchQuery({
                 queryKey: ['account'],
                 queryFn: loadAccount,
                 staleTime: 0,
@@ -90,7 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }, [client]);
     async function refresh() {
         try {
-            await reload();
+            return await reload();
         } finally {
             save('sapargo.session.changed', String(Date.now()));
         }

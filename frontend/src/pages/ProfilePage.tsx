@@ -140,15 +140,11 @@ export default function ProfilePage() {
     const rating = useQuery({
         queryKey: ['public-profile', account?.id],
         queryFn: ({ signal }) => request<PublicProfile>(`/api/users/${account!.id}`, { signal }),
-        enabled: !!account,
+        enabled: !!account && !isAdmin,
     });
     if (!account) return null;
     const vehicle = account.vehicle;
-    const mainRole = account.roles.includes('ADMIN')
-        ? 'ADMIN'
-        : account.roles.includes('DRIVER')
-          ? 'DRIVER'
-          : 'CLIENT';
+    const mainRole = isAdmin ? 'ADMIN' : account.roles.includes('DRIVER') ? 'DRIVER' : 'CLIENT';
     const publicUrl = profileLink(account.id);
     const menu = [
         [sectionLink('/?view=my', location), 'inbox', 'profileUi.myOrders'],
@@ -159,11 +155,10 @@ export default function ProfilePage() {
         [sectionLink('/favorites.html', location), 'heart', 'profileUi.favorites'],
         [`${publicUrl}#reviews`, 'star', 'publicProfile.reviewsTitle'],
         [notificationsLink(location).to, 'bell', 'profileUi.notifications'],
-        ...(account.roles.includes('ADMIN') ? [['/admin.html', 'settings', 'profileUi.admin']] : []),
     ];
     return (
         <div className="sg-page">
-            <div className="sg-container profile">
+            <div className={`sg-container profile${isAdmin ? ' profile--admin' : ''}`}>
                 <h1 className="profile-page-heading">{t('nav.profile')}</h1>
                 <section className="profile-identity profile-hero sg-card">
                     <div className="profile-hero__top">
@@ -186,57 +181,68 @@ export default function ProfilePage() {
                                 {t(`profileUi.roleBadge.${mainRole}`)}
                             </span>
                         </div>
-                        <Link className="sg-btn profile-hero__public" to={publicUrl}>
-                            <Icon name="eye" size={18} />
-                            {t('profile.viewPublic')}
-                        </Link>
+                        {isAdmin ? (
+                            <Link className="sg-btn profile-hero__admin" to="/admin.html">
+                                <Icon name="shield" size={18} />
+                                {t('profileUi.admin')}
+                            </Link>
+                        ) : (
+                            <Link className="sg-btn profile-hero__public" to={publicUrl}>
+                                <Icon name="eye" size={18} />
+                                {t('profile.viewPublic')}
+                            </Link>
+                        )}
                     </div>
                     <ul className="profile-hero__facts">
                         <li className="profile-hero__email">
                             <Icon name="mail" size={16} />
                             <span>{account.email}</span>
                         </li>
-                        <li className="profile-hero__since">
-                            <Icon name="calendar" size={16} />
-                            {rating.isError ? (
-                                <span>{t('profileUi.sinceFailed')}</span>
-                            ) : (
-                                <span>
-                                    {t('publicProfile.since')}{' '}
-                                    {rating.data?.registeredAt ? (
-                                        <DateTime value={rating.data.registeredAt} numeric />
+                        {!isAdmin && (
+                            <>
+                                <li className="profile-hero__since">
+                                    <Icon name="calendar" size={16} />
+                                    {rating.isError ? (
+                                        <span>{t('profileUi.sinceFailed')}</span>
                                     ) : (
-                                        '…'
+                                        <span>
+                                            {t('publicProfile.since')}{' '}
+                                            {rating.data?.registeredAt ? (
+                                                <DateTime value={rating.data.registeredAt} numeric />
+                                            ) : (
+                                                '…'
+                                            )}
+                                        </span>
                                     )}
-                                </span>
-                            )}
-                        </li>
-                        <li className="profile-hero__reviews">
-                            {rating.isError ? (
-                                <button type="button" onClick={() => void rating.refetch()}>
-                                    <Icon name="star" size={16} />
-                                    <span>{t('profileUi.reviewsFailed')}</span>
-                                </button>
-                            ) : rating.isPending ? (
-                                <>
-                                    <Icon name="star" size={16} />
-                                    <span>{t('states.loading')}</span>
-                                </>
-                            ) : (
-                                <Link to={`${publicUrl}#reviews`}>
-                                    {rating.data.rating == null && <Icon name="star" size={16} />}
-                                    <span>
-                                        {rating.data.rating != null
-                                            ? t('reviews.summary', {
-                                                  average: rating.data.rating,
-                                                  count: rating.data.reviewsCount,
-                                              })
-                                            : t('profileUi.noReviews')}
-                                    </span>
-                                    <Icon name="chevron-right" size={16} />
-                                </Link>
-                            )}
-                        </li>
+                                </li>
+                                <li className="profile-hero__reviews">
+                                    {rating.isError ? (
+                                        <button type="button" onClick={() => void rating.refetch()}>
+                                            <Icon name="star" size={16} />
+                                            <span>{t('profileUi.reviewsFailed')}</span>
+                                        </button>
+                                    ) : rating.isPending ? (
+                                        <>
+                                            <Icon name="star" size={16} />
+                                            <span>{t('states.loading')}</span>
+                                        </>
+                                    ) : (
+                                        <Link to={`${publicUrl}#reviews`}>
+                                            {rating.data.rating == null && <Icon name="star" size={16} />}
+                                            <span>
+                                                {rating.data.rating != null
+                                                    ? t('reviews.summary', {
+                                                          average: rating.data.rating,
+                                                          count: rating.data.reviewsCount,
+                                                      })
+                                                    : t('profileUi.noReviews')}
+                                            </span>
+                                            <Icon name="chevron-right" size={16} />
+                                        </Link>
+                                    )}
+                                </li>
+                            </>
+                        )}
                     </ul>
                     <button
                         type="button"
@@ -254,129 +260,134 @@ export default function ProfilePage() {
                     )}
                 </section>
                 <div className="profile__grid">
-                    <div className="profile__column">
-                        <nav className="sg-card profile-menu" aria-label={t('profileUi.sections')}>
-                            {menu.map(([to, icon, label]) => (
-                                <Link key={to} to={to} className="profile-menu__item">
-                                    <span>
-                                        <Icon name={icon} />
-                                    </span>
-                                    <span>{t(label)}</span>
-                                    <span>
-                                        <Icon name="chevron-right" />
-                                    </span>
-                                </Link>
-                            ))}
-                        </nav>
-                        <section className="sg-card profile-section profile-vehicle" id="vehicle">
-                            <div className="profile-section__heading">
-                                <Icon name="car" />
-                                <h2>{t('profileUi.myVehicle')}</h2>
-                            </div>
-                            {editing ? (
-                                <VehicleForm
-                                    onClose={() => setEditing(false)}
-                                    onAdded={() => {
-                                        setEditing(false);
-                                        setAdded(true);
-                                    }}
-                                />
-                            ) : vehicle ? (
-                                <div id="vehicle-view">
-                                    <VehiclePicture id={vehicle.id} type={vehicle.type} />
-                                    <div className="profile-vehicle__name">
-                                        {vehicle.brand} {vehicle.model}
-                                        {account?.vehicleRestriction && (
-                                            <span className="sg-status sg-status--danger">
-                                                {t('vehicleRestriction.badge')}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <VehicleRestrictionNotice />
-                                    <dl className="profile-info">
-                                        {(
-                                            [
-                                                'type',
-                                                'color',
-                                                'licensePlate',
-                                                'passengerCapacity',
-                                                'loadCapacityKg',
-                                                'bodyType',
-                                            ] as const
-                                        )
-                                            .filter((name) => vehicle[name] != null)
-                                            .map((name) => (
-                                                <div className="profile-info__row" key={name}>
-                                                    <dt>{t(`vehicle.fields.${name}`)}</dt>
-                                                    <dd>
-                                                        {name === 'type' ? (
-                                                            <CatalogLabel
-                                                                kind="VEHICLE_TYPE"
-                                                                code={vehicle.type}
-                                                            />
-                                                        ) : name === 'bodyType' ? (
-                                                            t(`bodyType.${vehicle.bodyType}`)
-                                                        ) : name === 'licensePlate' ? (
-                                                            formatPlate(vehicle.licensePlate)
-                                                        ) : name === 'color' ? (
-                                                            colorName(vehicle.color)
-                                                        ) : (
-                                                            vehicle[name]
-                                                        )}
-                                                    </dd>
-                                                </div>
-                                            ))}
-                                    </dl>
-                                    <div className="profile-animal-settings">
-                                        <h3>{t('profileUi.vehicleAnimalTitle')}</h3>
-                                        <p>
-                                            <span
-                                                className={`sg-status sg-status--${vehicle.supportsAnimalTransport ? 'active' : 'muted'}`}
-                                            >
-                                                {t(
-                                                    vehicle.supportsAnimalTransport
-                                                        ? 'profileUi.vehicleAnimalSuitable'
-                                                        : 'profileUi.vehicleAnimalUnsupported',
-                                                )}
-                                            </span>
-                                        </p>
-                                    </div>
-                                    <button
-                                        className="sg-btn sg-btn--outline"
-                                        onClick={() => setEditing(true)}
-                                    >
-                                        {t('profile.editVehicle')}
-                                    </button>
-                                </div>
-                            ) : (
-                                <div id="vehicle-empty">
-                                    <p className="sg-muted">{t('profileUi.becomeDriverText')}</p>
-                                    <button
-                                        className="sg-btn sg-btn--primary"
-                                        onClick={() => setEditing(true)}
-                                    >
-                                        {t('profileUi.becomeDriver')}
-                                    </button>
-                                </div>
-                            )}
-                            {added && !isAdmin && (
-                                <div className="profile-driver-ready" role="status">
-                                    <h3>{t('profileUi.driverReady')}</h3>
-                                    <p>{t('profileUi.driverReadyText')}</p>
-                                    <Link
-                                        className="sg-btn sg-btn--primary"
-                                        to="/"
-                                        onClick={() => setRole('driver')}
-                                    >
-                                        {t('profileUi.openDriver')}
+                    {!isAdmin && (
+                        <div className="profile__column">
+                            <nav className="sg-card profile-menu" aria-label={t('profileUi.sections')}>
+                                {menu.map(([to, icon, label]) => (
+                                    <Link key={to} to={to} className="profile-menu__item">
+                                        <span>
+                                            <Icon name={icon} />
+                                        </span>
+                                        <span>{t(label)}</span>
+                                        <span>
+                                            <Icon name="chevron-right" />
+                                        </span>
                                     </Link>
-                                    <button className="sg-btn sg-btn--ghost" onClick={() => setAdded(false)}>
-                                        {t('profileUi.stayHere')}
-                                    </button>
+                                ))}
+                            </nav>
+                            <section className="sg-card profile-section profile-vehicle" id="vehicle">
+                                <div className="profile-section__heading">
+                                    <Icon name="car" />
+                                    <h2>{t('profileUi.myVehicle')}</h2>
                                 </div>
-                            )}
-                        </section>
-                    </div>
+                                {editing ? (
+                                    <VehicleForm
+                                        onClose={() => setEditing(false)}
+                                        onAdded={() => {
+                                            setEditing(false);
+                                            setAdded(true);
+                                        }}
+                                    />
+                                ) : vehicle ? (
+                                    <div id="vehicle-view">
+                                        <VehiclePicture id={vehicle.id} type={vehicle.type} />
+                                        <div className="profile-vehicle__name">
+                                            {vehicle.brand} {vehicle.model}
+                                            {account?.vehicleRestriction && (
+                                                <span className="sg-status sg-status--danger">
+                                                    {t('vehicleRestriction.badge')}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <VehicleRestrictionNotice />
+                                        <dl className="profile-info">
+                                            {(
+                                                [
+                                                    'type',
+                                                    'color',
+                                                    'licensePlate',
+                                                    'passengerCapacity',
+                                                    'loadCapacityKg',
+                                                    'bodyType',
+                                                ] as const
+                                            )
+                                                .filter((name) => vehicle[name] != null)
+                                                .map((name) => (
+                                                    <div className="profile-info__row" key={name}>
+                                                        <dt>{t(`vehicle.fields.${name}`)}</dt>
+                                                        <dd>
+                                                            {name === 'type' ? (
+                                                                <CatalogLabel
+                                                                    kind="VEHICLE_TYPE"
+                                                                    code={vehicle.type}
+                                                                />
+                                                            ) : name === 'bodyType' ? (
+                                                                t(`bodyType.${vehicle.bodyType}`)
+                                                            ) : name === 'licensePlate' ? (
+                                                                formatPlate(vehicle.licensePlate)
+                                                            ) : name === 'color' ? (
+                                                                colorName(vehicle.color)
+                                                            ) : (
+                                                                vehicle[name]
+                                                            )}
+                                                        </dd>
+                                                    </div>
+                                                ))}
+                                        </dl>
+                                        <div className="profile-animal-settings">
+                                            <h3>{t('profileUi.vehicleAnimalTitle')}</h3>
+                                            <p>
+                                                <span
+                                                    className={`sg-status sg-status--${vehicle.supportsAnimalTransport ? 'active' : 'muted'}`}
+                                                >
+                                                    {t(
+                                                        vehicle.supportsAnimalTransport
+                                                            ? 'profileUi.vehicleAnimalSuitable'
+                                                            : 'profileUi.vehicleAnimalUnsupported',
+                                                    )}
+                                                </span>
+                                            </p>
+                                        </div>
+                                        <button
+                                            className="sg-btn sg-btn--outline"
+                                            onClick={() => setEditing(true)}
+                                        >
+                                            {t('profile.editVehicle')}
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div id="vehicle-empty">
+                                        <p className="sg-muted">{t('profileUi.becomeDriverText')}</p>
+                                        <button
+                                            className="sg-btn sg-btn--primary"
+                                            onClick={() => setEditing(true)}
+                                        >
+                                            {t('profileUi.becomeDriver')}
+                                        </button>
+                                    </div>
+                                )}
+                                {added && (
+                                    <div className="profile-driver-ready" role="status">
+                                        <h3>{t('profileUi.driverReady')}</h3>
+                                        <p>{t('profileUi.driverReadyText')}</p>
+                                        <Link
+                                            className="sg-btn sg-btn--primary"
+                                            to="/"
+                                            onClick={() => setRole('driver')}
+                                        >
+                                            {t('profileUi.openDriver')}
+                                        </Link>
+                                        <button
+                                            className="sg-btn sg-btn--ghost"
+                                            onClick={() => setAdded(false)}
+                                        >
+                                            {t('profileUi.stayHere')}
+                                        </button>
+                                    </div>
+                                )}
+                            </section>
+                        </div>
+                    )}
                     <div className="profile__column">
                         <details className="sg-card profile-details" id="personal-details">
                             <summary>
@@ -424,7 +435,8 @@ export default function ProfilePage() {
                             className="profile-logout"
                             action={async () => {
                                 await logout();
-                                navigate('/');
+                                if (isAdmin) navigate('/login.html', { replace: true });
+                                else navigate('/');
                             }}
                         />
                     </div>
