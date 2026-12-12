@@ -118,3 +118,18 @@ databaseChangeLog:
             path: demo-dates.sql
             relativeToChangelogFile: true
             encoding: UTF-8
+
+  - changeSet:
+      id: mentor-demo-011-cancel-test-order
+      author: sapargo
+      dbms: postgresql
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: "select count(*) from passenger_requests where id = '349435f2-83b1-4d6f-984a-b88c4c89749c' and status = 'COMPLETED'"
+      changes:
+        - sqlFile:
+            path: test-order-cancel.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
