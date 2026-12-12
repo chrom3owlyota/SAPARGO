@@ -1,6 +1,6 @@
 # Запуск API и данные для QA
 
-Команды для macOS и Linux выполняются из корня репозитория. Для Windows команды PowerShell, настройка Java и PostgreSQL приведены в [README](../README.md). Интерактивный каталог методов и схем запущенной версии открывается на `/swagger-ui.html`, JSON — на `/v3/api-docs`. Правила ролей, статусов, фильтров и повторов приведены в [справочнике API](../docs/api.md).
+Команды для macOS и Linux выполняются из корня репозитория. Для Windows команды PowerShell, настройка Java и PostgreSQL приведены в [README](../README.md). Интерактивный каталог методов и схем запущенной версии открывается на `/swagger-ui.html`, JSON — на `/v3/api-docs`. Общие правила API и бизнес-правила: [docs/api.md](../docs/api.md) и [docs/orders.md](../docs/orders.md).
 
 ## Запуск приложения
 
