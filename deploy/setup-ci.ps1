@@ -9,7 +9,7 @@ if ($ServerHost -notmatch '^[a-zA-Z0-9.-]+$' -or $ServerUser -ne 'yan') {
 }
 foreach ($command in 'ssh.exe', 'scp.exe', 'ssh-keygen.exe', 'gh.exe') {
     if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
-        throw "Missing $command. See docs/ci-cd.md before running setup."
+        throw "Missing $command. See docs/deploy.md before running setup."
     }
 }
 gh.exe auth status

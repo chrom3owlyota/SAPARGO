@@ -270,8 +270,7 @@ npm.cmd run dev --prefix frontend
 
 ## Сборка и тесты
 
-Автоматические проверки PR, готовый JAR и выкладка из `main` описаны в
-[инструкции CI/CD](docs/ci-cd.md).
+Проверки PR и выкладка из `main` описаны в [docs/deploy.md](docs/deploy.md).
 
 Пошаговый запуск на macOS/Linux, создание чистой PostgreSQL для Maven и примеры запросов по ролям — в [инструкции для QA](qa/api-contracts.md).
 
@@ -334,16 +333,17 @@ ON CONFLICT DO NOTHING;
 
 ## Документация
 
-- [Функции и сценарии прототипа](docs/prototype.md)
-- [Подключение новых разделов к React](docs/frontend-connections.md)
-- [API](docs/api.md) и [примеры регистрации](docs/account-auth.md)
-- [Swagger UI: вход и выполнение запросов](docs/swagger.md)
-- [Материалы для QA: SQL-схема, диаграмма и демо-дамп](qa/README.md)
-- [Посылки и грузовые предложения](docs/offers.md)
-- [Структура проекта](docs/structure.md) и [модель БД](docs/database-model.md)
-- [Карта, поиск адресов и настройки сервисов](docs/maps.md)
-- [Административные разделы](docs/admin-ui.md)
-- [Порядок работы с задачами](docs/team-workflow.md)
+- [Заказы и правила перевозок](docs/orders.md)
+- [Аккаунт и вход](docs/accounts.md)
+- [Поиск и карта](docs/search-and-maps.md)
+- [Уведомления и чат](docs/notifications.md)
+- [Баланс, комиссия и продвижение](docs/balance-and-promotion.md)
+- [Админка](docs/admin.md)
+- [API и Swagger](docs/api.md)
+- [Структура проекта](docs/structure.md) и [база данных](docs/database.md)
+- [Сборка и выкладка](docs/deploy.md)
+- [Как мы работаем](docs/team-workflow.md)
+- [Материалы для QA: схема БД и демо-дамп](qa/README.md)
 - [GitHub Issues](https://github.com/chrom3owlyota/SAPARGO/issues)
 
 ## Работа с ветками
