@@ -133,3 +133,18 @@ databaseChangeLog:
             path: test-order-cancel.sql
             relativeToChangelogFile: true
             encoding: UTF-8
+
+  - changeSet:
+      id: mentor-demo-012-demo-texts
+      author: sapargo
+      dbms: postgresql
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 60
+            sql: 'select count(*) from users where lower(email) ~ ''\.(c|d)[0-9]{2}@demo\.test$'''
+      changes:
+        - sqlFile:
+            path: demo-texts.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
