@@ -9,7 +9,7 @@ import { useLocation, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../api';
 import { useSession } from '../session';
-import { useLanguage } from '../i18n';
+import { locales, useLanguage } from '../i18n';
 import type { Cargo, FreeTransport, Parcel, Publication, PublicationType, Ride, Trip } from '../types';
 import { DateTime, Icon, isNotFound, Money, NotFound, RouteTitle, State, Status } from '../components/ui';
 import { BackLink } from '../components/Back';
@@ -207,7 +207,14 @@ export default function DetailsPage() {
                                 )}
                                 {'weightKg' in item && type !== 'animals' && (
                                     <>
-                                        {row('fields.weightKg', item.weightKg)}
+                                        {row(
+                                            'fields.weightKg',
+                                            t('card.weight', {
+                                                weight: new Intl.NumberFormat(locales[language]).format(
+                                                    Number(item.weightKg),
+                                                ),
+                                            }),
+                                        )}
                                         {row('fields.dimensions', itemSizeLabel(item, language) || '—')}
                                     </>
                                 )}
