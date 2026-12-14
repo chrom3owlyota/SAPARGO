@@ -291,6 +291,82 @@
 @container (max-width: 519px) {
     .promo-services {
         grid-auto-flow: row;
+        gap: 12px;
+    }
+    .promo-service-card {
+        --promo-selected: #a85122;
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) fit-content(38%);
+        grid-template-areas:
+            'icon title action'
+            'icon hint action'
+            'icon detail action';
+        align-items: center;
+        gap: 3px 10px;
+        padding: 14px 12px;
+        border-radius: 18px;
+        overflow-wrap: anywhere;
+    }
+    .promo-service-card.is-selected {
+        border-color: var(--promo-selected);
+    }
+    .promo-service-icon {
+        grid-area: icon;
+        width: 40px;
+        height: 40px;
+        margin: 0;
+        border-radius: 12px;
+    }
+    .promo-service-icon svg {
+        width: 20px;
+        height: 20px;
+    }
+    .promo-service-card h3 {
+        grid-area: title;
+        font-size: 16px;
+    }
+    .promo-service-hint {
+        grid-area: hint;
+        font-size: 13px;
+    }
+    .promo-service-card .promo-service-price,
+    .promo-service-until {
+        grid-area: detail;
+        margin: 0;
+        padding: 0;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.35;
+        text-align: start;
+    }
+    .promo-service-card:has(> .promo-service-active) .promo-service-price {
+        display: none;
+    }
+    .promo-service-active {
+        display: contents;
+        color: #286c41;
+    }
+    .promo-service-status {
+        grid-area: action;
+        justify-self: end;
+        padding: 5px 9px;
+        border-radius: 999px;
+        background: #e6f4ea;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .promo-service-card .promo-service-select {
+        grid-area: action;
+        width: auto;
+        min-height: 44px;
+        padding: 6px 12px;
+        font-size: 13px;
+    }
+    .promo-service-card .sg-btn.promo-service-select[aria-pressed='true'] {
+        border-color: var(--promo-selected);
+        background: var(--promo-selected);
+        color: #fff;
+        font-weight: 600;
     }
 }
 @media (max-width: 480px) {
