@@ -1338,6 +1338,7 @@
             "AIRPORT": "Аэропорт",
             "STATION": "Бекет",
             "BUS_STATION": "Автовокзал",
+            "BORDER_CROSSING": "Чек ара өткөрүү пункту",
             "DISTRICT": "Район",
             "PLACE": "Жер"
         }

@@ -12,7 +12,8 @@ export interface Person {
     id: string;
     name: string;
 }
-export type PlaceType = 'CITY' | 'VILLAGE' | 'AIRPORT' | 'STATION' | 'BUS_STATION' | 'DISTRICT' | 'PLACE';
+export type PlaceType =
+    'CITY' | 'VILLAGE' | 'AIRPORT' | 'STATION' | 'BUS_STATION' | 'BORDER_CROSSING' | 'DISTRICT' | 'PLACE';
 export interface Place {
     label: string;
     localityKey: string;
