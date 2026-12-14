@@ -40,7 +40,7 @@ function stored(key: string, ids: string[]): CheckoutIntent | null {
             ) &&
             value.items
                 .map((item: { promotionId: string }) => item.promotionId)
-                .sort()
+                .sort((a: string, b: string) => a.localeCompare(b))
                 .join('.') === ids.join('.') &&
             new Set(value.items.map((item: { requestId: string }) => item.requestId)).size === ids.length
         )
@@ -72,7 +72,7 @@ type CheckoutProps = { onClose: () => void; listingPublicId?: string } & (
 export function PromotionPayment({ item: single, items, listingPublicId, onClose }: CheckoutProps) {
     const purchases = items ?? (single ? [single] : []);
     const item = purchases[0];
-    const ids = purchases.map((value) => value.id).sort();
+    const ids = purchases.map((value) => value.id).sort((a, b) => a.localeCompare(b));
     const { account } = useSession();
     const { t } = useLanguage();
     const key = `sapargo.promotion-payment.${account?.id}.${ids.join('.')}`;

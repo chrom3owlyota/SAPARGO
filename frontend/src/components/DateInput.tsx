@@ -186,8 +186,8 @@ export function DateInput({
     const separator = withTime ? value.lastIndexOf('T') : -1;
     const date = separator < 0 ? value : value.slice(0, separator);
     const time = separator < 0 ? '' : value.slice(separator + 1);
-    const lowest = notPast ? [min || '', today()].sort().at(-1)! : min;
-    const highest = [max || lastDate(), lastDate()].sort()[0];
+    const lowest = notPast ? [min || '', today()].sort((a, b) => a.localeCompare(b)).at(-1)! : min;
+    const highest = [max || lastDate(), lastDate()].sort((a, b) => a.localeCompare(b))[0];
     const allowed = (day: string) => (!lowest || day >= lowest) && day <= highest;
     function changeValue(day: string, clock: string) {
         if (error) onError('');
