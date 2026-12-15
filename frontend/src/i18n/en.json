@@ -253,6 +253,9 @@
         "phone": "+996 700 123 456"
     },
     "fieldErrors": {
+        "to": {
+            "same_as_from": "“To” is the same as “From”. Choose a different destination."
+        },
         "required": "Fill in this field.",
         "invalid_email": "Enter a valid email.",
         "invalid_length": "Invalid value length.",
