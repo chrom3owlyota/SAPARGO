@@ -238,7 +238,7 @@ export function PromotionPlans({
                 <PromotionPayment
                     key={checkout
                         .map((value) => value.id)
-                        .sort()
+                        .sort((a, b) => a.localeCompare(b))
                         .join('.')}
                     items={checkout}
                     listingPublicId={listingPublicId}
