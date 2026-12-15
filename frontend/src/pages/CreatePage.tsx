@@ -212,11 +212,29 @@ function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mo
         enabled: mode === 'repeat' && !!photoOwner,
         gcTime: 0,
     });
+    const usesTelegram =
+        ['ride', 'cargo', 'animals'].includes(type) &&
+        !!result.data &&
+        'contactMethod' in result.data &&
+        result.data.contactMethod === 'TELEGRAM';
+    const telegram = useQuery({
+        queryKey: ['creation-telegram', account?.id, type, id],
+        queryFn: ({ signal }) =>
+            request<{ telegramContact: string | null }>(
+                `/api/${endpoints[type]}/${encodeURIComponent(id)}/telegram-contact`,
+                { signal },
+            ),
+        enabled: usesTelegram,
+        gcTime: 0,
+    });
     if (hasRecipient && recipient.isPending) return <State />;
     if (hasRecipient && recipient.isError)
         return <State state="error" retry={() => void recipient.refetch()} />;
     if (result.isPending) return <State />;
     if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
+    if (usesTelegram && telegram.isPending) return <State />;
+    if (usesTelegram && telegram.isError)
+        return <State state="error" retry={() => void telegram.refetch()} />;
     if (mode === 'repeat' && photoOwner && photos.isPending) return <State />;
     if (mode === 'repeat' && photoOwner && photos.isError)
         return <State state="error" retry={() => void photos.refetch()} />;
@@ -236,7 +254,10 @@ function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mo
             source={{
                 mode,
                 id,
-                initial: draftFromPublication(type, item, mode === 'edit'),
+                initial: {
+                    ...draftFromPublication(type, item, mode === 'edit'),
+                    ...(usesTelegram && { telegramContact: telegram.data?.telegramContact ?? '' }),
+                },
                 recipient: hasRecipient ? recipient.data : undefined,
                 photos: mode === 'repeat' ? photos.data : undefined,
             }}

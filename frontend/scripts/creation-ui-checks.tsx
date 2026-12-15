@@ -335,6 +335,22 @@ export async function run() {
                     ? [{ code: 'COW', nameRu: 'Корова', nameKy: 'Уй' }]
                     : [{ code: 'DOCUMENTS', nameRu: 'Документы', nameKy: 'Документтер' }],
             );
+        if (url.pathname === '/api/ride-requests/existing-ride/telegram-contact')
+            return Response.json({ telegramContact: '@saved_contact' });
+        if (url.pathname === '/api/ride-requests/existing-ride')
+            return Response.json({
+                id: 'existing-ride',
+                passenger: account,
+                from,
+                to,
+                departureAt: `${valid().date}T08:00:00+06:00`,
+                passengers: 2,
+                baggage: true,
+                desiredPrice: '500.00',
+                contactMethod: 'TELEGRAM',
+                comment: 'Старый комментарий',
+                status: 'OPEN',
+            });
         if (url.pathname === '/api/trips/existing-trip')
             return Response.json({
                 id: 'existing-trip',
@@ -927,6 +943,22 @@ export async function run() {
         document.querySelector('.publication-creation__pricing a[href="/profile.html"]'),
         'Existing account phone requirement has a visible way to complete it',
     );
+
+    await mount(null, '/create.html?type=ride&edit=existing-ride');
+    await settle(() => !!document.querySelector('#ride-time'));
+    await next();
+    await next();
+    assert.equal(
+        document.querySelector<HTMLInputElement>('input[name="telegramContact"]')?.value,
+        '@saved_contact',
+        'Saved Telegram contact is shown when editing',
+    );
+    await change('#ride-desiredPrice', '600');
+    await next();
+    await next();
+    await settle(() => path.startsWith('/details.html'));
+    assert.equal(posts.at(-1)!.__method, 'PUT');
+    assert.equal(posts.at(-1)!.telegramContact, '@saved_contact', 'Unchanged Telegram contact is kept');
 
     // Editing sends PUT, while repeat uses the same new form and creates a fresh record.
     await mount(null, '/create.html?type=trip&edit=existing-trip');
