@@ -1275,6 +1275,40 @@ html[data-layout='desktop']
 .publication-creation .delivery-recipient-fields > .sg-hint {
     grid-column: 1 / -1;
 }
+.publication-creation .delivery-recipient-fields .phone-field > .sg-label,
+.publication-creation .delivery-recipient-fields .phone-field > .sg-hint {
+    padding-inline: 0;
+}
+.publication-creation .delivery-recipient-fields .phone-field > .sg-label {
+    font-weight: 600;
+}
+.publication-creation .delivery-recipient-fields .phone-input {
+    --phone-border: var(--creation-line);
+    border-radius: 17px;
+}
+.publication-creation .delivery-recipient-fields .phone-input__country-row {
+    border-radius: 16px 16px 0 0;
+}
+@media (min-width: 768px) {
+    html[data-layout='desktop']
+        .publication-creation
+        .delivery-recipient-fields:has(.phone-field)
+        > .sg-field {
+        grid-column: 1;
+    }
+    html[data-layout='desktop']
+        .publication-creation
+        .delivery-recipient-fields:has(.phone-field)
+        > .phone-field {
+        grid-column: 2;
+    }
+    html[data-layout='desktop']
+        .publication-creation
+        .delivery-recipient-fields:has(.phone-field)
+        > .sg-field:has(textarea) {
+        grid-column: 1 / -1;
+    }
+}
 .publication-creation .recipient-choice__options button {
     font-size: 15px;
 }
