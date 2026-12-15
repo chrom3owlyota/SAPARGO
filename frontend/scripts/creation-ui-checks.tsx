@@ -304,6 +304,30 @@ export async function run() {
                 );
             return Response.json({ id: 'created-trip' });
         }
+        if (url.pathname === '/api/catalog' && url.searchParams.get('kind') === 'VEHICLE_TYPE')
+            return Response.json([
+                {
+                    code: 'CAR',
+                    nameRu: 'Легковой',
+                    nameKy: 'Жеңил',
+                    appliesTo: ['PASSENGER'],
+                    maxPassengers: 3,
+                },
+                {
+                    code: 'MINIVAN',
+                    nameRu: 'Минивэн',
+                    nameKy: 'Минивэн',
+                    appliesTo: ['PASSENGER'],
+                    maxPassengers: 6,
+                },
+                {
+                    code: 'PORTER',
+                    nameRu: 'Портер',
+                    nameKy: 'Портер',
+                    appliesTo: ['CARGO'],
+                    maxPassengers: null,
+                },
+            ]);
         if (url.pathname === '/api/catalog')
             return Response.json(
                 url.searchParams.get('kind') === 'ANIMAL_TYPE'
@@ -690,6 +714,33 @@ export async function run() {
                 assert.equal(body.allowsPets, true);
             }
         }
+    await mount({ ...examples.ride, passengers: '5' }, '/create.html?type=ride');
+    await next();
+    await settle(() => !!document.querySelector('#ride-vehicleType option[value="CAR"]'));
+    const passengers = () => document.querySelector<HTMLInputElement>('#ride-passengers')!;
+    const more = '.publication-creation__seats button[aria-label="Увеличить количество мест"]';
+    await change('#ride-vehicleType', 'MINIVAN');
+    assert.equal(passengers().value, '5', 'Allowed count stays after switching to minivan');
+    assert.equal(passengers().max, '6');
+    await change('#ride-vehicleType', 'CAR');
+    assert.equal(passengers().value, '3', 'Count is reduced to the car limit');
+    assert.equal(passengers().max, '3');
+    assert.ok(document.querySelector<HTMLButtonElement>(more)?.disabled, 'Counter stops at the car limit');
+    await change('#ride-passengers', '4');
+    await next();
+    assert.equal(
+        document.querySelector('#ride-passengers-error')?.textContent,
+        'Укажите от 1 до 3 пассажиров.',
+    );
+    await change('#ride-vehicleType', 'MINIVAN');
+    await change('#ride-passengers', '6');
+    assert.ok(
+        document.querySelector<HTMLButtonElement>(more)?.disabled,
+        'Counter stops at the minivan limit',
+    );
+    await change('#ride-vehicleType', '');
+    assert.equal(passengers().max, '8', 'Any vehicle type keeps the general limit');
+
     const restricted = {
         ...account,
         vehicleRestriction: { reason: 'Документы на проверке', restrictedAt: '2026-12-01T10:00:00+06:00' },
