@@ -136,6 +136,9 @@ public class RideRequestServiceImpl implements RideRequestService {
         if (vehicleType != null && !vehicleType.equals(ride.getVehicleType())) {
             catalog.requireApplicable(CatalogKind.VEHICLE_TYPE, vehicleType, CatalogUsage.PASSENGER, "vehicleType");
         }
+        if (request.passengers() > catalog.maxPassengers(vehicleType)) {
+            throw invalid("passengers", "out_of_range");
+        }
         ride.setVehicleType(vehicleType);
         ride.setDesiredPrice(request.desiredPrice());
         ride.setComment(trimToNull(request.comment()));
