@@ -671,13 +671,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         serviceOptions.length > 0 &&
         choice('serviceCategory', 'fields.serviceCategory', serviceOptions, 'fields.noServiceCategory');
     const check = (
-        name:
-            | 'allowsParcels'
-            | 'allowsBaggage'
-            | 'allowsSmallCargo'
-            | 'allowsPickupAtAddress'
-            | 'baggage'
-            | 'allowsPets',
+        name: 'allowsParcels' | 'allowsBaggage' | 'allowsSmallCargo' | 'allowsPickupAtAddress' | 'allowsPets',
     ) => (
         <button
             key={name}
@@ -1146,7 +1140,25 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                             <>
                                 {field('passengers', 'fields.passengers', 'number')}
                                 <div className="publication-creation__baggage-comment">
-                                    {check('baggage')}
+                                    <label className="publication-creation__baggage-switch">
+                                        <input
+                                            type="checkbox"
+                                            role="switch"
+                                            name="baggage"
+                                            checked={draft.baggage}
+                                            onChange={(event) => update('baggage', event.target.checked)}
+                                        />
+                                        <span
+                                            className="publication-creation__switch-track"
+                                            aria-hidden="true"
+                                        />
+                                        <span className="publication-creation__switch-text">
+                                            <strong>{t('creationUi.baggageSwitch')}</strong>
+                                            <small aria-hidden="true">
+                                                {t(draft.baggage ? 'common.yes' : 'common.no')}
+                                            </small>
+                                        </span>
+                                    </label>
                                     {commentField}
                                 </div>
                             </>
