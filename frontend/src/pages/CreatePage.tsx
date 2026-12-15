@@ -4,6 +4,7 @@ import { DateInput, TimeInput } from '../components/DateInput';
 import {
     CatalogLabel,
     CatalogSelect,
+    passengerLimit,
     useCatalog,
     useCatalogLabel,
     useCatalogOptions,
@@ -239,11 +240,12 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         type === 'animals' ? 'ANIMAL_TYPE' : 'PARCEL_CATEGORY',
         type === 'animals' || type === 'parcel',
     );
-    const vehicleOptions = useCatalogOptions(
+    const vehicleCatalog = useCatalogOptions(
         'VEHICLE_TYPE',
         type === 'ride' ? 'PASSENGER' : type === 'cargo' ? 'CARGO' : undefined,
         editing ? source?.initial.vehicleType : undefined,
-    ).options;
+    );
+    const vehicleOptions = vehicleCatalog.options;
     const serviceOptions = useCatalogOptions(
         'SERVICE_CATEGORY',
         type === 'animals' ? 'ANIMALS' : 'CARGO',
@@ -400,6 +402,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         }
         showStep(Math.min(step + 1, 3));
     }
+    const maxPassengers = passengerLimit(vehicleCatalog.result.data, draft.vehicleType);
     const update = <K extends keyof PublicationDraft>(name: K, value: PublicationDraft[K]) => {
         setDraft((previous) => ({ ...previous, [name]: value }));
         setErrors((previous) => {
@@ -440,13 +443,14 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         if (name === 'offeredSeats' || name === 'passengers') {
             const value = Number(draft[name]);
             const min = name === 'passengers' ? 1 : 0;
-            const max = name === 'passengers' ? 8 : (account?.vehicle?.passengerCapacity ?? 0);
+            const max = name === 'passengers' ? maxPassengers : (account?.vehicle?.passengerCapacity ?? 0);
             return (
                 <Field
                     id={id}
                     name={name}
                     label={label}
                     error={errors[name]}
+                    params={name === 'passengers' ? { max } : undefined}
                     className="publication-creation__seats"
                 >
                     <div className="publication-creation__counter">
@@ -664,7 +668,13 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                 id={`${type}-${name}`}
                 className="sg-select"
                 value={draft[name]}
-                onChange={(event) => update(name, event.target.value)}
+                onChange={(event) => {
+                    const value = event.target.value;
+                    update(name, value);
+                    if (type !== 'ride' || name !== 'vehicleType') return;
+                    const limit = passengerLimit(vehicleCatalog.result.data, value);
+                    if (Number(draft.passengers) > limit) update('passengers', String(limit));
+                }}
             >
                 <option value="">{t(blank)}</option>
                 {options.map((option) => (
@@ -739,7 +749,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         if (!account) return { body: {}, errors: {} };
         const result = createdId
             ? { body: {}, errors: {} }
-            : collectPublication(type, draft, account, { editing });
+            : collectPublication(type, draft, account, { editing, maxPassengers });
         if (!createdId && (type === 'animals' || type === 'parcel')) {
             const name = type === 'animals' ? 'animalType' : 'category';
             if (!catalog.data?.some((item) => item.code === draft[name]))
