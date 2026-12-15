@@ -190,7 +190,7 @@ public class MapServiceImpl implements MapService {
             return cached;
         }
 
-        NominatimPlace[] found = searchInNominatim(searchText(text), language);
+        NominatimPlace[] found = searchInNominatim(text, language);
 
         List<PlaceResponse> items = new ArrayList<>();
         for (NominatimPlace place : found) {
@@ -229,7 +229,7 @@ public class MapServiceImpl implements MapService {
             found = photon.get()
                     .uri(builder -> builder.path("/api/").queryParam("q", "{q}")
                             .queryParam("countrycode", "KG").queryParam("limit", PROVIDER_RESULTS)
-                            .build(searchText(text)))
+                            .build(text))
                     .header(HttpHeaders.ACCEPT_LANGUAGE, language)
                     .retrieve().body(PhotonResponse.class);
         } catch (HttpClientErrorException.TooManyRequests e) {
@@ -274,15 +274,6 @@ public class MapServiceImpl implements MapService {
         return List.copyOf(crossings.subList(0, Math.min(MAX_RESULTS, crossings.size())));
     }
 
-    static String searchText(String text) {
-        List<String> words = new ArrayList<>();
-        for (String word : text.trim().split("\\s+")) {
-            if (!CHECKPOINT_WORDS.contains(word.toLowerCase(Locale.ROOT))) words.add(word);
-        }
-        String result = String.join(" ", words);
-        return result.length() < 2 ? text.trim() : result;
-    }
-
     static boolean checkpointName(String name) {
         if (name == null) return false;
         for (String word : name.toLowerCase(Locale.ROOT).split("[\\s,.«»\"()]+")) {
@@ -304,7 +295,9 @@ public class MapServiceImpl implements MapService {
         if ("railway".equals(category) && STATION_TYPES.contains(kind)
                 || "building".equals(category) && "train_station".equals(kind)) return PlaceType.STATION;
         if ("amenity".equals(category) && "bus_station".equals(kind)) return PlaceType.BUS_STATION;
-        if ("barrier".equals(category) && "border_control".equals(kind)) return PlaceType.BORDER_CROSSING;
+        if (("barrier".equals(category) || "amenity".equals(category)) && "border_control".equals(kind)) {
+            return PlaceType.BORDER_CROSSING;
+        }
         if (CITY_TYPES.contains(address) || "place".equals(category) && CITY_TYPES.contains(kind)) {
             return PlaceType.CITY;
         }
