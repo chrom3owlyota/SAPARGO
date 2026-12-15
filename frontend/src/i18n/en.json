@@ -312,7 +312,8 @@
         },
         "name": {
             "required": "Enter your name.",
-            "invalid_length": "The name must be {nameMinLength} to {nameMaxLength} characters long."
+            "invalid_length": "The name must be {nameMinLength} to {nameMaxLength} characters long.",
+            "invalid": "Use letters. Spaces, hyphens and apostrophes are allowed between parts of the name."
         },
         "password": {
             "required": "Enter a password.",
