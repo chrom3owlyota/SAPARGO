@@ -485,7 +485,7 @@ class ProfileIntegrationTest {
     }
 
     private LocationRequest location(String label) {
-        return new LocationRequest(label, new BigDecimal("42.87"), new BigDecimal("74.59"), routeKey, "Бишкек");
+        return new LocationRequest(label, new BigDecimal("42.87"), TestPoints.longitude(label), routeKey, "Бишкек");
     }
 
     private static OffsetDateTime future() {

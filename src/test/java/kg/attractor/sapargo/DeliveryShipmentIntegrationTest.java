@@ -178,7 +178,9 @@ class DeliveryShipmentIntegrationTest {
     private Scenario scenario(String kind) throws Exception {
         Map<String, Object> point = Map.of("label", "Test", "latitude", 42.87, "longitude", 74.59,
                 "localityKey", "shipment:" + UUID.randomUUID(), "localityName", "Бишкек");
-        Map<String, Object> body = new HashMap<>(Map.of("from", point, "to", point,
+        Map<String, Object> destination = new HashMap<>(point);
+        destination.put("longitude", 74.69);
+        Map<String, Object> body = new HashMap<>(Map.of("from", point, "to", destination,
                 "departureAt", departure.toString(), "contactMethod", "CALL"));
         switch (kind) {
             case "cargo-requests" -> body.putAll(Map.of("cargoType", "Boxes", "vehicleType", "PORTER", "weightKg", 10, "budget", 1000));
