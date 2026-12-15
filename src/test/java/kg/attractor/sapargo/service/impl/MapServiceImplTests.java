@@ -185,11 +185,12 @@ class MapServiceImplTests {
     }
 
     @Test
-    void checkpointWordIsRemovedFromSearch() {
-        assertEquals("Ак-Жол", MapServiceImpl.searchText("КПП Ак-Жол"));
-        assertEquals("Ак-Жол", MapServiceImpl.searchText("Ак-Жол кпп"));
-        assertEquals("Торугарт", MapServiceImpl.searchText("  кпп   Торугарт "));
-        assertEquals("кпп", MapServiceImpl.searchText("кпп"));
+    void amenityBorderControlIsCrossing() {
+        var crossing = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("КПП Ак-Жол",
+                "КПП Ак-Жол, Панфиловский район, Чуйская область", "42.9000", "73.4500", "border_control",
+                "way", 221862472L, "amenity", "border_control"), "ru");
+        assertEquals(PlaceType.BORDER_CROSSING, crossing.type());
+        assertEquals("osm:way:221862472", crossing.localityKey());
     }
 
     @Test
