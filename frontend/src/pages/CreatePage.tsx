@@ -531,22 +531,30 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         return (
             <Field id={id} name={name} label={label} error={errors[name]}>
                 {inputType === 'textarea' ? (
-                    <textarea
-                        className="sg-textarea"
-                        id={id}
-                        name={name}
-                        value={String(draft[name] ?? '')}
-                        placeholder={t(
-                            name === 'description'
-                                ? 'creationUi.contentsPlaceholder'
-                                : 'creationUi.commentPlaceholder',
-                        )}
-                        rows={3}
-                        maxLength={maxLength}
-                        aria-invalid={!!errors[name]}
-                        aria-describedby={errors[name] ? `${id}-error` : undefined}
-                        onChange={(event) => update(name, event.target.value)}
-                    />
+                    <>
+                        <textarea
+                            className="sg-textarea"
+                            id={id}
+                            name={name}
+                            value={String(draft[name] ?? '')}
+                            placeholder={t(
+                                name === 'description'
+                                    ? 'creationUi.contentsPlaceholder'
+                                    : 'creationUi.commentPlaceholder',
+                            )}
+                            rows={3}
+                            maxLength={maxLength}
+                            aria-invalid={!!errors[name]}
+                            aria-describedby={`${id}-counter${errors[name] ? ` ${id}-error` : ''}`}
+                            onChange={(event) => update(name, event.target.value)}
+                        />
+                        <p className="sg-hint create-counter" id={`${id}-counter`}>
+                            {t('create.counter', {
+                                count: String(draft[name] ?? '').length,
+                                max: maxLength ?? 1000,
+                            })}
+                        </p>
+                    </>
                 ) : inputType === 'time' ? (
                     <TimeInput
                         id={id}
