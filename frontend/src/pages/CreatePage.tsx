@@ -46,7 +46,7 @@ import {
 import type { AnimalRecipient, Publication, PublicationType } from '../types';
 import { TripCapabilities } from '../components/TripCapabilities';
 import { PhotoPicker } from '../components/PhotoPicker';
-import { Photos, uploadPhotos, type PhotoOwner } from '../components/Photos';
+import { downloadPhotos, Photos, uploadPhotos, type PhotoOwner } from '../components/Photos';
 const endpoints: Record<PublicationType, string> = {
     trip: 'trips',
     cargo: 'cargo-requests',
@@ -182,7 +182,13 @@ type FormSource = {
     id: string;
     initial: Partial<PublicationDraft>;
     recipient?: AnimalRecipient;
+    photos?: File[];
 };
+function sourcePhotoOwner(type: PublicationType): PhotoOwner | undefined {
+    if (type === 'cargo' || type === 'animals') return 'CARGO_REQUEST';
+    if (type === 'parcel') return 'PARCEL_ORDER';
+    return undefined;
+}
 function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mode: FormSource['mode'] }) {
     const { account } = useSession();
     const result = useQuery({
@@ -198,11 +204,21 @@ function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mo
         enabled: hasRecipient,
         gcTime: 0,
     });
+    const photoOwner = sourcePhotoOwner(type);
+    const photos = useQuery({
+        queryKey: ['creation-photos', account?.id, type, id],
+        queryFn: ({ signal }) => downloadPhotos(photoOwner!, id, signal),
+        enabled: mode === 'repeat' && !!photoOwner,
+        gcTime: 0,
+    });
     if (hasRecipient && recipient.isPending) return <State />;
     if (hasRecipient && recipient.isError)
         return <State state="error" retry={() => void recipient.refetch()} />;
     if (result.isPending) return <State />;
     if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
+    if (mode === 'repeat' && photoOwner && photos.isPending) return <State />;
+    if (mode === 'repeat' && photoOwner && photos.isError)
+        return <State state="error" retry={() => void photos.refetch()} />;
     const item = result.data;
     const author =
         'driver' in item
@@ -221,6 +237,7 @@ function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mo
                 id,
                 initial: draftFromPublication(type, item, mode === 'edit'),
                 recipient: hasRecipient ? recipient.data : undefined,
+                photos: mode === 'repeat' ? photos.data : undefined,
             }}
         />
     );
@@ -295,15 +312,10 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         [],
     );
     const lock = useRef(false);
-    const [files, setFiles] = useState<File[]>([]);
+    const [files, setFiles] = useState<File[]>(() => source?.photos ?? []);
     const createdId = draft.createdId;
     const publishedId = useRef(createdId);
-    const photoOwner: PhotoOwner | undefined =
-        type === 'cargo' || type === 'animals'
-            ? 'CARGO_REQUEST'
-            : type === 'parcel'
-              ? 'PARCEL_ORDER'
-              : undefined;
+    const photoOwner = sourcePhotoOwner(type);
     const free = type === 'free-transport';
     const area = free && draft.mode === 'AREA';
     const cargoTrip = type === 'trip' && cargoVehicle(account?.vehicle?.type);
@@ -851,7 +863,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
     const photoFields =
         photoOwner && !editing ? (
             <div className="create-photo-fields">
-                <PhotoPicker onChange={setFiles} disabled={busy} />
+                <PhotoPicker initial={files} onChange={setFiles} disabled={busy} />
             </div>
         ) : null;
     const commentField = field(

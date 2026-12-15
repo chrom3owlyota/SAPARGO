@@ -34,6 +34,18 @@ export async function uploadPhotos(ownerType: PhotoOwner, ownerId: string, files
     files.forEach((file) => body.append('files', file));
     return request<Photo[]>(query('/api/photos', { ownerType, ownerId }), { method: 'POST', body });
 }
+export async function downloadPhotos(ownerType: PhotoOwner, ownerId: string, signal?: AbortSignal) {
+    const photos = await request<Photo[]>(query('/api/photos', { ownerType, ownerId }), { signal });
+    return Promise.all(
+        photos.map(async (photo) => {
+            const response = await fetch(photo.url, { credentials: 'same-origin', signal });
+            if (!response.ok) throw new Error(`photo ${response.status}`);
+            const blob = await response.blob();
+            const extension = blob.type.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
+            return new File([blob], `${photo.id}.${extension}`, { type: blob.type });
+        }),
+    );
+}
 export function PhotoPreview({ ownerType, ownerId }: { ownerType: PhotoOwner; ownerId?: string }) {
     const photos = usePhotos(ownerType, ownerId);
     const { t } = useLanguage();
