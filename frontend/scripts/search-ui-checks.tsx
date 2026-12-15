@@ -919,7 +919,10 @@ export async function run() {
         const form = {
             ...newDraft(),
             from: { text: point.label, place: point },
-            to: { text: point.label, place: point },
+            to: {
+                text: 'Токмок',
+                place: { ...point, label: 'Токмок', localityKey: 'kg:tokmok', longitude: 75.29 },
+            },
             date: addDays(today(), 2),
             time: '12:00',
             offeredSeats: '2',

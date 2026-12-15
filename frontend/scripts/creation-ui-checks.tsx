@@ -690,6 +690,27 @@ export async function run() {
                 assert.equal(body.allowsPets, true);
             }
         }
+    const bishkekOffice = { ...from, label: 'Бишкек, Чуй 120', latitude: 42.8765, longitude: 74.6031 };
+    for (const { type, draft } of routeCases) {
+        if (type === 'free-transport' && draft.mode === 'AREA') continue;
+        const published: number = posts.length;
+        await mount({ ...draft, to: { text: from.label, place: { ...from } } }, `/create.html?type=${type}`);
+        for (let index = 0; index < 4 && !document.querySelector(`#${type}-to-error`); index++) await next();
+        assert.equal(
+            document.querySelector(`#${type}-to-error`)?.textContent,
+            '«Куда» совпадает с «Откуда». Выберите другую точку назначения.',
+            `${type}: same route point`,
+        );
+        assert.equal(posts.length, published, `${type}: same route point is not published`);
+        await mount(
+            { ...draft, to: { text: bishkekOffice.label, place: bishkekOffice } },
+            `/create.html?type=${type}`,
+        );
+        for (let index = 0; index < 4 && !path.startsWith('/details.html'); index++) await next();
+        await settle(() => path.startsWith('/details.html'));
+        assert.equal(posts.length, published + 1, `${type}: two Bishkek addresses are accepted`);
+    }
+
     const restricted = {
         ...account,
         vehicleRestriction: { reason: 'Документы на проверке', restrictedAt: '2026-12-01T10:00:00+06:00' },
