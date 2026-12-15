@@ -51,7 +51,10 @@ public class MapServiceImpl implements MapService {
 
     private static final Set<String> STATION_TYPES = Set.of("station", "halt");
 
-    private static final Set<PlaceType> HUB_TYPES = Set.of(PlaceType.AIRPORT, PlaceType.STATION, PlaceType.BUS_STATION);
+    private static final Set<PlaceType> HUB_TYPES = Set.of(PlaceType.AIRPORT, PlaceType.STATION, PlaceType.BUS_STATION,
+            PlaceType.BORDER_CROSSING);
+
+    private static final Set<String> CHECKPOINT_WORDS = Set.of("кпп", "checkpoint");
 
     private static final Set<String> SKIPPED_CATEGORIES = Set.of("highway", "railway", "waterway");
 
@@ -187,7 +190,7 @@ public class MapServiceImpl implements MapService {
             return cached;
         }
 
-        NominatimPlace[] found = searchInNominatim(text, language);
+        NominatimPlace[] found = searchInNominatim(searchText(text), language);
 
         List<PlaceResponse> items = new ArrayList<>();
         for (NominatimPlace place : found) {
@@ -225,7 +228,8 @@ public class MapServiceImpl implements MapService {
         try {
             found = photon.get()
                     .uri(builder -> builder.path("/api/").queryParam("q", "{q}")
-                            .queryParam("countrycode", "KG").queryParam("limit", PROVIDER_RESULTS).build(text))
+                            .queryParam("countrycode", "KG").queryParam("limit", PROVIDER_RESULTS)
+                            .build(searchText(text)))
                     .header(HttpHeaders.ACCEPT_LANGUAGE, language)
                     .retrieve().body(PhotonResponse.class);
         } catch (HttpClientErrorException.TooManyRequests e) {
@@ -256,15 +260,35 @@ public class MapServiceImpl implements MapService {
     }
 
     static List<PlaceResponse> select(List<PlaceResponse> found) {
+        List<PlaceResponse> crossings = new ArrayList<>();
         List<PlaceResponse> main = new ArrayList<>();
         List<PlaceResponse> other = new ArrayList<>();
         for (PlaceResponse place : found) {
-            if (place == null || repeats(main, place) || repeats(other, place)) continue;
+            if (place == null || repeats(crossings, place) || repeats(main, place) || repeats(other, place)) continue;
             boolean settlement = place.type() == PlaceType.CITY || place.type() == PlaceType.VILLAGE;
-            (settlement || HUB_TYPES.contains(place.type()) ? main : other).add(place);
+            if (place.type() == PlaceType.BORDER_CROSSING) crossings.add(place);
+            else (settlement || HUB_TYPES.contains(place.type()) ? main : other).add(place);
         }
-        main.addAll(other);
-        return List.copyOf(main.subList(0, Math.min(MAX_RESULTS, main.size())));
+        crossings.addAll(main);
+        crossings.addAll(other);
+        return List.copyOf(crossings.subList(0, Math.min(MAX_RESULTS, crossings.size())));
+    }
+
+    static String searchText(String text) {
+        List<String> words = new ArrayList<>();
+        for (String word : text.trim().split("\\s+")) {
+            if (!CHECKPOINT_WORDS.contains(word.toLowerCase(Locale.ROOT))) words.add(word);
+        }
+        String result = String.join(" ", words);
+        return result.length() < 2 ? text.trim() : result;
+    }
+
+    static boolean checkpointName(String name) {
+        if (name == null) return false;
+        for (String word : name.toLowerCase(Locale.ROOT).split("[\\s,.«»\"()]+")) {
+            if (CHECKPOINT_WORDS.contains(word)) return true;
+        }
+        return false;
     }
 
     private static boolean repeats(List<PlaceResponse> items, PlaceResponse place) {
@@ -280,6 +304,7 @@ public class MapServiceImpl implements MapService {
         if ("railway".equals(category) && STATION_TYPES.contains(kind)
                 || "building".equals(category) && "train_station".equals(kind)) return PlaceType.STATION;
         if ("amenity".equals(category) && "bus_station".equals(kind)) return PlaceType.BUS_STATION;
+        if ("barrier".equals(category) && "border_control".equals(kind)) return PlaceType.BORDER_CROSSING;
         if (CITY_TYPES.contains(address) || "place".equals(category) && CITY_TYPES.contains(kind)) {
             return PlaceType.CITY;
         }
@@ -352,6 +377,7 @@ public class MapServiceImpl implements MapService {
         }
         if (!isLatitude(latitude) || !isLongitude(longitude)) return null;
         PlaceType type = placeType(place.category(), place.type(), place.addresstype());
+        if (type == PlaceType.PLACE && checkpointName(place.name())) type = PlaceType.BORDER_CROSSING;
         boolean hub = HUB_TYPES.contains(type);
         if (!hub && place.category() != null && SKIPPED_CATEGORIES.contains(place.category())) return null;
 

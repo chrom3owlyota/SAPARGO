@@ -1363,6 +1363,7 @@
             "AIRPORT": "Аэропорт",
             "STATION": "Станция",
             "BUS_STATION": "Автовокзал",
+            "BORDER_CROSSING": "КПП",
             "DISTRICT": "Район",
             "PLACE": "Место"
         }

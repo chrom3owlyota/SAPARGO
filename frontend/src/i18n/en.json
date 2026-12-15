@@ -1353,6 +1353,7 @@
             "AIRPORT": "Airport",
             "STATION": "Station",
             "BUS_STATION": "Bus station",
+            "BORDER_CROSSING": "Border crossing",
             "DISTRICT": "District",
             "PLACE": "Place"
         }
