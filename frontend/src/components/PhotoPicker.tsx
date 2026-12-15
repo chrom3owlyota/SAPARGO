@@ -176,24 +176,32 @@ export function PhotoReplaceButton({
 }
 export function PhotoPicker({
     limit = 6,
+    initial = [],
     onChange,
     disabled = false,
     shape = 'wide',
 }: {
     limit?: number;
+    initial?: File[];
     onChange?: (files: File[]) => void;
     disabled?: boolean;
     shape?: PhotoShape;
 }) {
     const id = useId();
     const { t } = useLanguage();
-    const [files, setFiles] = useState<{ file: File; url: string }[]>([]);
+    const urls = useRef(new Set<string>());
+    const [files, setFiles] = useState<{ file: File; url: string }[]>(() =>
+        initial.slice(0, limit).map((file) => {
+            const url = URL.createObjectURL(file);
+            urls.current.add(url);
+            return { file, url };
+        }),
+    );
     const [problems, setProblems] = useState<string[]>([]);
     const hint = t('future.photos.hint', { count: limit });
     const allProblems = photoProblemCodes
         .map((code) => t(`future.photos.${code}`, { count: limit }))
         .join(' ');
-    const urls = useRef(new Set<string>());
     useEffect(
         () => () => {
             for (const url of urls.current) URL.revokeObjectURL(url);
