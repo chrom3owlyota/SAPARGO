@@ -81,6 +81,46 @@ class AuthAccountIntegrationTest {
     }
 
     @Test
+    void registrationRejectsNamesWithDigitsOrSymbolsWithoutCreatingUser() throws Exception {
+        for (String name : List.of("123", "Айдана2", "!@?", "-Айдана", "Айдана--Мээрим")) {
+            String email = email();
+            Map<String, Object> request = registration(email, "ru");
+            request.put("name", name);
+            MockHttpSession session = new MockHttpSession();
+            json(post("/api/auth/register"), session, request)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("validation_failed"))
+                    .andExpect(jsonPath("$.fieldErrors.name").value("invalid"));
+            assertFalse(users.existsByEmailIgnoreCase(email), name);
+            mvc.perform(get("/api/account").session(session)).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void registrationAcceptsRussianKyrgyzLatinAndCompoundNames() throws Exception {
+        for (String name : List.of("Айдана", "Өмүр", "Aidan", "Айдана-Мээрим", "Айдана Мээрим")) {
+            String email = email();
+            Map<String, Object> request = registration(email, "ru");
+            request.put("name", name);
+            assertEquals(name, register(new MockHttpSession(), request).get("name").asText());
+        }
+    }
+
+    @Test
+    void nameChangeRejectsDigitsAndSymbols() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        register(session, registration(email(), "ru"));
+        for (String name : List.of("Айдана2", "!@?")) {
+            json(patch("/api/account/name"), session, Map.of("name", name))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors.name").value("invalid"));
+        }
+        json(patch("/api/account/name"), session, Map.of("name", "Өмүр"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Өмүр"));
+    }
+
+    @Test
     void registrationCreatesClientAndAuthenticatedSessionForEveryLanguage() throws Exception {
         for (String language : List.of("ru", "ky", "en")) {
             String email = email();
