@@ -385,7 +385,7 @@ function RequestForm({ item }: { item: FreeTransport }) {
                     value={values.date}
                     required
                     onError={(date) => setErrors((previous) => ({ ...previous, date }))}
-                    min={[today(), item.availableFrom.slice(0, 10)].sort().at(-1)}
+                    min={[today(), item.availableFrom.slice(0, 10)].sort((a, b) => a.localeCompare(b)).at(-1)}
                     max={new Date(Date.parse(item.availableUntil) + 21600000 - 1).toISOString().slice(0, 10)}
                     onChange={(date) => setValues({ ...values, date })}
                 />

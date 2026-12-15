@@ -128,8 +128,10 @@ export function PromotionPlans({
                             <Money value={active?.price ?? unpaid?.price ?? tariff.price} />
                         </p>
                         {active ? (
-                            <div className="promo-service-active" role="status">
-                                <span>{t('promotion.status.ACTIVE')}</span>
+                            <div className="promo-service-active">
+                                <span className="promo-service-status" role="status">
+                                    {t('promotion.status.ACTIVE')}
+                                </span>
                                 {active.endsAt && (
                                     <span className="promo-service-until">
                                         {language !== 'ky' && <>{t('promotion.until')} </>}
@@ -238,7 +240,7 @@ export function PromotionPlans({
                 <PromotionPayment
                     key={checkout
                         .map((value) => value.id)
-                        .sort()
+                        .sort((a, b) => a.localeCompare(b))
                         .join('.')}
                     items={checkout}
                     listingPublicId={listingPublicId}

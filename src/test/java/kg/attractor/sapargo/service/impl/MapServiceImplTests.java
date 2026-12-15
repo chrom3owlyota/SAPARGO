@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.dto.PlaceResponse;
 import kg.attractor.sapargo.dto.PlaceType;
 import kg.attractor.sapargo.exception.ApiException;
 import org.junit.jupiter.api.Test;
@@ -148,6 +149,55 @@ class MapServiceImplTests {
         assertEquals("kg:bishkek", en.localityKey());
         assertEquals("Bishkek", en.localityName());
         assertEquals("Bishkek", en.label());
+    }
+
+    @Test
+    void borderControlFarFromCitiesIsKept() {
+        var crossing = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("Ак-Жол",
+                "Ак-Жол, Панфиловский район, Чуйская область, Кыргызстан",
+                "42.9000", "73.4500", "border_control", "way", 221862472L, "barrier", "border_control"), "ru");
+        assertEquals(PlaceType.BORDER_CROSSING, crossing.type());
+        assertEquals("osm:way:221862472", crossing.localityKey());
+        assertEquals("Ак-Жол", crossing.localityName());
+        assertEquals(PlaceType.BORDER_CROSSING, MapServiceImpl.placeType("barrier", "border_control", "barrier"));
+    }
+
+    @Test
+    void checkpointIsFoundByItsName() {
+        var torugart = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("КПП Торугарт",
+                "КПП Торугарт, Ат-Башинский район, Нарынская область, Кыргызстан",
+                "40.5600", "75.4000", "building", "way", 20L, "building", "yes"), "ru");
+        assertEquals(PlaceType.BORDER_CROSSING, torugart.type());
+        assertEquals("osm:way:20", torugart.localityKey());
+        var cafe = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("Кафе Торугарт",
+                "Кафе Торугарт, Ат-Башинский район", "40.5600", "75.4000", "cafe", "node", 21L,
+                "amenity", "cafe"), "ru");
+        assertNull(cafe);
+    }
+
+    @Test
+    void crossingIsNotPushedOutByVillages() {
+        List<PlaceResponse> found = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            found.add(MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("Ак-Жол",
+                    "Ак-Жол, Район " + i + ", Кыргызстан", String.valueOf(41.0 + i * 0.1), "74.0000",
+                    "village", "node", 100L + i, "place", "village"), "ru"));
+        }
+        found.add(MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("Ак-Жол",
+                "Ак-Жол, Панфиловский район, Кыргызстан", "42.9000", "73.4500", "border_control",
+                "way", 221862472L, "barrier", "border_control"), "ru"));
+        List<PlaceResponse> items = MapServiceImpl.select(found);
+        assertEquals(10, items.size());
+        assertEquals(PlaceType.BORDER_CROSSING, items.get(0).type());
+    }
+
+    @Test
+    void amenityBorderControlIsCrossing() {
+        var crossing = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("КПП Ак-Жол",
+                "КПП Ак-Жол, Панфиловский район, Чуйская область", "42.9000", "73.4500", "border_control",
+                "way", 221862472L, "amenity", "border_control"), "ru");
+        assertEquals(PlaceType.BORDER_CROSSING, crossing.type());
+        assertEquals("osm:way:221862472", crossing.localityKey());
     }
 
     @Test

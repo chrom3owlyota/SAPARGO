@@ -1363,6 +1363,7 @@
             "AIRPORT": "Аэропорт",
             "STATION": "Станция",
             "BUS_STATION": "Автовокзал",
+            "BORDER_CROSSING": "КПП",
             "DISTRICT": "Район",
             "PLACE": "Место"
         }
@@ -2920,6 +2921,7 @@
         "availability": "Район и период работы",
         "budgetContact": "Бюджет и связь",
         "baggage": "Багаж",
+        "baggageSwitch": "Будет багаж",
         "titles": {
             "trip": "Я еду — новая поездка",
             "ride": "Новая заявка пассажира",

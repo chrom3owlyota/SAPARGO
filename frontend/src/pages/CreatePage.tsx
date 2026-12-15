@@ -531,22 +531,30 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         return (
             <Field id={id} name={name} label={label} error={errors[name]}>
                 {inputType === 'textarea' ? (
-                    <textarea
-                        className="sg-textarea"
-                        id={id}
-                        name={name}
-                        value={String(draft[name] ?? '')}
-                        placeholder={t(
-                            name === 'description'
-                                ? 'creationUi.contentsPlaceholder'
-                                : 'creationUi.commentPlaceholder',
-                        )}
-                        rows={3}
-                        maxLength={maxLength}
-                        aria-invalid={!!errors[name]}
-                        aria-describedby={errors[name] ? `${id}-error` : undefined}
-                        onChange={(event) => update(name, event.target.value)}
-                    />
+                    <>
+                        <textarea
+                            className="sg-textarea"
+                            id={id}
+                            name={name}
+                            value={String(draft[name] ?? '')}
+                            placeholder={t(
+                                name === 'description'
+                                    ? 'creationUi.contentsPlaceholder'
+                                    : 'creationUi.commentPlaceholder',
+                            )}
+                            rows={3}
+                            maxLength={maxLength}
+                            aria-invalid={!!errors[name]}
+                            aria-describedby={`${id}-counter${errors[name] ? ` ${id}-error` : ''}`}
+                            onChange={(event) => update(name, event.target.value)}
+                        />
+                        <p className="sg-hint create-counter" id={`${id}-counter`}>
+                            {t('create.counter', {
+                                count: String(draft[name] ?? '').length,
+                                max: maxLength ?? 1000,
+                            })}
+                        </p>
+                    </>
                 ) : inputType === 'time' ? (
                     <TimeInput
                         id={id}
@@ -671,13 +679,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         serviceOptions.length > 0 &&
         choice('serviceCategory', 'fields.serviceCategory', serviceOptions, 'fields.noServiceCategory');
     const check = (
-        name:
-            | 'allowsParcels'
-            | 'allowsBaggage'
-            | 'allowsSmallCargo'
-            | 'allowsPickupAtAddress'
-            | 'baggage'
-            | 'allowsPets',
+        name: 'allowsParcels' | 'allowsBaggage' | 'allowsSmallCargo' | 'allowsPickupAtAddress' | 'allowsPets',
     ) => (
         <button
             key={name}
@@ -1146,7 +1148,25 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                             <>
                                 {field('passengers', 'fields.passengers', 'number')}
                                 <div className="publication-creation__baggage-comment">
-                                    {check('baggage')}
+                                    <label className="publication-creation__baggage-switch">
+                                        <input
+                                            type="checkbox"
+                                            role="switch"
+                                            name="baggage"
+                                            checked={draft.baggage}
+                                            onChange={(event) => update('baggage', event.target.checked)}
+                                        />
+                                        <span
+                                            className="publication-creation__switch-track"
+                                            aria-hidden="true"
+                                        />
+                                        <span className="publication-creation__switch-text">
+                                            <strong>{t('creationUi.baggageSwitch')}</strong>
+                                            <small aria-hidden="true">
+                                                {t(draft.baggage ? 'common.yes' : 'common.no')}
+                                            </small>
+                                        </span>
+                                    </label>
                                     {commentField}
                                 </div>
                             </>

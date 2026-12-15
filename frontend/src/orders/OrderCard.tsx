@@ -1,7 +1,7 @@
 import { PublicId } from '../components/PublicId';
 import { Link } from 'react-router';
 import type { Person, Place, Vehicle } from '../types';
-import { useLanguage } from '../i18n';
+import { locales, useLanguage } from '../i18n';
 import { Avatar, DateTime, Icon, Money, RouteTitle } from '../components/ui';
 import { OrderReview } from '../components/Reviews';
 import { TripReviews } from './TripReviews';
@@ -36,7 +36,7 @@ export interface OrderRecord {
     actionKey: string;
 }
 export function OrderCard({ record }: { record: OrderRecord }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const publicationLink = usePublicationLink();
     const status =
         record.group === 'history' || (record.publication && !record.hasOrder)
@@ -76,7 +76,15 @@ export function OrderCard({ record }: { record: OrderRecord }) {
             {(record.description || record.weightKg != null) && (
                 <p className="order-card__description sg-muted">
                     {record.description}
-                    {record.weightKg != null && <span>{t('card.weight', { weight: record.weightKg })}</span>}
+                    {record.weightKg != null && (
+                        <span>
+                            {t('card.weight', {
+                                weight: new Intl.NumberFormat(locales[language]).format(
+                                    Number(record.weightKg),
+                                ),
+                            })}
+                        </span>
+                    )}
                 </p>
             )}
             {record.dimensions && <p className="order-card__description sg-muted">{record.dimensions}</p>}
