@@ -126,6 +126,7 @@ public class RideRequestServiceImpl implements RideRequestService {
         if (!departureAt.getOffset().equals(ZoneOffset.ofHours(6))) throw invalid("departureAt", "invalid");
         if (!departureAt.isAfter(now())) throw invalid("departureAt", "must_be_future");
         DateLimit.check("departureAt", departureAt, now());
+        RoutePoints.requireDifferent(request.from(), request.to());
         ride.setFrom(location(request.from()));
         ride.setTo(location(request.to()));
         ride.setDepartureAt(departureAt);

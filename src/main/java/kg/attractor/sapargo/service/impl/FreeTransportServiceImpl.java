@@ -125,6 +125,7 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         transport.setContactMethod(request.contactMethod());
         transport.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         transport.setMode(request.mode());
+        RoutePoints.requireDifferent(request.from(), request.to());
         transport.setFrom(location(request.from()));
         transport.setTo(location(request.to()));
         transport.setArea(location(request.area()));
