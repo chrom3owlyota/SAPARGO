@@ -439,6 +439,24 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         assert.equal(writes.length, 0);
         assert.ok(document.querySelector('#register-name-error')!.textContent!.includes('100'));
         assert.ok(document.querySelector('#register-password-error')!.textContent!.includes('72'));
+        for (const name of ['123', 'Айдана2', '!@?']) {
+            await change('#register-name', name);
+            await submit('#register-form');
+            assert.equal(writes.length, 0, name);
+            assert.equal(
+                document.querySelector('#register-name-error')!.textContent,
+                'Введите имя буквами. Между частями имени можно ставить пробелы, дефисы и апострофы.',
+                name,
+            );
+            assert.match(input('#register-name').getAttribute('aria-describedby')!, /register-name-error/);
+        }
+        for (const name of ['Айдана', 'Өмүр', 'Aidan', 'Айдана-Мээрим']) {
+            await change('#register-name', name);
+            await submit('#register-form');
+            assert.equal(document.querySelector('#register-name-error'), null, name);
+        }
+        await change('#register-password', 'short');
+        await change('#register-passwordConfirmation', 'short');
         await change('#register-name', 'Valid Name');
         await change('#register-password', 'я'.repeat(37));
         await change('#register-passwordConfirmation', 'я'.repeat(37));
