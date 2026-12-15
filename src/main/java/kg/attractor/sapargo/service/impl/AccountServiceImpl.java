@@ -150,11 +150,6 @@ public class AccountServiceImpl implements AccountService {
             return new VehicleCreationResult(vehicle, authorities);
         });
 
-        if (result == null) {
-            throw new ApiException(
-                    HttpStatus.INTERNAL_SERVER_ERROR, "internal_error");
-        }
-
         refreshAuthentication(
                 result.authorities(), httpRequest, httpResponse);
 
