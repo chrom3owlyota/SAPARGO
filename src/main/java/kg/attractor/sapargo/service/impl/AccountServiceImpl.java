@@ -85,6 +85,7 @@ public class AccountServiceImpl implements AccountService {
     @Override
     @Transactional
     public AccountResponse updateName(NameUpdateRequest request) {
+        AccountRules.validateName(request.name());
         User user = userService.getCurrentUser();
         user.setName(request.name());
         return toResponse(userService.save(user));

@@ -316,7 +316,8 @@
         },
         "name": {
             "required": "Укажите имя.",
-            "invalid_length": "Имя должно содержать от {nameMinLength} до {nameMaxLength} символов."
+            "invalid_length": "Имя должно содержать от {nameMinLength} до {nameMaxLength} символов.",
+            "invalid": "Введите имя буквами. Между частями имени можно ставить пробелы, дефисы и апострофы."
         },
         "password": {
             "required": "Укажите пароль.",

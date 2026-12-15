@@ -101,6 +101,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private void validateRegistration(RegisterRequest request) {
+        AccountRules.validateName(request.name());
         AccountRules.validatePassword(request.password(), request.passwordConfirmation());
         if (userService.existsByEmail(request.email())) {
             throw emailTaken();
