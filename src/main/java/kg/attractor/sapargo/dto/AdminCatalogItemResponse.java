@@ -17,6 +17,7 @@ public record AdminCatalogItemResponse(
         boolean editable,
         int sortOrder,
         List<String> appliesTo,
+        Integer maxPassengers,
         long usageCount,
         boolean deletable,
         OffsetDateTime createdAt,

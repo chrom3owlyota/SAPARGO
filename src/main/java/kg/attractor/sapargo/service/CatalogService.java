@@ -14,5 +14,7 @@ public interface CatalogService {
 
     String requireApplicable(CatalogKind kind, String code, String usage, String field);
 
+    int maxPassengers(String vehicleType);
+
     boolean cargoVehicle(String code);
 }
