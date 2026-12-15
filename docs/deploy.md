@@ -40,3 +40,13 @@ sudo -n docker compose -f compose.yaml -f compose.server.yaml logs --tail=100 ap
 ## Настройка с нуля
 
 Один раз запускается `deploy/setup-ci.ps1`: он создаёт ключ для CI и кладёт его в секреты репозитория и на сервер. Выкладку можно поставить на паузу переменной репозитория `SAPARGO_DEPLOY_ENABLED=false`.
+
+## Сервер
+
+Демо-сервер `95.85.47.136`, 2 ГБ памяти. Поверх `compose.yaml` используется `compose.server.yaml`: приложению 1 ГБ (heap 512 МБ), PostgreSQL 512 МБ. Расход смотреть через `docker stats --no-stream`.
+
+Приложение слушает только `127.0.0.1:18080`, снаружи его отдаёт Nginx по HTTPS (`deploy/nginx.conf`, сертификат Certbot в `/etc/letsencrypt/live/sapargo-ip/`). Применить конфиг из `/opt/sapargo` - `sudo bash deploy/apply-nginx.sh`, при ошибке он вернёт прошлый. Проверить продление - `sudo /snap/bin/certbot renew --cert-name sapargo-ip --dry-run`.
+
+Проект Compose называется `sapargo-demo`, база и пароль в отдельных томах, профиль `mentor` с демо-данными. Cookie сессии с `Secure`, поэтому только HTTPS. Сессии лежат в PostgreSQL, выкладка никого не разлогинивает.
+
+Имя проекта не менять и тома не удалять, в них вся история. Перед выкладкой с миграциями скрипт сам делает бэкап базы.
