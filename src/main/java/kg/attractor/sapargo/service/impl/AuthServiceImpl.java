@@ -72,10 +72,6 @@ public class AuthServiceImpl implements AuthService {
             throw exception;
         }
 
-        if (result == null) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "internal_error");
-        }
-
         authenticateAfterRegistration(result.user(), httpRequest, httpResponse);
         return toResponse(result.user(), result.vehicle());
     }
