@@ -162,11 +162,16 @@ export function AnimalRecipientFields({
                     name="recipient.handoverComment"
                     maxLength={1000}
                     value={recipient.handoverComment}
+                    aria-invalid={!!errors['recipient.handoverComment']}
+                    aria-describedby={`${id}-comment-counter${errors['recipient.handoverComment'] ? ` ${id}-comment-error` : ''}`}
                     onChange={(event) => {
                         recipient.setComment(event.target.value);
                         clearErrors('recipient.handoverComment');
                     }}
                 />
+                <p className="sg-hint create-counter" id={`${id}-comment-counter`}>
+                    {t('create.counter', { count: recipient.handoverComment.length, max: 1000 })}
+                </p>
             </Field>
         </fieldset>
     );

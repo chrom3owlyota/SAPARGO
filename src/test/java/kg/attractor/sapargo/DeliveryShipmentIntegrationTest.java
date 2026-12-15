@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
@@ -141,6 +142,39 @@ class DeliveryShipmentIntegrationTest {
         mvc.perform(get(path)).andExpect(jsonPath("$.size").isEmpty()).andExpect(jsonPath("$.dimensions").isEmpty());
     }
 
+    @Test
+    void parcelDescriptionAndHandoverCommentAcceptOneThousandCharacters() throws Exception {
+        String description = "я".repeat(1000);
+        String comment = "к".repeat(1000);
+        Scenario scenario = scenario("parcel-orders");
+        scenario.body().put("description", description);
+        scenario.body().put("recipient", Map.of("type", "SENDER", "handoverComment", comment));
+        String id = json.readTree(create(scenario.path(), sender, scenario.body())).get("id").asText();
+        String path = "/api/parcel-orders/" + id;
+        mvc.perform(get(path)).andExpect(jsonPath("$.description").value(description));
+        mvc.perform(get(path + "/recipient").with(user(sender.getEmail())))
+                .andExpect(jsonPath("$.handoverComment").value(comment));
+
+        scenario.body().put("description", "я".repeat(1001));
+        expectInvalid(post(scenario.path()), scenario.body(), "description");
+        expectInvalid(put(path), scenario.body(), "description");
+
+        scenario.body().put("description", description);
+        Map<String, Object> longComment = Map.of("type", "SENDER", "handoverComment", "к".repeat(1001));
+        scenario.body().put("recipient", longComment);
+        expectInvalid(post(scenario.path()), scenario.body(), "recipient.handoverComment");
+        expectInvalid(put(path), scenario.body(), "recipient.handoverComment");
+        expectInvalid(patch(path + "/recipient"), Map.of("recipient", longComment), "recipient.handoverComment");
+        mvc.perform(get(path + "/recipient").with(user(sender.getEmail())))
+                .andExpect(jsonPath("$.handoverComment").value(comment));
+
+        scenario.body().put("recipient", Map.of("type", "SENDER", "handoverComment", ""));
+        update(path, scenario.body());
+        mvc.perform(get(path)).andExpect(jsonPath("$.description").value(description));
+        mvc.perform(get(path + "/recipient").with(user(sender.getEmail())))
+                .andExpect(jsonPath("$.handoverComment").isEmpty());
+    }
+
     private Scenario scenario(String kind) throws Exception {
         Map<String, Object> point = Map.of("label", "Test", "latitude", 42.87, "longitude", 74.59,
                 "localityKey", "shipment:" + UUID.randomUUID(), "localityName", "Бишкек");
@@ -201,6 +235,13 @@ class DeliveryShipmentIntegrationTest {
                 .andExpect(status().isOk());
         entities.flush();
         entities.clear();
+    }
+
+    private void expectInvalid(MockHttpServletRequestBuilder request, Object body, String field) throws Exception {
+        mvc.perform(request.with(user(sender.getEmail())).with(csrf())
+                        .contentType("application/json").content(json.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['" + field + "']").exists());
     }
 
     private Map<String, Object> receiver() {
