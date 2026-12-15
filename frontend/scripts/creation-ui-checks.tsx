@@ -76,6 +76,7 @@ let failure: 'none' | 'network' | 'validation' = 'none';
 let release: (() => void) | undefined;
 let hold = false;
 let failPhotos = false;
+let uploadedPhotos: string[] = [];
 let freeRows: FreeTransportRequest[] = [];
 let freeRecipientReads = 0;
 let freePost: Record<string, unknown> | undefined;
@@ -347,6 +348,20 @@ export async function run() {
                 active: true,
             });
         if (url.pathname.endsWith('/unread-count')) return Response.json({ count: 0 });
+        if (url.pathname === '/api/photos' && url.searchParams.get('ownerId') === 'existing-parcel')
+            return Response.json([
+                {
+                    id: 'source-photo',
+                    url: '/api/photos/source-photo/content',
+                    createdAt: '2026-12-01T10:00:00Z',
+                },
+            ]);
+        if (url.pathname === '/api/photos/source-photo/content')
+            return new Response(new Blob(['source'], { type: 'image/png' }), {
+                headers: { 'Content-Type': 'image/png' },
+            });
+        if (url.pathname === '/api/photos' && options?.method === 'POST' && !failPhotos)
+            uploadedPhotos = (options.body as FormData).getAll('files').map((file) => (file as File).name);
         if (url.pathname.includes('photos'))
             return options?.method === 'POST' && failPhotos
                 ? Response.json({ code: 'request_failed' }, { status: 500 })
@@ -936,6 +951,23 @@ export async function run() {
     assert.equal(posts.length, beforePhoto + 1, 'Photo recovery never repeats the publication POST');
     assert.equal(sessionStorage.getItem(`sapargo.publicationDraft.${account.id}.parcel`), null);
     failPhotos = false;
+
+    uploadedPhotos = [];
+    const nodeFile = globalThis.File;
+    globalThis.File = window.File;
+    await mount(examples.parcel, '/create.html?type=parcel&repeat=existing-parcel');
+    await settle(() => !document.querySelector('select:disabled'));
+    await next();
+    await settle(
+        () => document.querySelectorAll('.photo-picker .photo-tile:not(.photo-tile--add)').length === 1,
+    );
+    await next();
+    await next();
+    await next();
+    await settle(() => path.startsWith('/details.html'));
+    assert.equal(posts.at(-1)!.__path, '/api/parcel-orders');
+    assert.deepEqual(uploadedPhotos, ['source-photo.png'], 'Repeat publishes the source photos');
+    globalThis.File = nodeFile;
     URL.createObjectURL = originalObjectUrl;
     URL.revokeObjectURL = originalRevoke;
 
