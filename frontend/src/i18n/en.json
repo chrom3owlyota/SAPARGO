@@ -2876,6 +2876,7 @@
         "availability": "Area and working period",
         "budgetContact": "Budget and contact",
         "baggage": "Baggage",
+        "baggageSwitch": "I'll have baggage",
         "titles": {
             "trip": "I'm driving — new trip",
             "ride": "New passenger request",
