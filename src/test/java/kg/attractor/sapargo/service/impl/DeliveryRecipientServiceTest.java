@@ -84,7 +84,8 @@ class DeliveryRecipientServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Айгүл", "Анна-Мария", "Анна‑Мария", "O’Connor", "O'Connor", "Айгүл Асанова"})
+    @ValueSource(strings = {"Айгүл", "Анна-Мария", "Анна‑Мария", "O’Connor", "O'Connor", "Айгүл Асанова",
+            "Айгүл  Асанова", "Хосе\u0301"})
     void acceptsRecipientNamesAndTrimsSpaces(String name) {
         var input = new AnimalRecipientRequest(AnimalRecipientType.OTHER, " " + name + " ",
                 "755123456", "KG", null);
@@ -92,7 +93,8 @@ class DeliveryRecipientServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Айгүл2", "Анна@Мария", "O’", "Анна--Мария"})
+    @ValueSource(strings = {"Айгүл2", "Анна@Мария", "O’", "Анна--Мария", "-Анна", "Анна -Мария", "Анна- Мария",
+            "\u0301Анна", "Анна\tМария"})
     void rejectsInvalidRecipientNames(String name) {
         var input = new AnimalRecipientRequest(AnimalRecipientType.OTHER, name, "755123456", "KG", null);
         var exception = assertThrows(ApiException.class, () -> DeliveryRecipients.create(sender, input));
