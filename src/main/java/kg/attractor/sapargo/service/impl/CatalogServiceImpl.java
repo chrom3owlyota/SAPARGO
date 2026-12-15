@@ -57,6 +57,14 @@ public class CatalogServiceImpl implements CatalogService {
     }
 
     @Override
+    public int maxPassengers(String vehicleType) {
+        if (vehicleType == null) return CatalogItem.MAX_PASSENGERS;
+        return items.findByKindAndCode(CatalogKind.VEHICLE_TYPE, vehicleType)
+                .map(CatalogItem::getMaxPassengers)
+                .orElse(CatalogItem.MAX_PASSENGERS);
+    }
+
+    @Override
     public boolean cargoVehicle(String code) {
         if (code == null) return false;
         return items.findByKindAndCode(CatalogKind.VEHICLE_TYPE, code)
@@ -71,6 +79,6 @@ public class CatalogServiceImpl implements CatalogService {
 
     private static CatalogItemResponse response(CatalogItem item) {
         return new CatalogItemResponse(item.getKind(), item.getCode(), item.getNameRu(), item.getNameKy(),
-                item.getSortOrder(), item.isActive(), List.copyOf(item.getAppliesTo()));
+                item.getSortOrder(), item.isActive(), List.copyOf(item.getAppliesTo()), item.getMaxPassengers());
     }
 }

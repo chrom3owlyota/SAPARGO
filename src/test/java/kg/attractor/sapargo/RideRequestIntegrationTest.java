@@ -141,6 +141,29 @@ class RideRequestIntegrationTest {
     }
 
     @Test
+    void passengerCountIsLimitedByVehicleType() throws Exception {
+        User passenger = account("+996700123456");
+        for (var limit : List.of(Map.entry("CAR", 3), Map.entry("MINIVAN", 6))) {
+            Map<String, Object> tooMany = body(future(1));
+            tooMany.put("vehicleType", limit.getKey());
+            tooMany.put("passengers", limit.getValue() + 1);
+            create(passenger, tooMany)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors.passengers").value("out_of_range"));
+            Map<String, Object> allowed = body(future(1));
+            allowed.put("vehicleType", limit.getKey());
+            allowed.put("passengers", limit.getValue());
+            create(passenger, allowed).andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.passengers").value(limit.getValue()));
+        }
+        Map<String, Object> anyType = body(future(1));
+        anyType.put("passengers", 8);
+        create(passenger, anyType).andExpect(status().isCreated());
+        assertEquals(3L, jdbc.queryForObject("select count(*) from ride_requests where passenger_id = ?",
+                Long.class, passenger.getId()));
+    }
+
+    @Test
     void searchFindsOnlyOpenFutureRequestsByLocalityAndDateNearestFirst() throws Exception {
         User passenger = account("+996700123456");
         OffsetDateTime later = future(2).withHour(18);

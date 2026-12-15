@@ -253,6 +253,9 @@
         "phone": "+996 700 123 456"
     },
     "fieldErrors": {
+        "passengers": {
+            "out_of_range": "Enter 1 to {max} passengers."
+        },
         "required": "Fill in this field.",
         "invalid_email": "Enter a valid email.",
         "invalid_length": "Invalid value length.",
@@ -2538,6 +2541,9 @@
         "nameRu": "Name in Russian *",
         "nameKy": "Name in Kyrgyz *",
         "sortOrder": "Display order *",
+        "maxPassengers": "Max passengers *",
+        "maxPassengersHint": "From 1 to 8. Limits the number of passengers in “I need a ride” requests with this vehicle type.",
+        "maxPassengersValue": "Max passengers: {count}",
         "active": "Active",
         "inactive": "Disabled",
         "system": "Built-in value",

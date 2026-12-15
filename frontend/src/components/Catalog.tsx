@@ -11,6 +11,11 @@ export interface CatalogItem {
     nameKy: string;
     active?: boolean;
     appliesTo?: string[];
+    maxPassengers?: number | null;
+}
+export const DEFAULT_MAX_PASSENGERS = 8;
+export function passengerLimit(items: CatalogItem[] | undefined, code: string) {
+    return items?.find((item) => item.code === code)?.maxPassengers ?? DEFAULT_MAX_PASSENGERS;
 }
 const labelKeys: Record<EditableCatalog, string> = {
     ANIMAL_TYPE: 'animalType',
