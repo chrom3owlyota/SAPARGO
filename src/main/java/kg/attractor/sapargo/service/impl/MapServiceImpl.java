@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class MapServiceImpl implements MapService {
@@ -38,7 +39,7 @@ public class MapServiceImpl implements MapService {
 
     private static final int CACHE_SIZE = 500;
 
-    private static final long NOMINATIM_PAUSE_MILLIS = 1000;
+    private static final long NOMINATIM_PAUSE_NANOS = Duration.ofSeconds(1).toNanos();
     private static final long PHOTON_PAUSE_NANOS = Duration.ofMillis(250).toNanos();
 
     private static final Set<String> CITY_TYPES = Set.of("city", "town");
@@ -168,7 +169,7 @@ public class MapServiceImpl implements MapService {
     private final Map<String, PlacesResponse> placesCache = createCache();
     private final Map<String, PlacesResponse> suggestionsCache = createCache();
     private final Map<String, RouteResponse> routeCache = createCache();
-    private long lastNominatimCallMillis = 0;
+    private long nextNominatimCallNanos = System.nanoTime();
     private long nextPhotonCallNanos = System.nanoTime();
 
     public MapServiceImpl(@Value("${sapargo.maps.nominatim-url}") String nominatimUrl,
@@ -461,17 +462,22 @@ public class MapServiceImpl implements MapService {
         return 2 * earthRadiusKm * Math.asin(Math.sqrt(a));
     }
 
-    private synchronized void waitForNominatim() {
-        long wait = lastNominatimCallMillis + NOMINATIM_PAUSE_MILLIS - System.currentTimeMillis();
+    private void waitForNominatim() {
+        long wait = reserveNominatimRequest() - System.nanoTime();
         if (wait > 0) {
             try {
-                Thread.sleep(wait);
+                TimeUnit.NANOSECONDS.sleep(wait);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "map_unavailable");
             }
         }
-        lastNominatimCallMillis = System.currentTimeMillis();
+    }
+
+    synchronized long reserveNominatimRequest() {
+        long slot = Math.max(System.nanoTime(), nextNominatimCallNanos);
+        nextNominatimCallNanos = slot + NOMINATIM_PAUSE_NANOS;
+        return slot;
     }
 
     @Override
