@@ -316,7 +316,8 @@
         },
         "name": {
             "required": "Аты-жөнүңүздү жазыңыз.",
-            "invalid_length": "Аты-жөнү {nameMinLength}–{nameMaxLength} белгиден турушу керек."
+            "invalid_length": "Аты-жөнү {nameMinLength}–{nameMaxLength} белгиден турушу керек.",
+            "invalid": "Атын тамгалар менен жазыңыз. Аттын бөлүктөрүнүн ортосуна боштук, дефис же апостроф коюуга болот."
         },
         "password": {
             "required": "Сырсөздү жазыңыз.",
