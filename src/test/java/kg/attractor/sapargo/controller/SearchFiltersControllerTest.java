@@ -53,7 +53,7 @@ class SearchFiltersControllerTest {
         var page = new PageResponse<CargoRequestResponse>(List.of(), 2, 10, 31);
         when(publications.searchCargo("from", "to", date, "PORTER",
                 CargoSort.PRICE_DESC, limit, 2, 10)).thenReturn(page);
-        assertSame(page, new CargoRequestController(publications).search("from", "to", date,
+        assertSame(page, new CargoRequestController(publications, mock(CargoRequestService.class)).search("from", "to", date,
                 "PORTER", CargoSort.PRICE_DESC, "500.25", null, 2, 10));
         when(publications.searchAnimals("from", "to", date, "TRUCK",
                 CargoSort.PUBLISHED, limit, 2, 10)).thenReturn(page);

@@ -10,6 +10,7 @@ import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.CargoRequestKind;
+import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.CatalogKind;
 import kg.attractor.sapargo.models.enums.CatalogUsage;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
@@ -120,6 +121,18 @@ public class CargoRequestServiceImpl implements CargoRequestService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public String getTelegramContact(java.util.UUID id, CargoRequestKind kind) {
+        CargoRequest request = findEntity(id);
+        User owner = userService.getCurrentUser();
+        if (request.getRequestType() != kind || !request.getClient().getId().equals(owner.getId())
+                || request.getContactMethod() != ContactMethod.TELEGRAM) {
+            throw OfferMapper.notFound();
+        }
+        return request.getTelegramContact();
+    }
+
+    @Override
     @Transactional
     public CargoRequest update(CargoRequest cargoRequest, CargoRequestCreateRequest request) {
         restrictionService.requireCanAct(cargoRequest.getClient());
@@ -162,7 +175,8 @@ public class CargoRequestServiceImpl implements CargoRequestService {
             if (!sizeErrors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", sizeErrors);
         }
         cargoRequest.setContactMethod(request.contactMethod());
-        cargoRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
+        cargoRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(),
+                request.telegramContact() == null ? cargoRequest.getTelegramContact() : request.telegramContact()));
         cargoRequest.setFrom(toLocation(request.from()));
         cargoRequest.setTo(toLocation(request.to()));
         cargoRequest.setDepartureAt(request.departureAt());
@@ -196,7 +210,8 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         String serviceCategory = optionalCatalogValue(CatalogKind.SERVICE_CATEGORY,
                 animalRequest.getServiceCategory(), request.serviceCategory(), CatalogUsage.ANIMALS);
         animalRequest.setContactMethod(request.contactMethod());
-        animalRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
+        animalRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(),
+                request.telegramContact() == null ? animalRequest.getTelegramContact() : request.telegramContact()));
         animalRequest.setFrom(toLocation(request.from()));
         animalRequest.setTo(toLocation(request.to()));
         animalRequest.setDepartureAt(request.departureAt());

@@ -142,10 +142,12 @@ public class RideRequestServiceImpl implements RideRequestService {
         ride.setVehicleType(vehicleType);
         ride.setDesiredPrice(request.desiredPrice());
         ride.setComment(trimToNull(request.comment()));
+        String savedTelegram = ride.getTelegramContact();
         ride.setContactMethod(request.contactMethod());
         ride.setTelegramContact(null);
         if (request.contactMethod() == ContactMethod.TELEGRAM) {
-            String contact = request.telegramContact() == null ? ride.getPassenger().getPhone() : request.telegramContact();
+            String contact = request.telegramContact() != null ? request.telegramContact()
+                    : savedTelegram != null ? savedTelegram : ride.getPassenger().getPhone();
             ride.setTelegramContact(TelegramContacts.normalize(contact));
         }
     }

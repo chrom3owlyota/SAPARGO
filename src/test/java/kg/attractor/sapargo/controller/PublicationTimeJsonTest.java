@@ -9,6 +9,7 @@ import kg.attractor.sapargo.dto.ParcelOrderResponse;
 import kg.attractor.sapargo.models.enums.ParcelOrderStatus;
 import kg.attractor.sapargo.service.ParcelOrderService;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
+import kg.attractor.sapargo.service.CargoRequestService;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -41,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PublicationTimeJsonTest {
     @Autowired MockMvc mvc;
     @MockitoBean PublicationService publications;
+    @MockitoBean CargoRequestService cargoRequests;
     @MockitoBean ParcelOrderService parcels;
 
     private static final ZoneOffset BISHKEK = ZoneOffset.ofHours(6);
