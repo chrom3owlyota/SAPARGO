@@ -334,6 +334,64 @@ class AnimalRecipientIntegrationTest {
         assertEquals(phone, users.findById(sender.getId()).orElseThrow().getPhone());
     }
 
+    @Test
+    void animalTelegramIsReturnedToOwnerAndKeptWhenEditOmitsIt() throws Exception {
+        var payload = body(null);
+        payload.putAll(Map.of("contactMethod", "TELEGRAM", "telegramContact", "t.me/first_contact"));
+        String created = mvc.perform(post("/api/animal-requests").with(user(sender.getEmail())).with(csrf())
+                        .contentType("application/json").content(json.writeValueAsString(payload)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String id = json.readTree(created).get("id").asText();
+        String path = "/api/animal-requests/" + id;
+        String contactPath = path + "/telegram-contact";
+        mvc.perform(get(contactPath).with(user(sender.getEmail())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.telegramContact").value("@first_contact"));
+        mvc.perform(get(contactPath).with(user(other.getEmail()))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/cargo-requests/" + id + "/telegram-contact").with(user(sender.getEmail())))
+                .andExpect(status().isNotFound());
+
+        payload.remove("telegramContact");
+        payload.put("budget", 1500);
+        mvc.perform(put(path).with(user(sender.getEmail())).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(payload))).andExpect(status().isOk());
+        entities.flush();
+        entities.clear();
+        mvc.perform(get(contactPath).with(user(sender.getEmail())))
+                .andExpect(jsonPath("$.telegramContact").value("@first_contact"));
+
+        payload.put("telegramContact", "@second_contact");
+        mvc.perform(put(path).with(user(sender.getEmail())).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(payload))).andExpect(status().isOk());
+        mvc.perform(get(contactPath).with(user(sender.getEmail())))
+                .andExpect(jsonPath("$.telegramContact").value("@second_contact"));
+
+        payload.put("contactMethod", "CALL");
+        payload.remove("telegramContact");
+        mvc.perform(put(path).with(user(sender.getEmail())).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(payload))).andExpect(status().isOk());
+        mvc.perform(get(contactPath).with(user(sender.getEmail()))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rideTelegramIsKeptWhenEditOmitsIt() throws Exception {
+        var payload = body(null);
+        for (String key : List.of("animalType", "animalCount", "vehicleType", "budget")) payload.remove(key);
+        payload.putAll(Map.of("passengers", 1, "baggage", false, "contactMethod", "TELEGRAM",
+                "telegramContact", "@ride_contact"));
+        String created = mvc.perform(post("/api/ride-requests").with(user(sender.getEmail())).with(csrf())
+                        .contentType("application/json").content(json.writeValueAsString(payload)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String path = "/api/ride-requests/" + json.readTree(created).get("id").asText();
+        payload.remove("telegramContact");
+        payload.put("comment", "Другой комментарий");
+        mvc.perform(put(path).with(user(sender.getEmail())).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(payload))).andExpect(status().isOk());
+        entities.flush();
+        entities.clear();
+        mvc.perform(get(path + "/telegram-contact").with(user(sender.getEmail())))
+                .andExpect(jsonPath("$.telegramContact").value("@ride_contact"));
+    }
+
     private Map<String, Object> otherRecipient() {
         return Map.of("type", "OTHER", "name", " " + NAME + " ", "phone", "755 123-456", "phoneCountry", "KG", "handoverComment", " " + COMMENT + " ");
     }

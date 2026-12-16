@@ -5,7 +5,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import kg.attractor.sapargo.dto.*;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.CargoSort;
+import kg.attractor.sapargo.service.CargoRequestService;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -16,7 +18,11 @@ import java.util.UUID;
 @RestController
 public class CargoRequestController {
     private final PublicationService publications;
-    public CargoRequestController(PublicationService publications) { this.publications = publications; }
+    private final CargoRequestService cargo;
+    public CargoRequestController(PublicationService publications, CargoRequestService cargo) {
+        this.publications = publications;
+        this.cargo = cargo;
+    }
     @Operation(summary = "Опубликовать заявку на грузоперевозку",
             description = "Клиент с телефоном. CargoRequestCreateRequest. 201 CargoRequestResponse.")
     @ApiResponse(responseCode = "201", description = "Созданная запись", useReturnTypeSchema = true)
@@ -59,6 +65,14 @@ public class CargoRequestController {
     @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
     @GetMapping("/api/cargo-requests/{id}")
     public CargoRequestResponse findById(@PathVariable UUID id) { return publications.getCargo(id); }
+    @Operation(summary = "Получить контакт Telegram по грузовой заявке",
+            description = "Приватный контакт своей заявки для формы редактирования. Постороннему пользователю или заявке без Telegram возвращается 404.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
+    @GetMapping("/api/cargo-requests/{id}/telegram-contact")
+    public TelegramContactRequest telegram(@PathVariable UUID id) {
+        return new TelegramContactRequest(cargo.getTelegramContact(id, CargoRequestKind.CARGO));
+    }
     @Operation(summary = "Посмотреть свои грузовые заявки",
             description = "Вошедший. scope/page/size. 200 страница своих CargoRequestResponse.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)

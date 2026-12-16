@@ -2,6 +2,7 @@ package kg.attractor.sapargo.controller;
 import kg.attractor.sapargo.config.*;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
+import kg.attractor.sapargo.service.CargoRequestService;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CargoRequestSecurityTest {
     @Autowired MockMvc mvc;
     @MockitoBean PublicationService publications;
+    @MockitoBean CargoRequestService cargoRequests;
     @Test void feedIsPublicAndFiltersAreOptional() throws Exception {
         when(publications.searchCargo(null, null, null, null, null, 0, 20)).thenReturn(new PageResponse<>(List.of(), 0, 20, 0));
         mvc.perform(get("/api/cargo-requests"))

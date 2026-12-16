@@ -10,6 +10,8 @@ import kg.attractor.sapargo.dto.AnimalCountRequest;
 import kg.attractor.sapargo.service.CargoRequestService;
 import kg.attractor.sapargo.dto.CargoRequestResponse;
 import kg.attractor.sapargo.dto.PageResponse;
+import kg.attractor.sapargo.dto.TelegramContactRequest;
+import kg.attractor.sapargo.models.enums.CargoRequestKind;
 import kg.attractor.sapargo.models.enums.CargoSort;
 import kg.attractor.sapargo.service.impl.PublicationService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -58,6 +60,15 @@ public class AnimalRequestController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateCount(@PathVariable UUID id, @Valid @RequestBody AnimalCountRequest request) {
         cargo.updateAnimalCount(id, request.animalCount().intValueExact());
+    }
+
+    @Operation(summary = "Получить контакт Telegram по заявке на перевозку животных",
+            description = "Приватный контакт своей заявки для формы редактирования. Постороннему пользователю или заявке без Telegram возвращается 404.")
+    @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Запись не найдена или недоступна (not_found)")
+    @GetMapping("/api/animal-requests/{id}/telegram-contact")
+    public TelegramContactRequest telegram(@PathVariable UUID id) {
+        return new TelegramContactRequest(cargo.getTelegramContact(id, CargoRequestKind.ANIMALS));
     }
 
     @Operation(summary = "Найти заявки на перевозку животных",
