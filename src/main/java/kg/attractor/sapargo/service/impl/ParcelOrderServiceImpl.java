@@ -108,6 +108,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         }
         order.setContactMethod(request.contactMethod());
         order.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
+        RoutePoints.requireDifferent(request.from(), request.to());
         order.setFrom(toLocation(request.from()));
         order.setTo(toLocation(request.to()));
         order.setCategory(catalog.requireActive(CatalogKind.PARCEL_CATEGORY, request.category(), "category"));

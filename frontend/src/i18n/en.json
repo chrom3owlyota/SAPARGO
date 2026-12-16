@@ -253,6 +253,9 @@
         "phone": "+996 700 123 456"
     },
     "fieldErrors": {
+        "to": {
+            "same_as_from": "“To” is the same as “From”. Choose a different destination."
+        },
         "passengers": {
             "out_of_range": "Enter 1 to {max} passengers."
         },
@@ -1102,6 +1105,7 @@
             "sent": "Request sent. Wait for the driver's confirmation.",
             "cancel": "Cancel request",
             "cancelConfirm": "Cancel your request for this trip?",
+            "ownerCancelConfirm": "Cancel the passenger's confirmed request?",
             "cancelled": "Request cancelled.",
             "noSeats": "No seats available. New requests are not accepted.",
             "noPassengers": "On this trip the driver takes parcels only.",

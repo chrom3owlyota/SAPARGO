@@ -175,8 +175,9 @@ public class CargoRequestServiceImpl implements CargoRequestService {
             if (!sizeErrors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", sizeErrors);
         }
         cargoRequest.setContactMethod(request.contactMethod());
-        cargoRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(),
-                request.telegramContact() == null ? cargoRequest.getTelegramContact() : request.telegramContact()));
+        cargoRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
+        RoutePoints.requireDifferent(request.from(), request.to());
+        RoutePoints.requireDifferent(request.from(), request.to());
         cargoRequest.setFrom(toLocation(request.from()));
         cargoRequest.setTo(toLocation(request.to()));
         cargoRequest.setDepartureAt(request.departureAt());
@@ -210,8 +211,9 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         String serviceCategory = optionalCatalogValue(CatalogKind.SERVICE_CATEGORY,
                 animalRequest.getServiceCategory(), request.serviceCategory(), CatalogUsage.ANIMALS);
         animalRequest.setContactMethod(request.contactMethod());
-        animalRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(),
-                request.telegramContact() == null ? animalRequest.getTelegramContact() : request.telegramContact()));
+        animalRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
+        RoutePoints.requireDifferent(request.from(), request.to());
+        RoutePoints.requireDifferent(request.from(), request.to());
         animalRequest.setFrom(toLocation(request.from()));
         animalRequest.setTo(toLocation(request.to()));
         animalRequest.setDepartureAt(request.departureAt());

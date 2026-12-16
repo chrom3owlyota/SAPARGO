@@ -390,7 +390,7 @@ class PrototypeFlowIntegrationTest {
                 departure, seats, parcels, false, null, seats == 0 ? null : new BigDecimal("700"))));
     }
     private LocationRequest location(String label) {
-        return new LocationRequest(label, new BigDecimal("42.87"), new BigDecimal("74.59"), routeKey, "Бишкек");
+        return new LocationRequest(label, new BigDecimal("42.87"), TestPoints.longitude(label), routeKey, "Бишкек");
     }
     private static OffsetDateTime future() { return OffsetDateTime.now(ZoneOffset.ofHours(6)).plusDays(1); }
 }
