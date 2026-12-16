@@ -4,6 +4,7 @@ import { DateInput, TimeInput } from '../components/DateInput';
 import {
     CatalogLabel,
     CatalogSelect,
+    passengerLimit,
     useCatalog,
     useCatalogLabel,
     useCatalogOptions,
@@ -46,7 +47,7 @@ import {
 import type { AnimalRecipient, Publication, PublicationType } from '../types';
 import { TripCapabilities } from '../components/TripCapabilities';
 import { PhotoPicker } from '../components/PhotoPicker';
-import { Photos, uploadPhotos, type PhotoOwner } from '../components/Photos';
+import { downloadPhotos, Photos, uploadPhotos, type PhotoOwner } from '../components/Photos';
 const endpoints: Record<PublicationType, string> = {
     trip: 'trips',
     cargo: 'cargo-requests',
@@ -182,7 +183,13 @@ type FormSource = {
     id: string;
     initial: Partial<PublicationDraft>;
     recipient?: AnimalRecipient;
+    photos?: File[];
 };
+function sourcePhotoOwner(type: PublicationType): PhotoOwner | undefined {
+    if (type === 'cargo' || type === 'animals') return 'CARGO_REQUEST';
+    if (type === 'parcel') return 'PARCEL_ORDER';
+    return undefined;
+}
 function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mode: FormSource['mode'] }) {
     const { account } = useSession();
     const result = useQuery({
@@ -198,11 +205,21 @@ function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mo
         enabled: hasRecipient,
         gcTime: 0,
     });
+    const photoOwner = sourcePhotoOwner(type);
+    const photos = useQuery({
+        queryKey: ['creation-photos', account?.id, type, id],
+        queryFn: ({ signal }) => downloadPhotos(photoOwner!, id, signal),
+        enabled: mode === 'repeat' && !!photoOwner,
+        gcTime: 0,
+    });
     if (hasRecipient && recipient.isPending) return <State />;
     if (hasRecipient && recipient.isError)
         return <State state="error" retry={() => void recipient.refetch()} />;
     if (result.isPending) return <State />;
     if (result.isError) return <State state="error" retry={() => void result.refetch()} />;
+    if (mode === 'repeat' && photoOwner && photos.isPending) return <State />;
+    if (mode === 'repeat' && photoOwner && photos.isError)
+        return <State state="error" retry={() => void photos.refetch()} />;
     const item = result.data;
     const author =
         'driver' in item
@@ -221,6 +238,7 @@ function SourcedForm({ type, id, mode }: { type: PublicationType; id: string; mo
                 id,
                 initial: draftFromPublication(type, item, mode === 'edit'),
                 recipient: hasRecipient ? recipient.data : undefined,
+                photos: mode === 'repeat' ? photos.data : undefined,
             }}
         />
     );
@@ -239,11 +257,12 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         type === 'animals' ? 'ANIMAL_TYPE' : 'PARCEL_CATEGORY',
         type === 'animals' || type === 'parcel',
     );
-    const vehicleOptions = useCatalogOptions(
+    const vehicleCatalog = useCatalogOptions(
         'VEHICLE_TYPE',
         type === 'ride' ? 'PASSENGER' : type === 'cargo' ? 'CARGO' : undefined,
         editing ? source?.initial.vehicleType : undefined,
-    ).options;
+    );
+    const vehicleOptions = vehicleCatalog.options;
     const serviceOptions = useCatalogOptions(
         'SERVICE_CATEGORY',
         type === 'animals' ? 'ANIMALS' : 'CARGO',
@@ -295,15 +314,10 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         [],
     );
     const lock = useRef(false);
-    const [files, setFiles] = useState<File[]>([]);
+    const [files, setFiles] = useState<File[]>(() => source?.photos ?? []);
     const createdId = draft.createdId;
     const publishedId = useRef(createdId);
-    const photoOwner: PhotoOwner | undefined =
-        type === 'cargo' || type === 'animals'
-            ? 'CARGO_REQUEST'
-            : type === 'parcel'
-              ? 'PARCEL_ORDER'
-              : undefined;
+    const photoOwner = sourcePhotoOwner(type);
     const free = type === 'free-transport';
     const area = free && draft.mode === 'AREA';
     const cargoTrip = type === 'trip' && cargoVehicle(account?.vehicle?.type);
@@ -400,6 +414,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         }
         showStep(Math.min(step + 1, 3));
     }
+    const maxPassengers = passengerLimit(vehicleCatalog.result.data, draft.vehicleType);
     const update = <K extends keyof PublicationDraft>(name: K, value: PublicationDraft[K]) => {
         setDraft((previous) => ({ ...previous, [name]: value }));
         setErrors((previous) => {
@@ -440,13 +455,14 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         if (name === 'offeredSeats' || name === 'passengers') {
             const value = Number(draft[name]);
             const min = name === 'passengers' ? 1 : 0;
-            const max = name === 'passengers' ? 8 : (account?.vehicle?.passengerCapacity ?? 0);
+            const max = name === 'passengers' ? maxPassengers : (account?.vehicle?.passengerCapacity ?? 0);
             return (
                 <Field
                     id={id}
                     name={name}
                     label={label}
                     error={errors[name]}
+                    params={name === 'passengers' ? { max } : undefined}
                     className="publication-creation__seats"
                 >
                     <div className="publication-creation__counter">
@@ -664,7 +680,13 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                 id={`${type}-${name}`}
                 className="sg-select"
                 value={draft[name]}
-                onChange={(event) => update(name, event.target.value)}
+                onChange={(event) => {
+                    const value = event.target.value;
+                    update(name, value);
+                    if (type !== 'ride' || name !== 'vehicleType') return;
+                    const limit = passengerLimit(vehicleCatalog.result.data, value);
+                    if (Number(draft.passengers) > limit) update('passengers', String(limit));
+                }}
             >
                 <option value="">{t(blank)}</option>
                 {options.map((option) => (
@@ -739,7 +761,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         if (!account) return { body: {}, errors: {} };
         const result = createdId
             ? { body: {}, errors: {} }
-            : collectPublication(type, draft, account, { editing });
+            : collectPublication(type, draft, account, { editing, maxPassengers });
         if (!createdId && (type === 'animals' || type === 'parcel')) {
             const name = type === 'animals' ? 'animalType' : 'category';
             if (!catalog.data?.some((item) => item.code === draft[name]))
@@ -851,7 +873,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
     const photoFields =
         photoOwner && !editing ? (
             <div className="create-photo-fields">
-                <PhotoPicker onChange={setFiles} disabled={busy} />
+                <PhotoPicker initial={files} onChange={setFiles} disabled={busy} />
             </div>
         ) : null;
     const commentField = field(

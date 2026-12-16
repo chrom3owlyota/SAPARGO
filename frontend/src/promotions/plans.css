@@ -354,6 +354,7 @@
         background: #e6f4ea;
         font-size: 12px;
         font-weight: 600;
+        white-space: nowrap;
     }
     .promo-service-card .promo-service-select {
         grid-area: action;
@@ -361,6 +362,8 @@
         min-height: 44px;
         padding: 6px 12px;
         font-size: 13px;
+        overflow-wrap: normal;
+        white-space: nowrap;
     }
     .promo-service-card .sg-btn.promo-service-select[aria-pressed='true'] {
         border-color: var(--promo-selected);

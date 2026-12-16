@@ -225,7 +225,20 @@ export async function run() {
             type('catalog-nameRu', 'Эвакуатор');
             type('catalog-nameKy', 'Эвакуатор');
         });
+        assert.equal(
+            (document.getElementById('catalog-maxPassengers') as HTMLInputElement).value,
+            '8',
+            'Passenger vehicle type starts with the general passenger limit',
+        );
+        await act(async () => type('catalog-maxPassengers', '9'));
+        await act(async () => {
+            document.querySelector<HTMLFormElement>('.admin-settings-form')!.requestSubmit();
+        });
+        assert.ok(document.getElementById('catalog-maxPassengers-error'), 'Limit above 8 is rejected');
+        assert.equal(posts.length, 0);
+        await act(async () => type('catalog-maxPassengers', '4'));
         await act(async () => checkboxes()[0].click());
+        assert.equal(document.getElementById('catalog-maxPassengers'), null, 'Cargo-only type has no limit');
         await act(async () => checkboxes()[1].click());
         await act(async () => {
             document.querySelector<HTMLFormElement>('.admin-settings-form')!.requestSubmit();

@@ -256,6 +256,9 @@
         "to": {
             "same_as_from": "“To” is the same as “From”. Choose a different destination."
         },
+        "passengers": {
+            "out_of_range": "Enter 1 to {max} passengers."
+        },
         "required": "Fill in this field.",
         "invalid_email": "Enter a valid email.",
         "invalid_length": "Invalid value length.",
@@ -315,7 +318,8 @@
         },
         "name": {
             "required": "Enter your name.",
-            "invalid_length": "The name must be {nameMinLength} to {nameMaxLength} characters long."
+            "invalid_length": "The name must be {nameMinLength} to {nameMaxLength} characters long.",
+            "invalid": "Use letters. Spaces, hyphens and apostrophes are allowed between parts of the name."
         },
         "password": {
             "required": "Enter a password.",
@@ -1101,6 +1105,7 @@
             "sent": "Request sent. Wait for the driver's confirmation.",
             "cancel": "Cancel request",
             "cancelConfirm": "Cancel your request for this trip?",
+            "ownerCancelConfirm": "Cancel the passenger's confirmed request?",
             "cancelled": "Request cancelled.",
             "noSeats": "No seats available. New requests are not accepted.",
             "noPassengers": "On this trip the driver takes parcels only.",
@@ -2540,6 +2545,9 @@
         "nameRu": "Name in Russian *",
         "nameKy": "Name in Kyrgyz *",
         "sortOrder": "Display order *",
+        "maxPassengers": "Max passengers *",
+        "maxPassengersHint": "From 1 to 8. Limits the number of passengers in “I need a ride” requests with this vehicle type.",
+        "maxPassengersValue": "Max passengers: {count}",
         "active": "Active",
         "inactive": "Disabled",
         "system": "Built-in value",

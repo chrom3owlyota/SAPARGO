@@ -264,7 +264,7 @@ export function collectPublication(
     type: PublicationType,
     draft: PublicationDraft,
     account: Account,
-    options: { editing?: boolean } = {},
+    options: { editing?: boolean; maxPassengers?: number } = {},
 ) {
     const errors: Record<string, string> = {};
     const body: Record<string, unknown> = {};
@@ -389,7 +389,7 @@ export function collectPublication(
             }
         } else {
             const passengers = Number(draft.passengers);
-            if (!Number.isInteger(passengers) || passengers < 1 || passengers > 8)
+            if (!Number.isInteger(passengers) || passengers < 1 || passengers > (options.maxPassengers ?? 8))
                 errors.passengers = 'out_of_range';
             Object.assign(body, {
                 passengers,

@@ -26,6 +26,7 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -76,7 +77,11 @@ class ServiceVehicleCatalogIntegrationTest {
                 .andExpect(jsonPath("$[*].code", hasItem("SPECIAL_EQUIPMENT")))
                 .andExpect(jsonPath("$[*].code", hasItem("OTHER")))
                 .andExpect(jsonPath("$[?(@.code == 'TAXI')].appliesTo[0]").value("PASSENGER"))
-                .andExpect(jsonPath("$[?(@.code == 'SEMI_TRUCK')].appliesTo[0]").value("CARGO"));
+                .andExpect(jsonPath("$[?(@.code == 'SEMI_TRUCK')].appliesTo[0]").value("CARGO"))
+                .andExpect(jsonPath("$[?(@.code == 'CAR')].maxPassengers").value(3))
+                .andExpect(jsonPath("$[?(@.code == 'MINIVAN')].maxPassengers").value(6))
+                .andExpect(jsonPath("$[?(@.code == 'TAXI')].maxPassengers").value(8))
+                .andExpect(jsonPath("$[?(@.code == 'SEMI_TRUCK')].maxPassengers", contains(nullValue())));
         mvc.perform(get("/api/catalog").param("kind", "SERVICE_CATEGORY"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].code", hasItem("MOVING")))
@@ -142,6 +147,28 @@ class ServiceVehicleCatalogIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.vehicleType").value(type))
                 .andExpect(jsonPath("$.serviceCategory").value(category));
+    }
+
+    @Test
+    void passengerVehicleTypeKeepsItsPassengerLimit() throws Exception {
+        User admin = account(RoleName.ADMIN);
+        String type = "SEDAN_" + suffix;
+        create(admin, """
+                {"kind":"VEHICLE_TYPE","code":"%s","nameRu":"Седан","nameKy":"Седан","appliesTo":["PASSENGER"],"maxPassengers":9}
+                """.formatted(type)).andExpect(status().isBadRequest());
+        String id = id(create(admin, """
+                {"kind":"VEHICLE_TYPE","code":"%s","nameRu":"Седан","nameKy":"Седан","appliesTo":["PASSENGER"],"maxPassengers":4}
+                """.formatted(type)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.maxPassengers").value(4)));
+        update(admin, id, """
+                {"maxPassengers":5}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.maxPassengers").value(5));
+        update(admin, id, """
+                {"appliesTo":["CARGO"]}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.maxPassengers").value(nullValue()));
+        update(admin, id, """
+                {"appliesTo":["PASSENGER"]}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.maxPassengers").value(8));
     }
 
     @Test

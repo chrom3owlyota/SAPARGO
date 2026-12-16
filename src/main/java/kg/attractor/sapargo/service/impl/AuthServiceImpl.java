@@ -72,10 +72,6 @@ public class AuthServiceImpl implements AuthService {
             throw exception;
         }
 
-        if (result == null) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "internal_error");
-        }
-
         authenticateAfterRegistration(result.user(), httpRequest, httpResponse);
         return toResponse(result.user(), result.vehicle());
     }
@@ -105,6 +101,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private void validateRegistration(RegisterRequest request) {
+        AccountRules.validateName(request.name());
         AccountRules.validatePassword(request.password(), request.passwordConfirmation());
         if (userService.existsByEmail(request.email())) {
             throw emailTaken();

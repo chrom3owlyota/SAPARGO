@@ -85,6 +85,7 @@ public class AccountServiceImpl implements AccountService {
     @Override
     @Transactional
     public AccountResponse updateName(NameUpdateRequest request) {
+        AccountRules.validateName(request.name());
         User user = userService.getCurrentUser();
         user.setName(request.name());
         return toResponse(userService.save(user));
@@ -149,11 +150,6 @@ public class AccountServiceImpl implements AccountService {
 
             return new VehicleCreationResult(vehicle, authorities);
         });
-
-        if (result == null) {
-            throw new ApiException(
-                    HttpStatus.INTERNAL_SERVER_ERROR, "internal_error");
-        }
 
         refreshAuthentication(
                 result.authorities(), httpRequest, httpResponse);

@@ -40,6 +40,7 @@ interface Item {
     editable: boolean;
     sortOrder: number;
     appliesTo?: string[];
+    maxPassengers?: number | null;
     usageCount: number;
     deletable: boolean;
     updatedAt: string;
@@ -126,6 +127,9 @@ export function Catalogs() {
                                     {item.appliesTo.map((value) => t(`catalogs.usages.${value}`)).join(', ')}
                                 </p>
                             )}
+                            {item.maxPassengers != null && (
+                                <p>{t('catalogs.maxPassengersValue', { count: item.maxPassengers })}</p>
+                            )}
                             <p>{t('catalogs.usage', { count: item.usageCount })}</p>
                             <p className="sg-muted">
                                 {t('adminSettings.updated')} <DateTime value={item.updatedAt} />
@@ -204,6 +208,7 @@ function CatalogEditor({
         nameRu: item?.nameRu ?? '',
         nameKy: item?.nameKy ?? '',
         sortOrder: String(item?.sortOrder ?? 0),
+        maxPassengers: String(item?.maxPassengers ?? 8),
         active: item?.active ?? true,
     });
     const usages = applicability[kind] ?? [];
@@ -211,6 +216,7 @@ function CatalogEditor({
         item?.appliesTo?.length ? item.appliesTo : usages.slice(0, 1),
     );
     const usageLocked = !!item && item.usageCount > 0;
+    const passengerType = kind === 'VEHICLE_TYPE' && appliesTo.includes('PASSENGER');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<unknown>();
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -225,6 +231,7 @@ function CatalogEditor({
             if (!values[name].trim()) invalid[name] = 'required';
         if (!/^\d{1,4}$/.test(values.sortOrder)) invalid.sortOrder = 'out_of_range';
         if (usages.length && !appliesTo.length) invalid.appliesTo = 'catalog_applies_to';
+        if (passengerType && !/^[1-8]$/.test(values.maxPassengers)) invalid.maxPassengers = 'out_of_range';
         setErrors(invalid);
         setError(undefined);
         if (Object.keys(invalid).length) return;
@@ -240,6 +247,7 @@ function CatalogEditor({
                     sortOrder: Number(values.sortOrder),
                     active: values.active,
                     ...(usages.length && !usageLocked && { appliesTo }),
+                    ...(passengerType && { maxPassengers: Number(values.maxPassengers) }),
                 },
             });
             await onSaved();
@@ -312,6 +320,30 @@ function CatalogEditor({
                             </p>
                         )}
                     </fieldset>
+                )}
+                {passengerType && (
+                    <Field
+                        id="catalog-maxPassengers"
+                        name="maxPassengers"
+                        label="catalogs.maxPassengers"
+                        error={errors.maxPassengers}
+                        hint="catalogs.maxPassengersHint"
+                    >
+                        <input
+                            id="catalog-maxPassengers"
+                            className="sg-input"
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={8}
+                            step={1}
+                            value={values.maxPassengers}
+                            disabled={busy}
+                            required
+                            aria-invalid={!!errors.maxPassengers}
+                            onChange={(event) => setValues({ ...values, maxPassengers: event.target.value })}
+                        />
+                    </Field>
                 )}
                 <label className="sg-check">
                     <input

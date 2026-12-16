@@ -21,6 +21,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "catalog_items")
 public class CatalogItem {
+    public static final int MAX_PASSENGERS = 8;
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -51,6 +52,9 @@ public class CatalogItem {
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(name = "applies_to", nullable = false, columnDefinition = "varchar(30)[]")
     private List<String> appliesTo = new ArrayList<>();
+
+    @Column(name = "max_passengers")
+    private Integer maxPassengers;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

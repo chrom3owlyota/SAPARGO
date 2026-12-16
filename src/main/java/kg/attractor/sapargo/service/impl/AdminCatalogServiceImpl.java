@@ -9,6 +9,7 @@ import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.AdminActionType;
 import kg.attractor.sapargo.models.enums.AdminTargetType;
 import kg.attractor.sapargo.models.enums.CatalogKind;
+import kg.attractor.sapargo.models.enums.CatalogUsage;
 import kg.attractor.sapargo.repository.CatalogItemRepository;
 import kg.attractor.sapargo.repository.CatalogUsageRepository;
 import kg.attractor.sapargo.service.AdminActionService;
@@ -25,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -78,6 +80,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         item.setSortOrder(request.sortOrder() == null ? 0 : request.sortOrder());
         item.setActive(request.active() == null || request.active());
         item.setAppliesTo(applicability(request.kind(), request.appliesTo()));
+        item.setMaxPassengers(passengerLimit(item, request.maxPassengers()));
         item.setUpdatedBy(admin);
         try {
             items.saveAndFlush(item);
@@ -92,6 +95,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         changes.put("sortOrder", item.getSortOrder());
         changes.put("active", item.isActive());
         if (!item.getAppliesTo().isEmpty()) changes.put("appliesTo", item.getAppliesTo());
+        if (item.getMaxPassengers() != null) changes.put("maxPassengers", item.getMaxPassengers());
         actions.record(admin, AdminActionType.CATALOG_ITEM_CREATED, AdminTargetType.CATALOG_ITEM,
                 item.getKind().name(), item.getId(), null, null, changes);
         return response(item, 0);
@@ -130,6 +134,12 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
                 changes.put("appliesTo", change(List.copyOf(item.getAppliesTo()), appliesTo));
                 item.setAppliesTo(appliesTo);
             }
+        }
+        Integer maxPassengers = passengerLimit(item,
+                request.maxPassengers() == null ? item.getMaxPassengers() : request.maxPassengers());
+        if (!Objects.equals(maxPassengers, item.getMaxPassengers())) {
+            changes.put("maxPassengers", change(item.getMaxPassengers(), maxPassengers));
+            item.setMaxPassengers(maxPassengers);
         }
         if (request.active() != null && request.active() != item.isActive()) {
             changes.put("active", change(item.isActive(), request.active()));
@@ -174,6 +184,13 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         return new ArrayList<>(allowed.stream().filter(values::contains).toList());
     }
 
+    private static Integer passengerLimit(CatalogItem item, Integer requested) {
+        if (item.getKind() != CatalogKind.VEHICLE_TYPE || !item.getAppliesTo().contains(CatalogUsage.PASSENGER)) {
+            return null;
+        }
+        return requested == null ? CatalogItem.MAX_PASSENGERS : requested;
+    }
+
     private static void requireEditable(CatalogKind kind) {
         if (!kind.isEditable()) throw conflict("catalog_read_only");
     }
@@ -189,7 +206,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         boolean editable = item.getKind().isEditable();
         return new AdminCatalogItemResponse(item.getId(), item.getKind(), item.getCode(), item.getNameRu(),
                 item.getNameKy(), item.isActive(), item.isSystem(), editable, item.getSortOrder(),
-                List.copyOf(item.getAppliesTo()), used,
+                List.copyOf(item.getAppliesTo()), item.getMaxPassengers(), used,
                 editable && !item.isSystem() && used == 0, toBishkek(item.getCreatedAt()),
                 toBishkek(item.getUpdatedAt()), item.getUpdatedBy() == null ? null : toSummary(item.getUpdatedBy()));
     }

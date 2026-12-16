@@ -76,6 +76,7 @@ let failure: 'none' | 'network' | 'validation' = 'none';
 let release: (() => void) | undefined;
 let hold = false;
 let failPhotos = false;
+let uploadedPhotos: string[] = [];
 let freeRows: FreeTransportRequest[] = [];
 let freeRecipientReads = 0;
 let freePost: Record<string, unknown> | undefined;
@@ -304,6 +305,30 @@ export async function run() {
                 );
             return Response.json({ id: 'created-trip' });
         }
+        if (url.pathname === '/api/catalog' && url.searchParams.get('kind') === 'VEHICLE_TYPE')
+            return Response.json([
+                {
+                    code: 'CAR',
+                    nameRu: 'Легковой',
+                    nameKy: 'Жеңил',
+                    appliesTo: ['PASSENGER'],
+                    maxPassengers: 3,
+                },
+                {
+                    code: 'MINIVAN',
+                    nameRu: 'Минивэн',
+                    nameKy: 'Минивэн',
+                    appliesTo: ['PASSENGER'],
+                    maxPassengers: 6,
+                },
+                {
+                    code: 'PORTER',
+                    nameRu: 'Портер',
+                    nameKy: 'Портер',
+                    appliesTo: ['CARGO'],
+                    maxPassengers: null,
+                },
+            ]);
         if (url.pathname === '/api/catalog')
             return Response.json(
                 url.searchParams.get('kind') === 'ANIMAL_TYPE'
@@ -347,6 +372,20 @@ export async function run() {
                 active: true,
             });
         if (url.pathname.endsWith('/unread-count')) return Response.json({ count: 0 });
+        if (url.pathname === '/api/photos' && url.searchParams.get('ownerId') === 'existing-parcel')
+            return Response.json([
+                {
+                    id: 'source-photo',
+                    url: '/api/photos/source-photo/content',
+                    createdAt: '2026-12-01T10:00:00Z',
+                },
+            ]);
+        if (url.pathname === '/api/photos/source-photo/content')
+            return new Response(new Blob(['source'], { type: 'image/png' }), {
+                headers: { 'Content-Type': 'image/png' },
+            });
+        if (url.pathname === '/api/photos' && options?.method === 'POST' && !failPhotos)
+            uploadedPhotos = (options.body as FormData).getAll('files').map((file) => (file as File).name);
         if (url.pathname.includes('photos'))
             return options?.method === 'POST' && failPhotos
                 ? Response.json({ code: 'request_failed' }, { status: 500 })
@@ -711,6 +750,33 @@ export async function run() {
         assert.equal(posts.length, published + 1, `${type}: two Bishkek addresses are accepted`);
     }
 
+    await mount({ ...examples.ride, passengers: '5' }, '/create.html?type=ride');
+    await next();
+    await settle(() => !!document.querySelector('#ride-vehicleType option[value="CAR"]'));
+    const passengers = () => document.querySelector<HTMLInputElement>('#ride-passengers')!;
+    const more = '.publication-creation__seats button[aria-label="Увеличить количество мест"]';
+    await change('#ride-vehicleType', 'MINIVAN');
+    assert.equal(passengers().value, '5', 'Allowed count stays after switching to minivan');
+    assert.equal(passengers().max, '6');
+    await change('#ride-vehicleType', 'CAR');
+    assert.equal(passengers().value, '3', 'Count is reduced to the car limit');
+    assert.equal(passengers().max, '3');
+    assert.ok(document.querySelector<HTMLButtonElement>(more)?.disabled, 'Counter stops at the car limit');
+    await change('#ride-passengers', '4');
+    await next();
+    assert.equal(
+        document.querySelector('#ride-passengers-error')?.textContent,
+        'Укажите от 1 до 3 пассажиров.',
+    );
+    await change('#ride-vehicleType', 'MINIVAN');
+    await change('#ride-passengers', '6');
+    assert.ok(
+        document.querySelector<HTMLButtonElement>(more)?.disabled,
+        'Counter stops at the minivan limit',
+    );
+    await change('#ride-vehicleType', '');
+    assert.equal(passengers().max, '8', 'Any vehicle type keeps the general limit');
+
     const restricted = {
         ...account,
         vehicleRestriction: { reason: 'Документы на проверке', restrictedAt: '2026-12-01T10:00:00+06:00' },
@@ -957,6 +1023,23 @@ export async function run() {
     assert.equal(posts.length, beforePhoto + 1, 'Photo recovery never repeats the publication POST');
     assert.equal(sessionStorage.getItem(`sapargo.publicationDraft.${account.id}.parcel`), null);
     failPhotos = false;
+
+    uploadedPhotos = [];
+    const nodeFile = globalThis.File;
+    globalThis.File = window.File;
+    await mount(examples.parcel, '/create.html?type=parcel&repeat=existing-parcel');
+    await settle(() => !document.querySelector('select:disabled'));
+    await next();
+    await settle(
+        () => document.querySelectorAll('.photo-picker .photo-tile:not(.photo-tile--add)').length === 1,
+    );
+    await next();
+    await next();
+    await next();
+    await settle(() => path.startsWith('/details.html'));
+    assert.equal(posts.at(-1)!.__path, '/api/parcel-orders');
+    assert.deepEqual(uploadedPhotos, ['source-photo.png'], 'Repeat publishes the source photos');
+    globalThis.File = nodeFile;
     URL.createObjectURL = originalObjectUrl;
     URL.revokeObjectURL = originalRevoke;
 

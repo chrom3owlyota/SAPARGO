@@ -5,13 +5,20 @@ import kg.attractor.sapargo.dto.PlaceType;
 import kg.attractor.sapargo.exception.ApiException;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MapServiceImplTests {
 
@@ -185,11 +192,12 @@ class MapServiceImplTests {
     }
 
     @Test
-    void checkpointWordIsRemovedFromSearch() {
-        assertEquals("Ак-Жол", MapServiceImpl.searchText("КПП Ак-Жол"));
-        assertEquals("Ак-Жол", MapServiceImpl.searchText("Ак-Жол кпп"));
-        assertEquals("Торугарт", MapServiceImpl.searchText("  кпп   Торугарт "));
-        assertEquals("кпп", MapServiceImpl.searchText("кпп"));
+    void amenityBorderControlIsCrossing() {
+        var crossing = MapServiceImpl.toLocation(new MapServiceImpl.NominatimPlace("КПП Ак-Жол",
+                "КПП Ак-Жол, Панфиловский район, Чуйская область", "42.9000", "73.4500", "border_control",
+                "way", 221862472L, "amenity", "border_control"), "ru");
+        assertEquals(PlaceType.BORDER_CROSSING, crossing.type());
+        assertEquals("osm:way:221862472", crossing.localityKey());
     }
 
     @Test
@@ -210,5 +218,33 @@ class MapServiceImplTests {
         ApiException error = assertThrows(ApiException.class,
                 () -> service.findRoute(100, 74.5, 41.4, 75.9));
         assertEquals("invalid_request", error.getCode());
+    }
+
+    @Test
+    void concurrentNominatimRequestsGetSlotsOneSecondApart() throws Exception {
+        int count = 8;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(count);
+        try {
+            List<Future<Long>> futures = new ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                futures.add(executor.submit(() -> {
+                    start.await();
+                    return service.reserveNominatimRequest();
+                }));
+            }
+            start.countDown();
+            List<Long> slots = new ArrayList<>();
+            for (Future<Long> future : futures) {
+                slots.add(future.get());
+            }
+            Collections.sort(slots);
+            long pause = Duration.ofSeconds(1).toNanos();
+            for (int i = 1; i < slots.size(); i++) {
+                assertTrue(slots.get(i) - slots.get(i - 1) >= pause);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
     }
 }
