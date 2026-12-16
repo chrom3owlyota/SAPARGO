@@ -236,7 +236,7 @@ class OfferRejectionIntegrationTest {
     }
 
     private LocationRequest place(String name) {
-        return new LocationRequest(name, new BigDecimal("42.8700"), new BigDecimal("74.5900"),
+        return new LocationRequest(name, new BigDecimal("42.8700"), TestPoints.longitude(name),
                 routeKey + ":" + name, name);
     }
 

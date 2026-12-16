@@ -210,7 +210,9 @@ class ParcelOrderServiceImplTest {
     private ParcelOrderCreateRequest request(LocalDate date) {
         var location = new LocationRequest(" Бишкек ", BigDecimal.ZERO, BigDecimal.ZERO,
                 " kg:bishkek ", " Бишкек ");
-        return new ParcelOrderCreateRequest(location, location, "CLOTHES",
+        var destination = new LocationRequest(" Токмок ", BigDecimal.ONE, BigDecimal.ONE,
+                " kg:tokmok ", " Токмок ");
+        return new ParcelOrderCreateRequest(location, destination, "CLOTHES",
                 " Одежда ", new BigDecimal("3"), " ", date, BigDecimal.ZERO);
     }
 

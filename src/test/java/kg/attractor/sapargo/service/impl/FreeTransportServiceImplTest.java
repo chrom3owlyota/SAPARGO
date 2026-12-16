@@ -69,7 +69,7 @@ class FreeTransportServiceImplTest {
     void createsRouteFromSessionAndNormalizesTextAndPrice() {
         authenticatedDriver();
         when(transports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        var result = service.create(request(FreeTransportMode.ROUTE, point(), point(), null,
+        var result = service.create(request(FreeTransportMode.ROUTE, point(), destination(), null,
                 NOW.minusHours(1), NOW.plusHours(1), FreeTransportPriceUnit.PER_HOUR, new BigDecimal("100")));
         assertEquals(driver.getId(), result.driver().id());
         assertEquals(vehicle.getId(), result.vehicle().id());
@@ -156,7 +156,7 @@ class FreeTransportServiceImplTest {
         return Stream.of(
                 invalid(FreeTransportMode.ROUTE, null, point(), null, NOW, NOW.plusHours(1), FreeTransportPriceUnit.PER_TRIP, BigDecimal.ONE, "from", "required"),
                 invalid(FreeTransportMode.ROUTE, point(), null, null, NOW, NOW.plusHours(1), FreeTransportPriceUnit.PER_TRIP, BigDecimal.ONE, "to", "required"),
-                invalid(FreeTransportMode.ROUTE, point(), point(), point(), NOW, NOW.plusHours(1), FreeTransportPriceUnit.PER_TRIP, BigDecimal.ONE, "area", "invalid"),
+                invalid(FreeTransportMode.ROUTE, point(), destination(), point(), NOW, NOW.plusHours(1), FreeTransportPriceUnit.PER_TRIP, BigDecimal.ONE, "area", "invalid"),
                 invalid(FreeTransportMode.AREA, null, null, null, NOW, NOW.plusHours(1), FreeTransportPriceUnit.PER_TRIP, BigDecimal.ONE, "area", "required"),
                 invalid(FreeTransportMode.AREA, point(), null, point(), NOW, NOW.plusHours(1), FreeTransportPriceUnit.PER_TRIP, BigDecimal.ONE, "from", "invalid"),
                 invalid(FreeTransportMode.AREA, null, point(), point(), NOW, NOW.plusHours(1), FreeTransportPriceUnit.PER_TRIP, BigDecimal.ONE, "to", "invalid"),
@@ -271,6 +271,10 @@ class FreeTransportServiceImplTest {
                                                       LocationRequest to, LocationRequest area, OffsetDateTime start, OffsetDateTime end,
                                                       FreeTransportPriceUnit unit, BigDecimal price) {
         return new FreeTransportCreateRequest(mode, from, to, area, start, end, "  ", unit, price);
+    }
+
+    private static LocationRequest destination() {
+        return new LocationRequest(" Токмок ", new BigDecimal("42.84"), new BigDecimal("75.29"), " kg:tokmok ", " Токмок ");
     }
 
     private static LocationRequest point() {

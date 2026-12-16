@@ -120,6 +120,7 @@ public class TripServiceImpl implements TripService {
         }
         trip.setContactMethod(request.contactMethod());
         trip.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
+        RoutePoints.requireDifferent(request.from(), request.to());
         trip.setFrom(toLocation(request.from()));
         trip.setTo(toLocation(request.to()));
         trip.setDepartureAt(request.departureAt());

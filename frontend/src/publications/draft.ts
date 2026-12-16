@@ -248,6 +248,18 @@ export const draftSeats = (draft: PublicationDraft, account?: Account | null) =>
 const catalogCode = /^[A-Z][A-Z0-9_]{1,29}$/;
 const money = (value: string) => /^\d{1,10}(\.\d{1,2})?$/.test(value);
 export const sizeLabel = dimensionLabel;
+export function sameRoutePoint(from: Place | null | undefined, to: Place | null | undefined) {
+    if (from?.latitude == null || from.longitude == null || to?.latitude == null || to.longitude == null)
+        return false;
+    const radians = (value: number) => (value * Math.PI) / 180;
+    const latitude = radians(to.latitude - from.latitude);
+    const longitude = radians(to.longitude - from.longitude);
+    const a =
+        Math.sin(latitude / 2) ** 2 +
+        Math.cos(radians(from.latitude)) * Math.cos(radians(to.latitude)) * Math.sin(longitude / 2) ** 2;
+    return 2 * 6371000 * Math.asin(Math.sqrt(a)) < 50;
+}
+
 export function collectPublication(
     type: PublicationType,
     draft: PublicationDraft,
@@ -286,6 +298,8 @@ export function collectPublication(
         body.from = draft.mode === 'AREA' ? null : point('from');
         body.to = draft.mode === 'AREA' ? null : point('to');
         body.area = draft.mode === 'AREA' ? point('area') : null;
+        if (draft.mode !== 'AREA' && sameRoutePoint(draft.from.place, draft.to.place))
+            errors.to = 'same_as_from';
         body.availableFrom = bishkekDateTime(draft.availableFrom);
         body.availableUntil = bishkekDateTime(draft.availableUntil);
         const start = Date.parse(String(body.availableFrom)),
@@ -303,6 +317,7 @@ export function collectPublication(
     } else {
         body.from = point('from');
         body.to = point('to');
+        if (sameRoutePoint(draft.from.place, draft.to.place)) errors.to = 'same_as_from';
         const dateProblem = dateError(draft.date, true, today());
         if (dateProblem) errors.date = dateProblem;
         if (type === 'parcel') {

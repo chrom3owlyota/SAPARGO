@@ -163,6 +163,7 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         }
         cargoRequest.setContactMethod(request.contactMethod());
         cargoRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
+        RoutePoints.requireDifferent(request.from(), request.to());
         cargoRequest.setFrom(toLocation(request.from()));
         cargoRequest.setTo(toLocation(request.to()));
         cargoRequest.setDepartureAt(request.departureAt());
@@ -197,6 +198,7 @@ public class CargoRequestServiceImpl implements CargoRequestService {
                 animalRequest.getServiceCategory(), request.serviceCategory(), CatalogUsage.ANIMALS);
         animalRequest.setContactMethod(request.contactMethod());
         animalRequest.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
+        RoutePoints.requireDifferent(request.from(), request.to());
         animalRequest.setFrom(toLocation(request.from()));
         animalRequest.setTo(toLocation(request.to()));
         animalRequest.setDepartureAt(request.departureAt());

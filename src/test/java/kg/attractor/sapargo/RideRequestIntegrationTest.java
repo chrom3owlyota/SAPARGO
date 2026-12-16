@@ -131,6 +131,11 @@ class RideRequestIntegrationTest {
         create(passenger, utc)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.departureAt").value("invalid"));
+        Map<String, Object> samePoint = body(future(1));
+        samePoint.put("to", samePoint.get("from"));
+        create(passenger, samePoint)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.to").value("same_as_from"));
         Map<String, Object> tooMany = body(future(1));
         tooMany.put("passengers", 9);
         create(passenger, tooMany)
@@ -291,7 +296,7 @@ class RideRequestIntegrationTest {
         Map<String, Object> location = new LinkedHashMap<>();
         location.put("label", label);
         location.put("latitude", 42.87);
-        location.put("longitude", 74.59);
+        location.put("longitude", TestPoints.longitude(label));
         location.put("localityKey", key);
         location.put("localityName", label);
         return location;

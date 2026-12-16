@@ -253,6 +253,9 @@
         "phone": "+996 700 123 456"
     },
     "fieldErrors": {
+        "to": {
+            "same_as_from": "“To” is the same as “From”. Choose a different destination."
+        },
         "passengers": {
             "out_of_range": "Enter 1 to {max} passengers."
         },
