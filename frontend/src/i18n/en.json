@@ -1102,6 +1102,7 @@
             "sent": "Request sent. Wait for the driver's confirmation.",
             "cancel": "Cancel request",
             "cancelConfirm": "Cancel your request for this trip?",
+            "ownerCancelConfirm": "Cancel the passenger's confirmed request?",
             "cancelled": "Request cancelled.",
             "noSeats": "No seats available. New requests are not accepted.",
             "noPassengers": "On this trip the driver takes parcels only.",

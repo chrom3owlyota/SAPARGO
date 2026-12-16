@@ -193,7 +193,7 @@ export function TripActions({ trip }: { trip: Trip }) {
                             (owner && entry.status === 'CONFIRMED')) && (
                             <Action
                                 label="details.passenger.cancel"
-                                confirm="details.passenger.cancelConfirm"
+                                confirm={owner ? 'details.passenger.ownerCancelConfirm' : 'details.passenger.cancelConfirm'}
                                 action={() => act(`/api/passenger-requests/${entry.id}/cancel`)}
                             />
                         )}
