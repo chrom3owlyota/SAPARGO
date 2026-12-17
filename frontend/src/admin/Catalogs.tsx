@@ -19,7 +19,7 @@ const kinds = [
 ];
 const editableKinds = ['PARCEL_CATEGORY', 'ANIMAL_TYPE', 'SERVICE_CATEGORY', 'VEHICLE_TYPE'];
 const applicability: Record<string, string[]> = {
-    VEHICLE_TYPE: ['PASSENGER', 'CARGO'],
+    VEHICLE_TYPE: ['PASSENGER', 'CARGO', 'ANIMALS'],
     SERVICE_CATEGORY: ['CARGO', 'ANIMALS'],
 };
 const labelKeys: Record<string, string> = {

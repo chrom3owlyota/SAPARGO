@@ -325,6 +325,13 @@ export async function run() {
                     code: 'PORTER',
                     nameRu: 'Портер',
                     nameKy: 'Портер',
+                    appliesTo: ['CARGO', 'ANIMALS'],
+                    maxPassengers: null,
+                },
+                {
+                    code: 'TOW_TRUCK',
+                    nameRu: 'Эвакуатор',
+                    nameKy: 'Эвакуатор',
                     appliesTo: ['CARGO'],
                     maxPassengers: null,
                 },
@@ -792,6 +799,16 @@ export async function run() {
     );
     await change('#ride-vehicleType', '');
     assert.equal(passengers().max, '8', 'Any vehicle type keeps the general limit');
+
+    await mount(examples.animals, '/create.html?type=animals');
+    await settle(() => !!document.querySelector('#animals-vehicleType option[value="PORTER"]'));
+    assert.deepEqual(
+        [...document.querySelectorAll<HTMLOptionElement>('#animals-vehicleType option')].map(
+            (option) => option.value,
+        ),
+        ['', 'PORTER'],
+        'Animal form lists only vehicle types for animals',
+    );
 
     const restricted = {
         ...account,
