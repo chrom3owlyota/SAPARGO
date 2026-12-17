@@ -22,7 +22,7 @@ public enum CatalogKind {
 
     public List<String> applicability() {
         return switch (this) {
-            case VEHICLE_TYPE -> List.of(CatalogUsage.PASSENGER, CatalogUsage.CARGO);
+            case VEHICLE_TYPE -> List.of(CatalogUsage.PASSENGER, CatalogUsage.CARGO, CatalogUsage.ANIMALS);
             case SERVICE_CATEGORY -> List.of(CatalogUsage.CARGO, CatalogUsage.ANIMALS);
             default -> List.of();
         };

@@ -293,17 +293,16 @@ class CargoRequestServiceImplTest {
     }
 
     @Test
-    void shouldAllowPassengerVehicleForAnimals() {
+    void shouldCheckVehicleTypeForAnimals() {
         when(userService.getCurrentUser()).thenReturn(client);
-        when(catalogService.requireApplicable(CatalogKind.VEHICLE_TYPE, "CAR", null, "vehicleType")).thenReturn("CAR");
+        when(catalogService.requireApplicable(CatalogKind.VEHICLE_TYPE, "PORTER", CatalogUsage.ANIMALS, "vehicleType"))
+                .thenReturn("PORTER");
         when(cargoRequestRepository.save(any(CargoRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
         AnimalRequestCreateRequest animals = new AnimalRequestCreateRequest(request.from(), request.to(),
-                request.departureAt(), "DOG", BigDecimal.ONE, "CAR", new BigDecimal("1500"), null);
+                request.departureAt(), "DOG", BigDecimal.ONE, "PORTER", new BigDecimal("1500"), null);
 
         cargoRequestService.createAnimals(animals);
 
-        verify(catalogService).requireApplicable(CatalogKind.VEHICLE_TYPE, "CAR", null, "vehicleType");
-        verify(catalogService, never()).requireApplicable(CatalogKind.VEHICLE_TYPE, "CAR", CatalogUsage.CARGO,
-                "vehicleType");
+        verify(catalogService).requireApplicable(CatalogKind.VEHICLE_TYPE, "PORTER", CatalogUsage.ANIMALS, "vehicleType");
     }
 }

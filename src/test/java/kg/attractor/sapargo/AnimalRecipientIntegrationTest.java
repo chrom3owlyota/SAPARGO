@@ -21,6 +21,8 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -370,6 +372,38 @@ class AnimalRecipientIntegrationTest {
         mvc.perform(put(path).with(user(sender.getEmail())).with(csrf()).contentType("application/json")
                 .content(json.writeValueAsString(payload))).andExpect(status().isOk());
         mvc.perform(get(contactPath).with(user(sender.getEmail()))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void animalRequestsAcceptOnlyVehicleTypesForAnimals() throws Exception {
+        for (String suitable : List.of("PORTER", "GAZELLE", "TRUCK", "VAN", "SEMI_TRUCK")) {
+            mvc.perform(get("/api/catalog").param("kind", "VEHICLE_TYPE"))
+                    .andExpect(jsonPath("$[?(@.code == '" + suitable + "')].appliesTo[*]", hasItem("ANIMALS")));
+        }
+        for (String unsuitable : List.of("TOW_TRUCK", "SPECIAL_EQUIPMENT", "BUS", "OTHER")) {
+            mvc.perform(get("/api/catalog").param("kind", "VEHICLE_TYPE"))
+                    .andExpect(jsonPath("$[?(@.code == '" + unsuitable + "')].appliesTo[*]", not(hasItem("ANIMALS"))));
+            var payload = body(null);
+            payload.put("vehicleType", unsuitable);
+            mvc.perform(post("/api/animal-requests").with(user(sender.getEmail())).with(csrf())
+                            .contentType("application/json").content(json.writeValueAsString(payload)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors.vehicleType").value("invalid"));
+        }
+        UUID id = create(null);
+        String path = "/api/animal-requests/" + id;
+        var payload = body(null);
+        payload.put("vehicleType", "TOW_TRUCK");
+        mvc.perform(put(path).with(user(sender.getEmail())).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(payload))).andExpect(status().isBadRequest());
+
+        entities.flush();
+        entities.clear();
+        jdbc.update("update cargo_requests set vehicle_type = 'TOW_TRUCK' where id = ?", id);
+        payload.put("budget", 1200);
+        mvc.perform(put(path).with(user(sender.getEmail())).with(csrf()).contentType("application/json")
+                        .content(json.writeValueAsString(payload)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.vehicleType").value("TOW_TRUCK"));
     }
 
     @Test
