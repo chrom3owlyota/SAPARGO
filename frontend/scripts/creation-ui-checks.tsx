@@ -1092,6 +1092,34 @@ export async function run() {
     URL.createObjectURL = originalObjectUrl;
     URL.revokeObjectURL = originalRevoke;
 
+    for (const layout of ['mobile', 'desktop'] as const) {
+        await mount(
+            { ...examples.cargo, cargoType: 'Мебель' },
+            '/create.html?type=cargo',
+            account,
+            'ru',
+            layout,
+        );
+        for (let index = 0; index < 4 && !document.querySelector('#cargo-cargoType'); index += 1)
+            await next();
+        const cargoCounter = () => document.querySelector('#cargo-cargoType-counter')?.textContent;
+        assert.equal(cargoCounter(), '6 / 200', `Cargo type counter shows saved length (${layout})`);
+        assert.equal(
+            document.querySelector('#cargo-cargoType')!.getAttribute('aria-describedby'),
+            'cargo-cargoType-counter',
+        );
+        await change('#cargo-cargoType', 'Мебель и техника');
+        assert.equal(cargoCounter(), '16 / 200', 'Cargo type counter follows typing');
+        await change('#cargo-cargoType', 'x'.repeat(200));
+        assert.equal(cargoCounter(), '200 / 200', 'Cargo type counter shows the limit');
+        await change('#cargo-cargoType', '');
+        assert.equal(cargoCounter(), '0 / 200', 'Cargo type counter follows deletion');
+        assert.equal(
+            document.querySelector('#cargo-comment-counter')?.textContent,
+            `${examples.cargo.comment.length} / 1000`,
+            'Cargo comment counter is present',
+        );
+    }
     await mount(valid());
     await settle(() => !!document.querySelector('.search-cover .map-canvas'));
     const canvas = document.querySelector('.search-cover .map-canvas');

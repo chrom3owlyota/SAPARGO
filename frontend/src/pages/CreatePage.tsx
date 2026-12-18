@@ -477,6 +477,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
         label = `fields.${name}`,
         inputType = 'text',
         maxLength?: number,
+        showCounter = false,
     ) {
         const id = `${type}-${name}`;
         if (name === 'offeredSeats' || name === 'passengers') {
@@ -623,19 +624,36 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                         onChange={(value) => update(name, value)}
                     />
                 ) : (
-                    <input
-                        className="sg-input"
-                        id={id}
-                        name={name}
-                        type={inputType}
-                        value={String(draft[name] ?? '')}
-                        step={inputType === 'number' ? 'any' : undefined}
-                        min={inputType === 'number' ? '0' : undefined}
-                        maxLength={maxLength}
-                        aria-invalid={!!errors[name]}
-                        aria-describedby={errors[name] ? `${id}-error` : undefined}
-                        onChange={(event) => update(name, event.target.value)}
-                    />
+                    <>
+                        <input
+                            className="sg-input"
+                            id={id}
+                            name={name}
+                            type={inputType}
+                            value={String(draft[name] ?? '')}
+                            step={inputType === 'number' ? 'any' : undefined}
+                            min={inputType === 'number' ? '0' : undefined}
+                            maxLength={maxLength}
+                            aria-invalid={!!errors[name]}
+                            aria-describedby={
+                                [
+                                    showCounter && maxLength ? `${id}-counter` : '',
+                                    errors[name] ? `${id}-error` : '',
+                                ]
+                                    .filter(Boolean)
+                                    .join(' ') || undefined
+                            }
+                            onChange={(event) => update(name, event.target.value)}
+                        />
+                        {showCounter && maxLength && (
+                            <p className="sg-hint create-counter" id={`${id}-counter`}>
+                                {t('create.counter', {
+                                    count: String(draft[name] ?? '').length,
+                                    max: maxLength,
+                                })}
+                            </p>
+                        )}
+                    </>
                 )}
             </Field>
         );
@@ -1110,7 +1128,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                         'common.choose',
                                     )}
                                     {serviceCategoryField}
-                                    {field('cargoType', 'fields.cargoType', 'text', 200)}
+                                    {field('cargoType', 'fields.cargoType', 'text', 200, true)}
                                 </div>
                                 <div className="publication-creation__cargo-size">
                                     {field('weightKg', 'fields.weightKg', 'number')}
