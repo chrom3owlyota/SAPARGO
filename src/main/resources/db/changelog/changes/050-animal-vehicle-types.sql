@@ -11,3 +11,8 @@ ALTER TABLE catalog_items ADD CONSTRAINT ck_catalog_items_applies_to CHECK (
         AND applies_to <@ ARRAY['CARGO', 'ANIMALS']::varchar[])
     OR (kind NOT IN ('VEHICLE_TYPE', 'SERVICE_CATEGORY') AND cardinality(applies_to) = 0)
 );
+
+--changeset sapargo:050-animal-vehicle-types-cars
+UPDATE catalog_items SET applies_to = applies_to || ARRAY['ANIMALS']::varchar[]
+    WHERE kind = 'VEHICLE_TYPE' AND code IN ('CAR', 'MINIVAN')
+      AND NOT ('ANIMALS' = ANY(applies_to));

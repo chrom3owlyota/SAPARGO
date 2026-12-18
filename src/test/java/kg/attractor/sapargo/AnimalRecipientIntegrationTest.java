@@ -376,7 +376,7 @@ class AnimalRecipientIntegrationTest {
 
     @Test
     void animalRequestsAcceptOnlyVehicleTypesForAnimals() throws Exception {
-        for (String suitable : List.of("PORTER", "GAZELLE", "TRUCK", "VAN", "SEMI_TRUCK")) {
+        for (String suitable : List.of("CAR", "MINIVAN", "PORTER", "GAZELLE", "TRUCK", "VAN", "SEMI_TRUCK")) {
             mvc.perform(get("/api/catalog").param("kind", "VEHICLE_TYPE"))
                     .andExpect(jsonPath("$[?(@.code == '" + suitable + "')].appliesTo[*]", hasItem("ANIMALS")));
         }
@@ -390,6 +390,13 @@ class AnimalRecipientIntegrationTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.fieldErrors.vehicleType").value("invalid"));
         }
+        var byCar = body(null);
+        byCar.put("vehicleType", "CAR");
+        mvc.perform(post("/api/animal-requests").with(user(sender.getEmail())).with(csrf())
+                        .contentType("application/json").content(json.writeValueAsString(byCar)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vehicleType").value("CAR"));
+
         UUID id = create(null);
         String path = "/api/animal-requests/" + id;
         var payload = body(null);
