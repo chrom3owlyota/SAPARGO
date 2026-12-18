@@ -70,6 +70,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
     const fields: ActionField[] = [
         {
             name: 'price',
+            type: 'price',
             label: type === 'ride' ? 'fields.pricePerPassenger' : 'details.offers.priceLabel',
             validate: validPrice,
         },

@@ -369,6 +369,9 @@ html[data-layout='desktop'] .publication-creation__hero {
     min-width: 0;
 }
 .publication-creation__price-control {
+    --creation-ink: #201c19;
+    --creation-muted: #735e50;
+    --creation-line: #edd3c3;
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     gap: 10px;

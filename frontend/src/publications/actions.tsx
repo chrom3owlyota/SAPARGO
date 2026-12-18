@@ -2,6 +2,7 @@ import { ItemSizeFields } from '../components/ItemSizeFields';
 import { AnimalRecipientFields, useAnimalRecipient } from '../components/AnimalRecipient';
 import { blankSize, collectSize, dimensionLabel } from './itemSize';
 import { DateInput } from '../components/DateInput';
+import { PriceControl } from '../components/PriceControl';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -94,7 +95,7 @@ export function RolePrompt({ driver = false }: { driver?: boolean }) {
 export interface ActionField {
     name: string;
     label: string;
-    type?: 'number' | 'textarea' | 'datetime-local';
+    type?: 'number' | 'price' | 'textarea' | 'datetime-local';
     initial?: string;
     optional?: boolean;
     validate?: (value: string) => string;
@@ -159,48 +160,67 @@ export function ActionForm({
     return (
         <form className="sg-form details-inline-form" onSubmit={send} noValidate>
             <FormError error={error} />
-            {fields.map((field) => (
-                <Field
-                    key={field.name}
-                    id={`${formId}-${field.name}`}
-                    name={field.name}
-                    label={field.label}
-                    error={errors[field.name]}
-                >
-                    {field.type === 'textarea' ? (
-                        <textarea
-                            className="sg-textarea"
-                            id={`${formId}-${field.name}`}
-                            maxLength={1000}
-                            value={values[field.name]}
-                            onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
-                        />
-                    ) : field.type === 'datetime-local' ? (
-                        <DateInput
-                            id={`${formId}-${field.name}`}
-                            value={values[field.name]}
-                            error={errors[field.name]}
-                            required={!field.optional}
-                            onError={(problem) =>
-                                setErrors((previous) => ({ ...previous, [field.name]: problem }))
-                            }
-                            withTime
-                            notPast
-                            onChange={(value) => setValues({ ...values, [field.name]: value })}
-                        />
-                    ) : (
-                        <input
-                            className="sg-input"
-                            id={`${formId}-${field.name}`}
-                            type={field.type || 'number'}
-                            min="0"
-                            step="any"
-                            value={values[field.name]}
-                            onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
-                        />
-                    )}
-                </Field>
-            ))}
+            {fields.map((field) =>
+                field.type === 'price' ? (
+                    <PriceControl
+                        key={field.name}
+                        id={`${formId}-${field.name}`}
+                        name={field.name}
+                        label={field.label}
+                        value={values[field.name]}
+                        error={errors[field.name]}
+                        onChange={(value) => {
+                            setValues((previous) => ({ ...previous, [field.name]: value }));
+                            setErrors((previous) => ({ ...previous, [field.name]: '' }));
+                        }}
+                    />
+                ) : (
+                    <Field
+                        key={field.name}
+                        id={`${formId}-${field.name}`}
+                        name={field.name}
+                        label={field.label}
+                        error={errors[field.name]}
+                    >
+                        {field.type === 'textarea' ? (
+                            <textarea
+                                className="sg-textarea"
+                                id={`${formId}-${field.name}`}
+                                maxLength={1000}
+                                value={values[field.name]}
+                                onChange={(event) =>
+                                    setValues({ ...values, [field.name]: event.target.value })
+                                }
+                            />
+                        ) : field.type === 'datetime-local' ? (
+                            <DateInput
+                                id={`${formId}-${field.name}`}
+                                value={values[field.name]}
+                                error={errors[field.name]}
+                                required={!field.optional}
+                                onError={(problem) =>
+                                    setErrors((previous) => ({ ...previous, [field.name]: problem }))
+                                }
+                                withTime
+                                notPast
+                                onChange={(value) => setValues({ ...values, [field.name]: value })}
+                            />
+                        ) : (
+                            <input
+                                className="sg-input"
+                                id={`${formId}-${field.name}`}
+                                type={field.type || 'number'}
+                                min="0"
+                                step="any"
+                                value={values[field.name]}
+                                onChange={(event) =>
+                                    setValues({ ...values, [field.name]: event.target.value })
+                                }
+                            />
+                        )}
+                    </Field>
+                ),
+            )}
             {shipment && (
                 <>
                     <ItemSizeFields

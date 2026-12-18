@@ -1,3 +1,4 @@
+import { PriceControl } from '../components/PriceControl';
 import { ItemSizeFields } from '../components/ItemSizeFields';
 import { dimensionsFrom, dimensionFields } from '../publications/itemSize';
 import { DateInput, TimeInput } from '../components/DateInput';
@@ -527,48 +528,15 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
             );
         }
         if (['pricePerPassenger', 'parcelPrice', 'price', 'budget', 'desiredPrice'].includes(name)) {
-            const raw = String(draft[name] ?? '');
-            const valid = /^(?:\d{1,10}(?:\.\d{1,2})?)?$/.test(raw);
-            const cents = Math.round(Number(raw || 0) * 100);
-            const changePrice = (direction: number) =>
-                update(name, String(Math.min(999999999999, Math.max(0, cents + direction * 5000)) / 100));
             return (
-                <Field id={id} name={name} label={label} error={errors[name]}>
-                    <div className="publication-creation__price-control">
-                        <button
-                            type="button"
-                            className="publication-creation__round"
-                            aria-label={`${t('creationUi.lowerPrice')} · ${t(label)}`}
-                            disabled={!valid || cents <= 0}
-                            onClick={() => changePrice(-1)}
-                        >
-                            −
-                        </button>
-                        <div className="publication-creation__price-input">
-                            <input
-                                id={id}
-                                name={name}
-                                inputMode="decimal"
-                                autoComplete="off"
-                                maxLength={13}
-                                value={raw.replace('.', ',')}
-                                aria-invalid={!!errors[name]}
-                                aria-describedby={errors[name] ? `${id}-error` : undefined}
-                                onChange={(event) => update(name, event.target.value.replace(',', '.'))}
-                            />
-                            <span>{t('creationUi.currency')}</span>
-                        </div>
-                        <button
-                            type="button"
-                            className="publication-creation__round"
-                            aria-label={`${t('creationUi.higherPrice')} · ${t(label)}`}
-                            disabled={!valid || cents >= 999999999999}
-                            onClick={() => changePrice(1)}
-                        >
-                            +
-                        </button>
-                    </div>
-                </Field>
+                <PriceControl
+                    id={id}
+                    name={name}
+                    label={label}
+                    value={String(draft[name] ?? '')}
+                    error={errors[name]}
+                    onChange={(value) => update(name, value)}
+                />
             );
         }
         return (
