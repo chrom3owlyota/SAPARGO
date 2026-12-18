@@ -630,7 +630,13 @@
             "DEPARTURE": "Soonest first",
             "PUBLISHED": "Newest first",
             "PRICE_ASC": "Cheapest first",
-            "PRICE_DESC": "Most expensive first"
+            "PRICE_DESC": "Most expensive first",
+            "rides": {
+                "DEPARTURE": "Soonest trips first",
+                "PUBLISHED": "Newest first",
+                "PASSENGERS_DESC": "Most passengers first",
+                "PASSENGERS_ASC": "Fewest passengers first"
+            }
         },
         "anyServiceCategory": "Any category"
     },

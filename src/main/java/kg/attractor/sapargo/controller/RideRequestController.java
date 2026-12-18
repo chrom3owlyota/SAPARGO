@@ -9,6 +9,7 @@ import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.RideRequestCreateRequest;
 import kg.attractor.sapargo.dto.RideRequestResponse;
 import kg.attractor.sapargo.dto.TelegramContactRequest;
+import kg.attractor.sapargo.models.enums.RideSort;
 import kg.attractor.sapargo.service.RideRequestService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -47,7 +48,7 @@ public class RideRequestController {
     }
 
     @Operation(summary = "Найти заявки пассажиров",
-            description = "Все. fromLocalityKey, toLocalityKey, date, minSeats (число пассажиров от), maxPrice, vehicleType, page, size. 200 страница RideRequestResponse.")
+            description = "Все. fromLocalityKey, toLocalityKey, date, minSeats (число пассажиров от), maxPrice, vehicleType, sort, page, size. sort: DEPARTURE (по умолчанию, сначала ближайшие, поднятые выше), PUBLISHED (сначала новые), PASSENGERS_DESC (сначала больше пассажиров), PASSENGERS_ASC (сначала меньше). При равных значениях порядок задаёт дата поездки и идентификатор, поэтому страницы не повторяются. 200 страница RideRequestResponse.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "Проверьте параметры и поля запроса (invalid_request)")
     @GetMapping("/api/ride-requests")
@@ -58,11 +59,12 @@ public class RideRequestController {
             @RequestParam(required = false) String minSeats,
             @RequestParam(required = false) String maxPrice,
             @RequestParam(required = false) String vehicleType,
+            @RequestParam(required = false) RideSort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         vehicleType = SearchFilterValues.code(vehicleType);
-        if (minSeats == null && maxPrice == null && vehicleType == null) return rideRequests.search(fromLocalityKey, toLocalityKey, date, page, size);
-        return rideRequests.search(fromLocalityKey, toLocalityKey, date, SearchFilterValues.minSeats(minSeats), SearchFilterValues.maxPrice(maxPrice), vehicleType, page, size);
+        if (minSeats == null && maxPrice == null && vehicleType == null && sort == null) return rideRequests.search(fromLocalityKey, toLocalityKey, date, page, size);
+        return rideRequests.search(fromLocalityKey, toLocalityKey, date, SearchFilterValues.minSeats(minSeats), SearchFilterValues.maxPrice(maxPrice), vehicleType, sort, page, size);
     }
 
     @Operation(summary = "Открыть заявку пассажира",

@@ -23,6 +23,7 @@ import kg.attractor.sapargo.models.Location;
 import kg.attractor.sapargo.models.RideRequest;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
+import kg.attractor.sapargo.models.enums.RideSort;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.repository.RideRequestRepository;
@@ -162,15 +163,31 @@ public class RideRequestServiceImpl implements RideRequestService {
     @Override
     public PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
                                                     Integer minSeats, BigDecimal maxPrice, String vehicleType, int page, int size) {
+        return search(fromLocalityKey, toLocalityKey, date, minSeats, maxPrice, vehicleType, null, page, size);
+    }
+
+    @Override
+    public PageResponse<RideRequestResponse> search(String fromLocalityKey, String toLocalityKey, LocalDate date,
+                                                    Integer minSeats, BigDecimal maxPrice, String vehicleType,
+                                                    RideSort sort, int page, int size) {
         pageRequest(page, size);
         String fromKey = key(fromLocalityKey);
         String toKey = key(toLocalityKey);
         OffsetDateTime now = now();
         DateLimit.check("date", date, now);
         OffsetDateTime dateFrom = date == null ? now : date.atStartOfDay(BISHKEK).toOffsetDateTime();
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("departureAt"), Sort.Order.asc("id")));
+        Pageable pageable = PageRequest.of(page, size, searchOrder(sort));
         return toPage(rideRequests.search(RideRequestStatus.OPEN, now, fromKey, toKey, date != null,
                 dateFrom, dateFrom.plusDays(1), minSeats, maxPrice, vehicleType, pageable), this::response);
+    }
+
+    static Sort searchOrder(RideSort sort) {
+        return switch (sort == null ? RideSort.DEPARTURE : sort) {
+            case DEPARTURE -> Sort.by(Sort.Order.desc("boosted"), Sort.Order.asc("departureAt"), Sort.Order.asc("id"));
+            case PUBLISHED -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
+            case PASSENGERS_DESC -> Sort.by(Sort.Order.desc("passengers"), Sort.Order.asc("departureAt"), Sort.Order.asc("id"));
+            case PASSENGERS_ASC -> Sort.by(Sort.Order.asc("passengers"), Sort.Order.asc("departureAt"), Sort.Order.asc("id"));
+        };
     }
 
     @Override

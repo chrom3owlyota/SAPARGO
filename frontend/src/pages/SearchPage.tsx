@@ -47,6 +47,7 @@ const promotionTypes: Record<Mode, string> = {
 
 const placeFields = ['Key', 'Label', 'Name', 'Lat', 'Lon'] as const;
 const cargoSorts = ['DEPARTURE', 'PUBLISHED', 'PRICE_ASC', 'PRICE_DESC'] as const;
+const rideSorts = ['DEPARTURE', 'PUBLISHED', 'PASSENGERS_DESC', 'PASSENGERS_ASC'] as const;
 function readPlace(params: URLSearchParams, name: string): PlaceValue {
     const key = params.get(`${name}Key`);
     const label = params.get(`${name}Label`) || params.get(`${name}Name`) || '';
@@ -311,8 +312,9 @@ export default function SearchPage() {
     const free = mode === 'freeTransport';
     const area = free && draft.freeMode === 'AREA';
     const rawSort = params.get('sort');
-    const sortable = mode === 'cargo' || mode === 'animals';
-    const cargoMode = sortable;
+    const cargoMode = mode === 'cargo' || mode === 'animals';
+    const sortable = cargoMode || mode === 'rides';
+    const sorts: readonly string[] = mode === 'rides' ? rideSorts : cargoSorts;
     const vehicleOptions = useCatalogOptions(
         'VEHICLE_TYPE',
         mode === 'cargo' ? 'CARGO' : mode === 'passenger' || mode === 'rides' ? 'PASSENGER' : undefined,
@@ -321,7 +323,7 @@ export default function SearchPage() {
         'SERVICE_CATEGORY',
         mode === 'animals' ? 'ANIMALS' : 'CARGO',
     ).options;
-    const sort = sortable && cargoSorts.some((value) => value === rawSort) ? rawSort : null;
+    const sort = sortable && sorts.some((value) => value === rawSort) ? rawSort : null;
     const searchParams = {
         fromLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.from.place?.localityKey,
         toLocalityKey: free && applied.freeMode === 'AREA' ? undefined : applied.to.place?.localityKey,
@@ -830,9 +832,9 @@ export default function SearchPage() {
                                             setParams(next);
                                         }}
                                     >
-                                        {cargoSorts.map((value) => (
+                                        {sorts.map((value) => (
                                             <option key={value} value={value}>
-                                                {t(`search.sort.${value}`)}
+                                                {t(`search.sort.${mode === 'rides' ? 'rides.' : ''}${value}`)}
                                             </option>
                                         ))}
                                     </select>

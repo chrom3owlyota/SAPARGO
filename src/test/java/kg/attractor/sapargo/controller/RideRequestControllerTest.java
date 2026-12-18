@@ -9,6 +9,7 @@ import kg.attractor.sapargo.dto.UserSummaryResponse;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import kg.attractor.sapargo.models.enums.RideRequestStatus;
+import kg.attractor.sapargo.models.enums.RideSort;
 import kg.attractor.sapargo.service.RideRequestService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +41,24 @@ class RideRequestControllerTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @MockitoBean RideRequestService rideRequests;
+
+    @Test
+    void searchPassesTheSortToTheServiceAndRejectsUnknownOrders() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(rideRequests.search("kg:bishkek", "kg:naryn", null, 2, new BigDecimal("900"), "CAR",
+                RideSort.PASSENGERS_DESC, 1, 9))
+                .thenReturn(new PageResponse<>(List.of(response(id)), 1, 9, 10));
+
+        mvc.perform(get("/api/ride-requests").param("fromLocalityKey", "kg:bishkek")
+                        .param("toLocalityKey", "kg:naryn").param("minSeats", "2").param("maxPrice", "900")
+                        .param("vehicleType", "CAR").param("sort", "PASSENGERS_DESC")
+                        .param("page", "1").param("size", "9"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(id.toString()));
+        mvc.perform(get("/api/ride-requests").param("sort", "PRICE_ASC"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"));
+    }
 
     @Test
     void searchAndDetailsArePublic() throws Exception {

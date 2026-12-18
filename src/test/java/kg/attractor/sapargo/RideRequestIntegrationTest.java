@@ -205,6 +205,38 @@ class RideRequestIntegrationTest {
     }
 
     @Test
+    void searchSortsAreStableAcrossPagesAndKeepFilters() throws Exception {
+        User passenger = account("+996700123456");
+        OffsetDateTime base = future(2).withHour(8);
+        String last = id(create(passenger, withPassengers(body(base.plusHours(3)), 2)));
+        String first = id(create(passenger, withPassengers(body(base.plusHours(1)), 4)));
+        String middle = id(create(passenger, withPassengers(body(base.plusHours(2)), 2)));
+        jdbc.update("update ride_requests set created_at = now() - interval '3 hours' where id = ?", UUID.fromString(first));
+        jdbc.update("update ride_requests set created_at = now() - interval '2 hours' where id = ?", UUID.fromString(middle));
+        jdbc.update("update ride_requests set created_at = now() - interval '1 hours' where id = ?", UUID.fromString(last));
+
+        assertEquals(List.of(first, middle, last), sortedIds(null));
+        assertEquals(List.of(first, middle, last), sortedIds("DEPARTURE"));
+        assertEquals(List.of(last, middle, first), sortedIds("PUBLISHED"));
+        assertEquals(List.of(first, middle, last), sortedIds("PASSENGERS_DESC"));
+        assertEquals(List.of(middle, last, first), sortedIds("PASSENGERS_ASC"));
+
+        mvc.perform(get("/api/ride-requests").param("fromLocalityKey", fromKey).param("toLocalityKey", toKey)
+                        .param("sort", "PASSENGERS_ASC").param("page", "1").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.items[0].id").value(last));
+        mvc.perform(get("/api/ride-requests").param("fromLocalityKey", fromKey).param("toLocalityKey", toKey)
+                        .param("sort", "PASSENGERS_ASC").param("minSeats", "3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(first));
+        mvc.perform(get("/api/ride-requests").param("sort", "PRICE_ASC"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid_request"));
+    }
+
+    @Test
     void onlyAuthorCancelsAndRepeatedCancelReturnsRecordUnchanged() throws Exception {
         User passenger = account("+996700123456");
         User driver = account("+996700654321");
@@ -284,6 +316,22 @@ class RideRequestIntegrationTest {
         body.put("desiredPrice", "700.00");
         body.put("comment", "Выезд утром");
         body.put("contactMethod", "WHATSAPP");
+        return body;
+    }
+
+    private List<String> sortedIds(String sort) throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/ride-requests")
+                .param("fromLocalityKey", fromKey).param("toLocalityKey", toKey);
+        if (sort != null) request.param("sort", sort);
+        JsonNode page = read(mvc.perform(request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        List<String> ids = new ArrayList<>();
+        page.get("items").forEach(item -> ids.add(item.get("id").asText()));
+        return ids;
+    }
+
+    private Map<String, Object> withPassengers(Map<String, Object> body, int passengers) {
+        body.put("passengers", passengers);
         return body;
     }
 
