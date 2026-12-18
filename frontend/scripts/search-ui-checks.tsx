@@ -813,23 +813,73 @@ export async function run() {
                 )!;
             assert.equal(applied.searchParams.get('vehicleType'), vehicle);
             assert.equal(applied.searchParams.get('minSeats'), seats ? '2' : null);
-            if (mode === 'cargo' || mode === 'animals') {
+            if (mode === 'cargo' || mode === 'animals' || mode === 'rides') {
+                const sortValue = mode === 'rides' ? 'PASSENGERS_DESC' : 'PRICE_ASC';
+                assert.deepEqual(
+                    [...document.querySelectorAll<HTMLOptionElement>('#search-sort option')].map(
+                        (option) => option.value,
+                    ),
+                    mode === 'rides'
+                        ? ['DEPARTURE', 'PUBLISHED', 'PASSENGERS_DESC', 'PASSENGERS_ASC']
+                        : ['DEPARTURE', 'PUBLISHED', 'PRICE_ASC', 'PRICE_DESC'],
+                    `${mode}: sort options`,
+                );
+                if (mode === 'rides')
+                    assert.equal(
+                        document.querySelector('#search-service'),
+                        null,
+                        'Passenger requests have no service category filter',
+                    );
                 const beforeSort = requests.length;
-                await change('#search-sort', 'PRICE_ASC');
+                await change('#search-sort', sortValue);
                 await settle(() =>
                     requests
                         .slice(beforeSort)
                         .some(
                             (url) =>
                                 url.pathname === `/api/${endpoint}` &&
-                                url.searchParams.get('sort') === 'PRICE_ASC',
+                                url.searchParams.get('sort') === sortValue,
                         ),
                 );
+                const sortedUrl = new URL(currentPath, 'http://localhost');
                 assert.equal(
-                    new URL(currentPath, 'http://localhost').searchParams.get('maxPrice'),
+                    sortedUrl.searchParams.get('maxPrice'),
                     '500.25',
                     'Sorting retains the applied filters',
                 );
+                assert.equal(sortedUrl.searchParams.get('sort'), sortValue);
+                if (mode === 'rides') {
+                    assert.equal(
+                        sortedUrl.searchParams.get('minSeats'),
+                        '2',
+                        'Sorting retains the seat filter',
+                    );
+                    assert.equal(
+                        sortedUrl.searchParams.get('vehicleType'),
+                        vehicle,
+                        'Sorting retains the vehicle',
+                    );
+                    const sortedRequest = requests
+                        .slice(beforeSort)
+                        .find((url) => url.searchParams.get('sort') === sortValue)!;
+                    assert.equal(sortedRequest.searchParams.get('maxPrice'), '500.25');
+                    assert.equal(sortedRequest.searchParams.get('minSeats'), '2');
+                    assert.equal(
+                        sortedRequest.searchParams.get('page'),
+                        '0',
+                        'A new order starts from page one',
+                    );
+                    // Unknown orders (for example a cargo order) fall back to the default order.
+                    await mount(`/?view=search&mode=rides&sort=PRICE_ASC`);
+                    await settle(() => !!document.querySelector('#search-sort'));
+                    assert.equal(
+                        document.querySelector<HTMLSelectElement>('#search-sort')!.value,
+                        'DEPARTURE',
+                        'Foreign sort values are ignored',
+                    );
+                }
+            } else {
+                assert.equal(document.querySelector('#search-sort'), null, `${mode}: no sort control`);
             }
         }
 

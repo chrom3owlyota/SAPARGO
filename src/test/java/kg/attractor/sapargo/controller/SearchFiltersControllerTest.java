@@ -29,9 +29,21 @@ class SearchFiltersControllerTest {
 
     @Test void passengerRequestsCombineSeatsPriceVehicleAndPagination() {
         var page = new PageResponse<RideRequestResponse>(List.of(), 2, 10, 31);
-        when(rides.search("from", "to", date, 3, limit, "MINIVAN", 2, 10)).thenReturn(page);
+        when(rides.search("from", "to", date, 3, limit, "MINIVAN", null, 2, 10)).thenReturn(page);
         assertSame(page, new RideRequestController(rides).search("from", "to", date,
-                "3", "500.25", "MINIVAN", 2, 10));
+                "3", "500.25", "MINIVAN", null, 2, 10));
+    }
+
+    @Test void passengerRequestsPassTheChosenSortTogetherWithFilters() {
+        var page = new PageResponse<RideRequestResponse>(List.of(), 1, 9, 31);
+        for (RideSort sort : RideSort.values()) {
+            when(rides.search("from", "to", date, 3, limit, "MINIVAN", sort, 1, 9)).thenReturn(page);
+            assertSame(page, new RideRequestController(rides).search("from", "to", date,
+                    "3", "500.25", "MINIVAN", sort, 1, 9));
+        }
+        when(rides.search("from", "to", date, null, null, null, RideSort.PUBLISHED, 0, 9)).thenReturn(page);
+        assertSame(page, new RideRequestController(rides).search("from", "to", date,
+                null, null, null, RideSort.PUBLISHED, 0, 9));
     }
 
     @Test void parcelRequestsCombinePriceVehicleAndPagination() {
@@ -64,7 +76,7 @@ class SearchFiltersControllerTest {
     @Test void invalidNumericFiltersNeverReachTheServices() {
         for (String value : List.of("-1", "1.1", "0", "NaN", "2147483648", "")) {
             assertThrows(ApiException.class, () -> new RideRequestController(rides)
-                    .search(null, null, null, value, null, null, 0, 20));
+                    .search(null, null, null, value, null, null, null, 0, 20));
             assertThrows(ApiException.class, () -> new FreeTransportController(transports)
                     .search(null, null, null, null, null, null, value, null, 0, 20));
         }
