@@ -61,6 +61,7 @@ const offer: Offer = {
 let account: Record<string, unknown> = {};
 let offers: Offer[] = [];
 const posted: string[] = [];
+const offerBodies: Record<string, unknown>[] = [];
 
 export async function run() {
     assert.ok(ru.details.offers.emptyDriver);
@@ -86,6 +87,10 @@ export async function run() {
                     : entry,
             );
             return Response.json(offers.find((entry) => url.pathname.includes(entry.id)));
+        }
+        if (init?.method === 'POST' && url.pathname === '/api/cargo-requests/cargo-1/offers') {
+            offerBodies.push(JSON.parse(String(init.body)));
+            return Response.json({ ...offer, id: 'offer-new', price: '350' });
         }
         if (url.pathname === '/api/csrf') data = { headerName: 'X-CSRF-TOKEN', token: 'test' };
         else if (url.pathname === '/api/account') data = account;
@@ -154,6 +159,39 @@ export async function run() {
         assert.ok(!text().includes(owner), 'Driver must not see the owner hint');
         assert.ok(text().includes(ru.details.offers.send));
 
+        // The driver's price uses the same input with "-" and "+" buttons as publication creation.
+        const price = document.querySelector<HTMLInputElement>('input[name="price"]')!;
+        const control = price.closest('.publication-creation__price-control')!;
+        const lower = control.querySelector<HTMLButtonElement>('button:first-child')!;
+        const higher = control.querySelector<HTMLButtonElement>('button:last-child')!;
+        const type = async (value: string) => {
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;
+            await act(async () => {
+                setter.call(price, value);
+                price.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        };
+        assert.equal(price.type, 'text');
+        assert.ok(lower.disabled, 'Empty price cannot go below zero');
+        await type('300,5');
+        await act(async () => higher.click());
+        assert.equal(price.value, '350,5', 'Plus adds 50');
+        await act(async () => lower.click());
+        await act(async () => lower.click());
+        assert.equal(price.value, '250,5', 'Minus removes 50');
+        await type('0');
+        assert.ok(lower.disabled);
+        await type('abc');
+        assert.ok(lower.disabled && higher.disabled, 'Invalid text disables the buttons');
+        const submit = () => document.querySelector<HTMLButtonElement>('form > button:last-child')!;
+        await act(async () => submit().click());
+        assert.ok(document.querySelector(`[id="${price.id}-error"]`), 'Invalid price is reported');
+        assert.equal(offerBodies.length, 0);
+        await type('350');
+        await act(async () => submit().click());
+        await settle(() => offerBodies.length === 1);
+        assert.equal(offerBodies[0].price, '350', 'Price is sent as a plain amount');
+
         await mount({ ...cargo, status: 'CANCELLED', acceptingOffers: false } as Cargo);
         assert.ok(!text().includes(driver), 'Closed request has no invitation');
         assert.ok(!text().includes(owner));
@@ -184,7 +222,10 @@ export async function run() {
         assert.equal(buttons(ru.details.offers.reject).length, 2, 'Each pending offer can be rejected');
         await act(async () => buttons(ru.details.offers.reject)[0].click());
         assert.ok(text().includes(ru.details.offers.rejectConfirm), 'Rejection asks for confirmation');
-        assert.ok(text().includes(ru.details.offers.rejectNote), 'Confirmation explains the request stays open');
+        assert.ok(
+            text().includes(ru.details.offers.rejectNote),
+            'Confirmation explains the request stays open',
+        );
         await act(async () => buttons(ru.common.yes)[0].click());
         await settle(() => text().includes(ru.status.offer.REJECTED));
         assert.deepEqual(posted, ['/api/cargo-offers/offer-1/reject']);
