@@ -212,6 +212,7 @@ export async function run() {
             [
                 ['PASSENGER', true],
                 ['CARGO', false],
+                ['ANIMALS', false],
             ],
         );
         const type = (id: string, value: string) => {

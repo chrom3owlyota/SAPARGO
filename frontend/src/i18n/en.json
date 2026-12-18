@@ -2564,7 +2564,7 @@
             "ANIMALS": "Animal transport"
         },
         "appliesToHint": {
-            "VEHICLE_TYPE": "Passenger types are offered in passenger requests and the trip filter, cargo types in cargo requests and animal transport. A type that applies only to cargo requires a load capacity and takes one passenger on a trip.",
+            "VEHICLE_TYPE": "Passenger types are offered in passenger requests and the trip filter, cargo types in cargo requests, animal types in animal transport requests. A type that applies only to cargo requires a load capacity and takes one passenger on a trip.",
             "SERVICE_CATEGORY": "The category appears in the form, card and search filter of the selected request types."
         },
         "appliesToLocked": "This value is already in use, so its applicability cannot be changed."

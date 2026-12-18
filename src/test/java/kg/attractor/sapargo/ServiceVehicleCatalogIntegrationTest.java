@@ -106,7 +106,7 @@ class ServiceVehicleCatalogIntegrationTest {
                 """.formatted(category)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.appliesTo", contains("CARGO", "ANIMALS"))));
         create(admin, """
-                {"kind":"VEHICLE_TYPE","code":"BOAT_%s","nameRu":"Лодка","nameKy":"Кайык","appliesTo":["ANIMALS"]}
+                {"kind":"VEHICLE_TYPE","code":"BOAT_%s","nameRu":"Лодка","nameKy":"Кайык","appliesTo":["PARCEL"]}
                 """.formatted(suffix)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.appliesTo").value("invalid"));
 

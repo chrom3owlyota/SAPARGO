@@ -207,7 +207,7 @@ public class CargoRequestServiceImpl implements CargoRequestService {
 
     private void fill(CargoRequest animalRequest, AnimalRequestCreateRequest request) {
         String vehicleType = catalogValue(CatalogKind.VEHICLE_TYPE, animalRequest.getVehicleType(),
-                request.vehicleType(), null, "vehicleType");
+                request.vehicleType(), CatalogUsage.ANIMALS, "vehicleType");
         String serviceCategory = optionalCatalogValue(CatalogKind.SERVICE_CATEGORY,
                 animalRequest.getServiceCategory(), request.serviceCategory(), CatalogUsage.ANIMALS);
         animalRequest.setContactMethod(request.contactMethod());
