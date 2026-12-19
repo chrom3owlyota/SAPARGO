@@ -1,8 +1,9 @@
 """Phase 2: 36 publications of each of the six types for the 15-17.12 window."""
 import random
+import os
 import sys
 
-sys.path.insert(0, "/home/claude/seed")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import (ANIMALS, CARGO, CITY, DISTRICTS, FREE_CONDITIONS, INTERCITY, PARCELS, PLACES,  # noqa: E402
                   RIDE_COMMENTS, TRIP_COMMENTS)
 from seed_lib import ApiError, Client, at, load_state, save_state  # noqa: E402

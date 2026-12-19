@@ -41,7 +41,7 @@ public class RideRequestController {
     @Operation(summary = "Изменить заявку пассажира",
             description = "Только автор. Тело как при публикации, поля проверяются заново. Доступно, пока водитель не выбран.")
     @ApiResponse(responseCode = "200", description = "Обновлённая заявка", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "409", description = "publication_locked — исполнитель уже выбран; publication_closed — объявление завершено, отменено или истекло")
+    @ApiResponse(responseCode = "409", description = "publication_locked - исполнитель уже выбран; publication_closed - объявление завершено, отменено или истекло")
     @PutMapping("/api/ride-requests/{id}")
     public RideRequestResponse update(@PathVariable UUID id, @Valid @RequestBody RideRequestCreateRequest request) {
         return rideRequests.update(id, request);

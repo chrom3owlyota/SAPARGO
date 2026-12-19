@@ -1,8 +1,9 @@
 """Phase 1: 30 clients and 30 drivers with vehicles, registered through the API."""
 import random
+import os
 import sys
 
-sys.path.insert(0, "/home/claude/seed")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import COLORS, FEMALE, MALE, SURNAMES, VEHICLES  # noqa: E402
 from seed_lib import LOCAL_PASSWORD, ApiError, Client, load_state, save_state  # noqa: E402
 

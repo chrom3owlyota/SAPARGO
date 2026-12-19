@@ -52,7 +52,7 @@ public class FreeTransportRequestController {
 
     @Operation(summary = "Принять заявку на транспорт",
             description = "Принять, только водитель. Для цены за рейс согласованной считается цена объявления. "
-                    + "Для договорной и почасовой цены обязательно `agreedPrice` — сумма, согласованная с клиентом; "
+                    + "Для договорной и почасовой цены обязательно `agreedPrice` - сумма, согласованная с клиентом; "
                     + "без неё 400 `agreedPrice: required`. Сумма фиксируется в заказе и показывается обоим участникам.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @PostMapping("/api/free-transport-requests/{id}/accept")

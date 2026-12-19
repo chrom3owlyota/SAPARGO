@@ -7,7 +7,7 @@ import sys
 PSQL = ["psql", "-h", "/tmp/pg", "-p", "5433", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"]
 SKIP = {"databasechangelog", "databasechangeloglock", "spring_session", "spring_session_attributes",
         "password_reset_tokens", "roles", "catalog_items", "commission_settings", "promotion_tariffs"}
-OUT = sys.argv[1] if len(sys.argv) > 1 else "/home/claude/seed/demo-window.sql"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "demo-window.sql"
 
 
 def q(db, sql):

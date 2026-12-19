@@ -1,9 +1,10 @@
 """Phase 3: requests, offers, decisions, chats, favorites, top-ups for the 15-17.12 window."""
 import random
+import os
 import sys
 import uuid
 
-sys.path.insert(0, "/home/claude/seed")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import CHAT_LINES  # noqa: E402
 from phase2_listings import SESSIONS, session  # noqa: E402
 from seed_lib import ApiError, at, load_state, save_state  # noqa: E402

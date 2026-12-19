@@ -1,8 +1,9 @@
 """Phase 5: promotions, complaints, restrictions and read state of notifications."""
+import os
 import sys
 import uuid
 
-sys.path.insert(0, "/home/claude/seed")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from phase2_listings import session  # noqa: E402
 from seed_lib import ApiError, Client, load_state, save_state  # noqa: E402
 

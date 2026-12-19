@@ -55,7 +55,7 @@ public class NotificationController {
     }
 
     @Operation(summary = "Счётчики уведомлений по категориям",
-            description = "Вошедший. counts содержит общее количество по ALL, REQUESTS, OFFERS, TRANSPORT; unreadCount — непрочитанные. Только свои уведомления, включая все страницы. Параметр role ограничивает счётчики выбранной ролью.")
+            description = "Вошедший. counts содержит общее количество по ALL, REQUESTS, OFFERS, TRANSPORT; unreadCount - непрочитанные. Только свои уведомления, включая все страницы. Параметр role ограничивает счётчики выбранной ролью.")
     @ApiResponse(responseCode = "200", description = "Счётчики своих уведомлений", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "401", description = "Требуется вход (authentication_required)")
     @GetMapping("/api/notifications/summary")
