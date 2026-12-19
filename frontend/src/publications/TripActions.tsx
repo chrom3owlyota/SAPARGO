@@ -34,7 +34,7 @@ export function TripActions({ trip }: { trip: Trip }) {
     const cargoSeats = cargo && trip.offeredSeats <= 1;
     const occupied = trip.offeredSeats - trip.availableSeats;
     const capacity = trip.vehicle.passengerCapacity;
-    const maxSeats = trip.pricePerPassenger == null ? 0 : cargo ? Math.min(1, capacity) : capacity;
+    const maxSeats = cargo ? Math.min(1, capacity) : capacity;
     const changeSeats = (offeredSeats: number) =>
         act(`/api/trips/${trip.id}/seats`, { offeredSeats }, 'PATCH');
     const requests = useQuery({
@@ -92,8 +92,7 @@ export function TripActions({ trip }: { trip: Trip }) {
                                     </p>
                                     {cargoSeats
                                         ? trip.offeredSeats === 0
-                                            ? trip.pricePerPassenger != null &&
-                                              trip.vehicle.passengerCapacity > 0 && (
+                                            ? trip.vehicle.passengerCapacity > 0 && (
                                                   <Action
                                                       label="details.manage.allowPassenger"
                                                       action={() => changeSeats(1)}
@@ -174,13 +173,38 @@ export function TripActions({ trip }: { trip: Trip }) {
                             <Status kind="passenger" status={entry.status} />
                             <OrderHistory type="PASSENGER" id={entry.id} />
                         </div>
+                        {entry.agreedPrice != null && (
+                            <p>
+                                {t('freeTransport.requests.agreedPrice')}{' '}
+                                <strong>
+                                    <Money value={entry.agreedPrice} />
+                                </strong>
+                            </p>
+                        )}
                         {owner && entry.status === 'PENDING' && trip.acceptingRequests && (
                             <>
-                                <Action
-                                    label="details.manage.confirm"
-                                    variant="primary"
-                                    action={() => act(`/api/passenger-requests/${entry.id}/confirm`)}
-                                />
+                                {trip.pricePerPassenger == null ? (
+                                    <ActionForm
+                                        fields={[
+                                            {
+                                                name: 'agreedPrice',
+                                                label: 'freeTransport.requests.agreedPrice',
+                                                type: 'price',
+                                                priceType: 'trip',
+                                            },
+                                        ]}
+                                        label="details.manage.confirm"
+                                        submit={(values) =>
+                                            act(`/api/passenger-requests/${entry.id}/confirm`, values)
+                                        }
+                                    />
+                                ) : (
+                                    <Action
+                                        label="details.manage.confirm"
+                                        variant="primary"
+                                        action={() => act(`/api/passenger-requests/${entry.id}/confirm`)}
+                                    />
+                                )}
                                 <Action
                                     label="details.manage.reject"
                                     confirm="details.manage.rejectConfirm"
@@ -192,7 +216,11 @@ export function TripActions({ trip }: { trip: Trip }) {
                             (owner && entry.status === 'CONFIRMED')) && (
                             <Action
                                 label="details.passenger.cancel"
-                                confirm={owner ? 'details.passenger.ownerCancelConfirm' : 'details.passenger.cancelConfirm'}
+                                confirm={
+                                    owner
+                                        ? 'details.passenger.ownerCancelConfirm'
+                                        : 'details.passenger.cancelConfirm'
+                                }
                                 action={() => act(`/api/passenger-requests/${entry.id}/cancel`)}
                             />
                         )}
