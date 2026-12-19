@@ -4,6 +4,9 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import java.math.BigDecimal;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -47,6 +50,59 @@ class TripBookingScenarioIntegrationTest {
 
     @Autowired MockMvc mvc;
     @PersistenceContext EntityManager entities;
+    @Autowired JdbcTemplate jdbc;
+
+    @Test
+    void negotiableSeatIsSearchableAndCommissionIsBasedOnConfirmedPrice() throws Exception {
+        jdbc.update("delete from commission_settings");
+        jdbc.update("""
+                insert into commission_settings(id, scope, enabled, percent, updated_by, updated_at)
+                select ?, 'GENERAL', true, 10, id, now() from users where email = 'driver1@demo.test'
+                """, UUID.randomUUID());
+        var departure = OffsetDateTime.now(ZoneOffset.ofHours(6)).plusDays(2).truncatedTo(ChronoUnit.MINUTES);
+        String trip = id(mvc.perform(post("/api/trips").with(DRIVER).with(csrf()).contentType("application/json")
+                        .content("""
+                                {"from":%s,"to":%s,"departureAt":"%s","offeredSeats":2,"priceNegotiable":true,
+                                 "allowsParcels":true,"parcelPrice":350,"allowsBaggage":false,"contactMethod":"CALL"}
+                                """.formatted(BISHKEK, KARAKOL, departure)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.pricePerPassenger").isEmpty())
+                .andExpect(jsonPath("$.parcelPrice").value("350.00")));
+        mvc.perform(get("/api/trips").param("date", departure.toLocalDate().toString())
+                        .param("fromLocalityKey", "kg:bishkek").param("toLocalityKey", "kg:karakol")
+                        .param("maxPrice", "1").param("size", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id", hasItem(trip)));
+        String request = id(mvc.perform(post("/api/trips/{id}/passenger-requests", trip)
+                        .with(PASSENGER).with(csrf())).andExpect(status().isCreated()));
+        String confirm = "/api/passenger-requests/" + request + "/confirm";
+        mvc.perform(post(confirm).with(DRIVER).with(csrf()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.agreedPrice").value("required"));
+        for (String amount : new String[]{"0", "0.5", "1500.50", "20001"}) {
+            mvc.perform(post(confirm).with(DRIVER).with(csrf()).contentType("application/json")
+                            .content("{\"agreedPrice\":" + amount + "}"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.agreedPrice").exists());
+        }
+        mvc.perform(get("/api/trips/{id}", trip)).andExpect(jsonPath("$.availableSeats").value(2));
+        for (int amount : new int[]{875, 1}) {
+            mvc.perform(post(confirm).with(DRIVER).with(csrf()).contentType("application/json")
+                            .content("{\"agreedPrice\":" + amount + "}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.agreedPrice").value("875.00"));
+        }
+        mvc.perform(get("/api/trips/{id}", trip)).andExpect(jsonPath("$.availableSeats").value(1))
+                .andExpect(jsonPath("$.pricePerPassenger").isEmpty());
+        entities.flush();
+        entities.clear();
+        Departures.trip(jdbc, trip);
+        mvc.perform(post("/api/trips/{id}/complete", trip).with(DRIVER).with(csrf())).andExpect(status().isOk());
+        var fee = jdbc.queryForMap("""
+                select order_amount, amount from balance_operations
+                where order_type = 'PASSENGER' and type = 'COMMISSION' and order_id = ?
+                """, UUID.fromString(request));
+        assertEquals(new BigDecimal("875.00"), fee.get("order_amount"));
+        assertEquals(new BigDecimal("-87.50"), fee.get("amount"));
+    }
 
     @Test
     void passengerBooksSeatAndDriverConfirmsIt() throws Exception {

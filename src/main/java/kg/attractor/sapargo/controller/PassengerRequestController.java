@@ -50,11 +50,16 @@ public class PassengerRequestController {
     @GetMapping("/passenger-requests/{id}")
     public PassengerRequestResponse get(@PathVariable UUID id) { return service.findById(id); }
     @Operation(summary = "Подтвердить место пассажира",
-            description = "Водитель поездки. 200 PassengerRequestResponse, CONFIRMED и agreedPrice.")
+            description = "Для договорной поездки передайте agreedPrice от 1 до 20 000 сом за место.")
+    @ApiResponse(responseCode = "400", description = "Неверная согласованная цена")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "409", description = "Запрос конфликтует с текущим состоянием (no_seats, publication_closed, invalid_state)")
     @PostMapping("/passenger-requests/{id}/confirm")
-    public PassengerRequestResponse confirm(@PathVariable UUID id) { return service.confirm(id); }
+    public PassengerRequestResponse confirm(@PathVariable UUID id,
+            @jakarta.validation.Valid @RequestBody(required = false) ConfirmSeatRequest body) {
+        return service.confirm(id, body == null ? null : body.agreedPrice());
+    }
+
     @Operation(summary = "Отклонить заявку пассажира",
             description = "Водитель. 200 PassengerRequestResponse, REJECTED.")
     @ApiResponse(responseCode = "200", description = "Результат запроса", useReturnTypeSchema = true)

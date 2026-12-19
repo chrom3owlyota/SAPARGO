@@ -32,6 +32,7 @@ class PriceRulesTest {
         assertEquals(small, invalid(new RideOfferCreateRequest(value, null), "price"));
         assertEquals(small, invalid(new ParcelOfferCreateRequest(value, null, null), "price"));
         assertEquals(large, invalid(new CargoOfferCreateRequest(value, null), "price"));
+        assertEquals(small, invalid(new ConfirmSeatRequest(value), "agreedPrice"));
         assertEquals(large, invalid(new AcceptTransportRequest(value), "agreedPrice"));
         var trip = JSON.readValue("""
                 {"offeredSeats":2,"allowsParcels":true,"allowsBaggage":false,"pricePerPassenger":%1$s,"parcelPrice":%1$s}
