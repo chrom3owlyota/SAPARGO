@@ -130,6 +130,7 @@ public class RideOfferServiceImpl implements RideOfferService {
         offer.setRideRequest(ride);
         offer.setDriver(driver);
         offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
+        request.requireValidPrices();
         offer.setPrice(OfferMapper.money(request.price()));
         offer.setComment(OfferMapper.trimToNull(request.comment()));
         offer.setStatus(RideOfferStatus.PENDING);

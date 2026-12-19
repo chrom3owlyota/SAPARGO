@@ -123,6 +123,7 @@ public class CargoOfferServiceImpl implements CargoOfferService {
         offer.setCargoRequest(cargo);
         offer.setVehicle(vehicle);
         offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
+        request.requireValidPrices();
         offer.setPrice(money(request.price()));
         offer.setComment(trimToNull(request.comment()));
         offer.setStatus(CargoOfferStatus.PENDING);

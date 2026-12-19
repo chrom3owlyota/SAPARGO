@@ -103,7 +103,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatusCode status, WebRequest request) {
         Map<String, String> fields = new LinkedHashMap<>();
         exception.getBindingResult().getFieldErrors().forEach(error ->
-                fields.putIfAbsent(error.getField(), validationCode(error.getCode())));
+                fields.putIfAbsent(error.getField(), "ValidPrices".equals(error.getCode())
+                        ? error.getDefaultMessage() : validationCode(error.getCode())));
         return handleExceptionInternal(exception,
                 new ApiErrorResponse(400, "validation_failed", fields), headers, status, request);
     }
