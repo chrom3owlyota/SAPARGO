@@ -126,7 +126,8 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         if (request.recipient() != null) order.setRecipient(DeliveryRecipients.create(order.getSender(), request.recipient()));
         order.setDeliveryDate(request.date());
         order.setDeliveryTime(request.time());
-        order.setBudget(OfferMapper.money(request.budget()));
+        request.requireValidPrices();
+        order.setBudget(OfferMapper.optionalMoney(request.budget()));
         String vehicleType = request.vehicleType() == null || request.vehicleType().isBlank() ? null
                 : request.vehicleType().trim();
         if (vehicleType != null && !vehicleType.equals(order.getVehicleType())) {
@@ -222,7 +223,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
         return new ParcelOrderResponse(order.getId(), order.getPublicId(), OfferMapper.toSummary(order.getSender()),
                 toLocationResponse(order.getFrom()), toLocationResponse(order.getTo()), order.getCategory(),
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
-                order.getDeliveryDate(), OfferMapper.money(order.getBudget()), order.getStatus(),
+                order.getDeliveryDate(), OfferMapper.optionalMoney(order.getBudget()), order.getStatus(),
                 isActive(order, today) && order.getRemovedAt() == null, OfferMapper.toBishkek(order.getCreatedAt()),
                 OfferMapper.toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType(),
                 order.getDeliveryTime(), ItemSizes.view(order.getSize()));

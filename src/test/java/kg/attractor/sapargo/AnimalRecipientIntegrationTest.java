@@ -309,7 +309,7 @@ class AnimalRecipientIntegrationTest {
     void rideTelegramIsScopedToThePublicationAndItsParticipants() throws Exception {
         var payload = body(null);
         for (String key : List.of("animalType", "animalCount", "vehicleType", "budget")) payload.remove(key);
-        payload.putAll(Map.of("passengers", 1, "baggage", false, "contactMethod", "TELEGRAM",
+        payload.putAll(Map.of("passengers", 1, "priceNegotiable", true, "baggage", false, "contactMethod", "TELEGRAM",
                 "telegramContact", "https://t.me/first_contact"));
         String phone = sender.getPhone();
         String created = mvc.perform(post("/api/ride-requests").with(user(sender.getEmail())).with(csrf())
@@ -417,7 +417,7 @@ class AnimalRecipientIntegrationTest {
     void rideTelegramIsKeptWhenEditOmitsIt() throws Exception {
         var payload = body(null);
         for (String key : List.of("animalType", "animalCount", "vehicleType", "budget")) payload.remove(key);
-        payload.putAll(Map.of("passengers", 1, "baggage", false, "contactMethod", "TELEGRAM",
+        payload.putAll(Map.of("passengers", 1, "priceNegotiable", true, "baggage", false, "contactMethod", "TELEGRAM",
                 "telegramContact", "@ride_contact"));
         String created = mvc.perform(post("/api/ride-requests").with(user(sender.getEmail())).with(csrf())
                         .contentType("application/json").content(json.writeValueAsString(payload)))

@@ -101,6 +101,10 @@ public final class OfferMapper {
         return time == null ? null : time.atZoneSameInstant(BISHKEK).toOffsetDateTime();
     }
 
+    public static BigDecimal optionalMoney(BigDecimal value) {
+        return value == null ? null : money(value);
+    }
+
     public static BigDecimal money(BigDecimal value) {
         return value.setScale(2, RoundingMode.UNNECESSARY);
     }

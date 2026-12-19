@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.validation.PriceRules;
+import kg.attractor.sapargo.validation.PricedRequest;
+
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
@@ -44,9 +47,6 @@ public record CargoRequestCreateRequest(
         @Size(max = 1000)
         String dimensions,
 
-        @NotNull
-        @jakarta.validation.constraints.Digits(integer = 10, fraction = 2)
-        @DecimalMin(value = "0.00")
         BigDecimal budget,
 
         @Size(max = 1000)
@@ -61,10 +61,16 @@ public record CargoRequestCreateRequest(
         BigDecimal widthM,
         BigDecimal heightM,
         ItemSize size, Boolean sizeChanged, @jakarta.validation.Valid AnimalRecipientRequest recipient,
-        @Size(max = 30) String serviceCategory
-) {
+        @Size(max = 30) String serviceCategory,
+        Boolean priceNegotiable
+) implements PricedRequest {
+    @Override
+    public void checkPrices(PriceRules prices) {
+        prices.check("budget", budget, Boolean.TRUE.equals(priceNegotiable), PriceRules.FREIGHT);
+    }
+
     public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt, String cargoType, String vehicleType, BigDecimal weightKg, String dimensions, BigDecimal budget, String comment, Integer loaders, ContactMethod contactMethod, String telegramContact, BigDecimal lengthM, BigDecimal widthM, BigDecimal heightM) {
-        this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders, contactMethod, telegramContact, lengthM, widthM, heightM, null, null, null, null);
+        this(from, to, departureAt, cargoType, vehicleType, weightKg, dimensions, budget, comment, loaders, contactMethod, telegramContact, lengthM, widthM, heightM, null, null, null, null, false);
     }
 
         public CargoRequestCreateRequest(LocationRequest from, LocationRequest to, OffsetDateTime departureAt,

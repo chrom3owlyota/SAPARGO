@@ -141,7 +141,7 @@ class CargoRequestServiceImplTest {
         previous.setDimensions("2,5 × 1,2 × 0,8 м — старое описание");
         when(cargoRequestRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
         var unchanged = new CargoRequestCreateRequest(request.from(),request.to(),request.departureAt(),request.cargoType(),request.vehicleType(),
-                request.weightKg(),"",request.budget(),"New comment",0,null,null,null,null,null,new ItemSize(null,null,null),false,null,null);
+                request.weightKg(),"",request.budget(),"New comment",0,null,null,null,null,null,new ItemSize(null,null,null),false,null,null,false);
         cargoRequestService.update(previous,unchanged);
         assertEquals(new BigDecimal("2.50"),previous.getLengthM());
         assertEquals("2,5 × 1,2 × 0,8 м — старое описание",previous.getDimensions());
@@ -151,7 +151,7 @@ class CargoRequestServiceImplTest {
     private CargoRequestCreateRequest centimetres(String length,String width,String height) {
         return new CargoRequestCreateRequest(request.from(),request.to(),request.departureAt(),request.cargoType(),request.vehicleType(),
                 request.weightKg(),null,request.budget(),request.comment(),0,null,null,null,null,null,
-                new ItemSize(new BigDecimal(length),new BigDecimal(width),new BigDecimal(height)),true,null,null);
+                new ItemSize(new BigDecimal(length),new BigDecimal(width),new BigDecimal(height)),true,null,null,false);
     }
 
     @Test

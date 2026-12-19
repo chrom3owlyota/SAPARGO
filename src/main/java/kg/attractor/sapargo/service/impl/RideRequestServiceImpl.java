@@ -142,6 +142,7 @@ public class RideRequestServiceImpl implements RideRequestService {
             throw invalid("passengers", "out_of_range");
         }
         ride.setVehicleType(vehicleType);
+        request.requireValidPrices();
         ride.setDesiredPrice(request.desiredPrice());
         ride.setComment(trimToNull(request.comment()));
         String savedTelegram = ride.getTelegramContact();

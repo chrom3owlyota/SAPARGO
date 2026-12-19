@@ -98,7 +98,8 @@ class RideRequestIntegrationTest {
     void optionalFieldsMayBeEmpty() throws Exception {
         User passenger = account("+996700123456");
         Map<String, Object> body = body(future(1));
-        body.put("desiredPrice", null);
+        body.remove("desiredPrice");
+        body.put("priceNegotiable", true);
         body.put("comment", "   ");
         body.put("baggage", false);
         body.put("contactMethod", "CALL");

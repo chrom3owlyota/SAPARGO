@@ -87,7 +87,7 @@ public class ParcelOrder {
     @Column(name = "delivery_time")
     private LocalTime deliveryTime;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(precision = 12, scale = 2)
     private BigDecimal budget;
 
     @Enumerated(EnumType.STRING)

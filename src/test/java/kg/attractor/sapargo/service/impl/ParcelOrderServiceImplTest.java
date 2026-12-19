@@ -61,7 +61,7 @@ class ParcelOrderServiceImplTest {
         assertEquals("Бишкек", result.from().label());
         assertNull(result.dimensions());
         assertEquals(new BigDecimal("3.000"), result.weightKg());
-        assertEquals(new BigDecimal("0.00"), result.budget());
+        assertEquals(new BigDecimal("1.00"), result.budget());
         assertTrue(result.active());
         verify(orders).saveAndFlush(argThat(order -> order.getSender() == sender
                 && order.getStatus() == ParcelOrderStatus.OPEN));
@@ -88,15 +88,15 @@ class ParcelOrderServiceImplTest {
         when(orders.findByIdForUpdate(saved.getId())).thenReturn(Optional.of(saved));
         var base=request(saved.getDeliveryDate());
         var unchanged = new ParcelOrderCreateRequest(base.from(),base.to(),base.category(),base.description(),base.weightKg(),"",
-                base.date(),base.budget(),null,null,null,null,new ItemSize(null,null,null),false,null);
+                base.date(),base.budget(),null,null,null,null,new ItemSize(null,null,null),false,null,false);
         service.update(saved.getId(),unchanged);
         assertEquals("Нестандартная коробка, около полуметра",saved.getDimensions());
         var changed = new ParcelOrderCreateRequest(base.from(),base.to(),base.category(),base.description(),base.weightKg(),null,
-                base.date(),base.budget(),null,null,null,null,new ItemSize(new BigDecimal("40.5"),new BigDecimal("30"),new BigDecimal("20")),true,null);
+                base.date(),base.budget(),null,null,null,null,new ItemSize(new BigDecimal("40.5"),new BigDecimal("30"),new BigDecimal("20")),true,null,false);
         assertEquals(new BigDecimal("40.50"),service.update(saved.getId(),changed).size().lengthCm());
         assertEquals("40.5 × 30 × 20 см",saved.getDimensions());
         var clear = new ParcelOrderCreateRequest(base.from(),base.to(),base.category(),base.description(),base.weightKg(),null,
-                base.date(),base.budget(),null,null,null,null,null,true,null);
+                base.date(),base.budget(),null,null,null,null,null,true,null,false);
         assertNull(service.update(saved.getId(),clear).size());assertNull(saved.getDimensions());
     }
 
@@ -213,7 +213,7 @@ class ParcelOrderServiceImplTest {
         var destination = new LocationRequest(" Токмок ", BigDecimal.ONE, BigDecimal.ONE,
                 " kg:tokmok ", " Токмок ");
         return new ParcelOrderCreateRequest(location, destination, "CLOTHES",
-                " Одежда ", new BigDecimal("3"), " ", date, BigDecimal.ZERO);
+                " Одежда ", new BigDecimal("3"), " ", date, BigDecimal.ONE);
     }
 
     private static LocalDate today() {

@@ -157,7 +157,7 @@ public class CargoRequest {
     @Column(name = "height_m", precision = 6, scale = 4)
     private BigDecimal heightM;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(precision = 12, scale = 2)
     private BigDecimal budget;
 
     @Column(length = 1000)

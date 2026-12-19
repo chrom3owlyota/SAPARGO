@@ -379,7 +379,7 @@ public class PublicationService {
                 location(request.getFrom()), location(request.getTo()), toBishkek(request.getDepartureAt()),
                 request.getVehicleType(), request.getCargoType(),
                 request.getWeightKg() == null ? null : request.getWeightKg().setScale(3),
-                request.getDimensions(), money(request.getBudget()), request.getComment(), request.getLoaders(),
+                request.getDimensions(), optionalMoney(request.getBudget()), request.getComment(), request.getLoaders(),
                 request.getStatus(),
                 request.getStatus() == CargoRequestStatus.OPEN && request.getDepartureAt().isAfter(OffsetDateTime.now())
                         && request.getRemovedAt() == null,

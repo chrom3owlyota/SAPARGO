@@ -200,7 +200,8 @@ public class CargoRequestServiceImpl implements CargoRequestService {
             if (text != null || cargoRequest.getId() == null) cargoRequest.setDimensions(text);
         }
         if (request.recipient() != null) AnimalRecipientService.apply(cargoRequest, request.recipient());
-        cargoRequest.setBudget(OfferMapper.money(request.budget()));
+        request.requireValidPrices();
+        cargoRequest.setBudget(OfferMapper.optionalMoney(request.budget()));
         cargoRequest.setComment(OfferMapper.trimToNull(request.comment()));
         cargoRequest.setLoaders(request.loaders() == null ? 0 : request.loaders());
     }
@@ -224,7 +225,8 @@ public class CargoRequestServiceImpl implements CargoRequestService {
         animalRequest.setServiceCategory(serviceCategory);
         animalRequest.setWeightKg(null);
         animalRequest.setDimensions(null);
-        animalRequest.setBudget(OfferMapper.money(request.budget()));
+        request.requireValidPrices();
+        animalRequest.setBudget(OfferMapper.optionalMoney(request.budget()));
         animalRequest.setComment(OfferMapper.trimToNull(request.comment()));
         animalRequest.setLoaders(0);
     }
