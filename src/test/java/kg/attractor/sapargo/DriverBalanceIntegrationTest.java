@@ -177,6 +177,8 @@ class DriverBalanceIntegrationTest {
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":1.001}")
                 .andExpect(status().isBadRequest());
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":0}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.totalPrice").exists());
+        postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":1}")
                 .andExpect(status().isOk());
         balance(-280);
     }

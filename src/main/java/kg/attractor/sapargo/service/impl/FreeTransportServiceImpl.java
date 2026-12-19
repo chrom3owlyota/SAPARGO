@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.validation.PriceRules;
 import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.service.DateLimit;
@@ -54,7 +55,6 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     @Autowired(required = false)
     private NotificationService eventNotifications;
 
-    private static final BigDecimal MAX_PRICE = new BigDecimal("9999999999.99");
     private static final ZoneOffset BISHKEK_OFFSET = ZoneOffset.ofHours(6);
 
     private final FreeTransportRepository transports;
@@ -182,7 +182,9 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         if (minSeats != null) filter = filter.and((root, query, cb) -> cb.ge(
                 cb.coalesce(root.get("vehicleSnapshot").<Integer>get("passengerCapacity"),
                         root.get("vehicle").<Integer>get("passengerCapacity")), minSeats));
-        if (maxPrice != null) filter = filter.and((root, query, cb) -> cb.le(root.<BigDecimal>get("price"), maxPrice));
+        if (maxPrice != null) filter = filter.and((root, query, cb) ->
+                cb.or(cb.equal(root.get("priceUnit"), FreeTransportPriceUnit.NEGOTIABLE),
+                        cb.le(root.<BigDecimal>get("price"), maxPrice)));
         if (date != null) {
             OffsetDateTime start;
             OffsetDateTime end;
@@ -287,11 +289,11 @@ public class FreeTransportServiceImpl implements FreeTransportService {
         }
         if (request.conditions() != null && request.conditions().length() > 1000) errors.put("conditions", "invalid_length");
         if (request.priceUnit() == null) errors.put("priceUnit", "required");
-        else if (request.priceUnit() == FreeTransportPriceUnit.NEGOTIABLE) {
-            if (request.price() != null) errors.put("price", "invalid");
-        } else if (request.price() == null) errors.put("price", "required");
-        else if (request.price().signum() < 0 || request.price().compareTo(MAX_PRICE) > 0) errors.put("price", "out_of_range");
-        else if (request.price().scale() > 2) errors.put("price", "invalid_precision");
+        else {
+            var prices = new PriceRules();
+            request.checkPrices(prices);
+            errors.putAll(prices.errors());
+        }
         if (!errors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", errors);
     }
 

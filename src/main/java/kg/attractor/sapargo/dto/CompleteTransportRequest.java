@@ -1,8 +1,13 @@
 package kg.attractor.sapargo.dto;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Digits;
+import kg.attractor.sapargo.validation.PriceRules;
+import kg.attractor.sapargo.validation.PricedRequest;
+
 import java.math.BigDecimal;
 
-public record CompleteTransportRequest(@DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal totalPrice) {
+public record CompleteTransportRequest(BigDecimal totalPrice) implements PricedRequest {
+    @Override
+    public void checkPrices(PriceRules prices) {
+        if (totalPrice != null) prices.check("totalPrice", totalPrice, false, PriceRules.FREIGHT);
+    }
 }
