@@ -29,6 +29,7 @@
 	<properties>
 		<java.version>17</java.version>
 		<sonar.cpd.exclusions>src/main/resources/db/mentor/**</sonar.cpd.exclusions>
+		<sonar.coverage.jacoco.xmlReportPaths>target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 	</properties>
 	<dependencies>
 		<dependency>
