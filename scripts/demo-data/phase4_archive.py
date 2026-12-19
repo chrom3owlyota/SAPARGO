@@ -1,10 +1,11 @@
 """Phase 4: archive publications (10 per type) that depart within minutes, get agreed and then completed."""
 import random
+import os
 import sys
 import time
 from datetime import datetime, timedelta
 
-sys.path.insert(0, "/home/claude/seed")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import ANIMALS, CARGO, INTERCITY, PARCELS, REVIEWS  # noqa: E402
 from phase2_listings import loc, session  # noqa: E402
 from seed_lib import TZ, ApiError, load_state, save_state  # noqa: E402

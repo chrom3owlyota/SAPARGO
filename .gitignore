@@ -16,3 +16,4 @@ frontend/dist/
 frontend/coverage/
 /var/photos/
 __pycache__/
+scripts/demo-data/state.json

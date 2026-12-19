@@ -39,7 +39,7 @@ public class ParcelOrderController {
     @Operation(summary = "Изменить объявление о посылке",
             description = "Только автор. Тело как при публикации, поля проверяются заново. Доступно, пока водитель не выбран.")
     @ApiResponse(responseCode = "200", description = "Обновлённое объявление", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "409", description = "publication_locked — исполнитель уже выбран; publication_closed — объявление завершено, отменено или истекло")
+    @ApiResponse(responseCode = "409", description = "publication_locked - исполнитель уже выбран; publication_closed - объявление завершено, отменено или истекло")
     @PutMapping("/api/parcel-orders/{id}")
     public ParcelOrderResponse update(@PathVariable UUID id, @Valid @RequestBody ParcelOrderCreateRequest request) {
         return orders.update(id, request);

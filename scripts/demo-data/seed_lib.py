@@ -9,7 +9,7 @@ import requests
 BASE = os.environ.get("SEED_BASE", "http://localhost:8099")
 TZ = timezone(timedelta(hours=6))
 LOCAL_PASSWORD = "local-seed-only-1"  # local instance only, replaced by the demo hash before export
-STATE = "/home/claude/seed/state.json"
+STATE = os.environ.get("SEED_STATE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json"))
 
 
 class ApiError(Exception):

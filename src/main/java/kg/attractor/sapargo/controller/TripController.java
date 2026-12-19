@@ -45,7 +45,7 @@ public class TripController {
             description = "Только водитель-автор. Тело как при публикации, поля проверяются заново. "
                     + "Доступно для опубликованной будущей поездки без подтверждённых пассажиров и посылок.")
     @ApiResponse(responseCode = "200", description = "Обновлённая поездка", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "409", description = "publication_locked — исполнитель уже выбран или есть подтверждённые участники; publication_closed — объявление завершено, отменено или истекло")
+    @ApiResponse(responseCode = "409", description = "publication_locked - исполнитель уже выбран или есть подтверждённые участники; publication_closed - объявление завершено, отменено или истекло")
     @PutMapping("/api/trips/{id}")
     public TripResponse update(@PathVariable UUID id, @Valid @RequestBody TripCreateRequest request) {
         return publications.updateTrip(id, request);

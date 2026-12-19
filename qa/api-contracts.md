@@ -1,12 +1,12 @@
 # Запуск API и данные для QA
 
-Команды для macOS и Linux выполняются из корня репозитория. Для Windows команды PowerShell, настройка Java и PostgreSQL приведены в [docs/local-run.md](../docs/local-run.md#без-docker). Интерактивный каталог методов и схем запущенной версии открывается на `/swagger-ui.html`, JSON — на `/v3/api-docs`. Общие правила API и бизнес-правила: [docs/api.md](../docs/api.md) и [docs/orders.md](../docs/orders.md).
+Команды для macOS и Linux выполняются из корня репозитория. Для Windows команды PowerShell, настройка Java и PostgreSQL приведены в [docs/local-run.md](../docs/local-run.md#без-docker). Интерактивный каталог методов и схем запущенной версии открывается на `/swagger-ui.html`, JSON - на `/v3/api-docs`. Общие правила API и бизнес-правила: [docs/api.md](../docs/api.md) и [docs/orders.md](../docs/orders.md).
 
 ## Запуск приложения
 
-**Docker Compose.** Выполните `docker compose up -d --build`, затем `docker compose ps -a`. Когда `db` и `app` стали `healthy`, откройте `http://localhost:18080/swagger-ui.html`. Фронтенд уже включён в образ. `docker compose logs --tail=100 app` показывает ошибки старта, `docker compose down` останавливает приложение с сохранением данных.
+Docker Compose. Выполните `docker compose up -d --build`, затем `docker compose ps -a`. Когда `db` и `app` стали `healthy`, откройте `http://localhost:18080/swagger-ui.html`. Фронтенд уже включён в образ. `docker compose logs --tail=100 app` показывает ошибки старта, `docker compose down` останавливает приложение с сохранением данных.
 
-**Spring и React отдельно.** Нужны JDK 17, PostgreSQL 18 и Node.js 24. Создайте локальную базу приложения с владельцем `sapargo` по [инструкции проекта](../docs/local-run.md#без-docker). В Bash задайте параметры подключения и запустите Spring:
+Spring и React отдельно. Нужны JDK 17, PostgreSQL 18 и Node.js 24. Создайте локальную базу приложения с владельцем `sapargo` по [инструкции проекта](../docs/local-run.md#без-docker). В Bash задайте параметры подключения и запустите Spring:
 
 ```bash
 export DB_URL=jdbc:postgresql://127.0.0.1:5432/sapargo
@@ -45,7 +45,7 @@ npm run build --prefix frontend
 
 `format:check` проверяет оформление исходников и может сообщить о существующих отклонениях. Это отдельный результат от сборки и функциональных тестов; не форматируйте весь проект только ради проверки API.
 
-Для Maven используйте отдельную **новую** базу. Пример для Bash и PostgreSQL на порту 5432. Укажите существующие роли: у `PG_ADMIN` должно быть право `CREATEDB` и возможность назначить указанного владельца. Пароль `DB_USERNAME` — тот, который вы установили для этой роли. Подключение `createdb` при необходимости запросит пароль `PG_ADMIN`.
+Для Maven используйте отдельную новую базу. Пример для Bash и PostgreSQL на порту 5432. Укажите существующие роли: у `PG_ADMIN` должно быть право `CREATEDB` и возможность назначить указанного владельца. Пароль `DB_USERNAME` - тот, который вы установили для этой роли. Подключение `createdb` при необходимости запросит пароль `PG_ADMIN`.
 
 ```bash
 (
@@ -64,7 +64,7 @@ npm run build --prefix frontend
 )
 ```
 
-Подоболочка сохраняет настройки обычного приложения в родительском терминале. При ошибке создания базы выполнение прервётся. Для запуска только затронутых классов замените последнюю команду на `./mvnw -Dtest=OpenApiIntegrationTest,ComplaintIntegrationTest,AdminDriverBalanceIntegrationTest test`. Отчёты находятся в `target/surefire-reports/`, собранный JAR — в `target/`. После проверки владелец может удалить созданную тестовую базу по выведенному имени.
+Подоболочка сохраняет настройки обычного приложения в родительском терминале. При ошибке создания базы выполнение прервётся. Для запуска только затронутых классов замените последнюю команду на `./mvnw -Dtest=OpenApiIntegrationTest,ComplaintIntegrationTest,AdminDriverBalanceIntegrationTest test`. Отчёты находятся в `target/surefire-reports/`, собранный JAR - в `target/`. После проверки владелец может удалить созданную тестовую базу по выведенному имени.
 
 ## Примеры запросов
 
@@ -92,7 +92,7 @@ npm run build --prefix frontend
 
 Вход и выход возвращают 204 с пустым телом. Для изменений после входа берите свежий токен. Список доступных для жалобы заказов может быть пустым. Чтобы получить запись, используйте согласованный заказ одного из двух участников либо восстановленный дамп.
 
-Для подачи жалобы в Swagger выберите `POST /api/complaints`. Подставьте `type` и `id` **одной строки** из `GET /api/complaints/orders` вместо примера ниже. Успех — 201, в ответе есть `id` жалобы и `status=NEW`. Повтор при открытой жалобе — 409 `complaint_already_open`.
+Для подачи жалобы в Swagger выберите `POST /api/complaints`. Подставьте `type` и `id` одной строки из `GET /api/complaints/orders` вместо примера ниже. Успех - 201, в ответе есть `id` жалобы и `status=NEW`. Повтор при открытой жалобе - 409 `complaint_already_open`.
 
 ```json
 {"orderType":"FREE_TRANSPORT","orderId":"<UUID заказа>","reason":"PAYMENT","description":"Сумма отличается от согласованной"}
@@ -104,9 +104,9 @@ npm run build --prefix frontend
 | --- | --- | --- |
 | Сессия и CSRF | У гостя `GET /api/account` даёт 401. Изменения требуют CSRF даже на входе. | `OpenApiIntegrationTest` |
 | Жалоба | JSON и multipart с JSON-частью `complaint` возвращают 400 `validation_failed` и одинаковые ключи `fieldErrors`. Автор жалобы не может взять её на рассмотрение. | `ComplaintIntegrationTest` |
-| Деньги | Первое пополнение — 201, повтор с той же суммой по тому же водителю и типу — 200. Повтор ключа для другого водителя или типа — 409 `request_id_reused`. | `AdminDriverBalanceIntegrationTest`, `AdminDriverBalanceConcurrencyTest` |
+| Деньги | Первое пополнение - 201, повтор с той же суммой по тому же водителю и типу - 200. Повтор ключа для другого водителя или типа - 409 `request_id_reused`. | `AdminDriverBalanceIntegrationTest`, `AdminDriverBalanceConcurrencyTest` |
 | Чат и уведомления | Повтор отправки с исходным `clientMessageId` не создаёт второго сообщения. Повторное чтение своего уведомления не уменьшает счётчик дважды. | `ChatIntegrationTest`, `NotificationIntegrationTest` |
 | Перевозки | При завершении самостоятельной посылки API возвращает принятое предложение. Для заявки пассажира ответом служит сама заявка. | `ParcelOfferIntegrationTest`, `RideOfferIntegrationTest` |
 
-**Вопрос для ревью.** При повторном `requestId` финансовый сервис сверяет водителя, тип операции и сумму. Если передать другое основание или другую ссылку на исправляемую операцию при совпадении этих трёх полей, вернётся первоначальная операция. Нужно ли считать изменение основания или ссылки конфликтом 409? До решения команды QA может воспроизводить поведение из раздела 31 справочника.
+Открытый вопрос: при повторном `requestId` сервис сверяет водителя, тип операции и сумму. Если при этом поменять основание или ссылку на исправляемую операцию, вернётся первая операция, а не 409. Пока так и оставили.
 
