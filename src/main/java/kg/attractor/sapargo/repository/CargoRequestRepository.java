@@ -32,7 +32,7 @@ public interface CargoRequestRepository extends JpaRepository<CargoRequest, UUID
           and (:filterDate = false or (c.departureAt >= :dateFrom and c.departureAt < :dateTo))
           and c.vehicleType = coalesce(:vehicleType, c.vehicleType)
           and c.requestType = :requestType
-          and (:maxPrice is null or c.budget <= :maxPrice)
+          and (:maxPrice is null or (c.budget is null or c.budget <= :maxPrice))
           and (coalesce(:serviceCategory, '') = '' or c.serviceCategory = :serviceCategory)
           and c.removedAt is null and not exists (select r.id from UserRestriction r where r.user = c.client
             and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))

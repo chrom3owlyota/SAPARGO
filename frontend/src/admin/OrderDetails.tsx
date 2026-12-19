@@ -2,7 +2,7 @@ import { RecordHeading } from './RecordHeading';
 import { PublicId } from '../components/PublicId';
 import { AdminLink, adminListingUrl } from './Workspace';
 import { useLanguage } from '../i18n';
-import { DateTime, Money } from '../components/ui';
+import { DateTime, ListingPrice } from '../components/ui';
 
 import type { History, OrderDetail } from './types';
 import { AdminStatus, useAdmin, Results, ReasonAction } from './common';
@@ -54,7 +54,7 @@ export function OrderDetails({ type, id }: { type: string; id: string }) {
                             </p>
                         )}
                         <p>
-                            <Money value={order.conditions.price} />
+                            <ListingPrice value={order.conditions.price} />
                         </p>
                         {order.conditions.description && <p>{order.conditions.description}</p>}
                         {order.conditions.comment && <p>{order.conditions.comment}</p>}

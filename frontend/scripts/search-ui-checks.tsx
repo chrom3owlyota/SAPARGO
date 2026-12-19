@@ -977,7 +977,7 @@ export async function run() {
             time: '12:00',
             offeredSeats: '2',
             pricePerPassenger: '700',
-            parcelPrice: '300.50',
+            parcelPrice: '300',
             allowsParcels: true,
             contactMethod: 'CALL',
             vehicleType: 'MINIVAN',
@@ -989,14 +989,14 @@ export async function run() {
         const trip = collectPublication('trip', form, account);
         assert.deepEqual(trip.errors, {});
         assert.equal(trip.body.pricePerPassenger, '700');
-        assert.equal(trip.body.parcelPrice, '300.50', 'Parcel and passenger prices stay separate');
+        assert.equal(trip.body.parcelPrice, '300', 'Parcel and passenger prices stay separate');
         assert.equal(
             collectPublication('trip', { ...form, allowsParcels: false }, account).body.parcelPrice,
-            null,
+            undefined,
         );
         assert.equal(
             collectPublication('trip', { ...form, parcelPrice: '-1' }, account).errors.parcelPrice,
-            'invalid_money',
+            'invalid_price',
         );
         for (const type of ['ride', 'parcel'] as const) {
             assert.equal(collectPublication(type, form, account).body.vehicleType, 'MINIVAN');

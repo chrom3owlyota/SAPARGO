@@ -137,18 +137,18 @@ class FinancialIntegrationTest {
         jdbc.update("update free_transports set price_unit='NEGOTIABLE',price=null where id=?::uuid", FREE_LISTING);
         var before = statistics();
         Departures.reach(jdbc);
-        postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":10.50}")
+        postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":11.00}")
                 .andExpect(status().isOk());
         var operation = commission("FREE_TRANSPORT", FREE);
         assertEquals("SERVICE", operation.get("commission_scope"));
-        assertEquals(new BigDecimal("-0.32"), operation.get("amount"));
+        assertEquals(new BigDecimal("-0.33"), operation.get("amount"));
         setting("\"scope\":\"SERVICE\",\"serviceType\":\"FREE_TRANSPORT\",\"enabled\":true,\"percent\":90");
         postAs(DRIVER, "/api/free-transport-requests/" + FREE + "/complete", "{\"totalPrice\":999}")
                 .andExpect(status().isOk());
         assertEquals(operation, commission("FREE_TRANSPORT", FREE));
-        balance("-0.32", true);
-        assertDelta(before, statistics(), "turnover", "10.50");
-        assertDelta(before, statistics(), "commissions", "0.32");
+        balance("-0.33", true);
+        assertDelta(before, statistics(), "turnover", "11.00");
+        assertDelta(before, statistics(), "commissions", "0.33");
     }
 
     @Test

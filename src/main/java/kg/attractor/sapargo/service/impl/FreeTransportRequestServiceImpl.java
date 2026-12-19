@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.validation.PriceRules;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
 
 import java.math.BigDecimal;
@@ -299,10 +300,7 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
         if (transport.getPriceUnit() == FreeTransportPriceUnit.PER_TRIP && transport.getPrice() != null) {
             return transport.getPrice();
         }
-        if (agreedPrice == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", Map.of("agreedPrice", "required"));
-        }
-        return agreedPrice.setScale(2);
+        return PriceRules.agreedPrice(agreedPrice, PriceRules.FREIGHT);
     }
 
     private static OffsetDateTime startOf(FreeTransportRequest request, FreeTransport transport) {

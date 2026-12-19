@@ -232,6 +232,27 @@ export function useMoney() {
                   ),
               });
 }
+export function ListingPrice({ value }: { value: string | number | null | undefined }) {
+    const { t } = useLanguage();
+    return value == null ? <>{t('freeTransport.priceUnits.NEGOTIABLE')}</> : <Money value={value} />;
+}
+
+export function ListingAmounts({
+    item,
+}: {
+    item: { price: string | number | null; hasSeparateParcelPrice?: boolean; parcelPrice?: string | null };
+}) {
+    const { t } = useLanguage();
+    if (!item.hasSeparateParcelPrice) return <ListingPrice value={item.price} />;
+    return (
+        <>
+            <small>{t('my.pricePerPassenger')}</small> <ListingPrice value={item.price} />
+            <br />
+            <small>{t('my.pricePerParcel')}</small> <ListingPrice value={item.parcelPrice} />
+        </>
+    );
+}
+
 export function Money({ value }: { value: string | number | null | undefined }) {
     const money = useMoney();
     return <>{money(value)}</>;

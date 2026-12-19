@@ -22,7 +22,6 @@ import {
     PersonLink,
     RolePrompt,
     useOrderAction,
-    validPrice,
     type ActionField,
 } from './actions';
 import { orderStatus } from './orderStatus';
@@ -72,7 +71,7 @@ export function OfferActions({ type, item }: { type: OfferType; item: Cargo | Pa
             name: 'price',
             type: 'price',
             label: type === 'ride' ? 'fields.pricePerPassenger' : 'details.offers.priceLabel',
-            validate: validPrice,
+            priceType: type,
         },
     ];
     if (type === 'parcel')

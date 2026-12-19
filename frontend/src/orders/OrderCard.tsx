@@ -2,7 +2,7 @@ import { PublicId } from '../components/PublicId';
 import { Link } from 'react-router';
 import type { Person, Place, Vehicle } from '../types';
 import { locales, useLanguage } from '../i18n';
-import { Avatar, DateTime, Icon, Money, RouteTitle } from '../components/ui';
+import { Avatar, DateTime, Icon, ListingAmounts, RouteTitle } from '../components/ui';
 import { OrderReview } from '../components/Reviews';
 import { TripReviews } from './TripReviews';
 import { VehicleArt } from '../components/VehicleArt';
@@ -17,6 +17,8 @@ export interface OrderRecord {
     publication: boolean;
     hasOrder?: boolean;
     route: { mode?: string; area?: Place | null; from: Place | null; to: Place | null };
+    hasSeparateParcelPrice?: boolean;
+    parcelPrice?: string | null;
     price: string | number | null;
     priceKey: string;
     description?: string | null;
@@ -64,14 +66,14 @@ export function OrderCard({ record }: { record: OrderRecord }) {
                         <RouteTitle from={record.route.from} to={record.route.to} />
                     )}
                 </h3>
-                {price && (
-                    <div className="order-card__price">
-                        <strong>
-                            <Money value={record.price} />
-                        </strong>
+                <div className="order-card__price">
+                    <strong>
+                        <ListingAmounts item={record} />
+                    </strong>
+                    {price && !record.hasSeparateParcelPrice && (
                         <small className="sg-muted">{t(record.priceKey)}</small>
-                    </div>
-                )}
+                    )}
+                </div>
             </div>
             {(record.description || record.weightKg != null) && (
                 <p className="order-card__description sg-muted">
@@ -98,9 +100,6 @@ export function OrderCard({ record }: { record: OrderRecord }) {
                     <DateTime value={record.period.availableFrom} /> ·{' '}
                     <DateTime value={record.period.availableUntil} />
                 </p>
-            )}
-            {!price && record.priceKey === 'freeTransport.priceUnits.NEGOTIABLE' && (
-                <p className="sg-muted">{t(record.priceKey)}</p>
             )}
             {(['offerCount', 'requestCount', 'confirmedCount'] as const).map((key, index) =>
                 record[key] ? (

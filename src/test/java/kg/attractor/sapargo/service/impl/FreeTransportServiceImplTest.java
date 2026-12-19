@@ -131,10 +131,10 @@ class FreeTransportServiceImplTest {
 
     @ParameterizedTest
     @EnumSource(value = FreeTransportPriceUnit.class, names = {"PER_TRIP", "PER_HOUR"})
-    void fixedUnitsAcceptZeroAndMaximumPrice(FreeTransportPriceUnit unit) {
+    void fixedUnitsAcceptMinimumAndMaximumPrice(FreeTransportPriceUnit unit) {
         authenticatedDriver();
         when(transports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        for (String price : new String[]{"0.00", "9999999999.99"}) {
+        for (String price : new String[]{"1.00", "300000.00"}) {
             var result = service.create(request(FreeTransportMode.AREA, null, null, point(),
                     NOW, NOW.plusHours(1), unit, new BigDecimal(price)));
             assertEquals(new BigDecimal(price), result.price());

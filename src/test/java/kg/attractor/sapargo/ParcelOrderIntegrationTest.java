@@ -96,14 +96,14 @@ class ParcelOrderIntegrationTest {
     }
 
     @Test
-    void acceptsZeroBudgetAndOptionalDimensions() {
+    void acceptsMinimumBudgetAndOptionalDimensions() {
         User sender = createUser("+996700123456");
         var base = request(today());
         var input = new ParcelOrderCreateRequest(base.from(), base.to(), base.category(), base.description(),
-                new BigDecimal("0.001"), "  ", base.date(), BigDecimal.ZERO);
+                new BigDecimal("0.001"), "  ", base.date(), BigDecimal.ONE);
         var result = as(sender, () -> orders.create(input));
         assertNull(result.dimensions());
-        assertEquals(new BigDecimal("0.00"), result.budget());
+        assertEquals(new BigDecimal("1.00"), result.budget());
         assertEquals(new BigDecimal("0.001"), result.weightKg());
     }
 
@@ -358,13 +358,13 @@ class ParcelOrderIntegrationTest {
             var to = new LocationRequest("Север", new BigDecimal("90"), new BigDecimal("180"), routeKey + ":to", "Север");
             var input = new ParcelOrderCreateRequest(from, to, category, "я".repeat(1000),
                     new BigDecimal("999999999.999"), "ы".repeat(200), today().plusDays(1),
-                    new BigDecimal("9999999999.99"));
+                    new BigDecimal("20000.00"));
             String response = mvc.perform(post("/api/parcel-orders").with(user(sender.getEmail())).with(csrf())
                             .contentType("application/json").content(json.writeValueAsString(input)))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.category").value(category))
                     .andExpect(jsonPath("$.weightKg").value("999999999.999"))
-                    .andExpect(jsonPath("$.budget").value("9999999999.99"))
+                    .andExpect(jsonPath("$.budget").value("20000.00"))
                     .andReturn().getResponse().getContentAsString();
             var loaded = orders.findById(UUID.fromString(json.readTree(response).path("id").asString()));
             assertEquals(input.description(), loaded.description());

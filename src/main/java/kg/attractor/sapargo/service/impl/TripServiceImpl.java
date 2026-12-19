@@ -115,9 +115,7 @@ public class TripServiceImpl implements TripService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", java.util.Map.of("allowsSmallCargo", "requires_parcels"));
         }
 
-        if (seats > 0 && request.pricePerPassenger() == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "validation_failed", java.util.Map.of("pricePerPassenger", "required"));
-        }
+        request.requireValidPrices();
         trip.setContactMethod(request.contactMethod());
         trip.setTelegramContact(TelegramContacts.forMethod(request.contactMethod(), request.telegramContact()));
         RoutePoints.requireDifferent(request.from(), request.to());
@@ -126,14 +124,14 @@ public class TripServiceImpl implements TripService {
         trip.setDepartureAt(request.departureAt());
         trip.setOfferedSeats(seats);
         trip.setAllowsParcels(request.allowsParcels());
-        trip.setParcelPrice(request.allowsParcels() && request.parcelPrice() != null ? OfferMapper.money(request.parcelPrice()) : null);
+        trip.setParcelPrice(request.allowsParcels() ? OfferMapper.optionalMoney(request.parcelPrice()) : null);
         trip.setAllowsBaggage(request.allowsBaggage());
         trip.setAllowsPickupAtAddress(pickupAtAddress);
         trip.setPickupArea(pickupAtAddress ? OfferMapper.trimToNull(request.pickupArea()) : null);
         trip.setAllowsSmallCargo(smallCargo);
         trip.setAllowsAnimals(request.allowsAnimals());
         trip.setComment(OfferMapper.trimToNull(request.comment()));
-        trip.setPricePerPassenger(seats == 0 ? null : OfferMapper.money(request.pricePerPassenger()));
+        trip.setPricePerPassenger(seats == 0 ? null : OfferMapper.optionalMoney(request.pricePerPassenger()));
     }
 
     private Location toLocation(LocationRequest request) {

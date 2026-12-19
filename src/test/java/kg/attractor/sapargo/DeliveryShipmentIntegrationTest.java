@@ -187,7 +187,7 @@ class DeliveryShipmentIntegrationTest {
             case "parcel-orders" -> body.putAll(Map.of("category", "BOX", "description", "Books", "weightKg", 10,
                     "date", departure.toLocalDate().toString(), "budget", 1000));
             case "parcel-requests" -> {
-                body.putAll(Map.of("offeredSeats", 0, "allowsParcels", true, "allowsBaggage", false, "allowsSmallCargo", true));
+                body.putAll(Map.of("offeredSeats", 0, "allowsParcels", true, "parcelPriceNegotiable", true, "allowsBaggage", false, "allowsSmallCargo", true));
                 String parent = json.readTree(create("/api/trips", driver, body)).get("id").asText();
                 return new Scenario("/api/trips/" + parent + "/parcel-requests", new HashMap<>(Map.of("description", "Books")));
             }

@@ -1,8 +1,7 @@
-import { useLanguage } from '../i18n';
+import { locales, useLanguage } from '../i18n';
 import { Field } from './ui';
 
-const STEP_CENTS = 5000;
-const MAX_CENTS = 999999999999;
+const STEP = 50;
 
 export function PriceControl({
     id,
@@ -10,6 +9,9 @@ export function PriceControl({
     label,
     value,
     error,
+    limit,
+    negotiable = false,
+    onNegotiableChange,
     onChange,
 }: {
     id: string;
@@ -17,22 +19,35 @@ export function PriceControl({
     label: string;
     value: string;
     error?: string;
+    limit: number;
+    negotiable?: boolean;
+    onNegotiableChange?: (checked: boolean) => void;
     onChange: (value: string) => void;
 }) {
-    const { t } = useLanguage();
-    const raw = String(value ?? '');
-    const valid = /^(?:\d{1,10}(?:\.\d{1,2})?)?$/.test(raw);
-    const cents = Math.round(Number(raw || 0) * 100);
+    const { language, t } = useLanguage();
+    const raw = negotiable ? '' : String(value ?? '');
+    const valid = /^\d*$/.test(raw);
+    const amount = Number(raw);
     const change = (direction: number) =>
-        onChange(String(Math.min(MAX_CENTS, Math.max(0, cents + direction * STEP_CENTS)) / 100));
+        onChange(String(Math.min(limit, Math.max(1, amount + direction * STEP))));
     return (
-        <Field id={id} name={name} label={label} error={error}>
+        <Field
+            id={id}
+            name={name}
+            label={label}
+            error={
+                error && ['invalid_precision', 'out_of_range', 'invalid'].includes(error)
+                    ? 'invalid_price'
+                    : error
+            }
+            params={{ max: limit.toLocaleString(locales[language]) }}
+        >
             <div className="publication-creation__price-control">
                 <button
                     type="button"
                     className="publication-creation__round"
                     aria-label={`${t('creationUi.lowerPrice')} · ${t(label)}`}
-                    disabled={!valid || cents <= 0}
+                    disabled={negotiable || !valid || amount <= 1}
                     onClick={() => change(-1)}
                 >
                     −
@@ -41,9 +56,10 @@ export function PriceControl({
                     <input
                         id={id}
                         name={name}
-                        inputMode="decimal"
+                        inputMode="numeric"
+                        disabled={negotiable}
+                        required={!negotiable}
                         autoComplete="off"
-                        maxLength={13}
                         value={raw.replace('.', ',')}
                         aria-invalid={!!error}
                         aria-describedby={error ? `${id}-error` : undefined}
@@ -55,12 +71,24 @@ export function PriceControl({
                     type="button"
                     className="publication-creation__round"
                     aria-label={`${t('creationUi.higherPrice')} · ${t(label)}`}
-                    disabled={!valid || cents >= MAX_CENTS}
+                    disabled={negotiable || !valid || amount >= limit}
                     onClick={() => change(1)}
                 >
                     +
                 </button>
             </div>
+            {onNegotiableChange && (
+                <label className="publication-creation__negotiable">
+                    <input
+                        id={id + '-negotiable'}
+                        type="checkbox"
+                        aria-label={t('fields.priceNegotiable') + ' · ' + t(label)}
+                        checked={negotiable}
+                        onChange={(event) => onNegotiableChange(event.target.checked)}
+                    />
+                    {t('fields.priceNegotiable')}
+                </label>
+            )}
         </Field>
     );
 }

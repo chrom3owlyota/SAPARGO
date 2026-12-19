@@ -4,7 +4,7 @@ import { useFavorites, FavoriteButton, type Favorite, type FavoriteState } from 
 import { useSession } from '../session';
 import { locales, useLanguage } from '../i18n';
 import { request } from '../api';
-import { DateTime, FormError, Guest, Icon, Money, State } from '../components/ui';
+import { DateTime, FormError, Guest, Icon, ListingAmounts, State } from '../components/ui';
 import { usePublicationLink } from '../navigation/publicationReturn';
 import { Price } from '../free-transport/components';
 import { SectionTitle } from '../components/SectionTitle';
@@ -141,10 +141,8 @@ function FavoriteCard({ item, onOpen }: { item: Favorite; onOpen: (item: Favorit
                     <strong className="favorite-card__price">
                         {item.listingType === 'FREE_TRANSPORT' && item.priceUnit ? (
                             <Price item={{ price: item.price, priceUnit: item.priceUnit }} />
-                        ) : item.price != null ? (
-                            <Money value={item.price} />
                         ) : (
-                            t('card.priceNotSet')
+                            <ListingAmounts item={item} />
                         )}
                     </strong>
                     {active &&

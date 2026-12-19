@@ -300,6 +300,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             freeStatus = 'ACCEPTED';
             return Response.json({});
         }
+        if (path === '/api/passenger-requests/passenger-0/confirm') return Response.json({});
         if (path === '/api/parcel-requests/parcel-0/quote') {
             quoted = true;
             return Response.json({});
@@ -935,6 +936,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             HTMLElement.prototype.scrollIntoView = scrollIntoView;
         }
 
+        trip.acceptingRequests = true;
         await mount('/trip-actions-test', true, 'ru', true);
         await settle(() => document.querySelectorAll('.details-request-panel').length === 2);
         let panels = [...document.querySelectorAll<HTMLDetailsElement>('.details-request-panel')];
@@ -948,6 +950,7 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
             assert.equal(panel.open, true);
             assert.equal(region.querySelectorAll('article.details-item').length, 20);
         }
+        assert.equal(document.querySelector('#request-passenger-0 input[name="agreedPrice"]'), null);
         await change('#request-parcel-0 input', '500');
         await submit('#request-parcel-0 form.details-inline-form');
         await settle(() => !document.querySelector('#request-parcel-0 form.details-inline-form'));
@@ -957,6 +960,23 @@ export async function run(rules: AccountRules, countries: PhoneCountry[]) {
         assert.ok(document.querySelector('#request-parcel-0')!.textContent!.includes('500'));
         panels = [...document.querySelectorAll<HTMLDetailsElement>('.details-request-panel')];
         assert.ok(panels[1].open, 'Refreshing requests preserves the expanded panel');
+        trip.pricePerPassenger = null;
+        await mount('/trip-actions-test', true, 'ru', true);
+        const agreement = '#request-passenger-0 input[name="agreedPrice"]';
+        await settle(() => !!document.querySelector(agreement));
+        await act(async () => document.querySelector<HTMLElement>('.details-request-panel summary')!.click());
+        const confirmPath = '/api/passenger-requests/passenger-0/confirm';
+        for (const invalid of ['', '0', '0,5', '1500.50', '20001']) {
+            await change(agreement, invalid);
+            await submit('#request-passenger-0 form.details-inline-form');
+            assert.ok(document.querySelector('#request-passenger-0 .sg-field-error'));
+            assert.ok(!writes.some((w) => w.path === confirmPath));
+        }
+        await change(agreement, '875');
+        await submit('#request-passenger-0 form.details-inline-form');
+        await settle(() => writes.some((w) => w.path === confirmPath && w.body?.agreedPrice === '875'));
+        trip.pricePerPassenger = '100';
+        trip.acceptingRequests = false;
         emptyRequests = true;
         await mount('/trip-actions-test', true, 'ky', true);
         await settle(() => document.querySelectorAll('.details-request-panel').length === 2);

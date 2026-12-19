@@ -117,7 +117,17 @@ class FreeTransportControllerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"mode,UNKNOWN", "priceUnit,UNKNOWN", "availableFrom,not-a-date", "price,not-a-number"})
+    @ValueSource(strings = {"not-a-number", "0", "0,5", "1500.50", "300001"})
+    void invalidPriceIsReportedAtPriceField(String price) throws Exception {
+        mvc.perform(post("/api/free-transports").with(user("driver")).with(csrf())
+                        .contentType("application/json").content(validJson().replace("100.00", price)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("validation_failed"))
+                .andExpect(jsonPath("$.fieldErrors.price").exists());
+        verifyNoInteractions(transports);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"mode,UNKNOWN", "priceUnit,UNKNOWN", "availableFrom,not-a-date"})
     void malformedJsonValuesUseStandardError(String field, String value) throws Exception {
         var input = (ObjectNode) json.readTree(validJson());
         input.put(field, value);

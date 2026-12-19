@@ -16,6 +16,8 @@ export interface Favorite {
     status: string;
     from: string | null;
     to: string | null;
+    hasSeparateParcelPrice?: boolean;
+    parcelPrice?: string | null;
     price: string | null;
     priceUnit: 'PER_TRIP' | 'PER_HOUR' | 'NEGOTIABLE' | null;
     state: FavoriteState;

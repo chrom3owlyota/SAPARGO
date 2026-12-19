@@ -10,6 +10,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import tools.jackson.databind.DatabindException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -78,6 +80,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleNoResourceFoundException(exception, headers, status, request);
     }
 
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (exception.getCause() instanceof DatabindException mapping && !mapping.getPath().isEmpty()) {
+            String field = mapping.getPath().get(0).getPropertyName();
+            if (field != null && switch (field) {
+                case "price", "budget", "desiredPrice", "pricePerPassenger", "parcelPrice", "agreedPrice", "totalPrice" -> true;
+                default -> false;
+            }) {
+                return handleExceptionInternal(exception,
+                        new ApiErrorResponse(400, "validation_failed", Map.of(field, "invalid")), headers, status, request);
+            }
+        }
+        return super.handleHttpMessageNotReadable(exception, headers, status, request);
+    }
+
     @ExceptionHandler(MultipartException.class)
     public ResponseEntity<ApiErrorResponse> handleMultipart(MultipartException exception) {
         Throwable cause = exception;
@@ -103,7 +121,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatusCode status, WebRequest request) {
         Map<String, String> fields = new LinkedHashMap<>();
         exception.getBindingResult().getFieldErrors().forEach(error ->
-                fields.putIfAbsent(error.getField(), validationCode(error.getCode())));
+                fields.putIfAbsent(error.getField(), "ValidPrices".equals(error.getCode())
+                        ? error.getDefaultMessage() : validationCode(error.getCode())));
         return handleExceptionInternal(exception,
                 new ApiErrorResponse(400, "validation_failed", fields), headers, status, request);
     }

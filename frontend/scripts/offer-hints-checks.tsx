@@ -173,18 +173,23 @@ export async function run() {
         };
         assert.equal(price.type, 'text');
         assert.ok(lower.disabled, 'Empty price cannot go below zero');
-        await type('300,5');
+        assert.equal(document.querySelector('form input[type="checkbox"]'), null);
+        await type('300');
         await act(async () => higher.click());
-        assert.equal(price.value, '350,5', 'Plus adds 50');
+        assert.equal(price.value, '350', 'Plus adds 50');
         await act(async () => lower.click());
         await act(async () => lower.click());
-        assert.equal(price.value, '250,5', 'Minus removes 50');
+        assert.equal(price.value, '250', 'Minus removes 50');
         await type('0');
         assert.ok(lower.disabled);
         await type('abc');
         assert.ok(lower.disabled && higher.disabled, 'Invalid text disables the buttons');
         const submit = () => document.querySelector<HTMLButtonElement>('form > button:last-child')!;
-        await act(async () => submit().click());
+        for (const invalid of ['abc', '0', '1500,50', '0.5', '300001']) {
+            await type(invalid);
+            await act(async () => submit().click());
+            assert.equal(offerBodies.length, 0);
+        }
         assert.ok(document.querySelector(`[id="${price.id}-error"]`), 'Invalid price is reported');
         assert.equal(offerBodies.length, 0);
         await type('350');

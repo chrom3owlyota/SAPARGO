@@ -106,6 +106,7 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
         offer.setParcelOrder(order);
         offer.setVehicle(vehicle);
         offer.setVehicleSnapshot(VehicleSnapshot.from(vehicle));
+        request.requireValidPrices();
         offer.setPrice(money(request.price()));
         offer.setPickupAt(pickupAt);
         offer.setComment(trimToNull(request.comment()));

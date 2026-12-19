@@ -19,30 +19,32 @@ public class AdminListingQueryRepository {
                    coalesce(t.from_locality_name, t.from_label) as from_name,
                    coalesce(t.to_locality_name, t.to_label) as to_name,
                    t.departure_at, cast(null as date) as travel_date, t.created_at, t.removed_at, t.removal_reason,
-                   (t.status = 'PUBLISHED' and t.departure_at > :now) as active
+                   (t.status = 'PUBLISHED' and t.departure_at > :now) as active,
+                   case when t.offered_seats = 0 then t.parcel_price else t.price_per_passenger end as price,
+                   (t.offered_seats > 0 and t.allows_parcels) as has_parcel, t.parcel_price
             from trips t join users u on u.id = t.driver_id
             union all
             select case when c.request_type = 'ANIMALS' then 'ANIMALS' else 'CARGO' end, c.id, c.public_id, c.client_id, u.name,
                    c.status, coalesce(c.from_locality_name, c.from_label), coalesce(c.to_locality_name, c.to_label),
                    c.departure_at, cast(null as date), c.created_at, c.removed_at, c.removal_reason,
-                   (c.status = 'OPEN' and c.departure_at > :now)
+                   (c.status = 'OPEN' and c.departure_at > :now), c.budget, false, null
             from cargo_requests c join users u on u.id = c.client_id
             union all
             select 'PARCEL_ORDER', p.id, p.public_id, p.sender_id, u.name, p.status, p.from_locality_name, p.to_locality_name,
                    cast(null as timestamptz), p.delivery_date, p.created_at, p.removed_at, p.removal_reason,
-                   (p.status = 'OPEN' and p.delivery_date >= :today)
+                   (p.status = 'OPEN' and p.delivery_date >= :today), p.budget, false, null
             from parcel_orders p join users u on u.id = p.sender_id
             union all
             select 'RIDE_REQUEST', r.id, r.public_id, r.passenger_id, u.name, r.status, r.from_locality_name, r.to_locality_name,
                    r.departure_at, cast(null as date), r.created_at, r.removed_at, r.removal_reason,
-                   (r.status = 'OPEN' and r.departure_at > :now)
+                   (r.status = 'OPEN' and r.departure_at > :now), r.desired_price, false, null
             from ride_requests r join users u on u.id = r.passenger_id
             union all
             select 'FREE_TRANSPORT', f.id, f.public_id, f.driver_id, u.name, f.status,
                    coalesce(f.from_locality_name, f.from_label, f.area_locality_name, f.area_label),
                    coalesce(f.to_locality_name, f.to_label),
                    f.available_from, cast(null as date), f.created_at, f.removed_at, f.removal_reason,
-                   (f.status = 'OPEN' and f.available_until > :now)
+                   (f.status = 'OPEN' and f.available_until > :now), f.price, false, null
             from free_transports f join users u on u.id = f.driver_id
             """;
 
@@ -64,7 +66,8 @@ public class AdminListingQueryRepository {
             rs.getString("status"), rs.getString("from_name"), rs.getString("to_name"),
             rs.getObject("departure_at", OffsetDateTime.class), rs.getObject("travel_date", LocalDate.class),
             rs.getObject("created_at", OffsetDateTime.class), rs.getObject("removed_at", OffsetDateTime.class),
-            rs.getString("removal_reason"), rs.getBoolean("active"));
+            rs.getString("removal_reason"), rs.getBoolean("active"), rs.getString("price"),
+            rs.getBoolean("has_parcel"), rs.getString("parcel_price"));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -120,6 +123,7 @@ public class AdminListingQueryRepository {
 
     public record Row(ListingType type, UUID id, String publicId, UUID authorId, String authorName, String status, String from,
                       String to, OffsetDateTime departureAt, LocalDate date, OffsetDateTime createdAt,
-                      OffsetDateTime removedAt, String removalReason, boolean active) {
+                      OffsetDateTime removedAt, String removalReason, boolean active, String price,
+                      boolean hasSeparateParcelPrice, String parcelPrice) {
     }
 }

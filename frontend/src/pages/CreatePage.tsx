@@ -1,3 +1,4 @@
+import { priceLimit } from '../publications/prices';
 import { PriceControl } from '../components/PriceControl';
 import { ItemSizeFields } from '../components/ItemSizeFields';
 import { dimensionsFrom, dimensionFields } from '../publications/itemSize';
@@ -529,8 +530,21 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
             );
         }
         if (['pricePerPassenger', 'parcelPrice', 'price', 'budget', 'desiredPrice'].includes(name)) {
+            const flag = name === 'parcelPrice' ? 'parcelPriceNegotiable' : 'priceNegotiable';
             return (
                 <PriceControl
+                    limit={priceLimit(type)}
+                    negotiable={draft[flag] || (free && draft.priceUnit === 'NEGOTIABLE')}
+                    onNegotiableChange={(checked) => {
+                        setDraft((previous) => ({
+                            ...previous,
+                            [name]: '',
+                            [flag]: checked,
+                            priceUnit: previous.priceUnit === 'NEGOTIABLE' ? 'PER_TRIP' : previous.priceUnit,
+                        }));
+                        fieldError(name, '');
+                        setError(undefined);
+                    }}
                     id={id}
                     name={name}
                     label={label}
@@ -847,10 +861,9 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
             setBusy(false);
         }
     }
+    const negotiable = draft.priceNegotiable || (free && draft.priceUnit === 'NEGOTIABLE');
     const price = free
-        ? draft.priceUnit === 'NEGOTIABLE'
-            ? null
-            : draft.price
+        ? draft.price
         : type === 'trip'
           ? draft.pricePerPassenger
           : type === 'ride'
@@ -1231,13 +1244,10 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                     {type === 'trip' &&
                         seats > 0 &&
                         field('pricePerPassenger', 'creationUi.passengerPrice', 'number')}
-                    {type === 'trip' && draft.allowsParcels && (
-                        <>
-                            {field('parcelPrice', 'fields.parcelPrice', 'number')}
-                            <p className="sg-hint">{t('fields.parcelPriceHint')}</p>
-                        </>
-                    )}
-                    {type === 'trip' && seats > 0 && (
+                    {type === 'trip' &&
+                        draft.allowsParcels &&
+                        field('parcelPrice', 'fields.parcelPrice', 'number')}
+                    {type === 'trip' && seats > 0 && !draft.priceNegotiable && (
                         <div className="publication-creation__total">
                             <span>{t('creationUi.allSeats')}</span>
                             <strong>
@@ -1255,14 +1265,14 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                     {type === 'ride' && field('desiredPrice', 'fields.desiredPrice', 'number')}
                     {free && (
                         <>
-                            {select(
-                                'priceUnit',
-                                'freeTransport.priceUnit',
-                                ['PER_TRIP', 'PER_HOUR', 'NEGOTIABLE'],
-                                'freeTransport.priceUnits',
-                            )}
-                            {draft.priceUnit !== 'NEGOTIABLE' &&
-                                field('price', 'freeTransport.price', 'number')}
+                            {!negotiable &&
+                                select(
+                                    'priceUnit',
+                                    'freeTransport.priceUnit',
+                                    ['PER_TRIP', 'PER_HOUR'],
+                                    'freeTransport.priceUnits',
+                                )}
+                            {field('price', 'freeTransport.price', 'number')}
                         </>
                     )}
                     {type === 'animals' && (
@@ -1461,7 +1471,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                                       : type === 'ride'
                                         ? 'fields.desiredPrice'
                                         : 'fields.budget',
-                                free && draft.priceUnit === 'NEGOTIABLE' ? (
+                                negotiable ? (
                                     t('freeTransport.priceUnits.NEGOTIABLE')
                                 ) : price ? (
                                     <Money value={price} />
@@ -1469,9 +1479,16 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
                             )}
                         {type === 'trip' &&
                             draft.allowsParcels &&
-                            draft.parcelPrice &&
-                            summary('fields.parcelPrice', <Money value={draft.parcelPrice} />)}
+                            summary(
+                                'fields.parcelPrice',
+                                draft.parcelPriceNegotiable ? (
+                                    t('freeTransport.priceUnits.NEGOTIABLE')
+                                ) : (
+                                    <Money value={draft.parcelPrice} />
+                                ),
+                            )}
                         {free &&
+                            !negotiable &&
                             summary(
                                 'freeTransport.priceUnit',
                                 t(`freeTransport.priceUnits.${draft.priceUnit}`),

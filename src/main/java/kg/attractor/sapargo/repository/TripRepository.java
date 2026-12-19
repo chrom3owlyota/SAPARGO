@@ -36,8 +36,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
                 (select count(p) from PassengerRequest p where p.trip = t and p.status = :confirmed)))
           and (:minSeats is null or (t.offeredSeats -
                 (select count(p) from PassengerRequest p where p.trip = t and p.status = :confirmed)) >= :minSeats)
-          and (:maxPrice is null or (:parcelsOnly = true and t.parcelPrice <= :maxPrice)
-            or (:parcelsOnly = false and t.pricePerPassenger <= :maxPrice))
+          and (:maxPrice is null or (:parcelsOnly = true and (t.parcelPrice is null or t.parcelPrice <= :maxPrice))
+            or (:parcelsOnly = false and (t.pricePerPassenger is null or t.pricePerPassenger <= :maxPrice)))
           and (:vehicleType is null or t.vehicle.type = :vehicleType)
           and (:allowsAnimals is null or t.allowsAnimals = :allowsAnimals)
           and t.removedAt is null and t.vehicle.restrictedAt is null

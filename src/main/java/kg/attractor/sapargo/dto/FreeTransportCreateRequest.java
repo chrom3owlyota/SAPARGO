@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.validation.PriceRules;
+import kg.attractor.sapargo.validation.PricedRequest;
+
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
@@ -26,7 +29,12 @@ public record FreeTransportCreateRequest(
         ContactMethod contactMethod,
         @Size(max = 100) String telegramContact,
         Boolean allowsPets
-) {
+) implements PricedRequest {
+    @Override
+    public void checkPrices(PriceRules prices) {
+        prices.check("price", price, priceUnit == FreeTransportPriceUnit.NEGOTIABLE, PriceRules.FREIGHT);
+    }
+
     public FreeTransportCreateRequest(FreeTransportMode mode, LocationRequest from, LocationRequest to, LocationRequest area, OffsetDateTime availableFrom, OffsetDateTime availableUntil, String conditions, FreeTransportPriceUnit priceUnit, BigDecimal price, ContactMethod contactMethod, String telegramContact) {
         this(mode, from, to, area, availableFrom, availableUntil, conditions, priceUnit, price, contactMethod, telegramContact, null);
     }

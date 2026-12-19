@@ -141,7 +141,7 @@ export interface Trip extends TimedRoute {
     vehicle: Vehicle;
     offeredSeats: number;
     availableSeats: number;
-    pricePerPassenger: string;
+    pricePerPassenger: string | null;
     parcelPrice?: string | null;
     allowsParcels: boolean;
     allowsBaggage: boolean;
@@ -164,7 +164,7 @@ export interface Cargo extends TimedRoute {
     lengthM?: string | null;
     widthM?: string | null;
     heightM?: string | null;
-    budget: string;
+    budget: string | null;
     comment: string | null;
     loaders: number;
     acceptingOffers: boolean;
@@ -184,7 +184,7 @@ export interface Parcel {
     dimensions: string | null;
     date: string;
     time?: string | null;
-    budget: string;
+    budget: string | null;
     status: string;
     active: boolean;
     createdAt: string;
@@ -195,7 +195,7 @@ export interface Ride extends TimedRoute {
     passenger: Person;
     passengers: number;
     baggage: boolean;
-    desiredPrice: string;
+    desiredPrice: string | null;
     comment: string | null;
     contactMethod: ContactMethod;
     active: boolean;
@@ -226,7 +226,7 @@ export interface TripRequest {
     passenger?: Person;
     sender?: Person;
     status: string;
-    agreedPrice?: string;
+    agreedPrice?: string | null;
     price?: string;
     description?: string;
     createdAt: string;

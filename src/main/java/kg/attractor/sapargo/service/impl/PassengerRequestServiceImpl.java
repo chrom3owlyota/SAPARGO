@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import kg.attractor.sapargo.validation.PriceRules;
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -113,6 +115,12 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
     @Override
     @Transactional(noRollbackFor = ApiException.class)
     public PassengerRequestResponse confirm(UUID id) {
+        return confirm(id, null);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = ApiException.class)
+    public PassengerRequestResponse confirm(UUID id, BigDecimal agreedPrice) {
         User user = userService.getCurrentUser();
         PassengerRequest request = loadForChange(id, user);
         if (!isDriver(request.getTrip(), user)) throw forbidden();
@@ -125,9 +133,12 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
         if (request.getStatus() != PassengerRequestStatus.PENDING) throw conflict("invalid_state");
         restrictionService.requireAvailable(request.getPassenger());
         ensureSeat(request.getTrip());
-        if (request.getTrip().getPricePerPassenger() == null) throw conflict("price_required");
+        BigDecimal published = request.getTrip().getPricePerPassenger();
+        BigDecimal price = published == null
+                ? PriceRules.agreedPrice(agreedPrice, PriceRules.PASSENGER_OR_PARCEL)
+                : money(published);
         restrictionService.requireDriverAvailable(user);
-        request.setAgreedPrice(money(request.getTrip().getPricePerPassenger()));
+        request.setAgreedPrice(price);
         request.setStatus(PassengerRequestStatus.CONFIRMED);
         PassengerRequestResponse result = save(request);
         if (eventNotifications != null) eventNotifications.send(request.getPassenger(), user,

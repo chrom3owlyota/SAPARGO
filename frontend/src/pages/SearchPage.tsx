@@ -15,7 +15,17 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { query, request } from '../api';
 import { useLanguage } from '../i18n';
 import { useSession } from '../session';
-import { Avatar, DateTime, Field, Icon, Money, RouteTitle, State, today } from '../components/ui';
+import {
+    Avatar,
+    DateTime,
+    Field,
+    Icon,
+    ListingPrice,
+    Money,
+    RouteTitle,
+    State,
+    today,
+} from '../components/ui';
 import { emptyPlace, PlaceInput, type PlaceValue } from '../components/PlaceInput';
 import { FreeTransportCard } from '../free-transport/components';
 import type { Cargo, FreeTransport, Page, Parcel, Place, Publication, Ride, Role, Trip } from '../types';
@@ -175,7 +185,9 @@ export function PublicationCard({
                 : ride.passenger;
     const price =
         type === 'trip'
-            ? trip.pricePerPassenger
+            ? mode === 'parcel' || trip.offeredSeats === 0
+                ? trip.parcelPrice
+                : trip.pricePerPassenger
             : type === 'ride'
               ? ride.desiredPrice
               : type === 'cargo' || type === 'animals'
@@ -241,18 +253,8 @@ export function PublicationCard({
                 <RatingBadge userId={person.id} />
             </div>
             <div className="feed-card__footer">
-                <strong
-                    className={`feed-card__price${mode === 'parcel' && trip.parcelPrice == null ? ' feed-card__price--muted' : ''}`}
-                >
-                    {mode === 'parcel' ? (
-                        trip.parcelPrice == null ? (
-                            t('card.parcelPriceNegotiable')
-                        ) : (
-                            <Money value={trip.parcelPrice} />
-                        )
-                    ) : (
-                        <Money value={price} />
-                    )}
+                <strong className={`feed-card__price${price == null ? ' feed-card__price--muted' : ''}`}>
+                    <ListingPrice value={price} />
                 </strong>
                 <Link
                     className="sg-btn sg-btn--outline sg-btn--sm feed-card__details"

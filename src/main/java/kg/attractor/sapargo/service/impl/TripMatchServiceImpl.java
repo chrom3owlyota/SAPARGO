@@ -40,6 +40,7 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.BISHKEK;
 import static kg.attractor.sapargo.service.impl.OfferMapper.conflict;
 import static kg.attractor.sapargo.service.impl.OfferMapper.forbidden;
 import static kg.attractor.sapargo.service.impl.OfferMapper.money;
+import static kg.attractor.sapargo.service.impl.OfferMapper.optionalMoney;
 import static kg.attractor.sapargo.service.impl.OfferMapper.toBishkek;
 import static kg.attractor.sapargo.service.impl.OfferMapper.toSummary;
 
@@ -129,7 +130,7 @@ public class TripMatchServiceImpl implements TripMatchService {
         return new ParcelOrderResponse(order.getId(), order.getPublicId(), toSummary(order.getSender()),
                 location(order.getFrom()), location(order.getTo()), order.getCategory(),
                 order.getDescription(), order.getWeightKg().setScale(3), order.getDimensions(),
-                order.getDeliveryDate(), money(order.getBudget()), order.getStatus(), true,
+                order.getDeliveryDate(), optionalMoney(order.getBudget()), order.getStatus(), true,
                 toBishkek(order.getCreatedAt()), toBishkek(order.getUpdatedAt()), order.getContactMethod(), order.getVehicleType(),
                 order.getDeliveryTime(), ItemSizes.view(order.getSize()));
     }
@@ -139,7 +140,7 @@ public class TripMatchServiceImpl implements TripMatchService {
                 location(request.getFrom()), location(request.getTo()), toBishkek(request.getDepartureAt()),
                 request.getVehicleType(), request.getCargoType(),
                 request.getWeightKg() == null ? null : request.getWeightKg().setScale(3),
-                request.getDimensions(), money(request.getBudget()), request.getComment(), request.getLoaders(),
+                request.getDimensions(), optionalMoney(request.getBudget()), request.getComment(), request.getLoaders(),
                 request.getStatus(), true, toBishkek(request.getCreatedAt()), toBishkek(request.getUpdatedAt()),
                 request.getRequestType(), request.getAnimalType(), request.getAnimalCount(), request.getContactMethod(),
                 request.getLengthM(), request.getWidthM(), request.getHeightM(), request.getServiceCategory());

@@ -187,6 +187,7 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
         }
 
         restrictionService.requireDriverAvailable(user);
+        request.requireValidPrices();
         parcel.setPrice(money(request.price()));
         parcel.setStatus(ParcelRequestStatus.PRICE_OFFERED);
         ParcelRequestResponse result = save(parcel);

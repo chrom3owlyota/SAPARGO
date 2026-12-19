@@ -171,7 +171,7 @@ class ParcelOrderControllerTest {
 
     @ParameterizedTest
     @CsvSource({"weightKg,1000000000,invalid_precision", "weightKg,3.0001,invalid_precision",
-            "weightKg,-1,out_of_range", "budget,10000000000,invalid_precision",
+            "weightKg,-1,out_of_range", "budget,10000000000,out_of_range",
             "budget,0.001,invalid_precision", "budget,-0.01,out_of_range"})
     void rejectsInvalidNumericBounds(String field, String value, String code) throws Exception {
         var input = (ObjectNode) json.readTree(validJson());

@@ -24,7 +24,7 @@ import '../admin/workspace.css';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import type { Page } from '../types';
-import { DateTime, Guest, State } from '../components/ui';
+import { DateTime, Guest, ListingAmounts, State } from '../components/ui';
 
 import { listingPlace, type UserRow, type Listing, type OrderRow, type AdminAction } from '../admin/types';
 import {
@@ -275,9 +275,12 @@ function AdminRecords({ tab }: { tab: RecordTab }) {
                         id: item.id,
                         kind: item.type,
                         title: listingPlace(item),
-                        meta: [item.publicId && '#' + item.publicId, t('admin.kinds.' + item.type)]
-                            .filter(Boolean)
-                            .join(' · '),
+                        meta: (
+                            <>
+                                {item.publicId && '#' + item.publicId + ' · '}
+                                {t('admin.kinds.' + item.type)} · <ListingAmounts item={item} />
+                            </>
+                        ),
                         value: <AdminStatus value={item.status} />,
                         icon: tab === 'orders' ? 'inbox' : 'megaphone',
                     };
@@ -342,6 +345,9 @@ function ListingDetails({ item }: { item: Listing }) {
                 status={<AdminStatus value={item.status} />}
             />
             <p>{t('admin.kinds.' + item.type)}</p>
+            <p>
+                <ListingAmounts item={item} />
+            </p>
             <p>
                 {t('adminWorkspace.listingAuthor')}{' '}
                 <AdminLink to={'/admin.html?tab=users&id=' + item.author.id}>{item.author.name}</AdminLink>

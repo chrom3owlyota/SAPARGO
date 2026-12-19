@@ -1,5 +1,8 @@
 package kg.attractor.sapargo.dto;
 
+import kg.attractor.sapargo.validation.PriceRules;
+import kg.attractor.sapargo.validation.PricedRequest;
+
 import kg.attractor.sapargo.models.enums.ContactMethod;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -21,15 +24,21 @@ public record ParcelOrderCreateRequest(
         @NotNull @Digits(integer = 9, fraction = 3) @DecimalMin("0.001") BigDecimal weightKg,
         @Size(max = 200) String dimensions,
         @NotNull LocalDate date,
-        @NotNull @Digits(integer = 10, fraction = 2) @DecimalMin("0.00") BigDecimal budget,
+        BigDecimal budget,
         ContactMethod contactMethod,
         @Size(max = 100) String telegramContact,
         String vehicleType,
         @JsonFormat(pattern = "HH:mm") LocalTime time,
-        ItemSize size, Boolean sizeChanged, @jakarta.validation.Valid AnimalRecipientRequest recipient
-) {
+        ItemSize size, Boolean sizeChanged, @jakarta.validation.Valid AnimalRecipientRequest recipient,
+        Boolean priceNegotiable
+) implements PricedRequest {
+    @Override
+    public void checkPrices(PriceRules prices) {
+        prices.check("budget", budget, Boolean.TRUE.equals(priceNegotiable), PriceRules.PASSENGER_OR_PARCEL);
+    }
+
     public ParcelOrderCreateRequest(LocationRequest from, LocationRequest to, String category, String description, BigDecimal weightKg, String dimensions, LocalDate date, BigDecimal budget, ContactMethod contactMethod, String telegramContact, String vehicleType, LocalTime time) {
-        this(from, to, category, description, weightKg, dimensions, date, budget, contactMethod, telegramContact, vehicleType, time, null, null, null);
+        this(from, to, category, description, weightKg, dimensions, date, budget, contactMethod, telegramContact, vehicleType, time, null, null, null, false);
     }
 
     public ParcelOrderCreateRequest(LocationRequest from, LocationRequest to, String category, String description,

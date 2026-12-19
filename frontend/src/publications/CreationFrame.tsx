@@ -10,7 +10,7 @@ import type { PublicationType } from '../types';
 
 const placeErrors = ['required', 'choose_place', 'invalid_length', 'out_of_range'];
 const dateErrors = ['required', 'invalid_date', 'date_not_past', 'date_out_of_range', 'must_be_future'];
-const moneyErrors = ['required', 'invalid_money', 'out_of_range', 'invalid_precision'];
+const moneyErrors = ['required', 'invalid_price'];
 const sizeErrors = ['required', 'out_of_range', 'invalid_precision'];
 const textErrors = ['required', 'too_long', 'invalid_length'];
 const phoneErrors = [
