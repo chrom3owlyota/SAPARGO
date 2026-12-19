@@ -22,7 +22,6 @@ import {
     PersonLink,
     RolePrompt,
     useOrderAction,
-    validPrice,
 } from './actions';
 import { PublicationEditing } from './PublicationEditing';
 
@@ -284,7 +283,8 @@ export function TripActions({ trip }: { trip: Trip }) {
                                             {
                                                 name: 'price',
                                                 label: 'details.parcel.priceLabel',
-                                                validate: validPrice,
+                                                type: 'price',
+                                                priceType: 'parcel',
                                             },
                                         ]}
                                         label="details.parcel.quote"

@@ -2,6 +2,7 @@ import { ItemSizeFields } from '../components/ItemSizeFields';
 import { AnimalRecipientFields, useAnimalRecipient } from '../components/AnimalRecipient';
 import { blankSize, collectSize, dimensionLabel } from './itemSize';
 import { DateInput } from '../components/DateInput';
+import { priceError, priceLimit } from './prices';
 import { PriceControl } from '../components/PriceControl';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -96,6 +97,7 @@ export interface ActionField {
     name: string;
     label: string;
     type?: 'number' | 'price' | 'textarea' | 'datetime-local';
+    priceType?: Parameters<typeof priceLimit>[0];
     initial?: string;
     optional?: boolean;
     validate?: (value: string) => string;
@@ -131,7 +133,12 @@ export function ActionForm({
         const invalid: Record<string, string> = {};
         for (const field of fields) {
             const value = values[field.name].trim();
-            const problem = !value && !field.optional ? 'required' : field.validate?.(value);
+            const problem =
+                field.type === 'price'
+                    ? priceError(value, priceLimit(field.priceType ?? 'trip'))
+                    : !value && !field.optional
+                      ? 'required'
+                      : field.validate?.(value);
             if (problem) invalid[field.name] = problem;
         }
         const parcelSize = collectSize(size);
@@ -163,6 +170,7 @@ export function ActionForm({
             {fields.map((field) =>
                 field.type === 'price' ? (
                     <PriceControl
+                        limit={priceLimit(field.priceType ?? 'trip')}
                         key={field.name}
                         id={`${formId}-${field.name}`}
                         name={field.name}
@@ -254,7 +262,6 @@ export function ActionForm({
         </form>
     );
 }
-export const validPrice = (value: string) => (/^\d{1,10}(\.\d{1,2})?$/.test(value) ? '' : 'invalid_money');
 export const departed = (value?: string | null) => !value || Date.parse(value) <= Date.now();
 export function CompletionWait({ at }: { at?: string | null }) {
     const { t } = useLanguage();

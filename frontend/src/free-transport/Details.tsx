@@ -27,7 +27,7 @@ import { OrderHistory } from '../components/OrderHistory';
 import { OrderReview } from '../components/Reviews';
 import { FavoriteButton } from '../components/Favorites';
 import { Photos } from '../components/Photos';
-import { ActionForm, Panel, PersonLink, validPrice } from '../publications/actions';
+import { ActionForm, Panel, PersonLink } from '../publications/actions';
 import { PublicationEditing } from '../publications/PublicationEditing';
 
 export default function FreeTransportDetails({ item }: { item: FreeTransport }) {
@@ -226,7 +226,8 @@ export default function FreeTransportDetails({ item }: { item: FreeTransport }) 
                                                     {
                                                         name: 'agreedPrice',
                                                         label: 'freeTransport.requests.agreedPrice',
-                                                        validate: validPrice,
+                                                        type: 'price',
+                                                        priceType: 'free-transport',
                                                     },
                                                 ]}
                                                 label="freeTransport.requests.acceptWithPrice"

@@ -1,3 +1,4 @@
+import { priceError, priceLimit } from './prices';
 import { collectSize, dimensionsFrom, dimensionLabel, shiftDecimal } from './itemSize';
 import { normalizeTelegram, validAnimalCount } from './contactFields';
 import { dateError, lastDate, validDate } from '../components/DateInput';
@@ -16,6 +17,8 @@ export interface PublicationDraft {
     mode: string;
     availableFrom: string;
     availableUntil: string;
+    priceNegotiable: boolean;
+    parcelPriceNegotiable: boolean;
     priceUnit: string;
     price: string;
     conditions: string;
@@ -64,6 +67,8 @@ export const newDraft = (): PublicationDraft => ({
     mode: 'ROUTE',
     availableFrom: '',
     availableUntil: '',
+    priceNegotiable: false,
+    parcelPriceNegotiable: false,
     priceUnit: 'PER_TRIP',
     price: '',
     conditions: '',
@@ -168,7 +173,8 @@ export function draftFromPublication(
             area: placeValue(item.area),
             availableFrom: keepDates ? localDateTime(item.availableFrom) : '',
             availableUntil: keepDates ? localDateTime(item.availableUntil) : '',
-            priceUnit: item.priceUnit,
+            priceNegotiable: item.priceUnit === 'NEGOTIABLE',
+            priceUnit: item.priceUnit === 'NEGOTIABLE' ? 'PER_TRIP' : item.priceUnit,
             price: plain(item.price),
             conditions: item.conditions ?? '',
             allowsPets: item.allowsPets ?? false,
@@ -179,6 +185,7 @@ export function draftFromPublication(
         result.date = item.departureAt.slice(0, 10);
         result.time = item.departureAt.slice(11, 16);
     }
+    if ('budget' in item) result.priceNegotiable = item.budget == null;
     if ('sender' in item) {
         return {
             ...result,
@@ -198,6 +205,8 @@ export function draftFromPublication(
             ...result,
             offeredSeats: String(item.offeredSeats),
             onePassenger: item.offeredSeats > 0,
+            priceNegotiable: item.offeredSeats > 0 && item.pricePerPassenger == null,
+            parcelPriceNegotiable: item.allowsParcels && item.parcelPrice == null,
             pricePerPassenger: plain(item.pricePerPassenger),
             parcelPrice: plain(item.parcelPrice),
             allowsParcels: item.allowsParcels,
@@ -213,6 +222,7 @@ export function draftFromPublication(
             vehicleType: item.vehicleType ?? '',
             passengers: String(item.passengers),
             baggage: item.baggage,
+            priceNegotiable: item.desiredPrice == null,
             desiredPrice: plain(item.desiredPrice),
             comment: item.comment ?? '',
         };
@@ -246,7 +256,6 @@ export { cargoVehicle };
 export const draftSeats = (draft: PublicationDraft, account?: Account | null) =>
     cargoVehicle(account?.vehicle?.type) ? (draft.onePassenger ? 1 : 0) : Number(draft.offeredSeats);
 const catalogCode = /^[A-Z][A-Z0-9_]{1,29}$/;
-const money = (value: string) => /^\d{1,10}(\.\d{1,2})?$/.test(value);
 export const sizeLabel = dimensionLabel;
 export function sameRoutePoint(from: Place | null | undefined, to: Place | null | undefined) {
     if (from?.latitude == null || from.longitude == null || to?.latitude == null || to.longitude == null)
@@ -274,14 +283,16 @@ export function collectPublication(
         else if (!value.place) errors[name] = 'choose_place';
         return value.place;
     };
-    const amount = (
-        name: 'price' | 'pricePerPassenger' | 'parcelPrice' | 'budget' | 'desiredPrice',
-        optional = false,
-    ) => {
+    const amount = (name: 'price' | 'pricePerPassenger' | 'parcelPrice' | 'budget' | 'desiredPrice') => {
+        const flag = name === 'parcelPrice' ? 'parcelPriceNegotiable' : 'priceNegotiable';
+        if (draft[flag]) {
+            body[flag] = true;
+            return;
+        }
         const value = (draft[name] ?? '').trim();
-        if (!value && !optional) errors[name] = 'required';
-        else if (value && !money(value)) errors[name] = 'invalid_money';
-        return value || null;
+        const problem = priceError(value, priceLimit(type));
+        if (problem) errors[name] = problem;
+        else body[name] = value;
     };
     const text = (
         name: 'conditions' | 'description' | 'comment' | 'dimensions' | 'cargoType' | 'pickupArea',
@@ -310,8 +321,8 @@ export function collectPublication(
         if (endProblem || !Number.isFinite(end)) errors.availableUntil = endProblem || 'invalid';
         else if (end <= Date.now()) errors.availableUntil = 'must_be_future';
         else if (end <= start) errors.availableUntil = 'period_order';
-        body.priceUnit = draft.priceUnit;
-        body.price = draft.priceUnit === 'NEGOTIABLE' ? null : amount('price');
+        body.priceUnit = draft.priceNegotiable ? 'NEGOTIABLE' : draft.priceUnit;
+        if (body.priceUnit !== 'NEGOTIABLE') amount('price');
         body.conditions = text('conditions');
         body.allowsPets = draft.allowsPets;
     } else {
@@ -344,17 +355,18 @@ export function collectPublication(
             } else if (!draft.offeredSeats || !Number.isInteger(seats) || seats < 0 || seats > capacity)
                 errors.offeredSeats = 'out_of_range';
             if (seats === 0 && !draft.allowsParcels) errors[seatsField] = 'trip_needs_capability';
+            if (seats > 0) amount('pricePerPassenger');
+            if (draft.allowsParcels) amount('parcelPrice');
             Object.assign(body, {
                 offeredSeats: seats,
-                pricePerPassenger: seats ? amount('pricePerPassenger') : null,
                 allowsParcels: draft.allowsParcels,
-                parcelPrice: draft.allowsParcels ? amount('parcelPrice', true) : null,
                 allowsBaggage: draft.allowsBaggage,
                 allowsSmallCargo: draft.allowsParcels && draft.allowsSmallCargo,
                 allowsPickupAtAddress: draft.allowsPickupAtAddress,
                 pickupArea: draft.allowsPickupAtAddress ? text('pickupArea', 200) : null,
             });
         } else if (type === 'animals') {
+            amount('budget');
             if (!/^[A-Z][A-Z0-9_]{1,29}$/.test(draft.animalType)) errors.animalType = 'required';
             if (!validAnimalCount(draft.animalCount)) errors.animalCount = 'out_of_range';
             if (!catalogCode.test(draft.vehicleType)) errors.vehicleType = 'required';
@@ -363,14 +375,13 @@ export function collectPublication(
                 animalType: draft.animalType,
                 animalCount: Number(draft.animalCount),
                 vehicleType: draft.vehicleType,
-                budget: amount('budget'),
             });
         } else if (type === 'cargo' || type === 'parcel') {
+            amount('budget');
             if (!/^\d{1,9}(\.\d{1,3})?$/.test(draft.weightKg) || Number(draft.weightKg) <= 0)
                 errors.weightKg = 'parcel_weight';
             Object.assign(body, {
                 weightKg: draft.weightKg,
-                budget: amount('budget'),
             });
             if (type === 'cargo') {
                 if (!catalogCode.test(draft.vehicleType)) errors.vehicleType = 'required';
@@ -388,13 +399,13 @@ export function collectPublication(
                 });
             }
         } else {
+            amount('desiredPrice');
             const passengers = Number(draft.passengers);
             if (!Number.isInteger(passengers) || passengers < 1 || passengers > (options.maxPassengers ?? 8))
                 errors.passengers = 'out_of_range';
             Object.assign(body, {
                 passengers,
                 baggage: draft.baggage,
-                desiredPrice: amount('desiredPrice', true),
             });
         }
     }

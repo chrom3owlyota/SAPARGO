@@ -482,6 +482,8 @@ export async function run() {
     await change('#trip-pricePerPassenger', 'wrong');
     await next();
     assert.equal(step(), '3');
+    assert.ok(document.querySelector('#trip-parcelPrice-error'));
+    await click('#trip-parcelPrice-negotiable');
     await change('#trip-pricePerPassenger', '700');
     await click('.publication-creation__contacts button:nth-child(3)');
     assert.equal(document.querySelector('.publication-creation__phone'), null);
@@ -615,7 +617,7 @@ export async function run() {
     };
     const examples: Record<PublicationType, PublicationDraft> = {
         trip: valid(),
-        ride: { ...valid(), passengers: '2', desiredPrice: '', baggage: true },
+        ride: { ...valid(), passengers: '2', desiredPrice: '', priceNegotiable: true, baggage: true },
         parcel: {
             ...valid(),
             time: '',
@@ -743,12 +745,16 @@ export async function run() {
                 assert.equal(body.time, null);
                 assert.equal(body.departureAt, undefined);
             }
-            if (type === 'ride') assert.equal(body.desiredPrice, null);
+            if (type === 'ride') {
+                assert.equal(body.priceNegotiable, true);
+                assert.ok(!('desiredPrice' in body));
+            }
             if (type === 'animals') assert.equal((body.recipient as { type: string }).type, 'SENDER');
             if (type === 'free-transport') {
                 assert.equal(body.mode, 'AREA');
                 assert.equal(body.from, null);
-                assert.equal(body.price, null);
+                assert.equal(body.priceUnit, 'NEGOTIABLE');
+                assert.ok(!('price' in body));
                 assert.equal(body.allowsPets, true);
             }
         }
@@ -843,6 +849,7 @@ export async function run() {
                 contactMethod: '',
                 priceUnit: 'PER_TRIP',
                 price: '1000',
+                priceNegotiable: false,
                 allowsParcels: true,
                 parcelPrice: '',
             },
@@ -873,16 +880,46 @@ export async function run() {
             const decrease = control.querySelector<HTMLButtonElement>('button:first-child')!;
             const increase = control.querySelector<HTMLButtonElement>('button:last-child')!;
             const initial = input.value;
-            await change(`#${input.id}`, '20,25');
+            const limit = ['cargo', 'animals', 'free-transport'].includes(type) ? 300000 : 20000;
+            const checkbox = document.querySelector<HTMLInputElement>(`#${input.id}-negotiable`)!;
+            assert.ok(!checkbox.checked);
+            await change(`#${input.id}`, '20');
             await act(async () => increase.click());
-            assert.equal(input.value, '70,25', `${type}/${name}: add 50`);
+            assert.equal(input.value, '70', `${type}/${name}: add 50`);
             await act(async () => decrease.click());
-            assert.equal(input.value, '20,25');
             await act(async () => decrease.click());
-            assert.equal(input.value, '0');
-            assert.ok(decrease.disabled, 'No negative prices');
-            await change(`#${input.id}`, '9999999999.99');
-            assert.ok(increase.disabled, 'Do not exceed API precision');
+            assert.equal(input.value, '1');
+            assert.ok(decrease.disabled);
+            await change(`#${input.id}`, String(limit - 1));
+            await act(async () => increase.click());
+            assert.equal(input.value, String(limit));
+            assert.ok(increase.disabled);
+            await act(async () => checkbox.click());
+            assert.equal(input.value, '');
+            assert.ok(input.disabled && decrease.disabled && increase.disabled);
+            await act(async () => checkbox.click());
+            assert.ok(!input.disabled && !input.value);
+            const fixed = {
+                ...examples[type], priceUnit: 'PER_TRIP', priceNegotiable: false,
+                allowsParcels: true, parcelPrice: '200',
+            };
+            for (const value of ['', '0', '0,5', '1500.50', '-1', String(limit + 1), '9999999999']) {
+                assert.ok(collectPublication(type, { ...fixed, [name]: value }, account).errors[name],
+                    `${type}/${name} rejects ${value}`);
+            }
+            for (const value of ['1', String(limit)]) {
+                assert.equal(collectPublication(type, { ...fixed, [name]: value }, account).errors[name], undefined);
+            }
+            const flag = name === 'parcelPrice' ? 'parcelPriceNegotiable' : 'priceNegotiable';
+            const negotiated = collectPublication(type, { ...fixed, [flag]: true, [name]: '123' }, account);
+            assert.ok(!(name in negotiated.body));
+            assert.equal(negotiated.errors[name], undefined);
+            if (type === 'free-transport') assert.equal(negotiated.body.priceUnit, 'NEGOTIABLE');
+            else assert.equal(negotiated.body[flag], true);
+            if (type === 'trip') {
+                const other = name === 'parcelPrice' ? 'pricePerPassenger' : 'parcelPrice';
+                assert.equal(negotiated.body[other], fixed[other]);
+            }
             await change(`#${input.id}`, initial);
         }
         await click('.publication-creation__contacts button:nth-child(3)');
@@ -1005,6 +1042,18 @@ export async function run() {
     await next();
     assert.equal(document.querySelector<HTMLInputElement>('#trip-pricePerPassenger')?.value, '700');
     assert.equal(document.querySelector<HTMLInputElement>('#trip-parcelPrice')?.value, '150,5');
+    await next();
+    assert.ok(document.querySelector('#trip-parcelPrice-error'), 'Do not round a legacy price on edit');
+    await click('#trip-parcelPrice-negotiable');
+    await click('#trip-pricePerPassenger-negotiable');
+    await next();
+    assert.ok(document.body.textContent?.includes('Договорная'));
+    await next();
+    await settle(() => path.startsWith('/details.html'));
+    const negotiatedTrip = posts.at(-1)!;
+    assert.equal(negotiatedTrip.priceNegotiable, true);
+    assert.equal(negotiatedTrip.parcelPriceNegotiable, true);
+    assert.ok(!('pricePerPassenger' in negotiatedTrip) && !('parcelPrice' in negotiatedTrip));
     await mount(valid(), '/create.html?type=trip&edit=existing-trip');
     await next();
     await next();
@@ -1025,7 +1074,7 @@ export async function run() {
     await mount({ ...valid(), allowsParcels: true, parcelPrice: 'bad' });
     await next();
     await next();
-    assert.equal(step(), '3', 'Optional parcel price is validated on the price step');
+    assert.equal(step(), '3', 'Parcel price is validated on the price step');
     await next();
     assert.equal(step(), '3');
     assert.ok(document.querySelector('#trip-parcelPrice-error'));

@@ -192,7 +192,7 @@
     },
     "fields": {
         "parcelPrice": "Parcel price, som",
-        "parcelPriceHint": "You can leave it empty and agree on the price with the sender.",
+        "priceNegotiable": "Negotiable price",
         "preferredVehicleType": "Preferred vehicle type",
         "optional": "(optional)",
         "name": "Name",
@@ -274,6 +274,7 @@
             }
         },
         "invalid_phone": "Check the length and format of the number for the selected country.",
+        "invalid_price": "Enter a whole number from 1 to {max} som.",
         "invalid_money": "Enter an amount in som with no more than two decimal places.",
         "requires_parcels": "Allow parcels first.",
         "password_mismatch": "Passwords do not match.",
@@ -769,6 +770,7 @@
         },
         "price": "Price",
         "pricePerPassenger": "Per passenger",
+        "pricePerParcel": "Per parcel",
         "budget": "Budget",
         "offeredPrice": "Your price",
         "noPrice": "Price not specified",
@@ -963,7 +965,7 @@
             "budget": "The budget is a guide for drivers, not the final price",
             "passengers": "From 1 to 8 people",
             "rideBaggage": "Check this if you are taking bags or a suitcase",
-            "desiredPrice": "Optional — the driver will offer a price",
+            "desiredPrice": "Enter a price per seat or select “Negotiable price”.",
             "contactMethod": "How you prefer to be contacted after the agreement"
         },
         "guards": {

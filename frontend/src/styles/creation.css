@@ -378,6 +378,25 @@ html[data-layout='desktop'] .publication-creation__hero {
     align-items: center;
     min-width: 0;
 }
+.publication-creation__negotiable {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 42px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.publication-creation__negotiable input {
+    width: 19px;
+    height: 19px;
+    margin: 0;
+    accent-color: var(--sg-primary);
+}
+.publication-creation__price-input:has(input:disabled) {
+    opacity: 0.55;
+    background: var(--creation-line);
+}
 .publication-creation__price-input {
     display: flex;
     align-items: center;
