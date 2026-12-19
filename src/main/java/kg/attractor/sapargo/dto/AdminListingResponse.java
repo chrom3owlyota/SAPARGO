@@ -22,6 +22,9 @@ public record AdminListingResponse(
         String removalReason,
         boolean authorRestricted,
         boolean visibleInSearch,
-        String link
+        String link,
+        String price,
+        boolean hasSeparateParcelPrice,
+        String parcelPrice
 ) {
 }

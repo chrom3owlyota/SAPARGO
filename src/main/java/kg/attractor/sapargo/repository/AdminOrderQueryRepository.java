@@ -28,7 +28,7 @@ public class AdminOrderQueryRepository {
             union all
             select 'PARCEL', p.id, p.public_id, p.status, p.created_at, p.updated_at, p.sender_id, cu.name, t.driver_id, du.name,
                    coalesce(t.from_locality_name, t.from_label), coalesce(t.to_locality_name, t.to_label),
-                   t.departure_at, cast(null as date), p.price
+                   t.departure_at, cast(null as date), coalesce(p.price, t.parcel_price)
             from parcel_requests p
             join trips t on t.id = p.trip_id
             join users cu on cu.id = p.sender_id

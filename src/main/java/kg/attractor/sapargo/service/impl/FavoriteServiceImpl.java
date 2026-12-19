@@ -161,11 +161,11 @@ public class FavoriteServiceImpl implements FavoriteService {
                     .map(item -> response(
                             favorite, null, "Поездка", item.getStatus().name(),
                             item.getFrom(), item.getTo(),
-                            item.getPricePerPassenger(), null,
+                            item.getOfferedSeats() == 0 ? item.getParcelPrice() : item.getPricePerPassenger(), null,
                             state(item.getStatus().name(),
                                     passed(item.getDepartureAt(), now)),
                             item.getDepartureAt(), null, null, null,
-                            item.getOfferedSeats()))
+                            item))
                     .orElseGet(() -> unavailable(favorite));
 
             case CARGO_REQUEST -> cargoRequestRepository.findById(listingId)
@@ -198,7 +198,7 @@ public class FavoriteServiceImpl implements FavoriteService {
                             favorite, null, "Заявка на перевозку посылки",
                             item.getStatus().name(),
                             item.getTrip().getFrom(), item.getTrip().getTo(),
-                            item.getPrice(), null,
+                            item.getPrice() != null ? item.getPrice() : item.getTrip().getParcelPrice(), null,
                             state(item.getStatus().name(),
                                     passed(item.getTrip().getDepartureAt(), now)),
                             item.getTrip().getDepartureAt(), null, null, null, null))
@@ -280,7 +280,7 @@ public class FavoriteServiceImpl implements FavoriteService {
             LocalDate date,
             BigDecimal weightKg,
             Integer passengers,
-            Integer offeredSeats
+            Trip trip
     ) {
         return new FavoriteResponse(
                 favorite.getId(),
@@ -300,7 +300,9 @@ public class FavoriteServiceImpl implements FavoriteService {
                 date,
                 weightKg,
                 passengers,
-                offeredSeats
+                trip == null ? null : trip.getOfferedSeats(),
+                trip != null && trip.getOfferedSeats() > 0 && trip.isAllowsParcels(),
+                trip == null || trip.getParcelPrice() == null ? null : trip.getParcelPrice().toPlainString()
         );
     }
 

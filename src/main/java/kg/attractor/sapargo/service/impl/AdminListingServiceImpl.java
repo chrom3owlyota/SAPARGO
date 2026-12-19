@@ -196,7 +196,8 @@ public class AdminListingServiceImpl implements AdminListingService {
             return new AdminListingResponse(row.type(), row.id(), row.publicId(), new UserSummaryResponse(row.authorId(), row.authorName()),
                     row.status(), row.from(), row.to(), toBishkek(row.departureAt()), row.date(),
                     toBishkek(row.createdAt()), row.active(), removed, toBishkek(row.removedAt()), row.removalReason(),
-                    authorRestricted, row.active() && !removed && !authorRestricted, link(row.type(), row.id()));
+                    authorRestricted, row.active() && !removed && !authorRestricted, link(row.type(), row.id()), row.price(),
+                    row.hasSeparateParcelPrice(), row.parcelPrice());
         }).toList();
     }
 

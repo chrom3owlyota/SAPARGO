@@ -45,13 +45,15 @@ final class MyActivityMapper {
                     : "NEGOTIABLE".equals(text(parent, "price_unit")) ? null : text(parent, "price");
             priceKind = "FREE_TRANSPORT";
         } else if (kind.equals("trip-publication")) {
-            price = text(parent, "price_per_passenger");
-            priceKind = "PER_PASSENGER";
+            boolean parcelOnly = parent.path("offered_seats").asInt(0) == 0 && parent.path("allows_parcels").asBoolean(false);
+            price = text(parent, parcelOnly ? "parcel_price" : "price_per_passenger");
+            priceKind = parcelOnly ? "PARCEL" : "PER_PASSENGER";
         } else if (kind.equals("passenger")) {
             price = text(entry, "agreed_price") == null ? text(parent, "price_per_passenger") : text(entry, "agreed_price");
             priceKind = "AGREED";
         } else if (offer || kind.equals("parcel-request") || !entry.isNull()) {
             price = text(entry, "price");
+            if (price == null && kind.equals("parcel-request")) price = text(parent, "parcel_price");
             priceKind = offer && !"ACCEPTED".equals(text(entry, "status")) ? "OFFERED" : "AGREED";
         } else {
             price = text(parent, type.equals("ride") ? "desired_price" : "budget");
@@ -94,7 +96,10 @@ final class MyActivityMapper {
                 kind.equals("trip-publication") || kind.equals("free-pending") ? row.pending() : 0,
                 row.confirmed(), targetType, uuid(parent, "id"), action, review,
                 kind.equals("trip-publication") && "COMPLETED".equals(status) ? row.id() : null,
-                dimensions(kind.equals("parcel-request") || kind.equals("free-request") ? entry : parent));
+                dimensions(kind.equals("parcel-request") || kind.equals("free-request") ? entry : parent),
+                kind.equals("trip-publication") && parent.path("offered_seats").asInt(0) > 0
+                        && parent.path("allows_parcels").asBoolean(false),
+                kind.equals("trip-publication") ? text(parent, "parcel_price") : null);
     }
 
     private static String dimensions(JsonNode data) {

@@ -26,7 +26,9 @@ public record FavoriteResponse(
         LocalDate date,
         BigDecimal weightKg,
         Integer passengers,
-        Integer offeredSeats
+        Integer offeredSeats,
+        boolean hasSeparateParcelPrice,
+        String parcelPrice
 ) {
     public static FavoriteResponse unavailable(
             UUID id,
@@ -52,6 +54,8 @@ public record FavoriteResponse(
                 null,
                 null,
                 null,
+                null,
+                false,
                 null
         );
     }
