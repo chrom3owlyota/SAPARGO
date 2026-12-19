@@ -299,7 +299,7 @@ class OrderLifecycleIntegrationTest {
 
     private static String trip() {
         return """
-                {"from":%s,"to":%s,"departureAt":"%s","offeredSeats":1,"pricePerPassenger":700,"allowsParcels":true,
+                {"from":%s,"to":%s,"departureAt":"%s","offeredSeats":1,"pricePerPassenger":700,"allowsParcels":true,"parcelPriceNegotiable":true,
                  "allowsBaggage":true,"comment":"Выезд уточнён","contactMethod":"CALL"}"""
                 .formatted(BISHKEK, TOKMOK, departure());
     }

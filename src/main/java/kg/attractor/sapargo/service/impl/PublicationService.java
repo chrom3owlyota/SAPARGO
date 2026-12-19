@@ -239,7 +239,6 @@ public class PublicationService {
         TripSeats.validate(vehicle, catalog.cargoVehicle(vehicle.getType()), seats, trip.isAllowsParcels());
         if (seats < passengers.countByTrip_IdAndStatus(id, PassengerRequestStatus.CONFIRMED))
             throw conflict("seats_below_confirmed");
-        if (seats > 0 && trip.getPricePerPassenger() == null) throw conflict("price_required");
         trip.setOfferedSeats(seats);
         trips.flush();
         return tripResponse(trip);
