@@ -86,6 +86,7 @@
   },
   "AcceptTransportRequest": {"agreedPrice": 2400},
   "CompleteTransportRequest": {"totalPrice": 1600},
+  "ConfirmSeatRequest": {"agreedPrice": 875},
   "CreateRequest": {"kind": "BOOST", "expectedPrice": 100},
   "FavoriteCreateRequest": {"listingType": "TRIP", "listingId": "123e4567-e89b-42d3-a456-426614174000"},
   "FreeTransportCreateRequest": {
@@ -188,6 +189,8 @@
     "offeredSeats": 2,
     "pricePerPassenger": 400,
     "allowsParcels": true,
+    "parcelPriceNegotiable": true,
+    "allowsBaggage": false,
     "contactMethod": "CALL"
   },
   "VehicleRequest": {
