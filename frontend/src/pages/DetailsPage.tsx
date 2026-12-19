@@ -11,7 +11,16 @@ import { request } from '../api';
 import { useSession } from '../session';
 import { locales, useLanguage } from '../i18n';
 import type { Cargo, FreeTransport, Parcel, Publication, PublicationType, Ride, Trip } from '../types';
-import { DateTime, Icon, isNotFound, Money, NotFound, RouteTitle, State, Status } from '../components/ui';
+import {
+    DateTime,
+    Icon,
+    isNotFound,
+    ListingPrice,
+    NotFound,
+    RouteTitle,
+    State,
+    Status,
+} from '../components/ui';
 import { BackLink } from '../components/Back';
 import { MapBoundary } from '../components/MapBoundary';
 import { Panel, PersonLink } from '../publications/actions';
@@ -179,14 +188,15 @@ export default function DetailsPage() {
                             <dl className="details-info">
                                 {row('search.from', item.from.label)}
                                 {row('search.to', item.to.label)}
-                                {row(
-                                    type === 'trip'
-                                        ? 'fields.pricePerPassenger'
-                                        : type === 'ride'
-                                          ? 'fields.desiredPrice'
-                                          : 'fields.budget',
-                                    price != null ? <Money value={price} /> : t('card.priceNotSet'),
-                                )}
+                                {(!('offeredSeats' in item) || item.offeredSeats > 0) &&
+                                    row(
+                                        type === 'trip'
+                                            ? 'fields.pricePerPassenger'
+                                            : type === 'ride'
+                                              ? 'fields.desiredPrice'
+                                              : 'fields.budget',
+                                        <ListingPrice value={price} />,
+                                    )}
                                 {'vehicle' in item && (
                                     <>
                                         {row(
@@ -198,8 +208,10 @@ export default function DetailsPage() {
                                             row('fields.onePassenger', yesNo(item.offeredSeats > 0))}
                                         {row('fields.availableSeats', item.availableSeats)}
                                         {item.allowsParcels &&
-                                            item.parcelPrice != null &&
-                                            row('fields.parcelPrice', <Money value={item.parcelPrice} />)}
+                                            row(
+                                                'fields.parcelPrice',
+                                                <ListingPrice value={item.parcelPrice} />,
+                                            )}
                                         {item.allowsPickupAtAddress &&
                                             item.pickupArea &&
                                             row('fields.pickupArea', item.pickupArea)}

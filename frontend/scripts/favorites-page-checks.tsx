@@ -186,7 +186,7 @@ export async function run() {
 
         items = [
             ...items,
-            favorite('trip', 'TRIP', { offeredSeats: 3 }),
+            favorite('trip', 'TRIP', { offeredSeats: 3, hasSeparateParcelPrice: true, parcelPrice: null }),
             favorite('parcel', 'PARCEL_ORDER', { departureAt: null, date: '2099-11-27', weightKg: 5 }),
         ];
         await mount('/favorites.html');
@@ -199,6 +199,7 @@ export async function run() {
             'Посылки · 1',
         ]);
         assert.match(cards()[2].textContent!, /3 места/);
+        assert.match(cards()[2].textContent!, /За пассажира.*600.*За посылку.*Договорная/);
 
         items = [];
         await mount('/favorites.html');

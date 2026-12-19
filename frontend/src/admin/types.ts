@@ -28,6 +28,9 @@ export interface Listing {
     removalReason: string | null;
     authorRestricted: boolean;
     visibleInSearch: boolean;
+    hasSeparateParcelPrice?: boolean;
+    parcelPrice?: string | null;
+    price: string | null;
     link: string;
 }
 export interface OrderRow {

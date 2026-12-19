@@ -16,6 +16,7 @@ const prices: Record<string, string> = {
     OFFERED: 'my.offeredPrice',
     DESIRED: 'orders.desiredPrice',
     BUDGET: 'my.budget',
+    PARCEL: 'fields.parcelPrice',
 };
 const actions: Record<string, string> = {
     REVIEW_REQUESTS: 'orders.reviewRequests',
@@ -34,7 +35,7 @@ export function mapActivity(item: MyActivity): OrderRecord {
         priceKey:
             item.priceKind === 'FREE_TRANSPORT'
                 ? item.priceUnit === 'NEGOTIABLE'
-                    ? 'freeTransport.priceUnits.NEGOTIABLE'
+                    ? 'my.price'
                     : `freeTransport.priceSuffix.${item.priceUnit}`
                 : prices[item.priceKind],
         href: `/details.html?type=${item.targetType}&id=${encodeURIComponent(item.targetId)}&from=my`,
