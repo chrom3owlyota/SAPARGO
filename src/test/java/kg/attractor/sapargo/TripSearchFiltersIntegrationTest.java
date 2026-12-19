@@ -118,13 +118,13 @@ class TripSearchFiltersIntegrationTest {
     }
 
     @Test
-    void negotiatedParcelPricesAreVisibleWithoutALimitAndExcludedWhenAPriceLimitIsSet() {
+    void negotiatedParcelPricesStayVisibleWithOrWithoutAPriceLimit() {
         carTrip.setParcelPrice(null);
         minivanTrip.setParcelPrice(null);
         tripRepository.saveAndFlush(carTrip);
         tripRepository.saveAndFlush(minivanTrip);
         assertEquals(Set.of(carTrip.getId(), minivanTrip.getId()), ids(search(null, null, null, true)));
-        assertEquals(Set.of(), ids(search(null, new BigDecimal("1000.00"), null, true)));
+        assertEquals(Set.of(carTrip.getId(), minivanTrip.getId()), ids(search(null, new BigDecimal("1000.00"), null, true)));
     }
 
     private PassengerRequest confirmedPassenger(Trip trip) {

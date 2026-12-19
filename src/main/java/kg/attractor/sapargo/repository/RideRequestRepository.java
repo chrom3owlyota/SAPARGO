@@ -27,7 +27,7 @@ public interface RideRequestRepository extends JpaRepository<RideRequest, UUID> 
           and r.to.localityKey = coalesce(:toKey, r.to.localityKey)
           and (:filterDate = false or (r.departureAt >= :dateFrom and r.departureAt < :dateTo))
           and (:minSeats is null or r.passengers >= :minSeats)
-          and (:maxPrice is null or r.desiredPrice <= :maxPrice)
+          and (:maxPrice is null or (r.desiredPrice is null or r.desiredPrice <= :maxPrice))
           and (:vehicleType is null or r.vehicleType is null or r.vehicleType = :vehicleType)
           and r.removedAt is null and not exists (select x.id from UserRestriction x where x.user = r.passenger
             and x.liftedAt is null and (x.endsAt is null or x.endsAt > current_timestamp))
@@ -38,7 +38,7 @@ public interface RideRequestRepository extends JpaRepository<RideRequest, UUID> 
           and r.to.localityKey = coalesce(:toKey, r.to.localityKey)
           and (:filterDate = false or (r.departureAt >= :dateFrom and r.departureAt < :dateTo))
           and (:minSeats is null or r.passengers >= :minSeats)
-          and (:maxPrice is null or r.desiredPrice <= :maxPrice)
+          and (:maxPrice is null or (r.desiredPrice is null or r.desiredPrice <= :maxPrice))
           and (:vehicleType is null or r.vehicleType is null or r.vehicleType = :vehicleType)
           and r.removedAt is null and not exists (select x.id from UserRestriction x where x.user = r.passenger
             and x.liftedAt is null and (x.endsAt is null or x.endsAt > current_timestamp))

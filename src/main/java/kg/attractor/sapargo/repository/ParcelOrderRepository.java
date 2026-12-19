@@ -25,7 +25,7 @@ public interface ParcelOrderRepository extends JpaRepository<ParcelOrder, UUID> 
               and p.from.localityKey = coalesce(:fromKey, p.from.localityKey)
               and p.to.localityKey = coalesce(:toKey, p.to.localityKey)
               and p.deliveryDate = coalesce(:date, p.deliveryDate)
-              and (:maxPrice is null or p.budget <= :maxPrice)
+              and (:maxPrice is null or (p.budget is null or p.budget <= :maxPrice))
               and (:vehicleType is null or p.vehicleType is null or p.vehicleType = :vehicleType)
               and p.removedAt is null and not exists (select r.id from UserRestriction r where r.user = p.sender
                 and r.liftedAt is null and (r.endsAt is null or r.endsAt > current_timestamp))
