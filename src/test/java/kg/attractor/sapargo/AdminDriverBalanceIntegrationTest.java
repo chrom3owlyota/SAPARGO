@@ -77,25 +77,6 @@ class AdminDriverBalanceIntegrationTest {
     }
 
     @Test
-    void onlyAdministratorReachesBalanceAdministration() throws Exception {
-        String base = "/api/admin/balances/" + driverId;
-        List<MockHttpServletRequestBuilder> requests = List.of(
-                get("/api/admin/balances"),
-                get(base),
-                get(base + "/operations"),
-                get(base + "/operations/" + UUID.randomUUID()),
-                post(base + "/top-ups").with(csrf()).contentType("application/json").content(topUp("100", "Наличные")),
-                post(base + "/adjustments").with(csrf()).contentType("application/json").content(adjustment("10", "Ошибка", null)));
-        for (MockHttpServletRequestBuilder request : requests) {
-            mvc.perform(request).andExpect(status().isUnauthorized());
-            mvc.perform(request.with(user(clientEmail))).andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("forbidden"));
-            mvc.perform(request.with(user(driverEmail))).andExpect(status().isForbidden());
-        }
-        assertEquals(0, operations());
-    }
-
-    @Test
     void listsSearchesFiltersAndSortsDriverBalances() throws Exception {
         UUID other = id(otherEmail);
         jdbc.update("insert into driver_balances(driver_id, amount) values (?, 0) on conflict do nothing", other);

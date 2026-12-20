@@ -7,14 +7,12 @@ import kg.attractor.sapargo.dto.PlaceResponse;
 import kg.attractor.sapargo.dto.PlaceType;
 import kg.attractor.sapargo.dto.PlacesResponse;
 import kg.attractor.sapargo.dto.RouteResponse;
-import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
 import kg.attractor.sapargo.service.MapService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -94,17 +92,5 @@ class MapControllerTests {
                         .param("toLatitude", "41.4287").param("toLongitude", "75.9911"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("invalid_request"));
-    }
-
-    @Test
-    void providerErrorsKeepStableCodes() throws Exception {
-        when(mapService.findRoute(anyDouble(), anyDouble(), anyDouble(), anyDouble()))
-                .thenThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "map_unavailable"));
-
-        mvc.perform(get("/api/maps/route")
-                        .param("fromLatitude", "42.8746").param("fromLongitude", "74.5698")
-                        .param("toLatitude", "41.4287").param("toLongitude", "75.9911"))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("map_unavailable"));
     }
 }

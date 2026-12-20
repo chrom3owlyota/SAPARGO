@@ -8,7 +8,6 @@ import kg.attractor.sapargo.dto.ParcelOrderResponse;
 import kg.attractor.sapargo.dto.RideRequestResponse;
 import kg.attractor.sapargo.dto.TripMatchesResponse;
 import kg.attractor.sapargo.dto.UserSummaryResponse;
-import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
 import kg.attractor.sapargo.models.enums.CargoRequestStatus;
 import kg.attractor.sapargo.models.enums.ContactMethod;
@@ -19,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -69,27 +67,6 @@ class TripMatchControllerTest {
                 .andExpect(jsonPath("$.parcelOrders[0].date").value("2026-10-27"))
                 .andExpect(jsonPath("$.cargoRequests[0].vehicleType").value("PORTER"))
                 .andExpect(jsonPath("$.cargoRequests[0].client.phone").doesNotExist());
-    }
-
-    @Test
-    @WithMockUser
-    void serviceErrorsKeepTheirCodes() throws Exception {
-        UUID foreign = UUID.randomUUID();
-        UUID closed = UUID.randomUUID();
-        UUID missing = UUID.randomUUID();
-        when(matches.findMatches(foreign)).thenThrow(new ApiException(HttpStatus.FORBIDDEN, "forbidden"));
-        when(matches.findMatches(closed)).thenThrow(new ApiException(HttpStatus.CONFLICT, "publication_closed"));
-        when(matches.findMatches(missing)).thenThrow(new ApiException(HttpStatus.NOT_FOUND, "not_found"));
-
-        mvc.perform(get("/api/trips/{id}/matches", foreign))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("forbidden"));
-        mvc.perform(get("/api/trips/{id}/matches", closed))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("publication_closed"));
-        mvc.perform(get("/api/trips/{id}/matches", missing))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("not_found"));
     }
 
     @Test

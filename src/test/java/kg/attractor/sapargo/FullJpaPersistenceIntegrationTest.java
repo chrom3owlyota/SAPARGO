@@ -141,7 +141,6 @@ class FullJpaPersistenceIntegrationTest {
         cargoOffer.setVehicle(vehicle);
         cargoOffer.setPrice(BigDecimal.valueOf(4500));
         cargoOffer.setComment("Full JPA test offer");
-        cargoOffer.setStatus(CargoOfferStatus.PENDING);
 
         cargoOffer = cargoOfferRepository.saveAndFlush(cargoOffer);
 

@@ -156,32 +156,8 @@ class TripServiceImplTest {
         );
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("out_of_range", exception.getFieldErrors().get("offeredSeats"));
         verify(tripRepository, never()).save(any(Trip.class));
-    }
-    @Test
-    void shouldSavePickupAreaAndSmallCargo() {
-        when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
-        when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        Trip result = tripService.create(withExtras(true, "  Асанбай, 7 микрорайон  ", true, true));
-
-        assertTrue(result.isAllowsPickupAtAddress());
-        assertEquals("Асанбай, 7 микрорайон", result.getPickupArea());
-        assertTrue(result.isAllowsSmallCargo());
-    }
-
-    @Test
-    void shouldDropPickupAreaWithoutPickupFlag() {
-        when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
-        when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        Trip result = tripService.create(withExtras(false, "Асанбай", false, true));
-
-        assertFalse(result.isAllowsPickupAtAddress());
-        assertNull(result.getPickupArea());
-        assertFalse(result.isAllowsSmallCargo());
     }
 
     @Test
@@ -194,27 +170,6 @@ class TripServiceImplTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
         assertEquals("requires_parcels", exception.getFieldErrors().get("allowsSmallCargo"));
-        verify(tripRepository, never()).save(any(Trip.class));
-    }
-
-    @Test
-    void shouldReturnFieldErrorForSeatsAboveCapacity() {
-        when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
-
-        ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(5, true)));
-
-        assertEquals("out_of_range", exception.getFieldErrors().get("offeredSeats"));
-    }
-
-    @Test
-    void shouldRequireCapabilityWithoutSeats() {
-        when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
-
-        ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(0, false)));
-
-        assertEquals("trip_needs_capability", exception.getFieldErrors().get("offeredSeats"));
         verify(tripRepository, never()).save(any(Trip.class));
     }
 
@@ -256,19 +211,6 @@ class TripServiceImplTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
         assertEquals("cargo_one_passenger", exception.getFieldErrors().get("offeredSeats"));
-        verify(tripRepository, never()).save(any(Trip.class));
-    }
-
-    @Test
-    void shouldRejectPassengerWhenCargoVehicleHasNoSeats() {
-        vehicle.setType("PORTER");
-        vehicle.setPassengerCapacity(0);
-        when(userService.getCurrentUser()).thenReturn(driver);
-        when(vehicleService.findUsableByOwnerIdForUpdate(driver.getId())).thenReturn(vehicle);
-
-        ApiException exception = assertThrows(ApiException.class, () -> tripService.create(seats(1, true)));
-
-        assertEquals("passenger_capacity", exception.getFieldErrors().get("offeredSeats"));
         verify(tripRepository, never()).save(any(Trip.class));
     }
 

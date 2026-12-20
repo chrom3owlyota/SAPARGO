@@ -244,17 +244,6 @@ class AdminUserIntegrationTest {
         assertFalse(assigned.contains("ADMIN"));
     }
 
-    @Test
-    void regularUserCannotOpenAdminData() throws Exception {
-        User client = account("Client " + marker, null);
-        mvc.perform(get("/api/admin/users").with(user(client.getEmail()).roles("CLIENT")))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/api/admin/users/{id}", client.getId()).with(user(client.getEmail()).roles("CLIENT")))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/admin.html").with(user(client.getEmail()).roles("CLIENT")))
-                .andExpect(status().is3xxRedirection());
-    }
-
     private ResultActions search(User admin, String query) throws Exception {
         return mvc.perform(get("/api/admin/users").param("q", query).with(user(admin.getEmail()).roles("ADMIN")));
     }

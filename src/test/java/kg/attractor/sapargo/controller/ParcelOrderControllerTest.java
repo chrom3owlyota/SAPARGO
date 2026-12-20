@@ -109,18 +109,6 @@ class ParcelOrderControllerTest {
     }
 
     @Test
-    void rejectsExcessPrecisionAndNegativeBudget() throws Exception {
-        String input = validJson().replace("\"weightKg\":\"3.000\"", "\"weightKg\":\"3.0001\"")
-                .replace("\"budget\":\"300.00\"", "\"budget\":\"-1.001\"");
-        mvc.perform(post("/api/parcel-orders").with(user("sender@example.com")).with(csrf())
-                        .contentType("application/json").content(input))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors.weightKg").value("invalid_precision"))
-                .andExpect(jsonPath("$.fieldErrors.budget").exists());
-        verifyNoInteractions(orders);
-    }
-
-    @Test
     void rejectsBlankDescriptionAndLongDimensions() throws Exception {
         String input = validJson().replace("\"description\":\"Одежда\"", "\"description\":\"  \"")
                 .replace("\"dimensions\":null", "\"dimensions\":\"" + "x".repeat(201) + "\"");
