@@ -120,7 +120,11 @@ function PersonalField({ name, account }: { name: 'name' | 'phone'; account: Acc
                     />
                 </Field>
             )}
-            <button className="sg-btn sg-btn--outline" disabled={busy || (name === 'name' && !rules.data)}>
+            <button
+                type="submit"
+                className="sg-btn sg-btn--outline"
+                disabled={busy || (name === 'name' && !rules.data)}
+            >
                 {t(name === 'name' ? 'profile.saveName' : 'profile.savePhone')}
             </button>
             {saved && <p role="status">{t(`profile.${name}Saved`)}</p>}
@@ -435,8 +439,8 @@ export default function ProfilePage() {
                             className="profile-logout"
                             action={async () => {
                                 await logout();
-                                if (isAdmin) navigate('/login.html', { replace: true });
-                                else navigate('/');
+                                if (isAdmin) void navigate('/login.html', { replace: true });
+                                else void navigate('/');
                             }}
                         />
                     </div>

@@ -40,7 +40,7 @@ export function DialogList({ selected }: { selected: string }) {
         // Browser Back reads the list entry; the in-chat arrow reads the conversation entry.
         const history = window.history;
         history.replaceState({ ...history.state, usr: { ...location.state, chatListPosition } }, '');
-        navigate(to, { state: { chatListPosition } });
+        void navigate(to, { state: { chatListPosition } });
     }
 
     const search = params.get('q') || '';

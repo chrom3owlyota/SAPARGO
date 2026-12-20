@@ -356,7 +356,7 @@ function CatalogEditor({
                 </label>
                 <p className="sg-hint">{t('catalogs.disableHint')}</p>
                 <FormError error={error} />
-                <button className="sg-btn sg-btn--primary" disabled={busy}>
+                <button type="submit" className="sg-btn sg-btn--primary" disabled={busy}>
                     {t('adminSettings.save')}
                 </button>
             </form>

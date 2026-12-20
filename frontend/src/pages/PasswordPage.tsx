@@ -65,7 +65,7 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
         try {
             resetCsrf();
             await logout();
-            navigate('/login.html?passwordReset=1', { replace: true });
+            void navigate('/login.html?passwordReset=1', { replace: true });
         } catch (caught) {
             setError(caught);
         } finally {

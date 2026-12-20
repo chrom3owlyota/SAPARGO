@@ -6,7 +6,12 @@ const base = 'https://sapargo.invalid';
 type Origin = { path: string; index: number | null; creationKey: string };
 
 export function creationPath(value: unknown): string | null {
-    if (typeof value !== 'string' || !value.startsWith('/') || /^\/\/|[\\\u0000-\u0020]/.test(value))
+    if (
+        typeof value !== 'string' ||
+        !value.startsWith('/') ||
+        value.startsWith('//') ||
+        /[\\\u0000-\u0020]/.test(value)
+    )
         return null;
     try {
         const url = new URL(value, base);
@@ -73,8 +78,8 @@ export function useCreationBack() {
                 state.creationChooser === destination &&
                 window.history.state?.idx > 0
             )
-                navigate(-1);
-            else navigate(destination, { replace: true });
+                void navigate(-1);
+            else void navigate(destination, { replace: true });
             return;
         }
         const search = params.get('fromSearch') || params.get('backSearch');
@@ -101,7 +106,7 @@ export function useCreationBack() {
             origin.index !== null &&
             index > origin.index
         ) {
-            navigate(origin.index - index);
-        } else navigate(destination, { replace: true });
+            void navigate(origin.index - index);
+        } else void navigate(destination, { replace: true });
     };
 }

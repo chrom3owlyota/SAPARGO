@@ -330,7 +330,11 @@ export function ReasonAction({
                             />
                         </Field>
                         <FormError error={error} />
-                        <button className="sg-btn sg-btn--primary" disabled={busy || !reason.trim()}>
+                        <button
+                            type="submit"
+                            className="sg-btn sg-btn--primary"
+                            disabled={busy || !reason.trim()}
+                        >
                             {t(label)}
                         </button>
                     </form>

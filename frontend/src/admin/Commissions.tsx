@@ -108,7 +108,7 @@ export function Commissions() {
                                 if (next.get('tab') !== 'commissions' || next.get('id') !== 'new') return;
                                 if (next.get('scope')) next.set('scope', saved.scope);
                                 next.set('id', saved.id);
-                                navigate(
+                                void navigate(
                                     { search: next.toString() },
                                     { replace: true, state: location.state },
                                 );
@@ -295,7 +295,7 @@ function CommissionEditor({
                     </Field>
                 )}
                 <FormError error={error} />
-                <button className="sg-btn sg-btn--primary" disabled={busy || duplicate}>
+                <button type="submit" className="sg-btn sg-btn--primary" disabled={busy || duplicate}>
                     {t('adminSettings.save')}
                 </button>
             </form>

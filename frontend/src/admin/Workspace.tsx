@@ -394,7 +394,7 @@ export function RecordWorkspace<T>({
                     event.button === 0
                 ) {
                     event.preventDefault();
-                    navigate(-1);
+                    void navigate(-1);
                 }
             }}
         />

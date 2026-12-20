@@ -218,7 +218,7 @@ export default function FavoritesPage() {
         if (item.listingType !== 'PARCEL_REQUEST') return;
         try {
             const parcel = await request<{ tripId: string }>(`/api/parcel-requests/${item.listingId}`);
-            navigate(publicationLink(`/details.html?type=trip&id=${parcel.tripId}`));
+            void navigate(publicationLink(`/details.html?type=trip&id=${parcel.tripId}`));
         } catch (caught) {
             setError(caught);
         }

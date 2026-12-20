@@ -847,7 +847,7 @@ function PublicationForm({ type, source }: { type: PublicationType; source?: For
             }
             await client.invalidateQueries({ predicate: (entry) => entry.queryKey[0] !== 'account' });
             clearDraft();
-            navigate(`/details.html?type=${type}&id=${created.id}&returnTo=%2F`, { replace: true });
+            void navigate(`/details.html?type=${type}&id=${created.id}&returnTo=%2F`, { replace: true });
         } catch (caught) {
             if (photoOwner && !editing && publishedId.current)
                 setDraft((previous) => ({ ...previous, createdId: publishedId.current }));

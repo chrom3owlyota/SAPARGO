@@ -637,6 +637,7 @@ function BalanceForm({
             <FormError error={error} />
             {pending && !busy && <p className="sg-hint">{t('adminBalances.retryHint')}</p>}
             <button
+                type="submit"
                 className="sg-btn sg-btn--primary"
                 disabled={busy || !valid || !reason.trim()}
                 aria-busy={busy}

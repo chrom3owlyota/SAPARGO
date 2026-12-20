@@ -128,7 +128,7 @@ export function ReviewEditor({
                             onChange={(event) => setText(event.target.value)}
                         />
                     </Field>
-                    <button className="sg-btn sg-btn--primary" disabled={busy}>
+                    <button type="submit" className="sg-btn sg-btn--primary" disabled={busy}>
                         {t('reviews.send')}
                     </button>
                 </form>
