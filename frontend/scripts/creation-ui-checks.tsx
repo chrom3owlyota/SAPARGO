@@ -24,6 +24,21 @@ import { creationPath } from '../src/navigation/creationReturn';
 import { newDraft, type PublicationDraft } from '../src/publications/draft';
 import type { Account, Cargo, FreeTransport, FreeTransportRequest, PublicationType } from '../src/types';
 
+// Label text as a screen reader reads it: hidden parts are skipped.
+function accessibleText(element: Element): string {
+    return [...element.childNodes]
+        .map((node) => {
+            if (node.nodeType === 3) return node.textContent ?? '';
+            const child = node as Element;
+            return node.nodeType === 1 && child.getAttribute('aria-hidden') !== 'true'
+                ? accessibleText(child)
+                : '';
+        })
+        .join('')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 const from = {
     label: 'Бишкек',
     localityName: 'Бишкек',
@@ -717,6 +732,18 @@ export async function run() {
                 await settle(() => !document.querySelector('select:disabled'));
             await next();
             assert.equal(step(), '2', `${type}: details`);
+            if (type === 'ride' || type === 'cargo') {
+                const [name, key] =
+                    type === 'ride'
+                        ? ['baggage', 'creationUi.baggageSwitch']
+                        : ['needsLoaders', 'fields.needsLoaders'];
+                const label = document.querySelector(`input[name="${name}"]`)?.closest('label');
+                assert.ok(label, `${type}: switch is inside its label`);
+                assert.ok(
+                    accessibleText(label).startsWith(translate(language, key)),
+                    `${type}: switch is named by the translated label text`,
+                );
+            }
             if (type === 'free-transport') {
                 const toggle = '.publication-creation__pet-toggle';
                 assert.equal(document.querySelector(toggle)?.getAttribute('aria-pressed'), 'true');

@@ -1,8 +1,8 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.jspecify.annotations.Nullable;
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
-import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.MyScope;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.PublicVehicleResponse;
@@ -49,8 +49,7 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.trimToNull;
 @Service
 @Transactional(readOnly = true)
 public class RideOfferServiceImpl implements RideOfferService {
-    @Autowired(required = false)
-    private NotificationService eventNotifications;
+    private final NotificationService eventNotifications;
 
 
     private final RideOfferRepository offers;
@@ -68,8 +67,9 @@ public class RideOfferServiceImpl implements RideOfferService {
             RideRequestRepository requests,
             VehicleService vehicles,
             UserService users,
-            RestrictionService restrictions
-    ) {
+            RestrictionService restrictions,
+                                @Nullable NotificationService eventNotifications) {
+        this.eventNotifications = eventNotifications;
         this.offers = offers;
         this.requests = requests;
         this.vehicles = vehicles;

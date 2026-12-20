@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.jspecify.annotations.Nullable;
 import java.math.BigDecimal;
 import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.models.enums.RoleName;
@@ -41,10 +42,8 @@ import java.util.UUID;
 @Service
 @Transactional(readOnly = true)
 public class ParcelOrderServiceImpl implements ParcelOrderService {
-    @Autowired(required = false)
-    private NotificationService eventNotifications;
-    @Autowired(required = false)
-    private CancellationService cancellations;
+    private final NotificationService eventNotifications;
+    private final CancellationService cancellations;
 
     private final ParcelOrderRepository orders;
     private final UserService users;
@@ -54,7 +53,11 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
 
     @Autowired
     public ParcelOrderServiceImpl(ParcelOrderRepository orders, ParcelOfferRepository offers, UserService users,
-                                  RestrictionService restrictions, CatalogService catalog) {
+                                  RestrictionService restrictions, CatalogService catalog,
+                                  @Nullable NotificationService eventNotifications,
+                                  @Nullable CancellationService cancellations) {
+        this.eventNotifications = eventNotifications;
+        this.cancellations = cancellations;
         this.orders = orders;
         this.offers = offers;
         this.users = users;
@@ -64,7 +67,7 @@ public class ParcelOrderServiceImpl implements ParcelOrderService {
 
     ParcelOrderServiceImpl(ParcelOrderRepository orders, UserService users, RestrictionService restrictions,
                            CatalogService catalog) {
-        this(orders, null, users, restrictions, catalog);
+        this(orders, null, users, restrictions, catalog, null, null);
     }
 
     @Override

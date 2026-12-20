@@ -58,7 +58,7 @@ class SearchRepositoryQueryTest {
                 var transports = mock(FreeTransportRepository.class);
                 when(transports.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
                 var service = new FreeTransportServiceImpl(transports, mock(VehicleService.class),
-                        mock(UserService.class), mock(FreeTransportRequestRepository.class), mock(RestrictionService.class), Clock.systemUTC());
+                        mock(UserService.class), mock(FreeTransportRequestRepository.class), mock(RestrictionService.class), Clock.systemUTC(), null);
                 service.search(null, null, null, null, null, "MINIVAN", 3, new BigDecimal("500.25"), 0, 20);
                 @SuppressWarnings("unchecked")
                 ArgumentCaptor<Specification<FreeTransport>> capture = ArgumentCaptor.forClass(Specification.class);

@@ -52,7 +52,7 @@ class FreeTransportServiceImplTest {
     @BeforeEach
     void setup() {
         service = new FreeTransportServiceImpl(transports, vehicles, users, requests, restrictions,
-                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC), null);
         ReflectionTestUtils.setField(service, "entityManager", entityManager);
         driver = new User();
         driver.setId(UUID.randomUUID());

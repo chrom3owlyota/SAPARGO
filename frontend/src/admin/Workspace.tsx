@@ -199,6 +199,8 @@ export function FilterFacets({
     return (
         <div
             className="aw-facets"
+            // Only catches Escape bubbling up from the facet buttons and panel inside.
+            role="presentation"
             onKeyDown={(event) => {
                 if (event.key === 'Escape' && open) close(open);
             }}

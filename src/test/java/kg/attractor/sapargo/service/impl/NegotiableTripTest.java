@@ -43,7 +43,8 @@ class NegotiableTripTest {
         var tripService = mock(TripService.class);
         var seats = mock(PassengerRequestRepository.class);
         var reviews = mock(ReviewService.class);
-        var reservations = new PassengerRequestServiceImpl(seats, tripService, users, reviews, mock(RestrictionService.class));
+        var reservations = new PassengerRequestServiceImpl(seats, tripService, users, reviews, mock(RestrictionService.class),
+                null, null);
         when(tripService.lockEntity(trip.getId())).thenReturn(trip);
         when(trips.findByIdForUpdate(trip.getId())).thenReturn(Optional.of(trip));
         UUID id = UUID.randomUUID();
@@ -89,15 +90,15 @@ class NegotiableTripTest {
                 new CommissionServiceImpl(settings, users, mock(CatalogItemRepository.class)), jdbc);
         var publications = new PublicationService(trips, mock(CargoRequestRepository.class), seats,
                 mock(ParcelRequestRepository.class), mock(CargoOfferRepository.class), tripService,
-                mock(CargoRequestService.class), users, balances, mock(CatalogService.class));
+                mock(CargoRequestService.class), users, balances, mock(CatalogService.class), null, null);
         when(seats.findByTrip_IdAndStatusIn(eq(trip.getId()), any())).thenReturn(List.of(seat));
         trip.setDepartureAt(OffsetDateTime.now().minusMinutes(1));
         publications.finishTrip(trip.getId(), true);
         publications.finishTrip(trip.getId(), true);
         verify(operations).saveAndFlush(argThat(operation -> id.equals(operation.getOrderId())
                 && operation.getOrderType() == OrderType.PASSENGER
-                && new BigDecimal("875.00").equals(operation.getOrderAmount())
-                && new BigDecimal("-87.50").equals(operation.getAmount())));
+                && new BigDecimal("875.00").compareTo(operation.getOrderAmount()) == 0
+                && new BigDecimal("-87.50").compareTo(operation.getAmount()) == 0));
     }
 
     private static User user(RoleName name) {

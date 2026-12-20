@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.jspecify.annotations.Nullable;
 import kg.attractor.sapargo.models.enums.CatalogUsage;
 import kg.attractor.sapargo.models.enums.CatalogKind;
 import kg.attractor.sapargo.service.CatalogService;
@@ -62,10 +63,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.trimToNull;
 @Service
 @Transactional(readOnly = true)
 public class RideRequestServiceImpl implements RideRequestService {
-    @Autowired(required = false)
-    private NotificationService eventNotifications;
-    @Autowired(required = false)
-    private CancellationService cancellations;
+    private final NotificationService eventNotifications;
+    private final CancellationService cancellations;
 
     private static final int MAX_KEY_LENGTH = 100;
 
@@ -80,13 +79,19 @@ public class RideRequestServiceImpl implements RideRequestService {
     @Autowired
     public RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users,
                                   RestrictionService restrictions, DriverBalanceService balances,
-                                  CatalogService catalog) {
-        this(rideRequests,rideOffers, users, restrictions, balances, Clock.systemUTC(), catalog);
+                                  CatalogService catalog,
+                                  @Nullable NotificationService eventNotifications,
+                                  @Nullable CancellationService cancellations) {
+        this(rideRequests,rideOffers, users, restrictions, balances, Clock.systemUTC(), catalog, eventNotifications, cancellations);
     }
 
     RideRequestServiceImpl(RideRequestRepository rideRequests,RideOfferRepository rideOffers, UserService users,
                            RestrictionService restrictions, DriverBalanceService balances, Clock clock,
-                           CatalogService catalog) {
+                           CatalogService catalog,
+                           @Nullable NotificationService eventNotifications,
+                           @Nullable CancellationService cancellations) {
+        this.eventNotifications = eventNotifications;
+        this.cancellations = cancellations;
         this.rideRequests = rideRequests;
         this.rideOffers = rideOffers;
         this.users = users;

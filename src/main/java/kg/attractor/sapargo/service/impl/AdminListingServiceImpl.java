@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.jspecify.annotations.Nullable;
 import kg.attractor.sapargo.dto.AdminListingResponse;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.ReasonRequest;
@@ -12,7 +13,6 @@ import kg.attractor.sapargo.models.enums.AdminTargetType;
 import kg.attractor.sapargo.models.enums.ListingType;
 import kg.attractor.sapargo.models.enums.*;
 import kg.attractor.sapargo.repository.*;
-import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.repository.AdminListingQueryRepository;
 import kg.attractor.sapargo.service.AdminActionService;
 import kg.attractor.sapargo.service.AdminListingService;
@@ -56,18 +56,12 @@ public class AdminListingServiceImpl implements AdminListingService {
     private final UserService users;
     private final PromotionService promotions;
 
-    @Autowired(required = false)
-    private PassengerRequestRepository passengerEvents;
-    @Autowired(required = false)
-    private ParcelRequestRepository tripParcelEvents;
-    @Autowired(required = false)
-    private CargoOfferRepository cargoEvents;
-    @Autowired(required = false)
-    private ParcelOfferRepository parcelEvents;
-    @Autowired(required = false)
-    private RideOfferRepository rideEvents;
-    @Autowired(required = false)
-    private FreeTransportRequestRepository freeEvents;
+    private final PassengerRequestRepository passengerEvents;
+    private final ParcelRequestRepository tripParcelEvents;
+    private final CargoOfferRepository cargoEvents;
+    private final ParcelOfferRepository parcelEvents;
+    private final RideOfferRepository rideEvents;
+    private final FreeTransportRequestRepository freeEvents;
 
     public AdminListingServiceImpl(AdminListingQueryRepository listings,
             TripModerationService trips,
@@ -79,7 +73,19 @@ public class AdminListingServiceImpl implements AdminListingService {
             RestrictionService restrictions,
             AdminActionService actions,
             NotificationService notifications,
-            UserService users, PromotionService promotions) {
+            UserService users, PromotionService promotions,
+                                   @Nullable PassengerRequestRepository passengerEvents,
+                                   @Nullable ParcelRequestRepository tripParcelEvents,
+                                   @Nullable CargoOfferRepository cargoEvents,
+                                   @Nullable ParcelOfferRepository parcelEvents,
+                                   @Nullable RideOfferRepository rideEvents,
+                                   @Nullable FreeTransportRequestRepository freeEvents) {
+        this.passengerEvents = passengerEvents;
+        this.tripParcelEvents = tripParcelEvents;
+        this.cargoEvents = cargoEvents;
+        this.parcelEvents = parcelEvents;
+        this.rideEvents = rideEvents;
+        this.freeEvents = freeEvents;
         this.promotions = promotions;
         this.listings = listings;
         this.trips = trips;

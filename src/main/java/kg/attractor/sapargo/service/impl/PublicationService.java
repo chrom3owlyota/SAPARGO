@@ -1,11 +1,11 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.jspecify.annotations.Nullable;
 import kg.attractor.sapargo.service.DriverBalanceService;
 import kg.attractor.sapargo.models.enums.OrderType;
 
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
-import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.*;
@@ -28,10 +28,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 @Service
 @Transactional(readOnly = true)
 public class PublicationService {
-    @Autowired(required = false)
-    private NotificationService eventNotifications;
-    @Autowired(required = false)
-    private CancellationService cancellations;
+    private final NotificationService eventNotifications;
+    private final CancellationService cancellations;
 
     private final TripRepository trips;
     private final CargoRequestRepository cargo;
@@ -48,7 +46,11 @@ public class PublicationService {
                               PassengerRequestRepository passengers, ParcelRequestRepository parcels,
                               CargoOfferRepository offers, TripService tripCreation,
                               CargoRequestService cargoCreation, UserService users, DriverBalanceService balances,
-                              CatalogService catalog) {
+                              CatalogService catalog,
+                              @Nullable NotificationService eventNotifications,
+                              @Nullable CancellationService cancellations) {
+        this.eventNotifications = eventNotifications;
+        this.cancellations = cancellations;
         this.trips = trips; this.cargo = cargo; this.passengers = passengers; this.parcels = parcels;
         this.offers = offers; this.tripCreation = tripCreation; this.cargoCreation = cargoCreation; this.users = users; this.balances = balances;
         this.catalog = catalog;

@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.jspecify.annotations.Nullable;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.models.enums.OrderType;
 import kg.attractor.sapargo.service.NotificationService;
@@ -49,10 +50,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.toPage;
 
 @Service
 public class ParcelRequestServiceImpl implements ParcelRequestService {
-    @Autowired(required = false)
-    private NotificationService eventNotifications;
-    @Autowired(required = false)
-    private CancellationService cancellations;
+    private final NotificationService eventNotifications;
+    private final CancellationService cancellations;
 
     private static final Set<ParcelRequestStatus> WAITING =
             EnumSet.of(ParcelRequestStatus.WAITING_PRICE, ParcelRequestStatus.PRICE_OFFERED);
@@ -70,15 +69,21 @@ public class ParcelRequestServiceImpl implements ParcelRequestService {
     public ParcelRequestServiceImpl(ParcelRequestRepository parcelRequestRepository,
                                     TripService trips,
                                     UserService userService, ReviewService reviewService,
-                                    RestrictionService restrictionService) {
+                                    RestrictionService restrictionService,
+                                    @Nullable NotificationService eventNotifications,
+                                    @Nullable CancellationService cancellations) {
         this(parcelRequestRepository, trips, userService, reviewService, restrictionService,
-                Clock.systemUTC());
+                Clock.systemUTC(), eventNotifications, cancellations);
     }
 
     ParcelRequestServiceImpl(ParcelRequestRepository parcelRequestRepository,
                              TripService trips,
                              UserService userService, ReviewService reviewService,
-                             RestrictionService restrictionService, Clock clock) {
+                             RestrictionService restrictionService, Clock clock,
+                             @Nullable NotificationService eventNotifications,
+                             @Nullable CancellationService cancellations) {
+        this.eventNotifications = eventNotifications;
+        this.cancellations = cancellations;
         this.parcelRequestRepository = parcelRequestRepository;
         this.trips = trips;
         this.userService = userService;

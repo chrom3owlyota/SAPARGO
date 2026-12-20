@@ -21,7 +21,12 @@ export function shiftDecimal(value: string, places: number) {
               ? '0.' + padded
               : padded.slice(0, index) + '.' + padded.slice(index);
     result = result.replace(/^0+(?=\d)/, '');
-    if (result.includes('.')) result = result.replace(/0+$/, '').replace(/\.$/, '');
+    if (result.includes('.')) {
+        let end = result.length;
+        while (result[end - 1] === '0') end--;
+        if (result[end - 1] === '.') end--;
+        result = result.slice(0, end);
+    }
     return result;
 }
 
