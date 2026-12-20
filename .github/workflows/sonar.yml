@@ -1,0 +1,66 @@
+name: SonarCloud
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonarcloud
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: sapargo_test
+          POSTGRES_USER: sapargo
+          POSTGRES_PASSWORD: ci-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sapargo -d sapargo_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/sapargo_test
+      DB_USERNAME: sapargo
+      DB_PASSWORD: ci-test-only
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: corretto
+          java-version: '17'
+          cache: maven
+      - name: Tests with coverage
+        run: |
+          npm ci --prefix frontend --no-audit --no-fund
+          npm run build --prefix frontend
+          bash mvnw -B -ntp clean verify
+          npm run coverage --prefix frontend
+      - name: Send analysis to SonarCloud
+        if: env.SONAR_TOKEN != ''
+        run: >-
+          bash mvnw -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar
+          -Dsonar.host.url=https://sonarcloud.io
+          -Dsonar.organization=chrom3owlyota
+          -Dsonar.projectKey=chrom3owlyota_SAPARGO
+          -Dsonar.sources=pom.xml,src/main/java,src/main/resources,frontend/src
+          -Dsonar.tests=src/test/java,frontend/scripts

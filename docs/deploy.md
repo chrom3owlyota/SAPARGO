@@ -12,11 +12,11 @@
 
 ## SonarCloud
 
-Анализ запускается вручную с форка. Перед сканером нужны отчёты о покрытии:
+Анализ идёт сам на каждый push в main, workflow `.github/workflows/sonar.yml`, проект `chrom3owlyota_SAPARGO`. Вручную: Actions → SonarCloud → Run workflow. Токен лежит в секретах репозитория как `SONAR_TOKEN`, без него шаг анализа пропускается. Автоанализ в настройках проекта на SonarCloud должен быть выключен, иначе анализ из CI не примут.
 
-1. `./mvnw clean verify` с тестовой PostgreSQL, как в CI. Отчёт JaCoCo появится в `target/site/jacoco/jacoco.xml`.
-2. `npm run coverage --prefix frontend`. Прогоняет все проверки интерфейса под c8 и пишет `frontend/coverage/lcov.info`, около двух минут.
-3. Запустить сканер как обычно. Пути к отчётам и исключение демо-данных из дублирования уже есть в `pom.xml` и `sonar-project.properties`.
+Workflow сначала гоняет тесты с JaCoCo и `npm run coverage --prefix frontend`, потом отправляет отчёты сканером Maven. Пути к отчётам и исключение демо-данных из дублирования лежат в `pom.xml`.
+
+Для ручного запуска со своего форка те же шаги: `./mvnw clean verify` с тестовой PostgreSQL, `npm run coverage --prefix frontend`, потом сканер. Для CLI-сканера настройки продублированы в `sonar-project.properties`.
 
 ## Выкладка
 
