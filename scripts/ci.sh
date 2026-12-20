@@ -45,6 +45,7 @@ npm run test:date-limit --prefix frontend
 npm run test:my-scroll-return --prefix frontend
 npm run build --prefix frontend
 npm run test:expired-order --prefix frontend
+npm run test:complaint-review --prefix frontend
 bash mvnw -B -ntp clean verify "$@"
 
 mkdir -p target/release

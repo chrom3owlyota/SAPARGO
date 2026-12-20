@@ -44,7 +44,8 @@
         "test:english-language": "node scripts/check-english-language.mjs",
         "test:favorites-page": "node scripts/check-favorites-page.mjs",
         "test:date-limit": "node scripts/check-date-limit.mjs",
-        "test:expired-order": "node scripts/check-expired-order.mjs"
+        "test:expired-order": "node scripts/check-expired-order.mjs",
+        "test:complaint-review": "node scripts/check-complaint-review.mjs"
     },
     "dependencies": {
         "@tanstack/react-query": "5.105.0",
