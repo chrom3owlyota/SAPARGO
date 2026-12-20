@@ -13,8 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class DeliveryRecipients {
-    private static final String NAME_JOINERS = "-'’\u2010\u2011";
-
     private DeliveryRecipients() {}
 
     public static DeliveryRecipient create(User sender, AnimalRecipientRequest input) {
@@ -31,8 +29,8 @@ public final class DeliveryRecipients {
         } else {
             String name = AccountRules.normalizeName(value.name());
             if (name == null || name.isEmpty()) throw invalid("recipient.name", "required");
-            if (name.length() > 100) throw invalid("recipient.name", "too_long");
-            if (!isValidName(name)) throw invalid("recipient.name", "invalid");
+            if (name.length() > AccountRules.NAME_MAX_LENGTH) throw invalid("recipient.name", "too_long");
+            if (!AccountRules.isValidName(name)) throw invalid("recipient.name", "invalid");
             recipient.setName(name);
             try { recipient.setPhone(PhoneNumbers.normalize(value.phoneCountry(), value.phone(), false)); }
             catch (ApiException exception) {
@@ -47,37 +45,6 @@ public final class DeliveryRecipients {
     public static AnimalRecipientResponse view(DeliveryRecipient value, boolean editable) {
         return value == null ? new AnimalRecipientResponse(null, null, null, null, editable)
                 : new AnimalRecipientResponse(value.getType(), value.getName(), value.getPhone(), value.getHandoverComment(), editable);
-    }
-
-    private static boolean isValidName(String name) {
-        boolean inWord = false;
-        boolean inSpaces = false;
-        for (int i = 0; i < name.length(); ) {
-            int c = name.codePointAt(i);
-            i += Character.charCount(c);
-            if (Character.isLetter(c)) {
-                inWord = true;
-                inSpaces = false;
-            } else if (isMark(c)) {
-                if (!inWord) return false;
-            } else if (Character.getType(c) == Character.SPACE_SEPARATOR) {
-                if (!inWord && !inSpaces) return false;
-                inWord = false;
-                inSpaces = true;
-            } else if (NAME_JOINERS.indexOf(c) >= 0) {
-                if (!inWord) return false;
-                inWord = false;
-            } else {
-                return false;
-            }
-        }
-        return inWord;
-    }
-
-    private static boolean isMark(int c) {
-        int type = Character.getType(c);
-        return type == Character.NON_SPACING_MARK || type == Character.ENCLOSING_MARK
-                || type == Character.COMBINING_SPACING_MARK;
     }
 
     private static ApiException invalid(String field, String code) {
