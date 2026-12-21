@@ -185,7 +185,7 @@ function DisablePromotion({ item, onClose }: { item: Promotion; onClose: () => v
                     />
                 </Field>
                 <FormError error={error} />
-                <button className="sg-btn sg-btn--primary" disabled={busy || !reason.trim()}>
+                <button type="submit" className="sg-btn sg-btn--primary" disabled={busy || !reason.trim()}>
                     {t('promotion.disable')}
                 </button>
             </form>
@@ -300,6 +300,7 @@ function TariffField({ tariff }: { tariff: Tariff }) {
                     onChange={(event) => setDraft(event.target.value)}
                 />
                 <button
+                    type="submit"
                     className="sg-btn sg-btn--outline"
                     disabled={saving || Number(draft) === tariff.price}
                 >

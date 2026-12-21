@@ -134,7 +134,11 @@ export function Statistics() {
                                     value={end}
                                     onChange={setEnd}
                                 />
-                                <button disabled={!validRange} className="sg-btn sg-btn--outline">
+                                <button
+                                    type="submit"
+                                    disabled={!validRange}
+                                    className="sg-btn sg-btn--outline"
+                                >
                                     {t('statistics.apply')}
                                 </button>
                             </form>

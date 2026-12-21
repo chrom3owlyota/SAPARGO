@@ -332,6 +332,7 @@ function DecisionForm({ review }: { review: CancellationReviewRow }) {
             </Field>
             <FormError error={error} fieldErrors={errors} />
             <button
+                type="submit"
                 className="sg-btn sg-btn--primary"
                 disabled={busy || (restricting && !permanent && !validDeadline(until))}
                 aria-busy={busy}

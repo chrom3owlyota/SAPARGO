@@ -66,7 +66,7 @@ function AutoReplyForm({
             </p>
             <FormError error={error} />
             <div className="chat-auto-reply__actions">
-                <button className="sg-btn sg-btn--primary" disabled={busy} aria-busy={busy}>
+                <button type="submit" className="sg-btn sg-btn--primary" disabled={busy} aria-busy={busy}>
                     {t('chat.autoReply.save')}
                 </button>
                 {saved !== undefined && saved === text && (

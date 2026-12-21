@@ -182,7 +182,7 @@ export function Shell({ children }: { children: ReactNode }) {
                             variant="ghost"
                             action={async () => {
                                 await logout();
-                                navigate('/');
+                                void navigate('/');
                             }}
                         />
                     </li>

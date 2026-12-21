@@ -59,7 +59,9 @@ export function ComplaintForm() {
                 body: files.length ? form : item,
             });
             await cache.invalidateQueries({ queryKey: ['complaints'] });
-            navigate(withSectionReturn('/complaints.html?id=' + complaint.id, params), { replace: true });
+            void navigate(withSectionReturn('/complaints.html?id=' + complaint.id, params), {
+                replace: true,
+            });
         } catch (e) {
             setError(e);
         } finally {
@@ -132,6 +134,7 @@ export function ComplaintForm() {
             <PhotoPicker onChange={setFiles} disabled={busy} />
             <FormError error={error} />
             <button
+                type="submit"
                 className="sg-btn sg-btn--primary"
                 disabled={busy || !selected || !reason || !description.trim()}
             >

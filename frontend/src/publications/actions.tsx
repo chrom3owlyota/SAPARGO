@@ -256,7 +256,7 @@ export function ActionForm({
                 </>
             )}
             {needsPhone && <PhoneField phone={phone} />}
-            <button className="sg-btn sg-btn--primary" disabled={busy}>
+            <button type="submit" className="sg-btn sg-btn--primary" disabled={busy}>
                 {t(label)}
             </button>
         </form>

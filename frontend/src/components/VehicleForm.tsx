@@ -214,7 +214,7 @@ export function VehicleForm({ onClose, onAdded }: { onClose: () => void; onAdded
                 <button type="button" className="sg-btn sg-btn--ghost" disabled={busy} onClick={onClose}>
                     {t('common.cancel')}
                 </button>
-                <button className="sg-btn sg-btn--primary" disabled={busy}>
+                <button type="submit" className="sg-btn sg-btn--primary" disabled={busy}>
                     {t('vehicle.save')}
                 </button>
             </div>

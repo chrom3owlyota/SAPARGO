@@ -253,7 +253,7 @@ function NotificationInbox({ session }: { session: ReturnType<typeof useSession>
                 await refresh();
             }
             const link = notificationLink(item.link, window.location.origin);
-            if (link && mounted.current) navigate(publicationLink(link));
+            if (link && mounted.current) void navigate(publicationLink(link));
         } catch (caught) {
             setError(caught);
         } finally {

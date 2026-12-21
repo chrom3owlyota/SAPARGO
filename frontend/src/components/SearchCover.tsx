@@ -3,7 +3,7 @@ import { useLanguage } from '../i18n';
 import type { Place } from '../types';
 import { MapBoundary } from './MapBoundary';
 
-const Map = lazy(async () => ({ default: (await import('./RouteMap')).RouteMap }));
+const LazyRouteMap = lazy(async () => ({ default: (await import('./RouteMap')).RouteMap }));
 const located = (place?: Place | null) => place?.latitude != null && place?.longitude != null;
 
 export function SearchCover({
@@ -66,7 +66,7 @@ export function SearchCover({
             {located(from) || located(to) || located(area) || expanded || revealed ? (
                 <MapBoundary>
                     <Suspense fallback={illustration}>
-                        <Map from={from} to={to} area={area} variant="search" />
+                        <LazyRouteMap from={from} to={to} area={area} variant="search" />
                     </Suspense>
                 </MapBoundary>
             ) : (

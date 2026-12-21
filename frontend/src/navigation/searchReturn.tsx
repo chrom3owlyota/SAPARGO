@@ -173,9 +173,11 @@ export function SearchReturnProvider({ children }: { children: ReactNode }) {
                     event.preventDefault();
                     const index = historyIndex();
                     if (origin?.index != null && index != null && index > origin.index)
-                        navigate(origin.index - index);
+                        void navigate(origin.index - index);
                     else
-                        navigate(origin?.path || '/', { state: { searchReturnScroll: origin?.scroll || 0 } });
+                        void navigate(origin?.path || '/', {
+                            state: { searchReturnScroll: origin?.scroll || 0 },
+                        });
                 },
             }}
         >

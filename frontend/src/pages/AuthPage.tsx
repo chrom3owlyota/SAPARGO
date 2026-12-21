@@ -81,7 +81,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                       }),
             });
             const signedIn = await refresh();
-            navigate(safeNext(nextParam, signedIn?.roles.includes('ADMIN')), { replace: true });
+            void navigate(safeNext(nextParam, signedIn?.roles.includes('ADMIN')), { replace: true });
         } catch (caught) {
             setError(caught);
             if (caught instanceof ApiError) setErrors(caught.fieldErrors);
