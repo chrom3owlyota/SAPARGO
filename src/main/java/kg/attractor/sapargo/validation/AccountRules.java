@@ -16,7 +16,7 @@ public final class AccountRules {
     public static final int PASSWORD_MAX_LENGTH = 64;
     public static final int PASSWORD_MAX_UTF8_BYTES = 72;
     private static final Pattern EDGE_WHITESPACE = Pattern.compile(
-            "^[\\x00-\\x20\\p{Z}\\uFEFF]+|[\\x00-\\x20\\p{Z}\\uFEFF]+$");
+            "(?:^[\\x00-\\x20\\p{Z}\\uFEFF]+)|(?:[\\x00-\\x20\\p{Z}\\uFEFF]+$)");
     private static final String NAME_JOINERS = "-'’\u2010\u2011";
     private static final Pattern PASSWORD_WHITESPACE = Pattern.compile("[\\s\\p{Z}\\u001c-\\u001f\\uFEFF]");
 

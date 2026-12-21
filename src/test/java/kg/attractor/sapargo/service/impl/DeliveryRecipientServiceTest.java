@@ -8,6 +8,7 @@ import kg.attractor.sapargo.repository.*;
 import kg.attractor.sapargo.service.RestrictionService;
 import kg.attractor.sapargo.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -83,22 +84,25 @@ class DeliveryRecipientServiceTest {
         assertEquals(phone,service.get(kind,id).phone(),"Sender contacts are snapshots");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"Айгүл", "Анна-Мария", "Анна‑Мария", "O’Connor", "O'Connor", "Айгүл Асанова",
-            "Айгүл  Асанова", "Хосе\u0301"})
-    void acceptsRecipientNamesAndTrimsSpaces(String name) {
-        var input = new AnimalRecipientRequest(AnimalRecipientType.OTHER, " " + name + " ",
-                "755123456", "KG", null);
-        assertEquals(name, DeliveryRecipients.create(sender, input).getName());
+    // Allowed characters are covered by AccountRulesTest; here only the recipient codes and limits.
+    @Test
+    void usesSharedNameRuleWithRecipientCodes() {
+        assertEquals("Айгүл Асанова", DeliveryRecipients.create(sender, named(" Айгүл Асанова ")).getName());
+        assertEquals("invalid", recipientNameError("Айгүл2"));
+        assertEquals("invalid", recipientNameError("Анна--Мария"));
+        assertEquals("required", recipientNameError(""));
+        assertEquals("required", recipientNameError(" \u00a0 "));
+        assertEquals("А".repeat(100), DeliveryRecipients.create(sender, named("А".repeat(100))).getName());
+        assertEquals("too_long", recipientNameError("А".repeat(101)));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"Айгүл2", "Анна@Мария", "O’", "Анна--Мария", "-Анна", "Анна -Мария", "Анна- Мария",
-            "\u0301Анна", "Анна\tМария"})
-    void rejectsInvalidRecipientNames(String name) {
-        var input = new AnimalRecipientRequest(AnimalRecipientType.OTHER, name, "755123456", "KG", null);
-        var exception = assertThrows(ApiException.class, () -> DeliveryRecipients.create(sender, input));
-        assertEquals("invalid", exception.getFieldErrors().get("recipient.name"));
+    private AnimalRecipientRequest named(String name) {
+        return new AnimalRecipientRequest(AnimalRecipientType.OTHER, name, "755123456", "KG", null);
+    }
+
+    private String recipientNameError(String name) {
+        return assertThrows(ApiException.class, () -> DeliveryRecipients.create(sender, named(name)))
+                .getFieldErrors().get("recipient.name");
     }
 
     private void confirm() { c.setStatus(CargoRequestStatus.DRIVER_SELECTED);p.setStatus(ParcelOrderStatus.DRIVER_SELECTED);pr.setStatus(ParcelRequestStatus.CONFIRMED);fr.setStatus(FreeTransportRequestStatus.ACCEPTED); }
