@@ -4,7 +4,7 @@ import { ApiError, request, resetCsrf } from '../api';
 import { useSession } from '../session';
 import { useLanguage } from '../i18n';
 import { Field, FormError, Icon, State } from '../components/ui';
-import { passwordErrors } from '../accountRules';
+import { looksLikeEmail, passwordErrors } from '../accountRules';
 import { AccountRulesNotice, NewPasswordFields, useAccountRules } from '../components/AccountRulesFields';
 
 function isInvalidResetLink(error: unknown) {
@@ -78,7 +78,7 @@ export default function PasswordPage({ reset = false }: { reset?: boolean }) {
         const invalid: Record<string, string> = {};
         if (reset) {
             Object.assign(invalid, passwordErrors(password, confirmation, rules.data!));
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.trim().length > 254)
+        } else if (!looksLikeEmail(email.trim()) || email.trim().length > 254)
             invalid.email = email.trim() ? 'invalid_email' : 'required';
         setErrors(invalid);
         setError(undefined);

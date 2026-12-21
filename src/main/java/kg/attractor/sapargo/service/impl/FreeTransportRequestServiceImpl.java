@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.jspecify.annotations.Nullable;
 import kg.attractor.sapargo.validation.PriceRules;
 import kg.attractor.sapargo.models.enums.FreeTransportPriceUnit;
 
@@ -47,10 +48,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 @Service
 @Transactional(readOnly = true)
 public class FreeTransportRequestServiceImpl implements FreeTransportRequestService {
-    @Autowired(required = false)
-    private NotificationService eventNotifications;
-    @Autowired(required = false)
-    private CancellationService cancellations;
+    private final NotificationService eventNotifications;
+    private final CancellationService cancellations;
 
     private final FreeTransportRequestRepository requests;
     private final FreeTransportRepository transports;
@@ -63,13 +62,19 @@ public class FreeTransportRequestServiceImpl implements FreeTransportRequestServ
     @Autowired
     public FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
                                            FreeTransportRepository transports, VehicleService vehicles, UserService users,
-                                           RestrictionService restrictions, DriverBalanceService balances) {
-        this(requests, transports, vehicles, users, restrictions, balances, Clock.systemUTC());
+                                           RestrictionService restrictions, DriverBalanceService balances,
+                                           @Nullable NotificationService eventNotifications,
+                                           @Nullable CancellationService cancellations) {
+        this(requests, transports, vehicles, users, restrictions, balances, Clock.systemUTC(), eventNotifications, cancellations);
     }
 
     FreeTransportRequestServiceImpl(FreeTransportRequestRepository requests,
                                     FreeTransportRepository transports, VehicleService vehicles, UserService users,
-                                    RestrictionService restrictions, DriverBalanceService balances, Clock clock) {
+                                    RestrictionService restrictions, DriverBalanceService balances, Clock clock,
+                                    @Nullable NotificationService eventNotifications,
+                                    @Nullable CancellationService cancellations) {
+        this.eventNotifications = eventNotifications;
+        this.cancellations = cancellations;
         this.requests = requests;
         this.transports = transports;
         this.vehicles = vehicles;

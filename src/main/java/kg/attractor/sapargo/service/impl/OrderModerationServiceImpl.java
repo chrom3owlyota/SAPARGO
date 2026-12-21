@@ -1,6 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.jspecify.annotations.Nullable;
 import kg.attractor.sapargo.dto.AdminActionResponse;
 import kg.attractor.sapargo.dto.AdminOrderResponse;
 import kg.attractor.sapargo.dto.AdminOrderSummaryResponse;
@@ -64,8 +64,7 @@ public class OrderModerationServiceImpl implements AdminOrderService, OrderHisto
     private final UserService users;
     private final AdminRestrictionService adminRestrictions;
 
-    @Autowired(required = false)
-    private CancellationService cancellations;
+    private final CancellationService cancellations;
 
     public OrderModerationServiceImpl(AdminOrderQueryRepository orders,
                                       TripModerationService trips,
@@ -78,7 +77,9 @@ public class OrderModerationServiceImpl implements AdminOrderService, OrderHisto
                                       AdminActionService actions,
                                       NotificationService notifications,
                                       UserService users,
-                                      AdminRestrictionService adminRestrictions) {
+                                      AdminRestrictionService adminRestrictions,
+                                      @Nullable CancellationService cancellations) {
+        this.cancellations = cancellations;
         this.orders = orders;
         this.trips = trips;
         this.cargo = cargo;

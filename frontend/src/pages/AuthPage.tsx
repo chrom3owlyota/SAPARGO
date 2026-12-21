@@ -5,7 +5,7 @@ import { useLanguage } from '../i18n';
 import { useSession } from '../session';
 import { PhoneInput, usePhoneNumber } from '../components/PhoneField';
 import { Action, Field, FormError, Icon, State } from '../components/ui';
-import { nameError, normalizeName, passwordErrors } from '../accountRules';
+import { looksLikeEmail, nameError, normalizeName, passwordErrors } from '../accountRules';
 import { AccountRulesNotice, useAccountRules } from '../components/AccountRulesFields';
 
 export function safeNext(value: string | null, isAdmin = false) {
@@ -45,7 +45,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
         event.preventDefault();
         if (lock.current || (register && !rules.data)) return;
         const invalid: Record<string, string> = {};
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim()) || values.email.length > 254)
+        if (!looksLikeEmail(values.email.trim()) || values.email.length > 254)
             invalid.email = values.email ? 'invalid_email' : 'required';
         if (!values.password) invalid.password = 'required';
         if (register) {

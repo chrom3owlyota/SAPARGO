@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /** Rules for submitted amounts only. Stored amounts may predate these limits. */
 public final class PriceRules {
@@ -34,7 +35,8 @@ public final class PriceRules {
         var prices = new PriceRules();
         prices.check("agreedPrice", value, false, limit);
         prices.requireValid();
-        return value.setScale(2);
+        // check() reports a missing price, so requireValid() has already thrown for null.
+        return Objects.requireNonNull(value).setScale(2);
     }
 
     public void requireValid() {

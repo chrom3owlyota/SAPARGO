@@ -1,9 +1,9 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.jspecify.annotations.Nullable;
 import kg.attractor.sapargo.validation.PriceRules;
 import kg.attractor.sapargo.service.NotificationService;
 import kg.attractor.sapargo.models.enums.NotificationType;
-import org.springframework.beans.factory.annotation.Autowired;
 import kg.attractor.sapargo.dto.*;
 import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.*;
@@ -24,10 +24,8 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 
 @Service
 public class PassengerRequestServiceImpl implements PassengerRequestService {
-    @Autowired(required = false)
-    private NotificationService eventNotifications;
-    @Autowired(required = false)
-    private CancellationService cancellations;
+    private final NotificationService eventNotifications;
+    private final CancellationService cancellations;
 
     private final PassengerRequestRepository passengerRequestRepository;
     private final TripService trips;
@@ -37,7 +35,11 @@ public class PassengerRequestServiceImpl implements PassengerRequestService {
 
     public PassengerRequestServiceImpl(PassengerRequestRepository passengerRequestRepository,
                                        TripService trips, UserService userService, ReviewService reviewService,
-                                       RestrictionService restrictionService) {
+                                       RestrictionService restrictionService,
+                                       @Nullable NotificationService eventNotifications,
+                                       @Nullable CancellationService cancellations) {
+        this.eventNotifications = eventNotifications;
+        this.cancellations = cancellations;
         this.passengerRequestRepository = passengerRequestRepository;
         this.trips = trips;
         this.userService = userService;

@@ -65,7 +65,7 @@ class DriverBalanceTopUpControllerTest {
         String content = body(amount);
         mvc.perform(post("/api/balance/top-ups").with(user("driver")).with(csrf())
                 .contentType("application/json").content(content)).andExpect(status().isOk());
-        verify(balances).topUp(eq(driver), argThat(value -> value.amount().equals(new BigDecimal(amount))
+        verify(balances).topUp(eq(driver), argThat(value -> value.amount().compareTo(new BigDecimal(amount)) == 0
                 && value.requestId() != null));
     }
 

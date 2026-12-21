@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.jspecify.annotations.Nullable;
 import kg.attractor.sapargo.service.DriverBalanceService;
 import kg.attractor.sapargo.models.enums.OrderType;
 
@@ -39,8 +40,7 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 
 @Service
 public class ParcelOfferServiceImpl implements ParcelOfferService {
-    @Autowired(required = false)
-    private NotificationService eventNotifications;
+    private final NotificationService eventNotifications;
 
     private static final ZoneId BISHKEK = ZoneId.of("Asia/Bishkek");
     private static final EnumSet<ParcelOfferStatus> ACTIVE_STATUSES =
@@ -56,13 +56,16 @@ public class ParcelOfferServiceImpl implements ParcelOfferService {
 
     @Autowired
     public ParcelOfferServiceImpl(ParcelOfferRepository offers, ParcelOrderRepository orders,
-                                  VehicleService vehicles, UserService users, RestrictionService restrictions, DriverBalanceService balances) {
-        this(offers, orders, vehicles, users, restrictions, balances, Clock.systemUTC());
+                                  VehicleService vehicles, UserService users, RestrictionService restrictions, DriverBalanceService balances,
+                                  @Nullable NotificationService eventNotifications) {
+        this(offers, orders, vehicles, users, restrictions, balances, Clock.systemUTC(), eventNotifications);
     }
 
     ParcelOfferServiceImpl(ParcelOfferRepository offers, ParcelOrderRepository orders,
                            VehicleService vehicles, UserService users, RestrictionService restrictions, DriverBalanceService balances,
-                           Clock clock) {
+                           Clock clock,
+                           @Nullable NotificationService eventNotifications) {
+        this.eventNotifications = eventNotifications;
         this.offers = offers;
         this.orders = orders;
         this.vehicles = vehicles;

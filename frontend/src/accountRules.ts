@@ -6,8 +6,23 @@ export interface AccountRules {
     passwordMaxUtf8Bytes: number;
 }
 
+const edgeSpace = /[\s\x00-\x20]/;
+
+// Trims by walking the ends instead of /^\s+|\s+$/, which backtracks on long inner runs of spaces.
 export function normalizeName(value: string) {
-    return value.replace(/^[\s\x00-\x20]+|[\s\x00-\x20]+$/g, '');
+    let start = 0;
+    let end = value.length;
+    while (start < end && edgeSpace.test(value[start])) start++;
+    while (end > start && edgeSpace.test(value[end - 1])) end--;
+    return value.slice(start, end);
+}
+
+// Same rule as /^[^\s@]+@[^\s@]+\.[^\s@]+$/: one @, no spaces, a dot inside the domain.
+export function looksLikeEmail(value: string) {
+    if (/\s/.test(value)) return false;
+    const at = value.indexOf('@');
+    if (at < 1 || at !== value.lastIndexOf('@')) return false;
+    return value.slice(at + 2, -1).includes('.');
 }
 
 const nameJoiners = "-'’\u2010\u2011";

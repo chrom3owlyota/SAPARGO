@@ -1,5 +1,6 @@
 package kg.attractor.sapargo.service.impl;
 
+import org.jspecify.annotations.Nullable;
 import kg.attractor.sapargo.validation.PriceRules;
 import kg.attractor.sapargo.validation.TelegramContacts;
 import kg.attractor.sapargo.service.NotificationService;
@@ -52,8 +53,7 @@ import static kg.attractor.sapargo.service.impl.OfferMapper.*;
 @Service
 @Transactional(readOnly = true)
 public class FreeTransportServiceImpl implements FreeTransportService {
-    @Autowired(required = false)
-    private NotificationService eventNotifications;
+    private final NotificationService eventNotifications;
 
     private static final ZoneOffset BISHKEK_OFFSET = ZoneOffset.ofHours(6);
 
@@ -70,13 +70,16 @@ public class FreeTransportServiceImpl implements FreeTransportService {
     @Autowired
     public FreeTransportServiceImpl(FreeTransportRepository transports, VehicleService vehicles,
                                     UserService users, FreeTransportRequestRepository requests,
-                                    RestrictionService restrictions) {
-        this(transports, vehicles, users, requests, restrictions, Clock.systemUTC());
+                                    RestrictionService restrictions,
+                                    @Nullable NotificationService eventNotifications) {
+        this(transports, vehicles, users, requests, restrictions, Clock.systemUTC(), eventNotifications);
     }
 
     FreeTransportServiceImpl(FreeTransportRepository transports, VehicleService vehicles,
                              UserService users, FreeTransportRequestRepository requests,
-                             RestrictionService restrictions, Clock clock) {
+                             RestrictionService restrictions, Clock clock,
+                             @Nullable NotificationService eventNotifications) {
+        this.eventNotifications = eventNotifications;
         this.transports = transports;
         this.vehicles = vehicles;
         this.users = users;
