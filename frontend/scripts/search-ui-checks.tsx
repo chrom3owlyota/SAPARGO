@@ -316,12 +316,13 @@ export async function run() {
             };
             window.scrollY = 1200;
             await click('#open-search');
+            // Search opens at the top; wait for that frame before leaving it again.
+            await settle(() => window.scrollY === 0);
             await click('[data-mode="parcel"]');
             await mount();
             assert.equal(backHref(), '/favorites.html?sort=price', 'Reload retains the search origin');
             await click('.search-back--mobile');
             await settle(() => currentPath === '/favorites.html?sort=price');
-            await settle(() => window.scrollY === 0);
             assert.equal(window.scrollY, 0, 'The list is still loading');
             available = 2000;
             document.querySelector('#source')!.append(document.createElement('article'));

@@ -3,13 +3,15 @@ name: SonarCloud
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: sonarcloud
+  group: sonarcloud-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:

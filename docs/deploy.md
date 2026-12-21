@@ -12,7 +12,7 @@
 
 ## SonarCloud
 
-Анализ идёт сам на каждый push в main, workflow `.github/workflows/sonar.yml`, проект `chrom3owlyota_SAPARGO`. Вручную: Actions → SonarCloud → Run workflow. Токен лежит в секретах репозитория как `SONAR_TOKEN`, без него шаг анализа пропускается. Автоанализ в настройках проекта на SonarCloud должен быть выключен, иначе анализ из CI не примут.
+Анализ идёт сам на каждый push в main и на каждый PR в main, workflow `.github/workflows/sonar.yml`, проект `chrom3owlyota_SAPARGO`. Вручную: Actions → SonarCloud → Run workflow. Токен лежит в секретах репозитория как `SONAR_TOKEN`, без него шаг анализа пропускается. Автоанализ в настройках проекта на SonarCloud должен быть выключен, иначе анализ из CI не примут.
 
 Workflow сначала гоняет тесты с JaCoCo и `npm run coverage --prefix frontend`, потом отправляет отчёты сканером Maven. Пути к отчётам и исключение демо-данных из дублирования лежат в `pom.xml`.
 
