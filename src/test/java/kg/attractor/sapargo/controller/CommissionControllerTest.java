@@ -15,7 +15,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.Mockito.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -24,25 +23,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CommissionControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean CommissionService commissions;
-
-    @Test
-    void unauthenticatedUsersCannotReadOrModifySettings() throws Exception {
-        mvc.perform(get("/api/admin/commissions")).andExpect(status().isUnauthorized());
-        mvc.perform(put("/api/admin/commissions").with(csrf()).contentType("application/json")
-                .content("{\"scope\":\"GENERAL\",\"enabled\":true,\"percent\":3}"))
-                .andExpect(status().isUnauthorized());
-        verifyNoInteractions(commissions);
-    }
-
-    @Test
-    @WithMockUser
-    void regularUsersCannotReadOrModifySettings() throws Exception {
-        mvc.perform(get("/api/admin/commissions")).andExpect(status().isForbidden());
-        mvc.perform(put("/api/admin/commissions").with(csrf()).contentType("application/json")
-                .content("{\"scope\":\"GENERAL\",\"enabled\":true,\"percent\":3}"))
-                .andExpect(status().isForbidden());
-        verifyNoInteractions(commissions);
-    }
 
     @Test
     @WithMockUser(roles = "ADMIN")

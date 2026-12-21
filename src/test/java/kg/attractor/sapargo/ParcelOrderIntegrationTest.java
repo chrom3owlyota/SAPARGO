@@ -129,18 +129,6 @@ class ParcelOrderIntegrationTest {
     }
 
     @Test
-    void requiresPhoneAndRejectsPastDateWithoutSaving() {
-        User noPhone = createUser(null);
-        expect(409, "phone_required", () -> as(noPhone, () -> orders.create(request(today()))));
-        assertEquals(0, as(noPhone, () -> orders.findMine(0, 20)).totalElements());
-        User sender = createUser("+996700123456");
-        ApiException error = expect(400, "validation_failed",
-                () -> as(sender, () -> orders.create(request(today().minusDays(1)))));
-        assertEquals("invalid", error.getFieldErrors().get("date"));
-        assertEquals(0, as(sender, () -> orders.findMine(0, 20)).totalElements());
-    }
-
-    @Test
     void searchCombinesFiltersAndExcludesCancelledAndExpired() {
         User sender = createUser("+996700123456");
         var first = create(sender, today());

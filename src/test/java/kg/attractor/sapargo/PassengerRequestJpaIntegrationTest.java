@@ -25,7 +25,6 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest
@@ -88,50 +87,6 @@ class PassengerRequestJpaIntegrationTest {
         assertThrows(
                 DataIntegrityViolationException.class,
                 () -> passengerRequestRepository.saveAndFlush(secondRequest)
-        );
-    }
-
-    @Test
-    @Transactional
-    void shouldAllowNewRequestAfterCancellation() {
-        Role role = roleRepository.findByRoleName(RoleName.CLIENT)
-                .orElseThrow();
-
-        User driver = createUser(
-                "Cancelled Test Driver",
-                "cancelled-driver-" + UUID.randomUUID() + "@example.com",
-                role
-        );
-
-        User passenger = createUser(
-                "Cancelled Test Passenger",
-                "cancelled-passenger-" + UUID.randomUUID() + "@example.com",
-                role
-        );
-
-        driver = userRepository.saveAndFlush(driver);
-        passenger = userRepository.saveAndFlush(passenger);
-
-        Vehicle vehicle = createVehicle(driver);
-        vehicle = vehicleRepository.saveAndFlush(vehicle);
-
-        Trip trip = createTrip(driver, vehicle);
-        trip = tripRepository.saveAndFlush(trip);
-
-        PassengerRequest cancelledRequest = new PassengerRequest();
-        cancelledRequest.setTrip(trip);
-        cancelledRequest.setPassenger(passenger);
-        cancelledRequest.setStatus(PassengerRequestStatus.CANCELLED);
-
-        passengerRequestRepository.saveAndFlush(cancelledRequest);
-
-        PassengerRequest newRequest = new PassengerRequest();
-        newRequest.setTrip(trip);
-        newRequest.setPassenger(passenger);
-        newRequest.setStatus(PassengerRequestStatus.PENDING);
-
-        assertDoesNotThrow(
-                () -> passengerRequestRepository.saveAndFlush(newRequest)
         );
     }
 

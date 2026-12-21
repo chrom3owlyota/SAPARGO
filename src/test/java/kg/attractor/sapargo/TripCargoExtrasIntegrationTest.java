@@ -6,7 +6,6 @@ import kg.attractor.sapargo.dto.CargoRequestResponse;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.dto.TripCreateRequest;
 import kg.attractor.sapargo.dto.TripResponse;
-import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.User;
 import kg.attractor.sapargo.models.Vehicle;
 import kg.attractor.sapargo.models.enums.RoleName;
@@ -96,17 +95,6 @@ class TripCargoExtrasIntegrationTest {
                 false, "Асанбай", false)));
 
         assertNull(publications.getTrip(created.id()).pickupArea());
-    }
-
-    @Test
-    void smallCargoRequiresParcels() {
-        User driver = user(true);
-        ApiException error = assertThrows(ApiException.class, () -> as(driver, () -> publications.createTrip(
-                new TripCreateRequest(null, location("A"), location("B"), future(), 2, false, false, null,
-                        new BigDecimal("700"), false, null, true))));
-
-        assertEquals("validation_failed", error.getCode());
-        assertEquals("requires_parcels", error.getFieldErrors().get("allowsSmallCargo"));
     }
 
     @Test

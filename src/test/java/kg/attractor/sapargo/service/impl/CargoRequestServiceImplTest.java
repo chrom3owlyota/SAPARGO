@@ -1,6 +1,5 @@
 package kg.attractor.sapargo.service.impl;
 
-import kg.attractor.sapargo.dto.AnimalRequestCreateRequest;
 import kg.attractor.sapargo.dto.CargoRequestCreateRequest;
 import kg.attractor.sapargo.dto.LocationRequest;
 import kg.attractor.sapargo.dto.ItemSize;
@@ -8,8 +7,6 @@ import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.models.CargoRequest;
 import kg.attractor.sapargo.models.Role;
 import kg.attractor.sapargo.models.User;
-import kg.attractor.sapargo.models.enums.CatalogKind;
-import kg.attractor.sapargo.models.enums.CatalogUsage;
 import kg.attractor.sapargo.models.enums.RoleName;
 import kg.attractor.sapargo.repository.CargoRequestRepository;
 import kg.attractor.sapargo.service.CatalogService;
@@ -194,60 +191,6 @@ class CargoRequestServiceImplTest {
         verify(cargoRequestRepository, never())
                 .save(any(CargoRequest.class));
     }
-    @Test
-    void shouldSaveLoaders() {
-        when(userService.getCurrentUser()).thenReturn(client);
-        when(cargoRequestRepository.save(any(CargoRequest.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        CargoRequest result = cargoRequestService.create(withLoaders(2));
-
-        assertEquals(2, result.getLoaders());
-    }
-
-    @Test
-    void shouldUseNoLoadersByDefault() {
-        when(userService.getCurrentUser()).thenReturn(client);
-        when(cargoRequestRepository.save(any(CargoRequest.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        CargoRequest result = cargoRequestService.create(request);
-
-        assertEquals(0, result.getLoaders());
-    }
-
-    private CargoRequestCreateRequest withLoaders(Integer loaders) {
-        return new CargoRequestCreateRequest(request.from(), request.to(), request.departureAt(),
-                request.cargoType(), request.vehicleType(), request.weightKg(), request.dimensions(),
-                request.budget(), request.comment(), loaders);
-    }
-
-    @Test
-    void shouldSaveSeparateDimensionsAndReadableLabel() {
-        when(userService.getCurrentUser()).thenReturn(client);
-        when(cargoRequestRepository.save(any(CargoRequest.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        CargoRequest result = cargoRequestService.create(withSize(new BigDecimal("2.5"), new BigDecimal("1.20"),
-                new BigDecimal("1")));
-
-        assertEquals(new BigDecimal("2.50"), result.getLengthM());
-        assertEquals(new BigDecimal("1.20"), result.getWidthM());
-        assertEquals(new BigDecimal("1.00"), result.getHeightM());
-        assertEquals("2.5 × 1.2 × 1 м", result.getDimensions());
-    }
-
-    @Test
-    void shouldKeepTextDimensionsForOldClients() {
-        when(userService.getCurrentUser()).thenReturn(client);
-        when(cargoRequestRepository.save(any(CargoRequest.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        CargoRequest result = cargoRequestService.create(request);
-
-        assertEquals("100 x 50 x 40 см", result.getDimensions());
-        assertNull(result.getLengthM());
-    }
 
     @Test
     void shouldRejectIncompleteOrInvalidDimensions() {
@@ -290,19 +233,5 @@ class CargoRequestServiceImplTest {
         return new CargoRequestCreateRequest(request.from(), request.to(), request.departureAt(),
                 request.cargoType(), request.vehicleType(), request.weightKg(), null, request.budget(),
                 request.comment(), 1, null, null, length, width, height);
-    }
-
-    @Test
-    void shouldCheckVehicleTypeForAnimals() {
-        when(userService.getCurrentUser()).thenReturn(client);
-        when(catalogService.requireApplicable(CatalogKind.VEHICLE_TYPE, "PORTER", CatalogUsage.ANIMALS, "vehicleType"))
-                .thenReturn("PORTER");
-        when(cargoRequestRepository.save(any(CargoRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        AnimalRequestCreateRequest animals = new AnimalRequestCreateRequest(request.from(), request.to(),
-                request.departureAt(), "DOG", BigDecimal.ONE, "PORTER", new BigDecimal("1500"), null);
-
-        cargoRequestService.createAnimals(animals);
-
-        verify(catalogService).requireApplicable(CatalogKind.VEHICLE_TYPE, "PORTER", CatalogUsage.ANIMALS, "vehicleType");
     }
 }

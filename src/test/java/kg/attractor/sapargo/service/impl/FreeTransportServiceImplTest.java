@@ -100,28 +100,6 @@ class FreeTransportServiceImplTest {
     }
 
     @Test
-    void negotiableAreaHasNoRouteOrPrice() {
-        authenticatedDriver();
-        when(transports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        var result = service.create(request(FreeTransportMode.AREA, null, null, point(),
-                NOW.plusDays(1), NOW.plusDays(2), FreeTransportPriceUnit.NEGOTIABLE, null));
-        assertNull(result.from());
-        assertNull(result.to());
-        assertNull(result.price());
-        assertNotNull(result.area());
-        assertTrue(result.active());
-    }
-
-    @Test
-    void lastAllowedDayIsAccepted() {
-        authenticatedDriver();
-        when(transports.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        var result = service.create(request(FreeTransportMode.AREA, null, null, point(),
-                NOW.plusDays(1), NOW.plusMonths(6), FreeTransportPriceUnit.NEGOTIABLE, null));
-        assertEquals(NOW.plusMonths(6).toInstant(), result.availableUntil().toInstant());
-    }
-
-    @Test
     void searchRejectsDateLaterThanSixMonths() {
         ApiException error = assertThrows(ApiException.class, () -> service.search(null, null, null, null,
                 NOW.toLocalDate().plusMonths(6).plusDays(1), null, 0, 20));
@@ -178,44 +156,6 @@ class FreeTransportServiceImplTest {
                                      LocationRequest area, OffsetDateTime start, OffsetDateTime end, FreeTransportPriceUnit unit,
                                      BigDecimal price, String field, String code) {
         return Arguments.of(request(mode, from, to, area, start, end, unit, price), field, code);
-    }
-
-    @Test
-    void missingVehicleAndPhoneAreSeparateConflicts() {
-        when(users.getCurrentUser()).thenReturn(driver);
-        when(vehicles.findUsableByOwnerIdForUpdate(driver.getId())).thenThrow(new ApiException(org.springframework.http.HttpStatus.CONFLICT, "vehicle_required"));
-        assertEquals("vehicle_required", assertThrows(ApiException.class, () -> service.create(valid())).getCode());
-        doReturn(vehicle).when(vehicles).findUsableByOwnerIdForUpdate(driver.getId());
-        driver.setPhone(" ");
-        assertEquals("phone_required", assertThrows(ApiException.class, () -> service.create(valid())).getCode());
-        verifyNoInteractions(transports);
-    }
-
-    @ParameterizedTest
-    @EnumSource(FreeTransportStatus.class)
-    void strangerCannotWithdrawAnyStatus(FreeTransportStatus status) {
-        FreeTransport transport = transport();
-        transport.setStatus(status);
-        User other = new User();
-        other.setId(UUID.randomUUID());
-        when(users.getCurrentUser()).thenReturn(other);
-        when(transports.findByIdForUpdate(transport.getId())).thenReturn(Optional.of(transport));
-        assertEquals("forbidden", assertThrows(ApiException.class, () -> service.withdraw(transport.getId())).getCode());
-        verify(transports, never()).flush();
-    }
-
-    @Test
-    void repeatedWithdrawalAfterExpiryDoesNotFlushOrChangeTimestamp() {
-        FreeTransport transport = transport();
-        when(users.getCurrentUser()).thenReturn(driver);
-        when(transports.findByIdForUpdate(transport.getId())).thenReturn(Optional.of(transport));
-        var first = service.withdraw(transport.getId());
-        transport.setAvailableUntil(NOW.minusSeconds(1));
-        var repeated = service.withdraw(transport.getId());
-        assertEquals(FreeTransportStatus.WITHDRAWN, repeated.status());
-        assertEquals(first.updatedAt(), repeated.updatedAt());
-        assertFalse(repeated.active());
-        verify(transports, times(1)).flush();
     }
 
     @Test

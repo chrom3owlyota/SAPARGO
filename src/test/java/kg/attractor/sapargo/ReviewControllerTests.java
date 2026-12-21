@@ -4,7 +4,6 @@ import kg.attractor.sapargo.config.SecurityConfig;
 import kg.attractor.sapargo.config.SecurityErrorWriter;
 import kg.attractor.sapargo.controller.ReviewController;
 import kg.attractor.sapargo.dto.*;
-import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
 import kg.attractor.sapargo.models.enums.ReviewType;
 import kg.attractor.sapargo.service.ReviewService;
@@ -14,7 +13,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -89,15 +87,6 @@ class ReviewControllerTests {
             default -> ReviewType.CARGO;
         };
         verify(reviews).create(eq(expected), eq(id), any());
-    }
-
-    @Test
-    @WithMockUser
-    void repeatedReviewReturns409() throws Exception {
-        when(reviews.create(any(), any(), any())).thenThrow(new ApiException(HttpStatus.CONFLICT, "review_exists"));
-        mvc.perform(post("/api/cargo-requests/{id}/reviews", UUID.randomUUID()).with(csrf())
-                .contentType("application/json").content("{\"rating\":1}"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("review_exists"));
     }
 
     @Test

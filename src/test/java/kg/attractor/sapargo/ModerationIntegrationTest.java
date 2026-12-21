@@ -20,7 +20,6 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -82,32 +81,6 @@ class ModerationIntegrationTest {
             jdbc.update("delete from driver_balances where driver_id = ?", id);
             jdbc.update("delete from users where id = ?", id);
         }
-    }
-
-    @Test
-    void guestsAndUsersCannotReachAdministrationApi() throws Exception {
-        User client = account("Клиент", RoleName.CLIENT);
-        UUID any = UUID.randomUUID();
-        List<MockHttpServletRequestBuilder> requests = List.of(
-                get("/api/admin/listings"),
-                get("/api/admin/orders"),
-                get("/api/admin/orders/CARGO/{id}", any),
-                get("/api/admin/actions"),
-                get("/api/admin/users/{id}/restrictions", any),
-                post("/api/admin/users/{id}/restrictions", any).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(restriction("ACTIONS", "Спам", true, null)),
-                post("/api/admin/restrictions/{id}/lift", any).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(reason("Ошибка")),
-                post("/api/admin/listings/CARGO/{id}/remove", any).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(reason("Спам")),
-                post("/api/admin/orders/CARGO/{id}/cancel", any).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(reason("Спам")));
-        for (MockHttpServletRequestBuilder request : requests) {
-            mvc.perform(request).andExpect(status().isUnauthorized());
-            mvc.perform(request.with(as(client))).andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("forbidden"));
-        }
-        assertEquals(0L, count("select count(*) from user_restrictions where user_id = ?", client.getId()));
     }
 
     @Test

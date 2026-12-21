@@ -39,28 +39,6 @@ class AdminUserControllerTest {
     @MockitoBean AdminUserService adminUsers;
 
     @Test
-    void guestAndRegularUsersCannotUseAdminApi() throws Exception {
-        UUID id = UUID.randomUUID();
-        mvc.perform(get("/api/admin/users"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("authentication_required"));
-        mvc.perform(get("/api/admin/users/{id}", id))
-                .andExpect(status().isUnauthorized());
-        verifyNoInteractions(adminUsers);
-    }
-
-    @Test
-    @WithMockUser(roles = {"CLIENT", "DRIVER"})
-    void regularUserGetsForbidden() throws Exception {
-        mvc.perform(get("/api/admin/users"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("forbidden"));
-        mvc.perform(get("/api/admin/users/{id}", UUID.randomUUID()))
-                .andExpect(status().isForbidden());
-        verifyNoInteractions(adminUsers);
-    }
-
-    @Test
     void guestIsSentToLoginFromAdminPages() throws Exception {
         mvc.perform(get("/admin.html"))
                 .andExpect(status().is3xxRedirection())

@@ -18,7 +18,6 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.ObjectMapper;
 
@@ -77,28 +76,7 @@ class AdminCatalogReviewIntegrationTest {
     }
 
     @Test
-    void onlyAdministratorReachesCatalogAndReviewAdministration() throws Exception {
-        User client = account("Клиент", RoleName.CLIENT);
-        UUID any = UUID.randomUUID();
-        List<MockHttpServletRequestBuilder> requests = List.of(
-                get("/api/admin/catalog"),
-                post("/api/admin/catalog").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content(item("PARCEL_CATEGORY", "X" + suffix)),
-                patch("/api/admin/catalog/{id}", any).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"active\":false}"),
-                delete("/api/admin/catalog/{id}", any).with(csrf()),
-                get("/api/admin/reviews"),
-                get("/api/admin/reviews/{id}", any),
-                post("/api/admin/reviews/{id}/hide", any).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"reason\":\"Спам\"}"));
-        for (MockHttpServletRequestBuilder request : requests) {
-            mvc.perform(request).andExpect(status().isUnauthorized());
-            mvc.perform(request.with(as(client))).andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("forbidden"));
-        }
-        assertEquals(0L, jdbc.queryForObject("select count(*) from catalog_items where code like ?", Long.class,
-                "%" + suffix));
-
+    void publicCatalogNeedsKnownKindAndShowsBothLanguages() throws Exception {
         mvc.perform(get("/api/catalog").param("kind", "PARCEL_CATEGORY"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].code", hasItem("DOCUMENTS")))

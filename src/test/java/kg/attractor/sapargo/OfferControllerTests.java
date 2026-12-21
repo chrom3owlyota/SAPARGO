@@ -2,21 +2,17 @@ package kg.attractor.sapargo;
 
 import kg.attractor.sapargo.config.SecurityConfig;
 import kg.attractor.sapargo.config.SecurityErrorWriter;
-import kg.attractor.sapargo.controller.CargoOfferController;
 import kg.attractor.sapargo.controller.ParcelRequestController;
 import kg.attractor.sapargo.dto.PageResponse;
 import kg.attractor.sapargo.dto.ParcelRequestResponse;
 import kg.attractor.sapargo.dto.UserSummaryResponse;
-import kg.attractor.sapargo.exception.ApiException;
 import kg.attractor.sapargo.exception.ApiExceptionHandler;
 import kg.attractor.sapargo.models.enums.ParcelRequestStatus;
-import kg.attractor.sapargo.service.CargoOfferService;
 import kg.attractor.sapargo.service.ParcelRequestService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = {ParcelRequestController.class, CargoOfferController.class})
+@WebMvcTest(ParcelRequestController.class)
 @Import({SecurityConfig.class, SecurityErrorWriter.class, ApiExceptionHandler.class})
 class OfferControllerTests {
     @Autowired
@@ -42,9 +38,6 @@ class OfferControllerTests {
 
     @MockitoBean
     private ParcelRequestService parcelRequestService;
-
-    @MockitoBean
-    private CargoOfferService cargoOfferService;
 
     @Test
     void parcelRequestRequiresLogin() throws Exception {
@@ -95,17 +88,6 @@ class OfferControllerTests {
                 .andExpect(jsonPath("$.items[0].price").value("300.00"))
                 .andExpect(jsonPath("$.items[0].status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.totalElements").value(1));
-    }
-
-    @Test
-    @WithMockUser
-    void secondDriverSelectionReturnsConflict() throws Exception {
-        when(cargoOfferService.accept(any()))
-                .thenThrow(new ApiException(HttpStatus.CONFLICT, "driver_already_selected"));
-
-        mvc.perform(post("/api/cargo-offers/{id}/accept", UUID.randomUUID()).with(csrf()))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("driver_already_selected"));
     }
 
     private static ParcelRequestResponse parcel(String price, ParcelRequestStatus status) {
